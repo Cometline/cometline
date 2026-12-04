@@ -1,5 +1,7 @@
 # Cometline Architecture Guide
 
+> **Audience:** Human contributors. Automated checks (`make check`, `cometmind/internal/repoinvariants`, `internal/contract`) enforce layout and wire contracts; agents should prefer those over loading this file.
+
 This guide is the system overview and contributor map for the whole repository. It explains what each module owns, how data moves through the system, which contracts are load-bearing, and where to start when changing behavior.
 
 It is the last stop on the reading path: [README](./README.md), then [docs/learning/](./docs/learning/00-README.md), then this guide. Day-to-day rules are [docs/CONVENTIONS.md](./docs/CONVENTIONS.md). The learning series walks through more flows (memory, MCP, coding-harness delegation, jobs, Discord) step by step in [03-data-flows.md](./docs/learning/03-data-flows.md).

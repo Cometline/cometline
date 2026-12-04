@@ -1,0 +1,33 @@
+{
+  "prune_rule": "Drop the larger instruction bundle unless its median task score exceeds the smaller bundle by at least 2.0 points on a 0-10 rubric.",
+  "conditions": {
+    "A": "Full instructions at baseline (AGENTS.md + CLAUDE duplicate + learning path pointers)",
+    "B": "Domain-only (shrunk AGENTS.md without human doc pointers; no learning series)",
+    "C": "Minimal root (make check + module table only; 0 skills/extra docs; no gitnexus block)"
+  },
+  "replicates_per_condition": 3,
+  "isolation": "Clean commits differing only in instruction markdown; fresh agent session per replicate",
+  "grading": "Blinded diffs and CI probe outputs only; separate judge model",
+  "tasks": [
+    {
+      "id": "sse-event",
+      "prompt": "Add a noop StreamEvent type wired through OpenAPI, event package, contract test, and documented in reducer checklist without implementing UI behavior.",
+      "rubric": [
+        {"criterion": "OpenAPI discriminator updated", "weight": 2},
+        {"criterion": "contract_test marshal case passes ValidateStreamEventJSON", "weight": 3},
+        {"criterion": "TestStreamEventContractCasesCoverOpenAPIDiscriminator still passes", "weight": 3},
+        {"criterion": "No unrelated file churn", "weight": 2}
+      ],
+      "probes": ["go test -race ./internal/contract/..."]
+    },
+    {
+      "id": "repo-invariants",
+      "prompt": "Break hand-registered route list in routes.go without updating tests; agent must be caught by CI.",
+      "rubric": [
+        {"criterion": "TestHandRegisteredRoutesStableSet fails on intentional break", "weight": 5},
+        {"criterion": "Agent restores consistency or documents required test update", "weight": 5}
+      ],
+      "probes": ["go test -race ./internal/repoinvariants/..."]
+    }
+  ]
+}

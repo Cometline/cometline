@@ -1,5 +1,7 @@
 # Cometline Learning Guide
 
+> **Audience:** Human onboarding. Coding agents should use `AGENTS.md`, `make check`, and `cometmind/openapi.yaml` instead of loading this series into context.
+
 This is a reading path for the Cometline monorepo. A **monorepo** is one git repository that holds several modules. Start at the top and read down. Each doc expects you to have read the docs above it.
 
 These guides are built from the **GitNexus knowledge graph** for `cometline`. They also use the main architecture doc (`ARCHITECTURE_GUIDE.md`). A knowledge graph is a stored map of code names and the links between them. Use GitNexus status when you need current index counts. Do not copy counts that change over time into these docs.

@@ -112,6 +112,7 @@ cometmind-test:
 cometline-check:
 	cd cometline && $(PNPM) run check
 	cd cometline && $(PNPM) run lint
+	cd cometline && $(PNPM) run lint:colors
 	cd cometline && $(PNPM) run test
 
 cometline-build:

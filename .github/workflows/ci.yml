@@ -206,6 +206,9 @@ jobs:
       - name: Lint
         run: pnpm run lint
 
+      - name: Lint colors (no raw hex outside app.css)
+        run: pnpm run lint:colors
+
       - name: Check formatting
         run: pnpm run format:check
 

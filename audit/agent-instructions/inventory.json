@@ -1,0 +1,108 @@
+{
+  "baseline_ref": "d616ce2859ac9704913c47b0c7b1ee1e18a72350",
+  "generated_at": "2026-12-04",
+  "audience_legend": {
+    "coding_agent": "May appear in Cursor/Claude always-on context",
+    "human_onboarding": "Contributor docs; not required in agent prompt",
+    "product_runtime": "Loaded by Cometline/CometMind for end users at runtime"
+  },
+  "claim_classes": {
+    "restates_code": "Duplicate of source or types; prose removed or marked human-only",
+    "mechanically_enforced": "Converted to test, lint, or make target",
+    "judgment": "Kept concise in AGENTS.md or human docs"
+  },
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "bytes_before": 23132,
+      "bytes_after": 6074,
+      "audience": "coding_agent",
+      "summary": "Shrunk to quality gate + judgment; gitnexus block retained",
+      "claims": [
+        {"topic": "make check / commands", "class": "mechanically_enforced", "enforcement": "Makefile, .github/workflows/ci.yml"},
+        {"topic": "no go.work", "class": "mechanically_enforced", "enforcement": "repoinvariants TestNoGoWorkAtRepoRoot"},
+        {"topic": "module dependency direction", "class": "mechanically_enforced", "enforcement": "golangci depguard + repoinvariants go.mod tests"},
+        {"topic": "codegen/sqlc freshness", "class": "mechanically_enforced", "enforcement": "make check-generated check-sqlc"},
+        {"topic": "migrations vs schema", "class": "mechanically_enforced", "enforcement": "db TestMigrationsFromV1MatchFreshSchema"},
+        {"topic": "SSE event checklist", "class": "mechanically_enforced", "enforcement": "contract stream_event_coverage_test.go"},
+        {"topic": "hand-registered routes", "class": "mechanically_enforced", "enforcement": "repoinvariants TestHandRegisteredRoutesStableSet"},
+        {"topic": "tool family imports", "class": "mechanically_enforced", "enforcement": "repoinvariants TestToolFamiliesDoNotImportParentToolsPackage"},
+        {"topic": "feature directory layout", "class": "mechanically_enforced", "enforcement": "repoinvariants TestFrontendFeatureLayout"},
+        {"topic": "no raw hex in Svelte", "class": "mechanically_enforced", "enforcement": "cometline/scripts/lint-colors.mjs in make check"},
+        {"topic": "owning module / commits / product SOUL", "class": "judgment"}
+      ]
+    },
+    {
+      "path": "CLAUDE.md",
+      "bytes_before": 23132,
+      "bytes_after": 267,
+      "audience": "coding_agent",
+      "summary": "Pointer to AGENTS.md only (removed 22KB duplicate)",
+      "claims": [{"topic": "all prior duplicate content", "class": "restates_code", "enforcement": "deleted"}]
+    },
+    {
+      "path": "ARCHITECTURE_GUIDE.md",
+      "bytes_before": 49158,
+      "bytes_after": 49371,
+      "audience": "human_onboarding",
+      "summary": "Audience banner added; content unchanged",
+      "claims": [{"topic": "invariants and maps", "class": "restates_code", "enforcement": "repoinvariants + contract tests"}]
+    },
+    {
+      "path": "docs/learning/*.md",
+      "bytes_before": 196641,
+      "audience": "human_onboarding",
+      "summary": "00-README audience banner; series not deleted",
+      "claims": [{"topic": "tutorial prose", "class": "restates_code"}]
+    },
+    {
+      "path": "docs/CONVENTIONS.md",
+      "bytes_before": 3005,
+      "audience": "human_onboarding",
+      "summary": "Stale route list replaced with test pointer",
+      "claims": [
+        {"topic": "depguard / db import rules", "class": "mechanically_enforced", "enforcement": "cometmind/.golangci.yml"},
+        {"topic": "IPC channels", "class": "mechanically_enforced", "enforcement": "ipc-channels.test.ts"},
+        {"topic": "error wrapping style", "class": "judgment"}
+      ]
+    },
+    {
+      "path": "cometline/SOUL.md",
+      "bytes_before": 3527,
+      "audience": "product_runtime",
+      "summary": "Untouched — end-user system prompt",
+      "claims": [{"topic": "persona", "class": "judgment"}]
+    },
+    {
+      "path": "cometline/SOUL_MAN.md",
+      "bytes_before": 3381,
+      "audience": "product_runtime",
+      "summary": "Untouched",
+      "claims": [{"topic": "alternate persona", "class": "judgment"}]
+    },
+    {
+      "path": "cometmind/internal/skills/builtin/*/SKILL.md",
+      "bytes_before": 13731,
+      "audience": "product_runtime",
+      "summary": "Untouched — shipped product skills",
+      "claims": [{"topic": "workflows", "class": "judgment"}]
+    },
+    {
+      "path": "README.md and module READMEs",
+      "bytes_before": 61057,
+      "audience": "human_onboarding",
+      "summary": "Untouched",
+      "claims": [{"topic": "install/overview", "class": "restates_code"}]
+    },
+    {
+      "path": "cometline/docs/*.md",
+      "bytes_before": 35911,
+      "audience": "human_onboarding",
+      "summary": "Untouched; lint-colors already encodes hex rule",
+      "claims": [
+        {"topic": "frontend patterns", "class": "judgment"},
+        {"topic": "no hex colors", "class": "mechanically_enforced", "enforcement": "lint-colors.mjs"}
+      ]
+    }
+  ]
+}

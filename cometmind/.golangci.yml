@@ -38,6 +38,12 @@ linters:
           deny:
             - pkg: github.com/Cometline/cometline/cometmind/internal/apigen
               desc: wire types belong to the HTTP layer; map them in the server package
+        cometmind-never-imports-shell:
+          files:
+            - $all
+          deny:
+            - pkg: github.com/Cometline/cometline/cometline
+              desc: cometmind must not depend on the Electron/Svelte desktop module
 
     errcheck:
       exclude-functions:
