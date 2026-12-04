@@ -9,99 +9,539 @@
   "claim_classes": {
     "restates_code": "Duplicate of source or types; prose removed or marked human-only",
     "mechanically_enforced": "Converted to test, lint, or make target",
-    "judgment": "Kept concise in AGENTS.md or human docs"
+    "judgment": "Kept concise in AGENTS.md or left in product/human docs"
   },
   "files": [
     {
       "path": "AGENTS.md",
       "bytes_before": 23132,
-      "bytes_after": 6074,
+      "bytes_after": 6520,
       "audience": "coding_agent",
-      "summary": "Shrunk to quality gate + judgment; gitnexus block retained",
+      "summary": "Judgment-only core plus gitnexus block; mechanical rules in CI/repoinvariants",
       "claims": [
-        {"topic": "make check / commands", "class": "mechanically_enforced", "enforcement": "Makefile, .github/workflows/ci.yml"},
-        {"topic": "no go.work", "class": "mechanically_enforced", "enforcement": "repoinvariants TestNoGoWorkAtRepoRoot"},
-        {"topic": "module dependency direction", "class": "mechanically_enforced", "enforcement": "golangci depguard + repoinvariants go.mod tests"},
-        {"topic": "codegen/sqlc freshness", "class": "mechanically_enforced", "enforcement": "make check-generated check-sqlc"},
-        {"topic": "migrations vs schema", "class": "mechanically_enforced", "enforcement": "db TestMigrationsFromV1MatchFreshSchema"},
-        {"topic": "SSE event checklist", "class": "mechanically_enforced", "enforcement": "contract stream_event_coverage_test.go"},
-        {"topic": "hand-registered routes", "class": "mechanically_enforced", "enforcement": "repoinvariants TestHandRegisteredRoutesStableSet"},
-        {"topic": "tool family imports", "class": "mechanically_enforced", "enforcement": "repoinvariants TestToolFamiliesDoNotImportParentToolsPackage"},
-        {"topic": "feature directory layout", "class": "mechanically_enforced", "enforcement": "repoinvariants TestFrontendFeatureLayout"},
-        {"topic": "no raw hex in Svelte", "class": "mechanically_enforced", "enforcement": "cometline/scripts/lint-colors.mjs in make check"},
-        {"topic": "owning module / commits / product SOUL", "class": "judgment"}
-      ]
-    },
-    {
-      "path": "CLAUDE.md",
-      "bytes_before": 23132,
-      "bytes_after": 267,
-      "audience": "coding_agent",
-      "summary": "Pointer to AGENTS.md only (removed 22KB duplicate)",
-      "claims": [{"topic": "all prior duplicate content", "class": "restates_code", "enforcement": "deleted"}]
+        {
+          "topic": "CI / make check gate",
+          "class": "mechanically_enforced",
+          "enforcement": "Makefile, .github/workflows/ci.yml"
+        },
+        {
+          "topic": "repo layout + modules",
+          "class": "judgment"
+        },
+        {
+          "topic": "product SOUL + builtin skills",
+          "class": "judgment"
+        },
+        {
+          "topic": "conventional commits + workflow",
+          "class": "judgment"
+        },
+        {
+          "topic": "GitNexus MCP usage",
+          "class": "judgment"
+        }
+      ],
+      "bytes_after_core_excluding_gitnexus": 3606
     },
     {
       "path": "ARCHITECTURE_GUIDE.md",
       "bytes_before": 49158,
       "bytes_after": 49371,
       "audience": "human_onboarding",
-      "summary": "Audience banner added; content unchanged",
-      "claims": [{"topic": "invariants and maps", "class": "restates_code", "enforcement": "repoinvariants + contract tests"}]
-    },
-    {
-      "path": "docs/learning/*.md",
-      "bytes_before": 196641,
-      "audience": "human_onboarding",
-      "summary": "00-README audience banner; series not deleted",
-      "claims": [{"topic": "tutorial prose", "class": "restates_code"}]
-    },
-    {
-      "path": "docs/CONVENTIONS.md",
-      "bytes_before": 3005,
-      "audience": "human_onboarding",
-      "summary": "Stale route list replaced with test pointer",
+      "summary": "Human architecture tour; banner marks non-agent-default",
       "claims": [
-        {"topic": "depguard / db import rules", "class": "mechanically_enforced", "enforcement": "cometmind/.golangci.yml"},
-        {"topic": "IPC channels", "class": "mechanically_enforced", "enforcement": "ipc-channels.test.ts"},
-        {"topic": "error wrapping style", "class": "judgment"}
+        {
+          "topic": "system maps and flows",
+          "class": "restates_code"
+        }
+      ]
+    },
+    {
+      "path": "CLAUDE.md",
+      "bytes_before": 9,
+      "bytes_after": 6520,
+      "audience": "coding_agent",
+      "summary": "Symlink to AGENTS.md (shared body with Claude Code)",
+      "claims": [
+        {
+          "topic": "shared with AGENTS.md",
+          "class": "restates_code"
+        }
+      ],
+      "symlink_to": "AGENTS.md"
+    },
+    {
+      "path": "README.md",
+      "bytes_before": 16428,
+      "bytes_after": 16428,
+      "audience": "human_onboarding",
+      "summary": "Module or repo overview for humans",
+      "claims": [
+        {
+          "topic": "install/overview",
+          "class": "restates_code"
+        }
+      ]
+    },
+    {
+      "path": "audit/agent-instructions/ablation/RESULTS.md",
+      "bytes_before": null,
+      "bytes_after": 1152,
+      "audience": "human_onboarding",
+      "summary": "Audit artifacts (machine/human report, not agent instructions)",
+      "claims": [
+        {
+          "topic": "audit record",
+          "class": "judgment"
+        }
+      ]
+    },
+    {
+      "path": "audit/agent-instructions/ablation/SCORECARD.md",
+      "bytes_before": null,
+      "bytes_after": 2337,
+      "audience": "human_onboarding",
+      "summary": "Audit artifacts (machine/human report, not agent instructions)",
+      "claims": [
+        {
+          "topic": "audit record",
+          "class": "judgment"
+        }
+      ]
+    },
+    {
+      "path": "audit/agent-instructions/ablation/conditions/A_full_baseline_AGENTS.md",
+      "bytes_before": null,
+      "bytes_after": 23132,
+      "audience": "human_onboarding",
+      "summary": "Audit artifacts (machine/human report, not agent instructions)",
+      "claims": [
+        {
+          "topic": "audit record",
+          "class": "judgment"
+        }
+      ]
+    },
+    {
+      "path": "audit/agent-instructions/ablation/conditions/B_domain_judgment_core.md",
+      "bytes_before": null,
+      "bytes_after": 3607,
+      "audience": "human_onboarding",
+      "summary": "Audit artifacts (machine/human report, not agent instructions)",
+      "claims": [
+        {
+          "topic": "audit record",
+          "class": "judgment"
+        }
+      ]
+    },
+    {
+      "path": "audit/agent-instructions/ablation/conditions/C_minimal_root.md",
+      "bytes_before": null,
+      "bytes_after": 105,
+      "audience": "human_onboarding",
+      "summary": "Audit artifacts (machine/human report, not agent instructions)",
+      "claims": [
+        {
+          "topic": "audit record",
+          "class": "judgment"
+        }
+      ]
+    },
+    {
+      "path": "comet-sdk/README.md",
+      "bytes_before": 18490,
+      "bytes_after": 18490,
+      "audience": "human_onboarding",
+      "summary": "Module or repo overview for humans",
+      "claims": [
+        {
+          "topic": "install/overview",
+          "class": "restates_code"
+        }
+      ]
+    },
+    {
+      "path": "cometline/README.md",
+      "bytes_before": 10013,
+      "bytes_after": 10013,
+      "audience": "human_onboarding",
+      "summary": "Module or repo overview for humans",
+      "claims": [
+        {
+          "topic": "install/overview",
+          "class": "restates_code"
+        }
       ]
     },
     {
       "path": "cometline/SOUL.md",
       "bytes_before": 3527,
+      "bytes_after": 3527,
       "audience": "product_runtime",
-      "summary": "Untouched — end-user system prompt",
-      "claims": [{"topic": "persona", "class": "judgment"}]
+      "summary": "Default end-user persona (Minako); loaded at chat runtime",
+      "claims": [
+        {
+          "topic": "persona and tone",
+          "class": "judgment"
+        }
+      ]
     },
     {
       "path": "cometline/SOUL_MAN.md",
       "bytes_before": 3381,
+      "bytes_after": 3381,
       "audience": "product_runtime",
-      "summary": "Untouched",
-      "claims": [{"topic": "alternate persona", "class": "judgment"}]
-    },
-    {
-      "path": "cometmind/internal/skills/builtin/*/SKILL.md",
-      "bytes_before": 13731,
-      "audience": "product_runtime",
-      "summary": "Untouched — shipped product skills",
-      "claims": [{"topic": "workflows", "class": "judgment"}]
-    },
-    {
-      "path": "README.md and module READMEs",
-      "bytes_before": 61057,
-      "audience": "human_onboarding",
-      "summary": "Untouched",
-      "claims": [{"topic": "install/overview", "class": "restates_code"}]
-    },
-    {
-      "path": "cometline/docs/*.md",
-      "bytes_before": 35911,
-      "audience": "human_onboarding",
-      "summary": "Untouched; lint-colors already encodes hex rule",
+      "summary": "Alternate persona variant for product runtime",
       "claims": [
-        {"topic": "frontend patterns", "class": "judgment"},
-        {"topic": "no hex colors", "class": "mechanically_enforced", "enforcement": "lint-colors.mjs"}
+        {
+          "topic": "persona variant",
+          "class": "judgment"
+        }
+      ]
+    },
+    {
+      "path": "cometline/STYLING.md",
+      "bytes_before": 5040,
+      "bytes_after": 5040,
+      "audience": "human_onboarding",
+      "claims": [
+        {
+          "topic": "design tokens",
+          "class": "judgment"
+        },
+        {
+          "topic": "no raw hex",
+          "class": "mechanically_enforced",
+          "enforcement": "cometline/scripts/lint-colors.mjs"
+        }
+      ]
+    },
+    {
+      "path": "cometline/docs/COMETLINE_ARCHITECTURE.md",
+      "bytes_before": 24009,
+      "bytes_after": 24009,
+      "audience": "human_onboarding",
+      "summary": "Frontend/desktop human patterns",
+      "claims": [
+        {
+          "topic": "UI conventions",
+          "class": "judgment"
+        }
+      ]
+    },
+    {
+      "path": "cometline/docs/FRONTEND_PATTERNS.md",
+      "bytes_before": 8156,
+      "bytes_after": 8156,
+      "audience": "human_onboarding",
+      "summary": "Frontend/desktop human patterns",
+      "claims": [
+        {
+          "topic": "UI conventions",
+          "class": "judgment"
+        }
+      ]
+    },
+    {
+      "path": "cometline/docs/ollama-local.md",
+      "bytes_before": 3746,
+      "bytes_after": 3746,
+      "audience": "human_onboarding",
+      "summary": "Frontend/desktop human patterns",
+      "claims": [
+        {
+          "topic": "UI conventions",
+          "class": "judgment"
+        }
+      ]
+    },
+    {
+      "path": "cometmind/README.md",
+      "bytes_before": 26126,
+      "bytes_after": 26126,
+      "audience": "human_onboarding",
+      "summary": "Module or repo overview for humans",
+      "claims": [
+        {
+          "topic": "install/overview",
+          "class": "restates_code"
+        }
+      ]
+    },
+    {
+      "path": "cometmind/internal/skills/builtin/llm-wiki/SKILL.md",
+      "bytes_before": 7889,
+      "bytes_after": 7889,
+      "audience": "product_runtime",
+      "summary": "Product skill: LLM wiki maintenance",
+      "claims": [
+        {
+          "topic": "wiki authoring workflow",
+          "class": "judgment"
+        }
+      ]
+    },
+    {
+      "path": "cometmind/internal/skills/builtin/query-wiki/SKILL.md",
+      "bytes_before": 885,
+      "bytes_after": 885,
+      "audience": "product_runtime",
+      "summary": "Product skill: wiki query workflow for main agent",
+      "claims": [
+        {
+          "topic": "when to query wiki",
+          "class": "judgment"
+        }
+      ]
+    },
+    {
+      "path": "cometmind/internal/skills/builtin/setup-cometline/SKILL.md",
+      "bytes_before": 4957,
+      "bytes_after": 4957,
+      "audience": "product_runtime",
+      "summary": "Product skill: settings/delegation/gateway setup",
+      "claims": [
+        {
+          "topic": "settings tool paths",
+          "class": "restates_code",
+          "enforcement": "openapi + settings tools"
+        },
+        {
+          "topic": "UX workflow ordering",
+          "class": "judgment"
+        }
+      ]
+    },
+    {
+      "path": "docs/CONVENTIONS.md",
+      "bytes_before": 3005,
+      "bytes_after": 3057,
+      "audience": "human_onboarding",
+      "summary": "Short human conventions; overlaps depguard/tests",
+      "claims": [
+        {
+          "topic": "depguard boundaries",
+          "class": "mechanically_enforced",
+          "enforcement": "cometmind/.golangci.yml"
+        },
+        {
+          "topic": "hand routes pointer",
+          "class": "mechanically_enforced",
+          "enforcement": "repoinvariants TestHandRegisteredRoutesStableSet"
+        },
+        {
+          "topic": "error/style taste",
+          "class": "judgment"
+        }
+      ]
+    },
+    {
+      "path": "docs/FRONTEND_DESIGN_SYSTEM.md",
+      "bytes_before": 9655,
+      "bytes_after": 9655,
+      "audience": "human_onboarding",
+      "summary": "Contributor documentation",
+      "claims": [
+        {
+          "topic": "design/docs",
+          "class": "judgment"
+        }
+      ]
+    },
+    {
+      "path": "docs/MODULE_GUIDE.md",
+      "bytes_before": 9435,
+      "bytes_after": 9435,
+      "audience": "human_onboarding",
+      "summary": "Contributor documentation",
+      "claims": [
+        {
+          "topic": "design/docs",
+          "class": "judgment"
+        }
+      ]
+    },
+    {
+      "path": "docs/README.md",
+      "bytes_before": 1065,
+      "bytes_after": 1065,
+      "audience": "human_onboarding",
+      "summary": "Module or repo overview for humans",
+      "claims": [
+        {
+          "topic": "install/overview",
+          "class": "restates_code"
+        }
+      ]
+    },
+    {
+      "path": "docs/SETTINGS_AND_PERSISTENCE.md",
+      "bytes_before": 12511,
+      "bytes_after": 12511,
+      "audience": "human_onboarding",
+      "summary": "Contributor documentation",
+      "claims": [
+        {
+          "topic": "design/docs",
+          "class": "judgment"
+        }
+      ]
+    },
+    {
+      "path": "docs/learning/00-README.md",
+      "bytes_before": 6956,
+      "bytes_after": 7117,
+      "audience": "human_onboarding",
+      "summary": "Human learning series (not default agent context)",
+      "claims": [
+        {
+          "topic": "tutorial content",
+          "class": "restates_code"
+        }
+      ]
+    },
+    {
+      "path": "docs/learning/01-nutshell.md",
+      "bytes_before": 11273,
+      "bytes_after": 11273,
+      "audience": "human_onboarding",
+      "summary": "Human learning series (not default agent context)",
+      "claims": [
+        {
+          "topic": "tutorial content",
+          "class": "restates_code"
+        }
+      ]
+    },
+    {
+      "path": "docs/learning/02-architecture.md",
+      "bytes_before": 20448,
+      "bytes_after": 20448,
+      "audience": "human_onboarding",
+      "summary": "Human learning series (not default agent context)",
+      "claims": [
+        {
+          "topic": "tutorial content",
+          "class": "restates_code"
+        }
+      ]
+    },
+    {
+      "path": "docs/learning/03-data-flows.md",
+      "bytes_before": 20872,
+      "bytes_after": 20872,
+      "audience": "human_onboarding",
+      "summary": "Human learning series (not default agent context)",
+      "claims": [
+        {
+          "topic": "tutorial content",
+          "class": "restates_code"
+        }
+      ]
+    },
+    {
+      "path": "docs/learning/04-comet-sdk.md",
+      "bytes_before": 11384,
+      "bytes_after": 11384,
+      "audience": "human_onboarding",
+      "summary": "Human learning series (not default agent context)",
+      "claims": [
+        {
+          "topic": "tutorial content",
+          "class": "restates_code"
+        }
+      ]
+    },
+    {
+      "path": "docs/learning/05-cometmind-runtime.md",
+      "bytes_before": 19312,
+      "bytes_after": 19312,
+      "audience": "human_onboarding",
+      "summary": "Human learning series (not default agent context)",
+      "claims": [
+        {
+          "topic": "tutorial content",
+          "class": "restates_code"
+        }
+      ]
+    },
+    {
+      "path": "docs/learning/05a-output-limit.md",
+      "bytes_before": 3787,
+      "bytes_after": 3787,
+      "audience": "human_onboarding",
+      "summary": "Human learning series (not default agent context)",
+      "claims": [
+        {
+          "topic": "tutorial content",
+          "class": "restates_code"
+        }
+      ]
+    },
+    {
+      "path": "docs/learning/06-cometmind-features.md",
+      "bytes_before": 22542,
+      "bytes_after": 22542,
+      "audience": "human_onboarding",
+      "summary": "Human learning series (not default agent context)",
+      "claims": [
+        {
+          "topic": "tutorial content",
+          "class": "restates_code"
+        }
+      ]
+    },
+    {
+      "path": "docs/learning/07-cometline-desktop.md",
+      "bytes_before": 21177,
+      "bytes_after": 21177,
+      "audience": "human_onboarding",
+      "summary": "Human learning series (not default agent context)",
+      "claims": [
+        {
+          "topic": "tutorial content",
+          "class": "restates_code"
+        }
+      ]
+    },
+    {
+      "path": "docs/learning/08-cometline-frontend.md",
+      "bytes_before": 34864,
+      "bytes_after": 34864,
+      "audience": "human_onboarding",
+      "summary": "Human learning series (not default agent context)",
+      "claims": [
+        {
+          "topic": "tutorial content",
+          "class": "restates_code"
+        }
+      ]
+    },
+    {
+      "path": "docs/learning/09-contracts-codegen.md",
+      "bytes_before": 12718,
+      "bytes_after": 12718,
+      "audience": "human_onboarding",
+      "summary": "Human learning series (not default agent context)",
+      "claims": [
+        {
+          "topic": "tutorial content",
+          "class": "restates_code"
+        }
+      ]
+    },
+    {
+      "path": "docs/learning/10-development-guide.md",
+      "bytes_before": 15781,
+      "bytes_after": 15781,
+      "audience": "human_onboarding",
+      "summary": "Human learning series (not default agent context)",
+      "claims": [
+        {
+          "topic": "tutorial content",
+          "class": "restates_code"
+        }
       ]
     }
   ]

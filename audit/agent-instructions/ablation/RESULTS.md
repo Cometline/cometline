@@ -1,22 +1,23 @@
 # Instruction ablation — execution report
 
-## Ran
+See **`SCORECARD.md`** for the prune rule, blockers, and probe-only results.
 
-- **Probe tests** for rubric tasks exist and were executed on this branch:
-  - `go test -race ./internal/contract/...` (includes `TestStreamEventContractCasesCoverOpenAPIDiscriminator`)
-  - `go test -race ./internal/repoinvariants/...`
+## Artifacts prepared for a future ablation runner
 
-## Not run (environment limits)
+| File | Role |
+|------|------|
+| `preregistered.json` | Prune rule, rubric, tasks |
+| `conditions/A_full_baseline_AGENTS.md` | Condition A text (`main` @ d616ce28 `AGENTS.md`) |
+| `conditions/B_domain_judgment_core.md` | Condition B (judgment core without GitNexus block) |
+| `conditions/C_minimal_root.md` | Condition C (minimal root) |
 
-| Step | Reason |
-|------|--------|
-| 3× isolated agent replicates per condition A/B/C | This cloud agent run cannot spawn nine independent Cursor agent sessions on commits that differ only by instruction text. |
-| Transcript leak audit (files opened vs prompt-only) | Requires those isolated runs and tool telemetry export. |
-| Blinded diff grading with a separate judge model | Requires replicate outputs and a judge pipeline not available in this run. |
-| Applying the pre-registered prune rule to delete prose | **Deferred** — no median scores; do not treat ablation as passing or failing any doc set. |
+A future runner should: (1) create three git commits that change only these files (and symlink `CLAUDE.md` → `AGENTS.md`), (2) launch isolated agents with no extra rules, (3) collect transcripts, (4) blind-grade diffs.
 
-## Recommendation until ablation completes
+## What ran in this Cloud Agent session
 
-- Treat **`make check` + `repoinvariants` + shrunk `AGENTS.md`** as the enforced baseline.
-- Human learning docs and `ARCHITECTURE_GUIDE.md` are labeled **human-only**; they were not deleted pending product/education review.
-- Re-run ablation using the protocol in `preregistered.json` on a machine that can launch isolated agents.
+- **Probe tests** only (`internal/contract`, `internal/repoinvariants`).
+- **Inventory verification** (`TestInventoryJSONMatchesFilesystem`).
+
+## What did not run
+
+Nine isolated agent replicates, leak audit, blinded judge, prune-rule deletions. Reasons are documented in `SCORECARD.md` (missing per-session instruction control, non-isolated rule bundles, no judge pipeline).

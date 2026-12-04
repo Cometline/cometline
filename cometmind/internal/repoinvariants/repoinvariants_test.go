@@ -199,28 +199,47 @@ func TestAgentsMDWithinSizeBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body := string(raw)
-	if i := strings.Index(body, "<!-- gitnexus:start -->"); i >= 0 {
-		body = body[:i]
-	}
+	body := repoinvariants.AgentsCore(string(raw))
 	if len(body) > maxBytes {
 		t.Fatalf("AGENTS.md core (without gitnexus block) is %d bytes; budget is %d. Move enforceable rules into tests/lints.", len(body), maxBytes)
 	}
 }
 
-func TestCLAUDEmdPointsAtAgentsMD(t *testing.T) {
+func TestAgentsMDHasSubstantiveInstructions(t *testing.T) {
 	t.Parallel()
 	root := mustRepoRoot(t)
-	raw, err := os.ReadFile(filepath.Join(root, "CLAUDE.md"))
+	raw, err := os.ReadFile(filepath.Join(root, "AGENTS.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := string(raw)
-	if !strings.Contains(s, "AGENTS.md") {
-		t.Fatal("CLAUDE.md must point readers to AGENTS.md instead of duplicating instructions")
+	if err := repoinvariants.ValidateAgentsMarkdown(string(raw)); err != nil {
+		t.Fatal(err)
 	}
-	if len(s) > 600 {
-		t.Fatalf("CLAUDE.md should be a short pointer, got %d bytes", len(s))
+}
+
+func TestValidateAgentsMarkdownRejectsPointerStub(t *testing.T) {
+	t.Parallel()
+	broken := `# Claude Code
+
+Contributor and agent instructions: **[AGENTS.md](./AGENTS.md)** (single source of truth).
+
+Run ` + "`make check`" + ` before opening a PR. Long architecture and learning docs under ` + "`docs/`" + ` and ` + "`ARCHITECTURE_GUIDE.md`" + ` are for human readers, not duplicated here.
+`
+	if err := repoinvariants.ValidateAgentsMarkdown(broken); err == nil {
+		t.Fatal("expected pointer-only AGENTS.md to be rejected")
+	}
+}
+
+func TestCLAUDEmdSymlinksToAgentsMD(t *testing.T) {
+	t.Parallel()
+	root := mustRepoRoot(t)
+	claudePath := filepath.Join(root, "CLAUDE.md")
+	target, err := os.Readlink(claudePath)
+	if err != nil {
+		t.Fatalf("CLAUDE.md must be a symlink to AGENTS.md: %v", err)
+	}
+	if target != "AGENTS.md" {
+		t.Fatalf("CLAUDE.md symlink target = %q, want AGENTS.md", target)
 	}
 }
 
