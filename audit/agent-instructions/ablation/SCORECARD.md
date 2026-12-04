@@ -40,3 +40,7 @@ Not measured (requires ablation transcripts).
 ## Deletions from ablation
 
 None (no scores).
+
+## GitNexus trailer (classification, not ablation)
+
+The `<!-- gitnexus:start -->` block (~2.9 KiB) was **tool-operation prose** (MCP call recipes and skill paths), not irreducible judgment. It was removed from committed `AGENTS.md` and is rejected by `TestAgentsMDHasNoCommittedGitNexusBlock`. This is not a prune-rule deletion: conditions A/B/C were never scored.

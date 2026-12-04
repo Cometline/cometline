@@ -217,6 +217,18 @@ func TestAgentsMDHasSubstantiveInstructions(t *testing.T) {
 	}
 }
 
+func TestAgentsMDHasNoCommittedGitNexusBlock(t *testing.T) {
+	t.Parallel()
+	root := mustRepoRoot(t)
+	raw, err := os.ReadFile(filepath.Join(root, "AGENTS.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "<!-- gitnexus:start -->") {
+		t.Fatal("AGENTS.md must not commit the GitNexus MCP tool-operation block; use vendor skills or workspace injection instead")
+	}
+}
+
 func TestValidateAgentsMarkdownRejectsPointerStub(t *testing.T) {
 	t.Parallel()
 	broken := `# Claude Code

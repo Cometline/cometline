@@ -21,3 +21,7 @@ A future runner should: (1) create three git commits that change only these file
 ## What did not run
 
 Nine isolated agent replicates, leak audit, blinded judge, prune-rule deletions. Reasons are documented in `SCORECARD.md` (missing per-session instruction control, non-isolated rule bundles, no judge pipeline).
+
+## Follow-up on this branch (still no scores)
+
+Committed `AGENTS.md` no longer includes the GitNexus trailer. That removal is a classification (vendor tool-operation prose), recorded in `SCORECARD.md`. Condition B text matches the remaining judgment core. Median scores stay empty.

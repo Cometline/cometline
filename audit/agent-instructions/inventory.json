@@ -15,9 +15,9 @@
     {
       "path": "AGENTS.md",
       "bytes_before": 23132,
-      "bytes_after": 6520,
+      "bytes_after": 3606,
       "audience": "coding_agent",
-      "summary": "Judgment-only core plus gitnexus block; mechanical rules in CI/repoinvariants",
+      "summary": "Judgment-only agent root; mechanical rules in CI/repoinvariants",
       "claims": [
         {
           "topic": "CI / make check gate",
@@ -38,7 +38,8 @@
         },
         {
           "topic": "GitNexus MCP usage",
-          "class": "judgment"
+          "class": "restates_code",
+          "note": "Tool-operation prose removed from committed AGENTS.md; not ablation-deleted"
         }
       ],
       "bytes_after_core_excluding_gitnexus": 3606
@@ -59,7 +60,7 @@
     {
       "path": "CLAUDE.md",
       "bytes_before": 9,
-      "bytes_after": 6520,
+      "bytes_after": 3606,
       "audience": "coding_agent",
       "summary": "Symlink to AGENTS.md (shared body with Claude Code)",
       "claims": [
@@ -84,9 +85,22 @@
       ]
     },
     {
+      "path": "audit/agent-instructions/REPORT.md",
+      "bytes_before": null,
+      "bytes_after": 3214,
+      "audience": "human_onboarding",
+      "summary": "Audit artifacts (machine/human report, not agent instructions)",
+      "claims": [
+        {
+          "topic": "audit record",
+          "class": "judgment"
+        }
+      ]
+    },
+    {
       "path": "audit/agent-instructions/ablation/RESULTS.md",
       "bytes_before": null,
-      "bytes_after": 1152,
+      "bytes_after": 1435,
       "audience": "human_onboarding",
       "summary": "Audit artifacts (machine/human report, not agent instructions)",
       "claims": [
@@ -99,7 +113,7 @@
     {
       "path": "audit/agent-instructions/ablation/SCORECARD.md",
       "bytes_before": null,
-      "bytes_after": 2337,
+      "bytes_after": 2703,
       "audience": "human_onboarding",
       "summary": "Audit artifacts (machine/human report, not agent instructions)",
       "claims": [

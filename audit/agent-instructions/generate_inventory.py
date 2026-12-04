@@ -15,13 +15,17 @@ OUT = Path(__file__).resolve().parent / "inventory.json"
 META: dict[str, dict] = {
     "AGENTS.md": {
         "audience": "coding_agent",
-        "summary": "Judgment-only core plus gitnexus block; mechanical rules in CI/repoinvariants",
+        "summary": "Judgment-only agent root; mechanical rules in CI/repoinvariants",
         "claims": [
             {"topic": "CI / make check gate", "class": "mechanically_enforced", "enforcement": "Makefile, .github/workflows/ci.yml"},
             {"topic": "repo layout + modules", "class": "judgment"},
             {"topic": "product SOUL + builtin skills", "class": "judgment"},
             {"topic": "conventional commits + workflow", "class": "judgment"},
-            {"topic": "GitNexus MCP usage", "class": "judgment"},
+            {
+                "topic": "GitNexus MCP usage",
+                "class": "restates_code",
+                "note": "Tool-operation prose removed from committed AGENTS.md; not ablation-deleted",
+            },
         ],
     },
     "CLAUDE.md": {
