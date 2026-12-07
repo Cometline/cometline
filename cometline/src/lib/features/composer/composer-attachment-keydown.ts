@@ -1,13 +1,8 @@
-
 export type AttachmentRemoval =
 	| { kind: 'image'; id: string }
 	| { kind: 'webContext'; index: number }
 	| null;
 
-/**
- * When the composer text is empty, prefer removing the last image, then the
- * last web-context chip. Returns null when there is nothing to remove.
- */
 export function nextAttachmentRemoval(
 	text: string,
 	images: { id?: string }[],

@@ -181,7 +181,6 @@
 	.session-row-wrap.has-actions .session-row {
 		padding-right: 58px;
 	}
-	/* Share the first title line's indicator slot, not the hover-action area. */
 	.session-audio {
 		position: absolute;
 		left: 8px;

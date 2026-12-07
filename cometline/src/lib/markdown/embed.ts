@@ -32,22 +32,11 @@ export function domainFromUrl(url: string): string {
 	}
 }
 
-/**
- * Favicon URL for a link's hostname. Google's s2/favicons service redirects to
- * gstatic and, on a cache miss, fetches the site's icon (including SVG icons on
- * subdomains that a pre-crawled index misses). Only the hostname is sent.
- */
 export function faviconUrl(url: string): string {
 	const domain = domainFromUrl(url);
 	return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32`;
 }
 
-/**
- * Builds the inline embed chip HTML for a URL. The output is sanitizer-friendly:
- * the `href` is only emitted for http(s) URLs, and `data-embed-url` lets the
- * renderer route clicks through the app's external-link handler (the same path
- * DOMPurify tags with `data-external-link`). All dynamic values are escaped.
- */
 export function buildEmbedChip(url: string, label?: string): string {
 	const safe = isHttpUrl(url);
 	const text = (label?.trim() || domainFromUrl(url)) ?? url;
@@ -66,10 +55,8 @@ export function buildEmbedChip(url: string, label?: string): string {
 
 const BARE_URL_GLOBAL = /https?:\/\/[^\s<]+/g;
 
-/** Trailing punctuation that should not be captured as part of a URL. */
 const URL_TRAILING_PUNCTUATION = /[.,;:!?)\]}'"]+$/;
 
-/** Workspace-relative file mention in user text (not email addresses). */
 const FILE_MENTION_GLOBAL = /(?<![A-Za-z0-9_])@([A-Za-z0-9_][A-Za-z0-9_./-]*)/g;
 
 const RUNTIME_WIKI_MENTION_GLOBAL =
@@ -87,10 +74,6 @@ export function fileMentionText(path: string): string {
 	return trimmed.startsWith('@') ? trimmed : `@${trimmed}`;
 }
 
-/**
- * Canonical path stored on file chips and sent to the preview panel. Workspace
- * mentions omit the leading `@`; runtime wiki paths keep `@runtime/wiki/...`.
- */
 export function canonicalFileMentionPath(path: string): string {
 	const trimmed = path.trim();
 	if (trimmed.startsWith('@runtime/wiki/')) return trimmed;
@@ -98,10 +81,6 @@ export function canonicalFileMentionPath(path: string): string {
 	return trimmed.startsWith('@') ? trimmed.slice(1) : trimmed;
 }
 
-/**
- * Builds a clickable file embed chip for user messages. Uses `data-file-path` so
- * the renderer can open the side-panel preview on click.
- */
 export function buildFileEmbedChip(relativePath: string, displayLabel?: string): string {
 	const canonical = canonicalFileMentionPath(relativePath);
 	const escapedPath = escapeHtml(canonical);
@@ -201,11 +180,6 @@ export function findNextUserTextToken(source: string, from: number): UserTextTok
 	return best;
 }
 
-/**
- * Extracts unique http(s) URLs from free text, trimming trailing sentence
- * punctuation. Order is preserved and duplicates are removed. Used by the
- * composer to show live link-preview chips as the user types.
- */
 export function extractUrls(text: string): string[] {
 	if (!text) return [];
 	const seen = new Set<string>();

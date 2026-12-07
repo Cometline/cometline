@@ -7,7 +7,6 @@ type TerminalPanelDeps = {
 	focus: ShellFocusStore;
 };
 
-/** Terminal surface visibility and the pane focus that follows active-session changes. */
 export function createTerminalPanel({ panel, focus }: TerminalPanelDeps) {
 	function openTerminalPanel() {
 		const sessionId = getActiveSessionId();
@@ -35,7 +34,6 @@ export function createTerminalPanel({ panel, focus }: TerminalPanelDeps) {
 		},
 		openTerminalPanel,
 		requestTerminalFocus() {
-			// openTerminalPanel already bumps terminalFocusRequestId.
 			openTerminalPanel();
 		},
 		closeTerminalPanelForSession(sessionId: string) {

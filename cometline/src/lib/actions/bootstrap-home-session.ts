@@ -26,10 +26,6 @@ const defaultDeps: BootstrapHomeSessionDeps = {
 	startNewChat
 };
 
-/**
- * When the home route is ready, restore the most recently visited session. If
- * no sessions exist, create and navigate to one — same as New Chat.
- */
 export async function bootstrapHomeSession(
 	deps: BootstrapHomeSessionDeps = defaultDeps
 ): Promise<boolean> {

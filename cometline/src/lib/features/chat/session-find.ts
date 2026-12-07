@@ -18,7 +18,6 @@ export type SessionItemFindMatch = {
 	itemId: string;
 	turnId: string;
 	turnIndex: number;
-	/** 0-based occurrence of the needle within this item's searchable text. */
 	occurrenceInItem: number;
 };
 

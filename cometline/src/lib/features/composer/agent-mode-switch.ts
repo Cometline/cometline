@@ -39,7 +39,6 @@ export function sameAgentModeSwitchState(
 	);
 }
 
-/** Bind persisted mode only when the composer enters a session. */
 export function bindAgentModeForSession(
 	session: Session | undefined,
 	sessionId: string

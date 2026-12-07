@@ -1,4 +1,3 @@
-
 export type Point = { x: number; y: number };
 
 export function clampUnit(value: number): number {
@@ -17,10 +16,6 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 	return t * t * (3 - 2 * t);
 }
 
-/**
- * DOM Y-down translation of `determineIfTopRightIsLeading` from cursor_tail.glsl
- * (shader uses Y-up, so the vertical comparisons are flipped).
- */
 export function isTopRightLeading(current: Point, previous: Point): boolean {
 	const leftAndAbove = current.x < previous.x && current.y < previous.y;
 	const rightAndBelow = current.x > previous.x && current.y > previous.y;
@@ -31,11 +26,6 @@ export function isStraightMove(dx: number, dy: number, threshold = 0.5): boolean
 	return Math.abs(dx) <= threshold || Math.abs(dy) <= threshold;
 }
 
-/**
- * Head/tail eased progress from cursor_tail.glsl.
- * Short moves: head already at destination, trail catches up.
- * Longer moves: head eases, trail delayed by maxTrailLength/lineLength.
- */
 export function headTailProgress(opts: {
 	progress: number;
 	lineLength: number;
@@ -76,7 +66,6 @@ export function diagonalTrailPoints(
 	];
 }
 
-/** Axis-aligned smear between head and tail centers (cursor_tail.glsl straight path). */
 export function straightTrailPoints(
 	head: Point,
 	tail: Point,

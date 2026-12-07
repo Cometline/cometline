@@ -1,7 +1,3 @@
-/**
- * DiffArtifact wire contract — keep markers in sync with
- * cometmind/internal/tools/diffartifact/diffartifact.go.
- */
 export const DIFF_BEGIN_MARKER = '*** Begin Diff';
 export const DIFF_END_MARKER = '*** End Diff';
 

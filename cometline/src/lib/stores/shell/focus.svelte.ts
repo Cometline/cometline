@@ -7,7 +7,6 @@ export type ComposerFocusRequest = {
 	sessionId: string | null;
 };
 
-/** Focused pane plus monotonically increasing focus-request ids consumed by components. */
 export function createShellFocusStore() {
 	let focusedPane = $state<FocusedPane>('chat');
 	let addressBarFocusRequestId = $state(0);
@@ -31,7 +30,6 @@ export function createShellFocusStore() {
 		get gitChangesOpenRequestId() {
 			return gitChangesOpenRequestId;
 		},
-		/** Last ⌘O target while browsing: filter vs web address. */
 		get lastWorkspacePanelFocusTarget(): 'filter' | 'address' {
 			return lastWorkspacePanelFocusTarget;
 		},

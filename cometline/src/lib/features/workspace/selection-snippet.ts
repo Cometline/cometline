@@ -49,7 +49,6 @@ function sourceRangeForBoundary(
 	return { startLine, endLine };
 }
 
-/** Derive source lines from rendered Markdown annotations without matching text. */
 export function sourceLineRangeFromDomRange(
 	range: Range,
 	root: Element
@@ -89,11 +88,6 @@ function normalizeForMatch(text: string): string {
 	return text.replace(/\s+/g, ' ').trim();
 }
 
-/**
- * Locate selected preview text inside the original source. Prefers an exact
- * match; falls back to whitespace-normalized match. Returns null when ambiguous
- * or missing.
- */
 export function findSelectionInSource(
 	source: string,
 	selectedText: string
@@ -116,7 +110,6 @@ export function findSelectionInSource(
 	if (normIndex < 0) return null;
 	if (sourceNorm.indexOf(needle, normIndex + 1) >= 0) return null;
 
-	// Map normalized offset back approximately by walking source whitespace.
 	let si = 0;
 	let ni = 0;
 	let start = -1;

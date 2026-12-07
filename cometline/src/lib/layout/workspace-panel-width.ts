@@ -7,10 +7,6 @@ export const WORKSPACE_PANEL_DEFAULT_RATIO = 0.5;
 
 export const COLLAPSED_MAIN_MIN_WIDTH = 72;
 
-/**
- * Minimum main-pane width when the sidebar (or fullscreen chrome) is visible,
- * so the hero composer stays usable instead of being clipped at a 2/3 workspace panel.
- */
 export const MAIN_PANEL_USABLE_MIN = 400;
 
 export type WorkspacePanelWidthChrome = {
@@ -19,9 +15,7 @@ export type WorkspacePanelWidthChrome = {
 };
 
 export type WorkspacePanelSizePrefs = {
-	/** Preferred fraction of the content row. 0 means unset. */
 	workspacePanelRatio: number;
-	/** Legacy / last-applied absolute width in px. 0 means unset. */
 	workspacePanelWidth: number;
 };
 

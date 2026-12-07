@@ -37,11 +37,6 @@ export function canGoForward(state: PanelHistoryState): boolean {
 	return state.index >= 0 && state.index < state.entries.length - 1;
 }
 
-/**
- * Pushes an entry, truncating any forward stack. No-ops when equal to current.
- * When the stack is empty and the entry is not browse, seeds a browse underlay
- * so Back from the first file/URL returns to the file tree (using seedSource).
- */
 export function pushEntry(
 	state: PanelHistoryState,
 	entry: PanelHistoryEntry,

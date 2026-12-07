@@ -118,7 +118,6 @@ export function parseCursorMcpJson(
 	return servers;
 }
 
-/** Append imported servers, assigning unique IDs when they collide with existing entries. */
 export function mergeImportedMcpServers(
 	existing: MCPServerConfig[],
 	imported: MCPServerConfig[]

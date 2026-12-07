@@ -1,11 +1,3 @@
-/**
- * ConversationController — single module for chat turn orchestration.
- *
- * Owns turn queue serialization, start-chat decision tree (flight / skipUser),
- * pending-first-message consumption, and transcript load gating. ChatView stays
- * presentation-only and wires flight components through adapters.
- */
-
 import { tick } from 'svelte';
 import { CometMindApiError, compactSessionContext, getSession } from '#lib/client/cometmind.js';
 import { commitSidebarWorkspaceForSession } from '#lib/actions/commit-sidebar-workspace.js';
@@ -98,9 +90,6 @@ async function runTurn(
 	const startSend = () => {
 		if (!sendPromise) {
 			sendPromise = (async () => {
-				// session_running rejects before persistence and refreshes the transcript,
-				// which drops the optimistic user row, so that retry must restage it.
-				// session_compacting does not refresh, so the shown row must stay.
 				let keepShownUser = false;
 				while (true) {
 					const skipUser =
@@ -155,8 +144,6 @@ async function runTurn(
 			revealStagedUser();
 		}
 	} else if (usesFlight && isViewing) {
-		// Follow-up: no particle flight — stage hidden, then short-fade reveal.
-		// Pin scroll owns layout; first-turn keeps the flight choreography above.
 		stageUser(userDisplay, payload.images);
 		flightPromise = tick().then(() => {
 			revealStagedUser();
@@ -186,8 +173,6 @@ function ensureQueue(sessionId: string, deps: ConversationControllerDeps): ChatT
 		}, deps.onQueueChange);
 		turnQueues.set(sessionId, queue);
 	} else {
-		// A session queue can outlive its ChatView while it drains in the background.
-		// Point change notifications at the view that is currently showing that session.
 		queue.setOnChange(deps.onQueueChange);
 	}
 	return queue;
@@ -264,9 +249,7 @@ export function createConversationController(
 					running = latest.running;
 					compacting = compacting || Boolean(latest.compacting);
 					sessionStore.updateSession(latest);
-				} catch {
-					// Transcript loading retains the existing not-found and retry behavior.
-				}
+				} catch { /* ignore */ }
 				if (!this.shouldSkipTranscriptLoad()) {
 					await chatStore.loadTranscript(sessionId);
 				}
@@ -395,14 +378,11 @@ export async function refreshConversationSession(sessionId: string): Promise<voi
 	};
 	try {
 		await apply();
-		// Title LLM runs asynchronously after the first message; retry once so
-		// the sidebar can pick up the generated title without another turn.
 		window.setTimeout(() => {
 			void apply().catch(() => undefined);
 		}, 2500);
-	} catch {
-		// Transcript is source of truth; title refresh is best effort.
-	}
+	} catch { /* ignore */ }
+		/* ignore */
 }
 
 export function resetConversationTurnQueuesForTests() {

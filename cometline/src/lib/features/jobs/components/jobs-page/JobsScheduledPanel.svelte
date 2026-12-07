@@ -130,7 +130,6 @@
 		color: var(--text-muted);
 	}
 
-	/* Keep before the base rules below, which override this block's align-items, justify-content, and actions flex-direction. */
 	@container main-pane (max-width: 760px) {
 		.scheduled-header {
 			flex-direction: column;

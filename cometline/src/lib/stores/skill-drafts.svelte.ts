@@ -9,9 +9,8 @@ function createSkillDraftsStore() {
 			const drafts = await listSkillDrafts();
 			count = drafts.length;
 			loaded = true;
-		} catch {
-			// Keep the last known count if the sidecar is briefly unavailable.
-		}
+		} catch { /* ignore */ }
+			/* ignore */
 	}
 
 	function setCount(next: number) {

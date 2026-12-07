@@ -105,7 +105,6 @@ export async function activateMiniWindow() {
 	return activateInFlight;
 }
 
-/** Select a session without leaving the mini-window route namespace. */
 export async function navigateMiniToSession(session: Session) {
 	sessionStore.selectSession(session);
 	modelStore.selectFromSession(session);
@@ -122,7 +121,6 @@ export async function navigateMiniToSession(session: Session) {
 	shellStore.requestComposerFocus(session.id);
 }
 
-/** Create and open a persisted mini-window session using the configured default model. */
 export async function createMiniWindowSession() {
 	let createdSessionId = '';
 	miniShellStore.startOpening();

@@ -109,9 +109,6 @@ fi
 	fs.writeFileSync(path.join(zdot, '.zprofile'), sourceUserZshFile('.zprofile', true), {
 		mode: 0o600
 	});
-	// /etc/zshrc derives HISTFILE from our temporary ZDOTDIR. Pin the user's
-	// history file after that, but before their own startup files, so a user
-	// HISTFILE assignment still wins.
 	fs.writeFileSync(
 		path.join(zdot, '.zshrc'),
 		`${sourceIntegration}HISTFILE="\${HOME}/.zsh_history"\n${sourceUserZshFile('.zshrc', false)}${sourceIntegration}`,

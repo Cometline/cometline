@@ -37,8 +37,6 @@
 
 	function openModal(dialog: HTMLDialogElement) {
 		dialog.showModal();
-		// Native dialog focuses the first tabbable control. Secondary actions render first
-		// in the action row, so move initial focus to the primary confirm button.
 		if (!showInput) {
 			queueMicrotask(() => {
 				dialog.querySelector<HTMLButtonElement>('[data-confirm-action]')?.focus();
@@ -64,8 +62,6 @@
 	function onKeydown(event: KeyboardEvent) {
 		if (!open) return;
 		if (event.key === 'Escape') {
-			// Native <dialog> also fires `cancel`; stop app-level Escape handlers
-			// (e.g. AppShell closing the workspace panel) from running on the same key.
 			event.preventDefault();
 			event.stopImmediatePropagation();
 			onCancel();

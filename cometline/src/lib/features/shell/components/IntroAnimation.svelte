@@ -14,28 +14,14 @@
 	import { startIntroCanvas, type IntroCanvasRun } from '#lib/features/shell/intro-canvas.js';
 	import IntroTitleCard from './intro/IntroTitleCard.svelte';
 
-	// ──────────────────────────────────────────────────────────────────────────
-	// Cometline first-run intro.
-	// Aesthetic: warm ivory paper, cobalt editorial print, film grain, vignette,
-	// and a hairline double-rule frame. A printed comet field sits as a faint
-	// wash behind the title card; a single ink stroke then streaks in and
-	// ignites the wordmark, ringed by the user's configured hero-glow color.
-	//
-	// The sequence is timeline-driven via requestAnimationFrame so every beat is
-	// eased; text reveals layer on top with CSS. Honors prefers-reduced-motion,
-	// is skippable (Esc / click), and replayable from Settings → About.
-	// ──────────────────────────────────────────────────────────────────────────
-
 	let canvas = $state<HTMLCanvasElement | null>(null);
 	let phase = $state<'run' | 'exit'>('run');
 
-	// Reactive text reveals are driven off a single elapsed clock.
 	let elapsed = $state(0);
 	let reducedMotion = false;
 	let canvasRun: IntroCanvasRun | null = null;
 	let finished = false;
 
-	// Project icon that appears in the title card and flies to the hero avatar.
 	let projectIconRef = $state<HTMLImageElement | null>(null);
 	let showFlyIcon = $state(false);
 	let flyIconStyle = $state('');
@@ -67,14 +53,10 @@
 		if (finished) return;
 		finished = true;
 		canvasRun?.cancelFrame();
-		// Capture the icon origin before exit transitions change layout.
 		captureIconFlightOrigin();
 		phase = 'exit';
-		// Hand the intro icon off to a fixed flying particle.
 		if (flyIconStyle) showFlyIcon = true;
-		// Persist the "seen" flag (no-op if already seen / replay).
 		void settingsStore.markIntroSeen().catch(() => {});
-		// Let the fade-out transition play before unmounting.
 		setTimeout(() => shellStore.closeIntro(), reducedMotion ? 0 : 760);
 	}
 
@@ -96,7 +78,6 @@
 		window.addEventListener('keydown', onKey, true);
 
 		if (reducedMotion) {
-			// Reduced motion: show the static title card briefly, then leave.
 			elapsed = T.tagline + 200;
 			const t = setTimeout(complete, 1800);
 			return () => {
@@ -129,7 +110,6 @@
 		};
 	});
 
-	// CSS-driven text reveals, gated on the same clock as the canvas.
 	let showWordmark = $derived(elapsed >= T.wordmark - 250);
 	let showTagline = $derived(elapsed >= T.tagline - 150);
 	let showHint = $derived(elapsed >= T.spaceIn + 200 && phase === 'run');
@@ -153,7 +133,6 @@
 >
 	<canvas bind:this={canvas} class="stage" aria-hidden="true"></canvas>
 
-	<!-- Hairline double-rule frame: old-cinema title card. -->
 	<div class="frame" aria-hidden="true"></div>
 
 	<IntroTitleCard
@@ -191,7 +170,6 @@
 		display: block;
 	}
 
-	/* Vintage double-rule border in hero-glow ink, inset from the edges. */
 	.frame {
 		position: absolute;
 		inset: 26px;

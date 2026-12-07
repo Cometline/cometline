@@ -1,14 +1,9 @@
 import { getActiveSessionId } from '#lib/active-session.js';
 import { dirKeysToExpandForPaths } from '#lib/features/workspace/file-tree.js';
 
-/** File-tree sources that keep an expansion map (not Changes). */
 export type FileTreeExpandSource = 'wiki' | 'workspace';
 
 export function createFileTreeStore() {
-	/**
-	 * Expanded directory keys for Wiki/Workspace file trees, per session.
-	 * Survives open-file → back so the tree does not collapse.
-	 */
 	let fileTreeExpandedBySession = $state<
 		Record<string, Partial<Record<FileTreeExpandSource, Record<string, boolean>>>>
 	>({});
@@ -70,7 +65,6 @@ export function createFileTreeStore() {
 	}
 
 	return {
-		/** Merge ancestor dirs for a relative path into the source expansion map. */
 		expandToRelativePath(
 			sessionId: string,
 			source: FileTreeExpandSource,
@@ -85,12 +79,10 @@ export function createFileTreeStore() {
 			clearFileTreeExpandedForSession(sessionId);
 			clearFileTreeFilterForSession(sessionId);
 		},
-		/** Read expanded dir keys for Wiki or Workspace tree (session-scoped). */
 		getFileTreeExpanded(source: FileTreeExpandSource): Record<string, boolean> {
 			const key = getActiveSessionId();
 			return key ? fileTreeExpandedFor(key, source) : {};
 		},
-		/** Persist expanded dir keys (user toggles / open-to-path). */
 		setFileTreeExpanded(source: FileTreeExpandSource, expanded: Record<string, boolean>) {
 			const key = getActiveSessionId();
 			if (!key) return;

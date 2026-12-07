@@ -57,12 +57,6 @@ function wrapCodeBlock(preHtml: string, attributes = ''): string {
 	return `<div class="md-code-block"${attributes}><button type="button" class="md-code-copy" data-code-copy aria-label="Copy code"></button>${preHtml}</div>`;
 }
 
-/**
- * Highlights a fenced code block to HTML. Uses the shared Shiki highlighter when
- * a grammar is available, otherwise falls back to an escaped plaintext block.
- * The Shiki output is a `<pre class="shiki">...<code>...</code></pre>` string
- * with inline token colors, which the sanitizer is configured to allow.
- */
 async function highlightCodeBlock(text: string, lang: string | undefined): Promise<string> {
 	try {
 		const highlighter = await getHighlighter();
@@ -72,9 +66,7 @@ async function highlightCodeBlock(text: string, lang: string | undefined): Promi
 				highlighter.codeToHtml(text, { lang: resolved, theme: CODE_THEME })
 			);
 		}
-	} catch {
-		// highlighter unavailable: plaintext below
-	}
+	} catch { /* ignore */ }
 	const langClass = lang ? ` class="language-${escapeHtml(lang)}"` : '';
 	return wrapCodeBlock(
 		`<pre class="shiki shiki-plain"><code${langClass}>${escapeHtml(text)}</code></pre>`
@@ -94,7 +86,6 @@ function renderMath(tex: string, displayMode: boolean): string {
 	}
 }
 
-/** Block math: `$$ ... $$`. Must be checked before inline math. */
 const blockMathExtension: TokenizerAndRendererExtension = {
 	name: 'blockMath',
 	level: 'block',
@@ -123,8 +114,6 @@ const inlineMathExtension: TokenizerAndRendererExtension = {
 		return index < 0 ? undefined : index;
 	},
 	tokenizer(src: string) {
-		// Single $...$ with no surrounding whitespace inside the delimiters, and
-		// not a $$ block. Disallow newlines so prose dollar signs stay literal.
 		const match = /^\$(?!\$)((?:[^$\n]|\\\$)+?)\$/.exec(src);
 		if (!match) return undefined;
 		const inner = match[1];
@@ -140,10 +129,6 @@ const inlineMathExtension: TokenizerAndRendererExtension = {
 	}
 };
 
-/**
- * Trailing punctuation that should not be swallowed into an autolinked URL
- * (e.g. the period in "see https://grok.com." or a closing paren in prose).
- */
 const URL_TRAILING_PUNCTUATION = /[.,;:!?)\]}'"]+$/;
 
 /**
@@ -182,10 +167,6 @@ const urlEmbedExtension: TokenizerAndRendererExtension = {
 	}
 };
 
-/**
- * Inline extension: turns `@runtime/wiki/...` into a clickable file chip in
- * assistant markdown. Runs before GFM autolink so wiki paths stay file previews.
- */
 const wikiFileEmbedExtension: TokenizerAndRendererExtension = {
 	name: 'wikiFileEmbed',
 	level: 'inline',
@@ -207,10 +188,6 @@ const wikiFileEmbedExtension: TokenizerAndRendererExtension = {
 	}
 };
 
-/**
- * Inline extension: Obsidian-style `[[Page]]` / `[[Page|alias]]` → file chips
- * when a wiki file index is supplied to `renderMarkdown`.
- */
 const wikilinkEmbedExtension: TokenizerAndRendererExtension = {
 	name: 'wikilinkEmbed',
 	level: 'inline',
@@ -355,13 +332,6 @@ function pruneCodeCache() {
 	}
 }
 
-/**
- * Builds a Marked instance with GFM, raw HTML escaped, and Shiki code blocks.
- *
- * Marked renderers must be synchronous, so highlighting happens in an async
- * `walkTokens` pass that populates `codeCache`; the synchronous `code` renderer
- * then reads the pre-rendered HTML out of that cache.
- */
 function createMarkedInstance(codeCache: CodeHtmlCache, annotateSource = false): Marked {
 	const marked = new Marked({
 		async: true,
@@ -438,7 +408,6 @@ function createMarkedInstance(codeCache: CodeHtmlCache, annotateSource = false):
 				codeCache.set(key, await highlightCodeBlock(code.text, code.lang));
 			}
 		},
-		// Raw/inline HTML is passed through to DOMPurify's safe-tag allowlist.
 		renderer
 	});
 	if (annotateSource) {
@@ -456,10 +425,6 @@ const SAFE_LINK_SCHEMES = /^(https?:|mailto:)/i;
 
 let domPurifyConfigured = false;
 
-/**
- * Configures DOMPurify once: force external links to open via the app's
- * external-link handler and drop unsafe URL schemes. Runs only in the browser.
- */
 function ensureDomPurifyHooks(): void {
 	if (domPurifyConfigured) return;
 	if (typeof window === 'undefined') return;
@@ -559,22 +524,9 @@ const SOURCE_SANITIZE_CONFIG = {
 	]
 };
 
-/**
- * Renders streaming markdown to sanitized HTML.
- *
- * Pipeline: remend (heal incomplete inline markdown) → marked (GFM parse with a
- * Shiki code renderer, raw HTML escaped) → DOMPurify (strict allowlist). The
- * returned HTML is safe to inject via Svelte `{@html}`.
- */
 export type RenderMarkdownOptions = {
-	/** Wiki-root-relative `.md` paths used to resolve `[[wikilinks]]`. */
 	wikiFiles?: readonly string[];
-	/**
-	 * When previewing a workspace/wiki markdown file, resolve relative image and
-	 * link paths against that file and hydrate images via the content API.
-	 */
 	workspaceResources?: WorkspaceMarkdownResources;
-	/** Add source line metadata for rendered file-preview selections. */
 	annotateSourceLines?: boolean;
 };
 
@@ -612,11 +564,6 @@ export async function renderMarkdown(
 	}
 }
 
-/**
- * Renders a user message as literal text (NOT markdown), turning bare http(s)
- * URLs, @file mentions, and /skill commands into embed chips. Everything else
- * is HTML-escaped so the user's text is shown verbatim.
- */
 export function renderUserText(source: string): string {
 	if (!source) return '';
 	ensureDomPurifyHooks();

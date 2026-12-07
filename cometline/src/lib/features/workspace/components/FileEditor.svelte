@@ -122,8 +122,6 @@
 		if (!host) return;
 		const parent = host;
 
-		// Build the editor once per mount. value/language/readOnly are applied
-		// imperatively by the effects below so editing does not recreate the view.
 		return untrack(() => {
 			const saveKeymap = keymap.of([
 				{

@@ -251,7 +251,6 @@ describe('createConversationController', () => {
 
 		await controller.enqueue('hello again');
 
-		// Follow-ups no longer run particle flight — only stage + short-fade reveal.
 		expect(onUserMessageFlight).not.toHaveBeenCalled();
 		expect(revealSpy).toHaveBeenCalledWith('sess-1');
 		expect(send).toHaveBeenCalledWith('sess-1', { text: 'hello again' }, { skipUser: true });
@@ -704,7 +703,6 @@ describe('createConversationController', () => {
 			ctx.stageUser('hello', undefined);
 		});
 		const { controller, send } = createDeps({
-			// Simulate ChatView loading state making hasVisibleConversation true.
 			hasVisibleConversation: true,
 			flight: { onUserMessageFlight }
 		});

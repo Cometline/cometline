@@ -35,11 +35,6 @@ export type PastedDisplayPart =
 
 const PASTE_DISPLAY_TOKEN = /\[(Pasted ~\d+ lines|Pasted text)\]/g;
 
-/**
- * Put each stored paste body back into the matching `[Pasted …]` token.
- * Bodies are assigned in order. A leftover token stays a label when history
- * was saved before bodies were stored.
- */
 export function restorePastedDisplay(
 	display: string,
 	pastes?: readonly string[]
@@ -55,7 +50,6 @@ export function restorePastedDisplay(
 	});
 }
 
-/** Split a display document back into chips and typed text. Null if it is not one. */
 export function parsePastedDisplay(source: string): PastedDisplayPart[] | null {
 	if (!source.includes('[Pasted ')) return null;
 	const parts: PastedDisplayPart[] = [];

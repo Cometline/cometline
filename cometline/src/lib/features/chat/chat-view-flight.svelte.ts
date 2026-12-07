@@ -38,14 +38,9 @@ export function createChatViewFlight(deps: {
 		const phase = deps.getPhase();
 		const userBubbleFlight = deps.getUserBubbleFlight();
 		const firstTurnFlight = deps.getFirstTurnFlight();
-		// Follow-ups are handled by the conversation controller (short fade + pin).
-		// This adapter only owns first-turn choreography (desktop + mini).
 		if (!firstTurn) return;
 		if (deps.getCompact()) {
 			phase.setAwaitingFirstAssistant(true);
-			// Mini uses the regular user-bubble flight rather than the desktop
-			// first-turn choreography. Keep its destination independent of the
-			// first assistant's lifecycle so it is revealed after the flight.
 			phase.setFirstTurnFlightDone(true);
 			phase.setFirstTurnHandoffPending(false);
 			if (!userBubbleFlight) {

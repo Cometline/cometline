@@ -213,7 +213,6 @@
 		cursor: pointer;
 	}
 
-	/* Stay inside the main pane so an open workspace panel is not covered. */
 	.drawer-scrim.workspace-open {
 		right: var(--workspace-panel-slot-width);
 	}

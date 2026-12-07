@@ -3,7 +3,6 @@ import { getActiveSessionId } from '#lib/active-session.js';
 export function createWorkspacePathsStore() {
 	let defaultWorkspacePath = $state('/');
 	let workspacePath = $state('/');
-	/** Sidebar group ordering; updated on explicit commit (click, send, workspace picker). */
 	let sidebarOrderWorkspacePath = $state('/');
 	let sidebarOrderDiscordActive = $state(false);
 
@@ -20,7 +19,6 @@ export function createWorkspacePathsStore() {
 		get sidebarOrderDiscordActive() {
 			return sidebarOrderDiscordActive;
 		},
-		/** Update persisted default; sync active when no session is open (home). */
 		setDefaultWorkspacePath(path: string) {
 			defaultWorkspacePath = path;
 			if (!getActiveSessionId()) {
@@ -29,7 +27,6 @@ export function createWorkspacePathsStore() {
 				sidebarOrderDiscordActive = false;
 			}
 		},
-		/** Boot: load default from Electron and align active workspace. */
 		initializeDefaultWorkspace(path: string) {
 			defaultWorkspacePath = path;
 			workspacePath = path;
@@ -45,7 +42,6 @@ export function createWorkspacePathsStore() {
 		setSidebarOrderDiscordActive(active: boolean) {
 			sidebarOrderDiscordActive = active;
 		},
-		/** Active workspace + sidebar order; does not touch default or Electron. */
 		commitActiveWorkspace(path: string) {
 			workspacePath = path;
 			sidebarOrderWorkspacePath = path;

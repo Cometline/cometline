@@ -39,7 +39,6 @@ describe('connectionState', () => {
 	it('escalates to error after the connecting grace budget is exhausted', async () => {
 		vi.mocked(fetch).mockRejectedValue(new Error('Failed to fetch'));
 		const { connectionState } = await import('./runtime.svelte');
-		// CONNECTING_GRACE_ATTEMPTS is 30
 		for (let i = 0; i < 29; i++) {
 			await connectionState.check();
 			expect(connectionState.status).toBe('connecting');
@@ -71,7 +70,6 @@ describe('connectionState', () => {
 		connectionState.reconnect();
 		expect(connectionState.status).toBe('connecting');
 		expect(connectionState.message).toBe('');
-		// First failure after reconnect should not immediately re-error
 		await vi.advanceTimersByTimeAsync(0);
 		await Promise.resolve();
 	});

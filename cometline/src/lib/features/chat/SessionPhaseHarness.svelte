@@ -17,7 +17,6 @@
 		syncComposerPhase: (opts) => conversation.syncComposerPhase(opts)
 	});
 
-	// Same seam as ChatView: session id is the only dependency.
 	$effect.pre(() => {
 		phase.onSession(sessionId);
 	});

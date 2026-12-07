@@ -13,8 +13,6 @@
 		onPersistBeforeRuntimeAction?: (overrides?: { mcp: CometMindMCPSettings }) => Promise<void>;
 	} = $props();
 
-	// Intentional snapshot: the panel owns the draft after mount.
-	// svelte-ignore state_referenced_locally
 	let mcp = $state<CometMindMCPSettings>(initialMcp ?? defaultCometMindMCPSettings());
 </script>
 

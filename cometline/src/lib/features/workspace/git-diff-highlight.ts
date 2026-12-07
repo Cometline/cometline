@@ -5,11 +5,8 @@ import type { GitDiffLine } from './git-diff-lines';
 
 export type HighlightedDiffLine = {
 	kind: DiffLineKind;
-	/** Original unified-diff line text (selection / copy). */
 	text: string;
-	/** Leading marker for content lines: +, -, space, or empty. */
 	prefix: string;
-	/** Escaped HTML for the line body (syntax-colored when possible). */
 	html: string;
 };
 
@@ -43,13 +40,6 @@ export function splitDiffContentLine(
 	return { prefix: '', body: text };
 }
 
-/**
- * Highlight unified-diff lines with language grammar for the file.
- *
- * Reconstructs approximate old/new sides so multi-line constructs highlight
- * better than pure per-line tokenization. Falls back to escaped plaintext
- * when the language is unknown or Shiki fails.
- */
 export async function highlightGitDiffLines(
 	lines: GitDiffLine[],
 	language: string | null | undefined

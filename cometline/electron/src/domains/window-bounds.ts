@@ -9,7 +9,6 @@ export function mainWindowMinWidthForWorkArea(workAreaWidth: number): number {
 	return Math.max(1, Math.round(width / 3));
 }
 
-/** Mini window size from the cursor display work area (width ≈ ⅓, height by aspect, capped). */
 export function miniWindowSizeForWorkArea(
 	workAreaWidth: number,
 	workAreaHeight: number,

@@ -172,8 +172,6 @@
 </div>
 
 <style>
-	/* Base .fold-panel / .fold-toggle / .fold-body styles live in
-	   src/lib/styles/fold-panel.css. Only component-specific overrides here. */
 	.fold-panel.nested {
 		align-self: flex-start;
 		width: fit-content;

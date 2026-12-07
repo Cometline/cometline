@@ -33,9 +33,7 @@
 			inboxStore.closeDrawer();
 			void getSession(sessionId)
 				.then((session) => navigateToSession(session))
-				.catch(() => {
-					/* session may already be purged */
-				});
+				.catch(() => {});
 		}}
 	/>
 {:else if inboxStore.drawerOpen}

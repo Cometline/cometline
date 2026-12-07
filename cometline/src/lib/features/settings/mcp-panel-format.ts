@@ -60,11 +60,6 @@ export function parseServerTextFields(texts: { args: string; env: string; header
 	};
 }
 
-/**
- * Overlay persisted server configs onto the editing draft, skipping the
- * server being edited (`keepServerId`) and appending persisted servers the
- * draft does not have yet.
- */
 export function mergePersistedServers(
 	draft: MCPServerConfig[],
 	persisted: MCPServerConfig[],
@@ -201,21 +196,10 @@ export function isToolAllowed(server: MCPServerConfig, toolName: string): boolea
 	return (server.allowedTools ?? []).includes(toolName);
 }
 
-/**
- * Turn every known tool on (empty list, so later discoveries stay exposed) or
- * off (the deny-all marker, so an empty list is not read as "expose all").
- */
 export function setAllAllowedTools(enabled: boolean): string[] {
 	return enabled ? [] : [DENY_ALL_TOOLS];
 }
 
-/**
- * Toggle a single tool on/off. An empty allow-list means "all allowed", so the
- * first time a user turns one tool off we materialize the full known list minus
- * that tool. If every known tool ends up enabled again, collapse back to an
- * empty list. Turning the last tool off stores the deny-all marker instead of
- * [], which would reopen every tool.
- */
 export function toggledAllowedTools(
 	known: string[],
 	current: string[],

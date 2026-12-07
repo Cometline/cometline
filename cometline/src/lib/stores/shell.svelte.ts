@@ -114,7 +114,6 @@ function createShellStore() {
 		get workspacePanelUrlTabs() {
 			return view.workspacePanelUrlTabs;
 		},
-		/** Live web guests follow tab ownership, not the currently selected session/surface. */
 		get workspaceWebTabs() {
 			return view.workspaceWebTabs;
 		},
@@ -124,7 +123,6 @@ function createShellStore() {
 		get workspacePanelBrowseSource() {
 			return view.workspacePanelBrowseSource;
 		},
-		/** Active inner surface for the web right-sidebar stack. */
 		get contentSurface() {
 			return view.contentSurface;
 		},
@@ -134,7 +132,6 @@ function createShellStore() {
 		get hasWorkspacePanelForSession() {
 			return view.hasWorkspacePanelForSession;
 		},
-		/** Storage key for the active session's panel, or null when none is open. */
 		get workspacePanelSessionKey() {
 			return view.workspacePanelSessionKey;
 		},
@@ -147,7 +144,6 @@ function createShellStore() {
 		get gitChangesOpenRequestId() {
 			return focus.gitChangesOpenRequestId;
 		},
-		/** Last ⌘O target while browsing: filter vs web address. */
 		get lastWorkspacePanelFocusTarget() {
 			return focus.lastWorkspacePanelFocusTarget;
 		},

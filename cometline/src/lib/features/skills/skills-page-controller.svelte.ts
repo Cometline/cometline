@@ -213,8 +213,6 @@ export function createSkillsPageController(deps: {
 					: '') ||
 				'';
 			if (preferred && skillDirty && !requested) return;
-			// The sidebar is recent-first, so a fresh visit should open that top skill,
-			// not the alphabetically first skill from the unsorted API list.
 			await openSkill(preferred || visible[0]?.name || skills[0].name, { force: true });
 		} catch (err) {
 			status = err instanceof Error ? err.message : 'Failed to load skills';

@@ -69,7 +69,6 @@ export type ParsedFileContextSource = {
 	range: SelectionLineRange | null;
 };
 
-/** Parse `workspace-file:path#L2-L3` / `@runtime/wiki/…#L2-L3` into path + line range. */
 export function parseFileContextSource(source: string): ParsedFileContextSource {
 	const trimmed = source.trim();
 	const hashIndex = trimmed.indexOf('#');
@@ -99,7 +98,6 @@ function parseLineAnchor(anchor: string): SelectionLineRange | null {
 	};
 }
 
-/** Navigate from a context chip: file (+ optional lines), page URL, or terminal panel. */
 export function openMessageContext(context: MessageContextRef): void {
 	if (context.kind === 'message') {
 		const targets = Array.from(

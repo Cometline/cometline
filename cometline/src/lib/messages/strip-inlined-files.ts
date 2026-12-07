@@ -1,9 +1,3 @@
-/**
- * CometMind may append path-reference stubs or (legacy / drag-drop) `[File: path]`
- * fenced blocks to the persisted user message. Those blocks should not appear in
- * the chat UI — @ mentions are rendered as clickable chips instead.
- */
-
 const FILE_HEADER = /^\[File: [^\]]+\]$/;
 const PATH_REF_STUB = /^\[Referenced (?:file|directory): [^\]]+\]$/;
 const OPEN_FENCE = /^(`{3,})(.*)$/;

@@ -10,15 +10,9 @@ export type ThreadUserItem = Extract<ChatItem, { type: 'user' }>;
 
 export interface ThreadTurn {
 	id: string;
-	/**
-	 * Anchoring user message. Null for a synthetic orphan/continued turn when the
-	 * transcript page starts mid-turn (leading assistant/tool/reasoning before any user).
-	 */
 	user: ThreadUserItem | null;
-	/** Index of `user` in the flat items list; -1 when `orphan`. */
 	userIndex: number;
 	items: ThreadTurnItem[];
-	/** True when this turn has no real user anchor (page started mid-turn). */
 	orphan?: boolean;
 }
 
@@ -41,7 +35,6 @@ export function isFollowUpUserMessage(items: readonly ChatItem[], userId: string
 	return false;
 }
 
-/** Group a flat transcript into user-anchored turns (plus a leading orphan turn if needed). */
 export function groupThreadItemsIntoTurns(items: readonly ChatItem[]): ThreadTurn[] {
 	const turns: ThreadTurn[] = [];
 	let current: ThreadTurn | null = null;
@@ -70,7 +63,6 @@ export function groupThreadItemsIntoTurns(items: readonly ChatItem[]): ThreadTur
 	return turns;
 }
 
-/** Min-height for the active turn canvas (follow-up turns only). */
 export function activeTurnMinHeight(viewportHeight: number, clearance = TURN_BOTTOM_CLEARANCE) {
 	if (viewportHeight <= 0) return 0;
 	return Math.max(0, viewportHeight - clearance);

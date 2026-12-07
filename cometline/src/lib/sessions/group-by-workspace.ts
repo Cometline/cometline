@@ -42,10 +42,6 @@ export function partitionPinnedSessions(sessions: Session[]): {
 	return { pinned, unpinned };
 }
 
-/**
- * Groups unpinned sessions by workspace path. Groups are ordered with the active
- * workspace first, then by the most recently updated session in each group.
- */
 export function groupSessionsByWorkspace(
 	sessions: Session[],
 	activeWorkspacePath = ''
@@ -77,10 +73,6 @@ export function groupSessionsByWorkspace(
 		});
 }
 
-/**
- * Builds sidebar layout: pinned section, workspace groups, and Discord gateway sessions.
- * Discord appears first when active, otherwise last.
- */
 export function layoutSessionsForSidebar(
 	sessions: Session[],
 	activeWorkspacePath = '',

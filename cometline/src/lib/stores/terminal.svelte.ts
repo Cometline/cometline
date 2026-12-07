@@ -49,9 +49,7 @@ function createTerminalStore() {
 			if (!api?.listTerminals) return;
 			try {
 				for (const snapshot of await api.listTerminals()) setTerminal(snapshot);
-			} catch {
-				// Terminal support is optional outside Electron and during startup failures.
-			}
+			} catch { /* ignore */ }
 			api.onTerminalData?.(({ sessionId, data }) => {
 				const current = terminals[sessionId];
 				if (!current) return;

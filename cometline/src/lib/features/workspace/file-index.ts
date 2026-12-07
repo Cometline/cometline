@@ -6,8 +6,6 @@ export interface FileIndexEntry {
 	loaded: boolean;
 	error: string | null;
 	loadedAt: number;
-	// True when the workspace has more matching files than the cached page, so
-	// type-to-filter must fall back to a server-side query to find them all.
 	truncated: boolean;
 }
 
@@ -51,7 +49,6 @@ export function isFileIndexReady(workspacePath: string): boolean {
 	return Boolean(entry?.loaded && !entry.loading);
 }
 
-/** True when the index is loaded and within its TTL (no refresh needed). */
 export function isFileIndexFresh(workspacePath: string, ttlMs = FILE_INDEX_TTL_MS): boolean {
 	const entry = cache.get(normalizeWorkspacePath(workspacePath));
 	if (!entry?.loaded || entry.loading) return false;
@@ -94,9 +91,6 @@ export async function refreshFileIndex(workspacePath: string): Promise<FileIndex
 
 	const entry = cache.get(workspacePath);
 	if (entry?.loaded) {
-		// Already have a usable list — refresh in the background without
-		// flipping into a loading state, so the picker keeps showing the
-		// current files while fresh ones load in.
 		entry.error = null;
 	} else if (entry) {
 		entry.loading = true;
@@ -150,18 +144,10 @@ async function load(workspacePath: string): Promise<void> {
 	}
 }
 
-/**
- * Whether the cached index for this workspace is incomplete, meaning
- * type-to-filter should query the backend to find files outside the cached page.
- */
 export function isFileIndexTruncated(workspacePath: string): boolean {
 	return Boolean(cache.get(normalizeWorkspacePath(workspacePath))?.truncated);
 }
 
-/**
- * Server-side filename search for a workspace, used when the cached index is
- * truncated so the user can still find files beyond the cached page.
- */
 export async function searchWorkspaceFiles(
 	workspacePath: string,
 	query: string

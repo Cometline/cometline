@@ -8,10 +8,6 @@ export function sanitizeMcpToolNamePart(value: string): string {
 
 export type McpServerNameLookup = { id: string; name: string };
 
-/**
- * Parse a registry tool name (`mcp_{serverId}_{toolName}`) into the configured
- * server display name and the underlying MCP tool name.
- */
 export function parseMcpRegistryName(
 	registryName: string,
 	servers: McpServerNameLookup[]

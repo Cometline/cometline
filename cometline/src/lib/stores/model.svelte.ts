@@ -11,15 +11,12 @@ export interface ModelOption {
 	providerName: string;
 	providerMethod: ProviderMethod;
 	modelId: string;
-	/** Resolved context window tokens (models.dev or fallback). */
 	context?: number;
-	/** Catalog max output tokens when known; 0/undefined when unset. */
 	output?: number;
 	limitSource?: ModelLimitSource;
 	vision?: boolean;
 	visionKnown?: boolean;
 	inputModalities?: InputModality[];
-	/** Allowed reasoning effort values when the catalog knows them. */
 	reasoningEffortOptions?: string[];
 }
 
@@ -156,7 +153,6 @@ function createModelStore() {
 		syncSelected();
 	}
 
-	/** Merge catalog limits (fetch-time or reload); does not wipe other keys. */
 	function applyLimits(entries: ModelLimitEntry[]) {
 		const next = new Map(limitsByKey);
 		for (const entry of entries) {

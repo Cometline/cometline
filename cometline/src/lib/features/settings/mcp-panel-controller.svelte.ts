@@ -54,12 +54,6 @@ export function createMcpPanelController(deps: McpPanelControllerDeps) {
 	let argsTexts = $state<TextFieldMap>({});
 	let expandedServerId = $state<string | null>(null);
 	let editingServerId = $state<string | null>(null);
-	/**
-	 * Tools we have ever seen for a server during this Settings session, keyed by
-	 * server id. Seeded from discovered tools (toolPreview) and each server's
-	 * saved allow-list so toggles stay visible even after a tool is disallowed
-	 * (the backend stops reporting disallowed tools). UI-only; not persisted.
-	 */
 	let knownToolsByServer = $state<Record<string, KnownMcpTool[]>>({});
 
 	// Only re-seed local text mirrors when the server *id set* changes (add/remove/import).
@@ -206,11 +200,6 @@ export function createMcpPanelController(deps: McpPanelControllerDeps) {
 		return mergeKnownTools(knownToolsByServer[server.id] ?? [], [], extra);
 	}
 
-	/**
-	 * Fold the currently discovered tools (toolPreview) into the session-scoped
-	 * known-tools memory. Called after the tool list refreshes. Disallowed tools
-	 * drop out of the backend's discovered list, so once seen we keep them.
-	 */
 	function rememberDiscoveredTools() {
 		let changed = false;
 		const next = { ...knownToolsByServer };
@@ -364,9 +353,6 @@ export function createMcpPanelController(deps: McpPanelControllerDeps) {
 			normalizeConnection(server.id);
 			await deps.getOnPersistBeforeRuntimeAction()?.({ mcp: deps.getMcp() });
 			mcpStatus = 'Opening your browser to authorize. Complete sign-in, then return here…';
-			// CometMind drives the entire OAuth flow: metadata discovery, dynamic
-			// client registration, browser authorization (loopback capture), token
-			// exchange, and reconnect. No manual client ID / URLs required.
 			const result = await startMcpOAuth(server.id);
 			if (result?.connected === false) {
 				mcpStatus =
@@ -415,12 +401,6 @@ export function createMcpPanelController(deps: McpPanelControllerDeps) {
 		updateServer(serverId, parsedTextFields(serverId));
 	}
 
-	/**
-	 * For HTTP/SSE servers, fold a misplaced API-key header into the URL query
-	 * string. Some servers (e.g. Typefully) only accept the key as a query
-	 * parameter or `Authorization: Bearer`, and silently reject a custom header
-	 * named after the key with HTTP 400 ("Bad Request" on initialize).
-	 */
 	function normalizeConnection(serverId: string) {
 		const current = deps.getMcp().servers.find((server) => server.id === serverId);
 		if (!current) return;

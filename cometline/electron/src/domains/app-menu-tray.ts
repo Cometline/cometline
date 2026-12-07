@@ -19,7 +19,6 @@ interface ApplicationMenuTrayDependencies {
 	onCommandEnter(webContents: WebContents, modifiers: CommandEnterModifiers): void;
 }
 
-/** Owns the macOS tray and application menu while the runtime owns window visibility. */
 export function createApplicationMenuTray(dependencies: ApplicationMenuTrayDependencies) {
 	const {
 		context,

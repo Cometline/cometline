@@ -18,7 +18,6 @@ function cloneProvider(provider: ProviderConfig): ProviderConfig {
 	};
 }
 
-/** Fields that require Save changes (excludes instant-tier: shortcuts, openAtLogin, discord.enabled). */
 export function pendingSettingsSnapshot(settings: ProviderSettings): string {
 	const cometmind = cloneCometMindSettings(normalizeCometMindSettings(settings.cometmind));
 	const { enabled: _discordEnabled, ...discordPending } = cometmind.gateway.discord;

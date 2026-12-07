@@ -24,9 +24,8 @@
 		if (!token) return;
 		try {
 			await window.electronAPI?.revokePdfPreview?.(token);
-		} catch {
-			// A revoked or shutting-down main process needs no renderer recovery.
-		}
+		} catch { /* ignore */ }
+			/* ignore */
 	}
 
 	async function load() {

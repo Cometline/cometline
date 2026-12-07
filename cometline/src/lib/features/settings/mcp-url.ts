@@ -1,19 +1,5 @@
 import type { MCPServerConfig } from '#lib/cometmind-settings.js';
 
-/**
- * Normalization helpers for HTTP/SSE MCP server connection details.
- *
- * Some MCP servers (e.g. Typefully) authenticate via an API key in the URL
- * *query string* (`?TYPEFULLY_API_KEY=...`) or an `Authorization: Bearer`
- * header — not via an arbitrary custom header named after the key. The
- * settings UI historically encouraged users to put every credential into a
- * custom header, which silently breaks query-param-auth servers (the server
- * returns HTTP 400 "Missing API key" → `sending "initialize": Bad Request`).
- *
- * These helpers keep the URL field as the single source of truth and let a
- * misplaced API-key header be folded back into the URL query string.
- */
-
 const API_KEY_HEADER = /^(?:[a-z0-9]+_)*(?:api[_-]?key|api[_-]?token|access[_-]?token|token|key)$/i;
 
 function isBearerHeader(name: string): boolean {
@@ -41,11 +27,6 @@ function queryParamNames(url: string): Set<string> {
 	return out;
 }
 
-/**
- * Append a single `name=value` query parameter to a URL string, preserving any
- * existing query string and fragment. Does nothing if a parameter with the
- * same name (case-insensitive) is already present.
- */
 export function appendQueryParam(url: string, name: string, value: string): string {
 	const trimmedUrl = url.trim();
 	const cleanName = name.trim();
@@ -65,7 +46,6 @@ export function appendQueryParam(url: string, name: string, value: string): stri
 export interface NormalizedConnection {
 	url: string;
 	headers: Record<string, string>;
-	/** Header names that were folded into the URL query string. */
 	movedToQuery: string[];
 }
 
@@ -101,11 +81,6 @@ const hostAdapters: HostAdapter[] = [
 	}
 ];
 
-/**
- * Host-specific URL rewrites for known remote MCP servers. Unknown hosts are
- * returned unchanged. Keep this table small; the Go sidecar applies the same
- * rules at connect time.
- */
 export function rewriteKnownHostUrl(raw: string): string {
 	const trimmed = (raw ?? '').trim();
 	if (!trimmed) return trimmed;
@@ -168,11 +143,6 @@ export function normalizeHttpConnection(
 	return { url: nextUrl, headers: nextHeaders, movedToQuery };
 }
 
-/**
- * Apply {@link normalizeHttpConnection} to an MCP server config when it uses an
- * HTTP/SSE transport. Returns the same object reference when nothing changed so
- * callers can cheaply detect whether an update is needed.
- */
 export function normalizeServerConnection(server: MCPServerConfig): MCPServerConfig {
 	if (server.transport !== 'http') return server;
 	const { url, headers, movedToQuery } = normalizeHttpConnection(

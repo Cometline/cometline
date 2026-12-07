@@ -104,9 +104,8 @@
 		try {
 			webviewEl.setAudioMuted(!webviewEl.isAudioMuted());
 			syncAudio();
-		} catch {
-			// The guest may have exited between the pointer event and the native call.
-		}
+		} catch { /* ignore */ }
+			/* ignore */
 	}
 
 	function currentUrl() {
@@ -131,7 +130,6 @@
 		} catch {
 			return;
 		}
-		// Loading events can still report the old document after a new src was requested.
 		if (pageState.url === loadedUrl) onNavigationState(pageState);
 	}
 
@@ -255,9 +253,7 @@
 			el.removeEventListener('render-process-gone', onRenderProcessGone);
 			try {
 				el.stop();
-			} catch {
-				// Ignore teardown errors from a guest that has already exited.
-			}
+			} catch { /* ignore */ }
 		};
 	}
 
@@ -379,7 +375,6 @@
 </script>
 
 {#if url}
-	<!-- Electron webview tag; inert in plain browser development without Electron. -->
 	<webview bind:this={webviewEl} class="workspace-panel-view"></webview>
 {/if}
 

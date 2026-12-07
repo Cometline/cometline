@@ -147,7 +147,6 @@ describe('FileSearchModal', () => {
 		const lastCall = loadFileSearchOptions.mock.calls.at(-1) as unknown as
 			| [string, ...unknown[]]
 			| undefined;
-		// settings mock defaults to workspace
 		expect(lastCall?.[0]).toBe('workspace');
 		expect(screen.getByRole('button', { name: 'Workspace' }).className).toContain('active');
 	});

@@ -89,8 +89,6 @@
 			mode === 'content' && Number.isInteger(line) && line > 0
 				? { startLine: line, endLine: line }
 				: null;
-		// Older renderer mocks expose this action as void; only an explicit false
-		// means the editor's leave guard rejected the requested navigation.
 		const opened =
 			reveal === null
 				? await shellStore.openFilePreviewForActive(openPath)
@@ -142,7 +140,6 @@
 			event.preventDefault();
 			event.stopPropagation();
 			const path = results[activeIndex];
-			// Preview/open in a tab without dismissing the picker (multi-open).
 			if (path) void selectPath(path, { keepOpen: true });
 		}
 	}

@@ -32,9 +32,8 @@ function playSound(
 		audio.volume = volume;
 		audio.currentTime = 0;
 		void audio.play().catch(() => {});
-	} catch {
-		// Ignore playback failures (autoplay policy, missing file, etc.).
-	}
+	} catch { /* ignore */ }
+		/* ignore */
 }
 
 export function playResponseCompleteSound(

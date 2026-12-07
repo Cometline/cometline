@@ -1,7 +1,6 @@
 import { getActiveSessionId } from '#lib/active-session.js';
 import type { WebContext } from '#lib/actions/start-chat.js';
 
-/** A page selected for the next turn whose body has not been read yet. */
 export type PendingPageContext = {
 	kind: 'page';
 	title?: string;
@@ -9,7 +8,6 @@ export type PendingPageContext = {
 	lazy: true;
 };
 
-/** Path-only “currently viewing” file reference (no body attached). */
 export type PendingViewingFileContext = WebContext & {
 	kind: 'file';
 	role: 'viewing';

@@ -226,7 +226,6 @@ export function mergeSubagents(items: ChatItem[], children: Session[]): ChatItem
 }
 
 export type ItemsFromTranscriptOptions = {
-	/** Stable namespace for synthetic history ids (keeps prepend from remounting the live tail). */
 	idPrefix?: string;
 };
 
@@ -239,10 +238,6 @@ export function itemsFromTranscript(
 	let currentAssistant: Extract<ChatItem, { type: 'assistant' }> | null = null;
 
 	function pushAssistant(index: number, text = '') {
-		// Use a distinct prefix so an auto-created assistant placeholder never
-		// collides with the `${idPrefix}-${index}` id of the row that triggered its
-		// creation (e.g. a memory/tool row at the same loop index). Sharing an id
-		// produces Svelte `each_key_duplicate` errors in the keyed transcript.
 		const assistant: Extract<ChatItem, { type: 'assistant' }> = {
 			id: `${idPrefix}-assistant-${index}`,
 			type: 'assistant',
@@ -296,12 +291,6 @@ export function itemsFromTranscript(
 			continue;
 		}
 		if (item.type === 'tool') {
-			// The assistant step that owns this tool must precede it in the
-			// array so the thinking-attribution scan (which walks forward and
-			// attaches tools to the current assistant) groups it. Reasoning-less
-			// turns persist their tools/memory before the assistant text row, so
-			// without this the tools would render as loose, ungrouped pills after
-			// a session reload.
 			const host = ensureAssistant(i);
 			const toolItem = itemFromTranscript(item, i, idPrefix);
 			if (toolItem.type === 'tool') {
@@ -314,9 +303,6 @@ export function itemsFromTranscript(
 			continue;
 		}
 		if (item.type === 'memory') {
-			// Same rationale as tools: ensure the owning assistant exists first so
-			// the memory card is grouped into the activity timeline rather than
-			// floating as a standalone card on reload.
 			ensureAssistant(i);
 			out.push(itemFromTranscript(item, i, idPrefix));
 			continue;

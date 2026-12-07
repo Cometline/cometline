@@ -49,7 +49,6 @@ describe('highlightGitDiffLines', () => {
 		const add = highlighted.find((l) => l.kind === 'add');
 		expect(add?.prefix).toBe('+');
 		expect(add?.html.length).toBeGreaterThan(0);
-		// Tokenized TS should wrap keywords/idents in colored spans.
 		expect(add?.html).toMatch(/span|const/);
 	});
 

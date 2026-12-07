@@ -17,7 +17,6 @@ interface AppProtocolDependencies {
 	protocol: Pick<Protocol, 'handle'>;
 }
 
-/** Serves the packaged SPA without allowing requests to escape its build directory. */
 export function registerAppProtocol(dependencies: AppProtocolDependencies) {
 	const { bundleDirectory, fs, net, path, protocol } = dependencies;
 	const fallback = path.join(bundleDirectory, 'index.html');

@@ -2,21 +2,9 @@
 	import { type ThinkingIndicatorVariant } from './thinking-indicator';
 
 	interface Props {
-		/** Hex color for the comets and core. Falls back to the hero glow color. */
 		color?: string;
-		/** Rendered height/width in px. The indicator is square. Defaults to 24. */
 		size?: number;
-		/** Accessible label for the thinking state. */
 		label?: string;
-		/**
-		 * Celestial motion style.
-		 * - orbit: dual comets around a pulsing core (default / thinking + prep)
-		 * - eclipse: bright limb with a dark core drift (running tools)
-		 * - nova: pulsing core with brief radial spark flashes (composing)
-		 *
-		 * Live turns usually pass a sticky variant from turn-status phase
-		 * via `AssistantThinkingWait` (see `stageForTurnPhase`).
-		 */
 		variant?: ThinkingIndicatorVariant;
 	}
 

@@ -4,10 +4,6 @@ export type GitFileStageState = {
 	staged: boolean;
 };
 
-/**
- * True when the working tree (or untracked) side still has changes to stage.
- * Uses porcelain `xy`: index char is [0], worktree char is [1].
- */
 export function hasUnstagedSide(file: GitFileStageState): boolean {
 	if (file.untracked) return true;
 	const xy = file.xy ?? '';

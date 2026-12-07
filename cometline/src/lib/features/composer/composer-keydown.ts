@@ -34,8 +34,6 @@ export function handleComposerKeydown(e: KeyboardEvent, deps: ComposerKeydownDep
 	}
 	if (deps.handleSlashMenuKeydown(e)) return;
 	if (deps.handleMentionMenuKeydown(e)) return;
-	// Plain Tab toggles the agent mode only when no slash/mention menu owns
-	// the key. Shift+Tab and modified combinations keep native behavior.
 	if (isPlainKey(e) && e.key === 'Tab' && !e.shiftKey) {
 		e.preventDefault();
 		deps.cycleAgentMode();

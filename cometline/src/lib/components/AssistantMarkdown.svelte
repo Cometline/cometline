@@ -15,14 +15,8 @@
 		streaming?: boolean;
 		mode?: 'assistant' | 'user';
 		wikiFiles?: readonly string[];
-		/** When set, relative images/links resolve against this workspace/wiki file. */
 		workspaceResources?: WorkspaceMarkdownResources | null;
-		/** File-preview-only source line metadata for rendered selections. */
 		annotateSourceLines?: boolean;
-		/**
-		 * Skip async markdown/Shiki (hydration-only mega skip). When this flips
-		 * false on the same instance, full markdown runs in place — no remount.
-		 */
 		deferred?: boolean;
 	} = $props();
 
@@ -37,7 +31,6 @@
 	});
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	class="markdown"
 	class:user-text={mode === 'user'}
@@ -68,14 +61,12 @@
 		white-space: pre-wrap;
 	}
 
-	/* User messages are literal text (only URLs become chips); keep newlines. */
 	.markdown.user-text {
 		white-space: pre-wrap;
 		overflow-wrap: break-word;
 		word-break: normal;
 	}
 
-	/* Opaque chip backgrounds so the blue user bubble does not bleed through. */
 	.markdown.user-text :global(.link-embed),
 	.markdown.user-text :global(.file-embed),
 	.markdown.user-text :global(.skill-embed) {
@@ -88,7 +79,6 @@
 		border-color: var(--text-soft);
 	}
 
-	/* Inline URL embed chip: favicon + label, aligned with the text baseline. */
 	.markdown :global(.link-embed) {
 		display: inline-flex;
 		align-items: center;
@@ -190,7 +180,6 @@
 		font-size: 0.95em;
 	}
 
-	/* First/last child margin collapse so the bubble padding stays tight. */
 	.markdown :global(> :first-child) {
 		margin-top: 0;
 	}

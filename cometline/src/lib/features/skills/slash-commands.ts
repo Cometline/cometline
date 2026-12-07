@@ -65,7 +65,6 @@ export function expandBuiltinSlashCommand(
 }
 
 export function parseJobCommand(text: string): { query: string } | null {
-	// Require a trailing space so bare `/job` stays in slash autocomplete until Enter.
 	const match = /^\s*\/job(\s+(.*))?$/i.exec(text);
 	if (!match || match[1] === undefined) return null;
 	return { query: (match[2] ?? '').trim() };
@@ -83,7 +82,6 @@ export function filterJobOptions<T extends { id: string; description: string }>(
 }
 
 export function parseChangeCommand(text: string): { query: string } | null {
-	// Require a trailing space so bare `/change` stays in slash autocomplete until Enter.
 	const match = /^\s*\/change(\s+(.*))?$/i.exec(text);
 	if (!match || match[1] === undefined) return null;
 	return { query: (match[2] ?? '').trim() };
@@ -102,7 +100,6 @@ export function isClearCommand(text: string): boolean {
 }
 
 export function parseModelCommand(text: string): { query: string } | null {
-	// Require a trailing space so bare `/model` stays in slash autocomplete until Enter.
 	const match = /^\s*\/model(\s+(.*))?$/i.exec(text);
 	if (!match || match[1] === undefined) return null;
 	return { query: (match[2] ?? '').trim() };

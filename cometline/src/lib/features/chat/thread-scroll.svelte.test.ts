@@ -184,7 +184,6 @@ describe('createThreadScroll', () => {
 		await view.rerender({ items: followUpItems, streaming: false, cached: true });
 		await settleEffects();
 
-		// Canvas stays; settle no longer aborts solely because streaming ended.
 		expect(screen.getByTestId('thread-scroll').dataset.activeMinHeight).toBe('504');
 		expect(screen.getByTestId('thread-scroll').dataset.activePinnedUserId).toBe('u2');
 	});
@@ -424,8 +423,6 @@ describe('createThreadScroll', () => {
 
 		const { THREAD_HYDRATION_FAILSAFE_MS } = await import('./thread-virtualizer');
 
-		// Soft-swap / load churn: new items array refs restart settle $effect.
-		// #157 cancelled+rearmed failsafe each time; this must keep the original deadline.
 		for (let i = 0; i < 5; i++) {
 			await vi.advanceTimersByTimeAsync(50);
 			await view.rerender({
@@ -437,7 +434,6 @@ describe('createThreadScroll', () => {
 			expect(screen.getByTestId('thread-scroll').dataset.initialPaint).toBe('true');
 		}
 
-		// Total ~250ms of churn + remaining to failsafe — still clears once.
 		await vi.advanceTimersByTimeAsync(THREAD_HYDRATION_FAILSAFE_MS);
 		await vi.runAllTicks();
 		expect(screen.getByTestId('thread-scroll').dataset.initialPaint).toBe('false');

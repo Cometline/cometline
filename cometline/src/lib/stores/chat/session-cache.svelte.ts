@@ -7,10 +7,6 @@ import type { ChatState, TranscriptPageState } from './chat-state.svelte';
 const CHAT_ITEMS_BROADCAST_MS = 64;
 
 export function createSessionCache(state: ChatState) {
-	// Sessions whose live reduce just finished in this window. run_finished
-	// arrives after unmarkStreaming, so hasLocalStream is already false.
-	// Consuming this skips the transcript reload that would remap item ids
-	// and destroy the open activity group before its collapse slide can play.
 	const locallySettledSessionIds = new Set<string>();
 	function cachedItemCount(targetSessionID: string) {
 		return state.sessionCache.get(targetSessionID)?.length ?? 0;

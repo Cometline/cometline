@@ -27,7 +27,6 @@ type FilePreviewDeps = {
 	navigation: PanelNavigation;
 };
 
-/** Wiki/Workspace file tabs and the dirty-editor leave guard that can veto replacing them. */
 export function createFilePreview({
 	panel,
 	history,

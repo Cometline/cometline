@@ -17,7 +17,6 @@
 		appToastStore.dismiss(id);
 	}
 
-	// Line-clamp clips inside the text node, so the body box itself does not overflow.
 	function trackOverflow(id: string, isExpanded: () => boolean): Attachment {
 		return (node) => {
 			const measure = () => {

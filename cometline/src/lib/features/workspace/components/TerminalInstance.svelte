@@ -41,9 +41,8 @@
 		try {
 			fitAddon.fit();
 			void terminalStore.resize(sessionId, terminal.cols, terminal.rows);
-		} catch {
-			// The panel can be transiently hidden while switching surfaces.
-		}
+		} catch { /* ignore */ }
+			/* ignore */
 	}
 
 	function scheduleFit() {
@@ -179,7 +178,6 @@
 		position: absolute;
 		top: 5px;
 		right: 0;
-		/* Keep the final row above the panel's rounded bottom corners. */
 		bottom: 0;
 		left: 5px;
 		min-width: 0;

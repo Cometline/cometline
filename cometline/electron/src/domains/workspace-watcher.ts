@@ -39,7 +39,6 @@ function shouldSkip(filePath: string): boolean {
 	return filePath.split('/').some((segment) => SKIPPED_DIRECTORIES.has(segment));
 }
 
-/** Watches one active workspace and coalesces filesystem noise into useful UI refreshes. */
 export function createWorkspaceWatcher(dependencies: WorkspaceWatcherDependencies) {
 	let watcher: fs.FSWatcher | null = null;
 	let workspacePath = '';
@@ -109,7 +108,6 @@ export function createWorkspaceWatcher(dependencies: WorkspaceWatcherDependencie
 				record(filename);
 			});
 			watcher.on('error', () => {
-				// A future focus refresh recovers the UI if an OS watcher is invalidated.
 				gitChanged = true;
 				scheduleFlush();
 			});

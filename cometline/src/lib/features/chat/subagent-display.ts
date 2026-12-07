@@ -7,7 +7,6 @@ import type { ChatItem } from '#lib/types.js';
 
 export type SubagentChatItem = Extract<ChatItem, { type: 'subagent' }>;
 
-/** In-process CometMind subagents (research or coding); external harnesses use other names. */
 export function isGeneralSubagent(subagent: SubagentChatItem): boolean {
 	const name = subagent.agentName.trim().toLowerCase();
 	return (

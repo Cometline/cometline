@@ -11,7 +11,6 @@ function readCssVar(name: string, fallback: string): string {
 	return v || fallback;
 }
 
-// Convert any CSS color to {r,g,b} via a throwaway canvas pixel.
 function toRgb(color: string): Rgb {
 	const c = document.createElement('canvas');
 	c.width = c.height = 1;
@@ -83,7 +82,6 @@ export function startIntroCanvas(
 	};
 	field.src = '/intro/visual-comet.jpg';
 
-	// Palette: user's hero-glow preset on warm paper.
 	const glowHex = readCssVar('--hero-composer-glow-color', options.heroGlowColor);
 	const glow = toRgb(glowHex);
 	const ink = glow;
@@ -91,9 +89,6 @@ export function startIntroCanvas(
 	const bg = readCssVar('--intro-bg', '#fafafa');
 	const bgDeep = readCssVar('--intro-bg-deep', '#eef1f6');
 
-	// Cross-hatched "blue sky" strokes — the signature texture from the
-	// project icon's background. Each is a short diagonal pen mark; they
-	// fade in as a field, then settle behind the title card.
 	type Hatch = { x: number; y: number; len: number; ang: number; w: number; a: number };
 	const HATCH_COUNT = Math.min(260, Math.floor((W * H) / 5200));
 	const hatches: Hatch[] = Array.from({ length: HATCH_COUNT }, () => {
@@ -108,8 +103,6 @@ export function startIntroCanvas(
 		};
 	});
 
-	// Precompute a paper-fiber grain tile (used with 'multiply' so it
-	// reads as paper texture darkening the sheet, not film highlight).
 	const grain = document.createElement('canvas');
 	grain.width = grain.height = 160;
 	const gctx = grain.getContext('2d');
@@ -137,18 +130,14 @@ export function startIntroCanvas(
 		const sheetFade = seg(now, 0, T.spaceIn);
 		const ringForm = seg(now, T.comet, T.ring);
 
-		// 1. Warm paper sheet — soft top-down gradient like the icon ground.
 		ctx.fillStyle = sheetGradient ?? bg;
 		ctx.fillRect(0, 0, W, H);
 
-		// Printed comet field from the landing-page editorial set.
-		// Keep it faint so the title card stays on paper, not a poster.
 		if (fieldReady && fieldImage && fieldImage.naturalWidth > 0) {
 			const fieldAlpha = (0.22 + 0.16 * easeOut(ringForm)) * sheetFade;
 			const scale = Math.max(W / fieldImage.naturalWidth, H / fieldImage.naturalHeight);
 			const dw = fieldImage.naturalWidth * scale;
 			const dh = fieldImage.naturalHeight * scale;
-			// Bias toward the comet, but clamp so the print still covers the sheet.
 			const dx = Math.min(0, Math.max(W - dw, (W - dw) / 2 + dw * 0.06));
 			const dy = Math.min(0, Math.max(H - dh, (H - dh) / 2 - dh * 0.04));
 			ctx.save();
@@ -164,7 +153,6 @@ export function startIntroCanvas(
 			ctx.fillRect(0, 0, W, H);
 		}
 
-		// Gentle blue ink wash that breathes in behind the mark.
 		const washA = (0.05 + 0.1 * easeOut(ringForm)) * sheetFade;
 		const wash = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.6);
 		wash.addColorStop(0, `rgba(${glow.r},${glow.g},${glow.b},${washA})`);
@@ -173,15 +161,11 @@ export function startIntroCanvas(
 		ctx.fillStyle = wash;
 		ctx.fillRect(0, 0, W, H);
 
-		// 2. Cross-hatched blue ink sky (the icon's signature texture).
-		//    Strokes "ink in" progressively, then ease back so they sit
-		//    quietly behind the title card.
 		const hatchIn = easeOut(seg(now, 150, T.comet));
 		const hatchSettle = 1 - 0.55 * easeOut(seg(now, T.ring, T.hold));
 		ctx.lineCap = 'round';
 		for (let i = 0; i < hatches.length; i++) {
 			const h = hatches[i];
-			// Stagger reveal across the field for a hand-drawn, inked-in feel.
 			if (hatchIn <= i / hatches.length) continue;
 			const a = h.a * sheetFade * hatchSettle;
 			ctx.strokeStyle = `rgba(${ink.r},${ink.g},${ink.b},${a})`;
@@ -192,7 +176,6 @@ export function startIntroCanvas(
 			ctx.stroke();
 		}
 
-		// 3. Comet — a hero-glow-blue ink stroke drawn toward the center.
 		const cometP = seg(now, 400, T.comet);
 		if (cometP > 0 && cometP < 1) {
 			const e = easeOut(cometP);
@@ -219,7 +202,6 @@ export function startIntroCanvas(
 			ctx.fill();
 		}
 
-		// 4. Ink bloom — a soft blue wash blooms outward on arrival (light).
 		const ignite = seg(now, T.comet - 120, T.comet + 380);
 		if (ignite > 0) {
 			const pulse = Math.sin(ignite * Math.PI) * (1 - seg(now, T.ring, T.hold));
@@ -231,7 +213,6 @@ export function startIntroCanvas(
 			ctx.fillRect(0, 0, W, H);
 		}
 
-		// 5. Orbital ring — blue ink ring + deep-blue hairline rule.
 		const ringP = seg(now, T.comet, T.ring);
 		if (ringP > 0) {
 			const er = easeOut(ringP);
@@ -248,14 +229,12 @@ export function startIntroCanvas(
 			ctx.beginPath();
 			ctx.arc(0, 0, radius, -Math.PI / 2, -Math.PI / 2 + sweep);
 			ctx.stroke();
-			// Inner deep-blue hairline — the vintage engraving rule.
 			ctx.shadowBlur = 0;
 			ctx.lineWidth = 1;
 			ctx.strokeStyle = `rgba(${inkDeep.r},${inkDeep.g},${inkDeep.b},${0.4 * er})`;
 			ctx.beginPath();
 			ctx.arc(0, 0, radius - 10, -Math.PI / 2, -Math.PI / 2 + sweep);
 			ctx.stroke();
-			// Orbiting node at the sweep head.
 			const hx = Math.cos(-Math.PI / 2 + sweep) * radius;
 			const hy = Math.sin(-Math.PI / 2 + sweep) * radius;
 			ctx.fillStyle = `rgba(${glow.r},${glow.g},${glow.b},${0.95 * er})`;
@@ -267,11 +246,9 @@ export function startIntroCanvas(
 			ctx.restore();
 		}
 
-		// 6. Paper vignette — soft warm edges darkening toward the corners.
 		ctx.fillStyle = vignetteGradient ?? 'rgba(40,46,70,0.14)';
 		ctx.fillRect(0, 0, W, H);
 
-		// 7. Paper-fiber grain — multiplied so it darkens like real stock.
 		if (grain) {
 			ctx.globalAlpha = 0.05;
 			ctx.globalCompositeOperation = 'multiply';

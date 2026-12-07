@@ -16,7 +16,6 @@ export function parseEditDiff(output: string): DiffArtifact | null {
 	if (begin < 0) return null;
 
 	let end = text.indexOf(DIFF_END_MARKER, begin + DIFF_BEGIN_MARKER.length);
-	// Tolerate truncated streams that still have a usable unified diff body.
 	if (end < 0) end = text.length;
 
 	const summary = text.slice(0, begin).trim();

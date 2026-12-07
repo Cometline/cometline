@@ -124,7 +124,6 @@ export function createComposerDraftHistoryController(deps: {
 			historyAppliedText !== null &&
 			deps.getValue() !== historyAppliedText
 		) {
-			// User edited while browsing — leave history mode.
 			resetHistoryBrowse();
 		}
 		// While browsing history, do not treat recalled text as a live draft to stash.

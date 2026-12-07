@@ -107,10 +107,6 @@ export function createSettingsPanelPersistence(
 		const runtimeAction = runtimeActionForSettingsSave(settingsStore.settings, payload);
 		const { settings: saved, reload } = await settingsStore.save(payload, { runtimeAction });
 		deps.setDraft(cloneSettings(saved));
-		// Surface a failed-but-fallback-worked reload so a caller like the MCP
-		// OAuth pre-save flow doesn't silently proceed to open a browser against
-		// config that may not have actually applied. A hard failure (unhealthy)
-		// already throws from settingsStore.save/persistSettings.
 		if (reload && reload.action === 'restart-fallback') {
 			throw new Error(
 				`Settings saved, but CometMind had to restart instead of reloading in place: ${reload.error ?? 'unknown error'}`

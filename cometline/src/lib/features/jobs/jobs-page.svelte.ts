@@ -239,9 +239,7 @@ export function createJobsPageController(deps: { getWorkspacePath: () => string 
 		}
 		void getJob(jobId)
 			.then((job) => openJob(job))
-			.catch(() => {
-				/* ignore missing deep-link targets */
-			});
+			.catch(() => {});
 	}
 
 	return {

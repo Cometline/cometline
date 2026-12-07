@@ -227,7 +227,6 @@
 		border-radius: 8px;
 		height: 34px;
 		padding: 0 14px;
-		/* Follows Settings hero glow so Commit tracks the active composer accent. */
 		background: color-mix(
 			in srgb,
 			var(--hero-composer-glow-color, var(--accent)) 72%,

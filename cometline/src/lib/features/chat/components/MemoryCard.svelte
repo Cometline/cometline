@@ -100,8 +100,6 @@
 </div>
 
 <style>
-	/* Base .fold-panel / .fold-toggle / .fold-body styles live in
-	   src/lib/styles/fold-panel.css. Only component-specific overrides here. */
 	.memory-panel {
 		min-width: 0;
 		max-width: 100%;

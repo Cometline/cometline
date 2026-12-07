@@ -106,17 +106,11 @@ export function createTurnEvents(state: ChatState, cache: SessionCache) {
 		}
 	}
 
-	/**
-	 * After stream settle, if nothing visible remains (common after cancel mid-stream
-	 * or mini-model empty finish), surface a clear in-thread error instead of a blank avatar.
-	 */
 	function ensureVisibleTurnFeedback(
 		targetSessionID: string,
 		ctx: StreamCtx,
 		outcome: RunOutcome
 	) {
-		// A user-initiated stop is a successful control action. The done reducer
-		// has already settled or removed the pending assistant placeholder.
 		if (outcome === 'abort') return;
 		const sessionItems = cache.getCachedItems(targetSessionID);
 		if (turnHasVisibleContent(sessionItems, ctx.assistant.current)) {

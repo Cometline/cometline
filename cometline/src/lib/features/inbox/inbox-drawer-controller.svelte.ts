@@ -24,7 +24,6 @@ export function createInboxDrawerController(deps: {
 	let replyForId = $state<string | null>(null);
 	let linkAvailability: LinkAvailabilityMap = $state({});
 
-	/** Prefer the user's pick; otherwise auto-select the first open message. */
 	const selected = $derived.by(() => {
 		if (!deps.getOpen() || deps.getMessages().length === 0) return null;
 		const messages = deps.getMessages();
@@ -78,7 +77,6 @@ export function createInboxDrawerController(deps: {
 
 	function handleReplyKeydown(event: KeyboardEvent) {
 		const shortcuts = settingsStore.settings.shortcuts;
-		// Match composer: newline before send so Shift+Enter wins if bindings overlap.
 		if (!event.isComposing && matchesShortcut(event, shortcuts.insertNewline)) {
 			return;
 		}

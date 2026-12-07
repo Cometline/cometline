@@ -2,7 +2,6 @@ export function shouldRunMentionServerSearch(truncated: boolean, query: string):
 	return truncated && query.trim().length > 0;
 }
 
-/** Prefer warm-cache matches; fall back to server results only when the cache has none. */
 export function resolveMentionSourcePaths(
 	localMatches: string[] | null | undefined,
 	serverMatches: string[] | null | undefined,

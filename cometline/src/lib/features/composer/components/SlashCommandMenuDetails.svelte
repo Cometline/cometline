@@ -15,8 +15,6 @@
 		justify-content: flex-start;
 	}
 
-	/* Include .skill-command-option so this beats the column rule in SlashCommandMenu.
-	   Equal specificity loses across component stylesheets and stacks the icon above the path. */
 	.slash-menu-details :global(.skill-command-option.mention-option) {
 		flex: 0 0 auto;
 		flex-direction: row;

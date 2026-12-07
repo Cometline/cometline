@@ -235,8 +235,6 @@
 	.single-image .image-open img {
 		width: auto;
 		height: auto;
-		/* Prefer cqi (assistant-stack width) over % — % fights fit-content and
-		 * Tailwind preflight's img{max-width:100%} expands the bubble after load. */
 		max-width: min(420px, 100cqi);
 		max-height: 360px;
 		object-fit: contain;

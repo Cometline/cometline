@@ -19,10 +19,6 @@ import typescript from 'shiki/langs/typescript.mjs';
 import yaml from 'shiki/langs/yaml.mjs';
 import githubLight from 'shiki/themes/github-light.mjs';
 
-/**
- * Languages we pre-load for assistant code blocks. Shiki may auto-load extra
- * grammar dependencies (e.g. embedded languages) beyond this list.
- */
 export const SUPPORTED_LANGUAGES = [
 	'typescript',
 	'javascript',
@@ -47,12 +43,6 @@ export const CODE_THEME = 'github-light';
 
 let highlighterPromise: Promise<HighlighterCore> | null = null;
 
-/**
- * Returns a process-wide singleton Shiki highlighter. Initialization is async
- * (loads TextMate grammars) but happens only once. We use the JavaScript regex
- * engine so no Oniguruma WASM binary is required in the browser/Electron
- * renderer.
- */
 export function getHighlighter(): Promise<HighlighterCore> {
 	if (!highlighterPromise) {
 		highlighterPromise = createHighlighterCore({
@@ -78,7 +68,6 @@ export function getHighlighter(): Promise<HighlighterCore> {
 			],
 			engine: createJavaScriptRegexEngine({ forgiving: true })
 		}).catch((err) => {
-			// Reset so a later call can retry instead of caching a rejected promise.
 			highlighterPromise = null;
 			throw err;
 		});
@@ -86,10 +75,6 @@ export function getHighlighter(): Promise<HighlighterCore> {
 	return highlighterPromise;
 }
 
-/**
- * Normalizes a fenced-code language hint to a grammar Shiki knows about, or
- * returns null when we have no grammar (caller should fall back to plaintext).
- */
 export function resolveLanguage(
 	highlighter: HighlighterCore,
 	lang: string | undefined

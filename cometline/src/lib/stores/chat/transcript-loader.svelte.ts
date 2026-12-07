@@ -122,7 +122,6 @@ export function createTranscriptLoader(
 		}
 	}
 
-	/** Prepend an older keyset page into the same chat store. Returns how many ChatItems were prepended. */
 	async function loadOlderTranscript(
 		targetSessionID: string = state.sessionID ?? ''
 	): Promise<number> {

@@ -72,7 +72,6 @@ export function rectTransform(from: DOMRect, to: DOMRect): RectTransform {
 	};
 }
 
-/** Wait for an element's CSS animation, with a timeout fallback. */
 export async function waitForAnimationEnd(
 	element: HTMLElement | null,
 	extraMs = 160
@@ -184,7 +183,6 @@ export async function measureStableUserBubble(target: HTMLElement): Promise<DOMR
 	return target.getBoundingClientRect();
 }
 
-/** Pull the flight origin closer to the target so the bubble does not slide as far. */
 export function blendFlightOrigin(
 	from: DOMRect,
 	to: DOMRect,
@@ -291,19 +289,13 @@ export interface FlyUserBubbleParams {
 	stageUser: (text: string, images?: ImageAttachment[]) => void;
 	revealStagedUser: () => void;
 	onPrepare?: () => void;
-	/** When true, `onPrepare` was already invoked by the caller. */
 	skipOnPrepare?: boolean;
-	/** Textarea rect captured before layout changes (first turn). */
 	textareaFrom?: DOMRect | null;
-	/** When true, the caller invokes `revealStagedUser` after coordinated animations. */
 	deferReveal?: boolean;
 	/** When true, never call `revealStagedUser` (caller owns reveal). */
 	skipReveal?: boolean;
-	/** When true, the caller dismisses the particle after the thread handoff. */
 	deferHideParticle?: boolean;
-	/** When true, the caller already staged the user bubble. */
 	skipStage?: boolean;
-	/** First turn uses the textarea; follow-up turns launch above the docked composer. */
 	origin?: UserBubbleFlightOrigin;
 	onShowParticle: (text: string, images: ImageAttachment[] | undefined, style: string) => void;
 	onHideParticle: () => void;

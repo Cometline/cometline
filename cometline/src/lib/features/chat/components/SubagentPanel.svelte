@@ -142,15 +142,11 @@
 </div>
 
 <style>
-	/* Base .fold-panel / .fold-toggle / .fold-body styles live in
-	   src/lib/styles/fold-panel.css. Only component-specific overrides here. */
 	.fold-panel {
 		width: 100%;
 		min-width: 0;
 	}
 
-	/* Nested pills hug their label, same as ToolFoldPanel. A growing toggle
-	   stretches to the activity-group card and leaves an empty track on the right. */
 	.fold-panel.nested {
 		align-self: flex-start;
 		width: fit-content;

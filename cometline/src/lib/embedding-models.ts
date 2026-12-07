@@ -8,7 +8,6 @@ export interface EmbeddingModelOption {
 	model: string;
 	baseURL: string;
 	apiKey: string;
-	/** Saved selection that is no longer enabled under Providers. */
 	orphan?: boolean;
 }
 
@@ -107,7 +106,6 @@ export function hasSavedEmbedding(ref: SavedEmbeddingRef | MemoryEmbeddingFields
 	return trim(ref.model) !== '';
 }
 
-/** Lists embedding models enabled in the Providers settings. Empty when none qualify. */
 export function listEmbeddingModelOptions(providers: ProviderConfig[]): EmbeddingModelOption[] {
 	const out: EmbeddingModelOption[] = [];
 	for (const provider of providers) {
@@ -257,7 +255,6 @@ function persistedEmbeddingRef(
 	return savedEmbeddingFromApi(mergeEmbeddingFields(current, saved));
 }
 
-/** Dropdown options: enabled models plus an orphan entry for a persisted but disabled selection. */
 export function buildEmbeddingDropdownOptions(
 	providers: ProviderConfig[],
 	saved?: SavedEmbeddingRef,

@@ -39,12 +39,6 @@ export type SettingsPanelControllerDeps = {
 	getCometmindPanel: () => CometMindPanelRef | undefined;
 	getMemoryPanel: () => MemoryPanelRef | undefined;
 	closeSettings: () => void;
-	/**
-	 * How the panel is presented. In `'window'` mode Settings runs in its own
-	 * Electron window whose route is not wrapped in AppShell, so the intro and
-	 * setup wizard (which only mount inside AppShell in the main window) must be
-	 * triggered there via IPC instead of the local shell store.
-	 */
 	getMode: () => SettingsPanelMode;
 	settingsController: ReturnType<typeof createSettingsController>;
 };

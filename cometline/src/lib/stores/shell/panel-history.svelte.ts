@@ -81,15 +81,12 @@ export function createPanelHistoryStore() {
 		canGoForward(sessionId: string, surface: SurfaceContentKey) {
 			return historyCanGoForward(historyFor(sessionId, surface));
 		},
-		/** Moves the stack back one entry; returns the entry to apply, or null when none. */
 		stepBack(sessionId: string, surface: SurfaceContentKey) {
 			return step(sessionId, surface, historyCanGoBack, historyGoBack);
 		},
-		/** Moves the stack forward one entry; returns the entry to apply, or null when none. */
 		stepForward(sessionId: string, surface: SurfaceContentKey) {
 			return step(sessionId, surface, historyCanGoForward, historyGoForward);
 		},
-		/** Runs `apply` with history recording suppressed. */
 		whileApplying(apply: () => void) {
 			applyingPanelHistory = true;
 			try {

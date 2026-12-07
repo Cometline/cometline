@@ -8,10 +8,6 @@ function formatRange(start: number, count: number): string {
 	return count === 1 ? String(start) : `${start},${count}`;
 }
 
-/**
- * Builds one context hunk around the changed range. This is intentionally
- * linear so comparing a large dirty draft stays responsive.
- */
 export function createFileDiff(before: string, after: string): string {
 	const oldLines = linesFromText(before);
 	const newLines = linesFromText(after);

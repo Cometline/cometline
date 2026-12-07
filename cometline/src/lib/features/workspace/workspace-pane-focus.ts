@@ -5,16 +5,11 @@ export function isWorkspaceOwnedPane(pane: string): pane is WorkspaceOwnedPane {
 	return pane === 'web' || pane === 'terminal';
 }
 
-/** Composer context chips live in `<main>` but are not a chat-pane claim. */
 export function isComposerContextChipTarget(node: EventTarget | null): boolean {
 	if (!(node instanceof Element)) return false;
 	return Boolean(node.closest('.message-context-chips'));
 }
 
-/**
- * Main-window pointer should take the chat ring only for real chat content,
- * not for context-chip actions such as opening a referenced workspace file.
- */
 export function shouldClaimChatPaneFromMainPointer(target: EventTarget | null): boolean {
 	return !isComposerContextChipTarget(target);
 }

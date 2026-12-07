@@ -68,7 +68,6 @@ export function makeDirChip(path: string): HTMLElement {
 	return chip;
 }
 
-/** Non-editable stand-in for a large paste. The full text lives on the dataset, not in the layout. */
 export function makePasteChip(text: string): HTMLElement {
 	const chip = document.createElement('span');
 	chip.className = 'rce-chip rce-paste-chip';

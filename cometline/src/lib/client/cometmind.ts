@@ -870,10 +870,6 @@ export async function testMcpServer(serverId: string): Promise<McpTestResult> {
 	throw new Error(apiErrorMessage(error, 'Test failed'));
 }
 
-// startMcpOAuth runs the full interactive OAuth flow (discovery, dynamic client
-// registration, browser authorization, token exchange) in the CometMind runtime
-// and reconnects the server on success. This is a long-running call: it resolves
-// only after the user completes the browser round-trip.
 export async function startMcpOAuth(serverId: string): Promise<McpReconnectResponse> {
 	try {
 		const { data } = await startMcpOAuthApi({
@@ -1073,9 +1069,7 @@ export function startRuntimeEventStream(
 		while (!stopped) {
 			try {
 				await onReconnect?.();
-			} catch {
-				// The event stream reconnect remains useful even if reconciliation fails.
-			}
+			} catch { /* ignore */ }
 			if (stopped) return;
 			try {
 				for await (const event of streamRuntimeEvents(controller.signal)) {
@@ -1131,9 +1125,7 @@ async function* readTurnStream(
 	const finishStream = async () => {
 		try {
 			await reader.cancel();
-		} catch {
-			// Best-effort: the server may already have closed the connection.
-		}
+		} catch { /* ignore */ }
 	};
 
 	try {

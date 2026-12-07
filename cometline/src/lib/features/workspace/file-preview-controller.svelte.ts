@@ -374,7 +374,6 @@ export function createFilePreviewController(deps: {
 	}
 
 	$effect(() => {
-		// Track both inputs so the editor reloads when either changes.
 		void [deps.getWorkspacePath(), deps.getFilePath()];
 		lastObservedFileChangeVersion = untrack(() =>
 			workspaceFileChangeVersion(deps.getWorkspacePath(), deps.getFilePath())
@@ -408,7 +407,6 @@ export function createFilePreviewController(deps: {
 	});
 
 	$effect(() => {
-		// Jumping to a line range requires the source editor, not markdown preview.
 		if (deps.getRevealRange() && isMarkdown && s.viewMode === 'preview') {
 			s.viewMode = 'source';
 			writeMarkdownFileViewMode('source');

@@ -260,7 +260,6 @@ describe('createChatTurnQueue', () => {
 		void queue.enqueue({ text: 'first', agentMode: 'auto' });
 		await vi.waitFor(() => expect(queue.processing).toBe(true));
 
-		// Queued in Plan, then the composer switches to Auto before the turn runs.
 		void queue.enqueue({ text: 'second', agentMode: 'plan' });
 		expect(queue.pendingMessages[0].agentMode).toBe('plan');
 

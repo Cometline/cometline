@@ -32,7 +32,6 @@
 	} = $props();
 
 	let flightHidden = $derived(item.reveal === false);
-	/** Only bubbles that were staged hidden should fly in on reveal — not history rows. */
 	let stagedOnce = $state(false);
 	let lightbox = $state<{ src: string; alt: string } | null>(null);
 
@@ -81,7 +80,6 @@
 			</div>
 		{/if}
 		{#if flightHidden}
-			<!-- Staging placeholder for flight measure / layout; enter motion waits for reveal. -->
 			<div
 				class="bubble user-bubble flight-hidden"
 				data-flight-target="user"
@@ -135,7 +133,6 @@
 		display: flex;
 		flex-direction: column;
 		align-items: flex-end;
-		/* Grow into the full row remainder so short bubbles sit on the right edge. */
 		flex: 1 1 0;
 		min-width: 0;
 	}

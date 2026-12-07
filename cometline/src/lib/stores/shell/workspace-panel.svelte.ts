@@ -23,7 +23,6 @@ export function ownerSurfaceForFile(filePath: string): FileTreeExpandSource {
 	return isWikiUiPath(filePath) ? 'wiki' : 'workspace';
 }
 
-/** Per-session workspace panel state (visibility, surfaces, content, tabs) for the right slot. */
 export function createWorkspacePanelStore() {
 	let workspacePanelVisibleBySession = $state<Record<string, boolean>>({});
 	let contentBySessionSurface = $state<
@@ -206,7 +205,6 @@ export function createWorkspacePanelStore() {
 		surfaceFor(sessionId: string): WorkspacePanelSurface | undefined {
 			return workspacePanelSurfaceBySession[sessionId];
 		},
-		/** Switch the outer slot to `web` and mark the session's panel visible. */
 		showWebSurface(sessionId: string) {
 			workspacePanelSurfaceBySession = {
 				...workspacePanelSurfaceBySession,
@@ -224,7 +222,6 @@ export function createWorkspacePanelStore() {
 				[sessionId]: 'terminal'
 			};
 		},
-		/** Hide the web slot but keep its surfaces, content, and history. */
 		softHide(sessionId: string) {
 			if (!hasSession(sessionId)) return;
 			workspacePanelVisibleBySession = {
@@ -250,7 +247,6 @@ export function createWorkspacePanelStore() {
 				contentSurfaceBySession = next;
 			}
 		},
-		/** Live web guests follow tab ownership, not the currently selected session/surface. */
 		webTabs() {
 			return Object.entries(tabsBySession).flatMap(([sessionId, tabs]) =>
 				(tabs['web-search'] ?? []).map((id) => ({

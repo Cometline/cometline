@@ -419,13 +419,11 @@ export function captureShortcut(event: KeyboardEvent): ShortcutBinding | null {
 		binding.shift = false;
 	}
 
-	// Lone Meta (Cmd on Mac) → cross-platform "command" modifier.
 	if (hasMeta && !hasCtrl) {
 		binding.command = true;
 		return binding;
 	}
 
-	// Lone Ctrl → strict Control key (not Command on Mac).
 	if (hasCtrl && !hasMeta) {
 		binding.ctrl = true;
 		binding.meta = false;

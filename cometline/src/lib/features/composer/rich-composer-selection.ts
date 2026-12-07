@@ -64,8 +64,6 @@ export function setCaretPosition(editor: HTMLElement | null, atEnd: boolean) {
 	const hasText = Boolean(editor.textContent);
 
 	if (!hasText) {
-		// Browsers often inject a lone <br> into empty contenteditables, which
-		// makes a collapsed "end" caret render on a phantom second line.
 		if (editor.innerHTML === '<br>') {
 			editor.innerHTML = '';
 		}

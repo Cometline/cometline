@@ -813,9 +813,6 @@ describe('chatStore session switching', () => {
 	});
 
 	it('groups reasoning-less memory and tools under the assistant on reload', async () => {
-		// Reasoning-less turns persist as: memory, tool(s), then assistant text.
-		// The assistant placeholder must be emitted before its memory/tool rows so
-		// the attribution scan groups them instead of leaving loose pills.
 		vi.mocked(getSessionMessages).mockResolvedValue({
 			session_id: 'sess-a',
 			items: [
@@ -858,17 +855,14 @@ describe('chatStore session switching', () => {
 		const memoryIndex = chatStore.items.findIndex((item) => item.type === 'memory');
 		const firstToolIndex = chatStore.items.findIndex((item) => item.type === 'tool');
 
-		// Assistant must precede its memory/tool rows so they get grouped.
 		expect(assistantIndex).toBeGreaterThanOrEqual(0);
 		expect(memoryIndex).toBeGreaterThan(assistantIndex);
 		expect(firstToolIndex).toBeGreaterThan(assistantIndex);
 
 		const attribution = buildThinkingAttribution(chatStore.items);
 		const timeline = buildAssistantTimeline(assistant!.id, chatStore.items, attribution);
-		// memory + 2 tools, all grouped.
 		expect(timeline.map((entry) => entry.kind)).toEqual(['memory', 'tool', 'tool']);
 		expect(shouldGroupAssistantTimeline(assistant as never, timeline)).toBe(true);
-		// No loose pills: every tool/memory is attributed to the assistant.
 		expect(attribution.toolIdsInBuffer.size).toBe(2);
 		expect(attribution.memoryIdsInBuffer.size).toBe(1);
 
@@ -1003,7 +997,6 @@ describe('chatStore transcript pagination', () => {
 			item.type === 'user' || item.type === 'assistant' ? item.text : ''
 		);
 		expect(texts).toEqual(['older-user', 'older-assistant', 'recent-user', 'recent-assistant']);
-		// Live tail ids must stay stable so virtualization measure cache / keyed each survive.
 		expect(chatStore.items.map((item) => item.id).slice(-recentIds.length)).toEqual(recentIds);
 		expect(chatStore.hasMoreHistory).toBe(false);
 		expect(vi.mocked(getSessionMessages).mock.calls.some((call) => call[1]?.before)).toBe(true);

@@ -5,7 +5,6 @@ import { shellStore } from '#lib/stores/shell.svelte.js';
 
 export interface SessionPhaseDeps {
 	getSessionId: () => string;
-	/** Abort in-flight bubble flights. DOM lives outside this module. */
 	abortFlights: () => void;
 	syncQueueState: () => void;
 	syncComposerPhase: (opts: {
@@ -19,11 +18,6 @@ function hasTurns(list: readonly ChatItem[]) {
 	return list.some((item) => item.type === 'user' || item.type === 'assistant');
 }
 
-/**
- * Session phase owns the flags ChatView used to synchronise with $effect.
- * Interface is phase + onSession. Snapshot copy exists only for the soft-swap
- * gap while chatStore is still bound to the previous session.
- */
 export function createSessionPhase(deps: SessionPhaseDeps) {
 	let firstTurnActive = $state(false);
 	let firstTurnFlightDone = $state(false);
@@ -32,7 +26,6 @@ export function createSessionPhase(deps: SessionPhaseDeps) {
 	let snapshotItems = $state.raw<ChatItem[]>([]);
 	let snapshotSynced = $state(false);
 
-	// Live items while the store is bound to this session. Not a second copy.
 	const liveItems = $derived(
 		chatStore.sessionID === deps.getSessionId() ? chatStore.items : null
 	);
@@ -71,8 +64,6 @@ export function createSessionPhase(deps: SessionPhaseDeps) {
 	});
 
 	function onSession(sessionId: string) {
-		// Store reads stay untracked. Staging a user message mid-flight must
-		// not re-enter this reset and clear firstTurnHandoffPending.
 		untrack(() => {
 			deps.abortFlights();
 			firstTurnActive = false;

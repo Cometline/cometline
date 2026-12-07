@@ -16,11 +16,6 @@ export interface PersistSettingsOptions {
 export interface PersistSettingsResult {
 	settings: ProviderSettings;
 	memory?: MemorySettings;
-	/**
-	 * Real outcome of applying the save to the running sidecar, or null when no
-	 * runtime action was requested, or undefined outside Electron (browser/dev
-	 * fallback path, which only writes to localStorage).
-	 */
 	reload?: RuntimeReloadOutcome | null;
 }
 

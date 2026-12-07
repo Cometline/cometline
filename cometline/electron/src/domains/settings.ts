@@ -72,7 +72,6 @@ export interface SettingsDomainDependencies {
 
 const COMPOSER_HISTORY_MAX_ENTRIES = 2000;
 
-/** Owns persisted settings, workspace selection/storage, mini state, and composer history. */
 export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 	const { fs, path } = dependencies;
 	const cometMindDirectory = () => {
@@ -379,9 +378,8 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 				try {
 					const entry = parseComposerHistoryEntry(JSON.parse(line));
 					if (entry) entries.push(entry);
-				} catch {
-					/* skip corrupt lines */
-				}
+				} catch { /* ignore */ }
+					/* ignore */
 			}
 			return entries;
 		} catch {
@@ -398,9 +396,7 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 		fs.writeFileSync(tempPath, body, { mode: 0o600 });
 		try {
 			fs.chmodSync(tempPath, 0o600);
-		} catch {
-			/* ignore */
-		}
+		} catch { /* ignore */ }
 		fs.renameSync(tempPath, filePath);
 	}
 
@@ -424,9 +420,8 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 			});
 			try {
 				fs.chmodSync(filePath, 0o600);
-			} catch {
+			} catch { /* ignore */ }
 				/* ignore */
-			}
 		}
 		return { ok: true, entries };
 	}

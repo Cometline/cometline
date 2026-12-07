@@ -24,7 +24,6 @@ function phaseDetail(
 	return PHASE_DETAIL[phase as TurnStatusPhase] ?? turnStatusLabel(phase, activityMessage);
 }
 
-/** User-facing copy while the assistant turn has not produced visible output yet. */
 export function assistantThinkingWaitStatus(
 	phase: string | undefined,
 	activityMessage: string | undefined,

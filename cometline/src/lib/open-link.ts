@@ -3,7 +3,6 @@ import { shellStore } from '#lib/stores/shell.svelte.js';
 
 export { isHttpUrl, normalizeUserUrl } from '#lib/http-url.js';
 
-/** Opens http(s) links in the in-app workspace panel; mailto and dev fallback stay external. */
 export function openLink(rawUrl: string): void {
 	if (!rawUrl) return;
 	try {
@@ -19,7 +18,6 @@ export function openLink(rawUrl: string): void {
 			}
 			openExternalLink(rawUrl);
 		}
-	} catch {
-		// Ignore malformed URLs.
-	}
+	} catch { /* ignore */ }
+		/* ignore */
 }

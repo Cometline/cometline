@@ -189,9 +189,6 @@ export function createWindows(dependencies: WindowsDependencies) {
 			skipTransformProcessType: true
 		});
 		if (typeof window.setFullScreenable === 'function') window.setFullScreenable(false);
-		// Keep the panel above normal windows, but stay below macOS IME candidate
-		// popups. Higher levels like 'pop-up-menu' / 'screen-saver' cover the
-		// system candidate window (electron#29459).
 		window.setAlwaysOnTop(true, 'floating');
 		if (typeof window.setWindowButtonVisibility === 'function') {
 			window.setWindowButtonVisibility(false);
@@ -312,7 +309,6 @@ export function createWindows(dependencies: WindowsDependencies) {
 				: {}),
 			...(appIcon ? { icon: appIcon } : {}),
 			show: false,
-			// Hidden prewarm still paints so the first shortcut can reveal a ready view.
 			paintWhenInitiallyHidden: true,
 			webPreferences: {
 				preload: path.join(runtimeDirectory, 'dist', 'preload.cjs'),
@@ -422,8 +418,6 @@ export function createWindows(dependencies: WindowsDependencies) {
 	function revealMiniWindow(window: BrowserWindow) {
 		if (window.isMinimized()) window.restore();
 		layoutMiniWindowOnCursorDisplay();
-		// showInactive avoids the app-activation hitch that window.show()
-		// pays on macOS; focus() then puts keystrokes in the composer.
 		if (typeof window.showInactive === 'function') window.showInactive();
 		else window.show();
 		if (miniNeedsActivation) {
@@ -468,8 +462,6 @@ export function createWindows(dependencies: WindowsDependencies) {
 		const window = mainWindow;
 		if (!windowCanShow(window)) return false;
 		if (window.isMinimized()) window.restore();
-		// A full loadURL drops the main renderer. An in-flight turn lives in the
-		// mini renderer and is mirrored over window sync, so reuse the live page.
 		if (mainWindowCanNavigateInPlace(window)) {
 			window.webContents.send(EVENT_CHANNELS.onOpenSession, cleanSessionId);
 		} else {

@@ -13,10 +13,6 @@ export function resolveShortcutBinding(
 	return shortcuts[action];
 }
 
-/**
- * Accessible / visual tip copy: action label plus formatted shortcut when bound.
- * Returns only the label when there is no action or no binding.
- */
 export function shortcutTooltipText(
 	label: string,
 	action: ShortcutAction | undefined,

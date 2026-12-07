@@ -1,8 +1,6 @@
 export type FileTreeNode = {
 	name: string;
-	/** Present on file leaves; workspace- or wiki-relative path with `/` separators. */
 	path?: string;
-	/** Present for directories, including empty directories. */
 	children?: FileTreeNode[];
 };
 
@@ -20,10 +18,6 @@ function sortTree(nodes: FileTreeNode[]): void {
 	}
 }
 
-/**
- * Builds a nested directory tree from flat relative file and directory paths.
- * Directories have trailing slashes; files get `path`.
- */
 export function buildFileTree(paths: string[]): FileTreeNode[] {
 	type MutableNode = {
 		name: string;
@@ -114,7 +108,6 @@ export function flattenVisibleFileTreeRows(
 	return rows;
 }
 
-/** Ancestor directory keys that must be expanded to reveal the given file paths. */
 export function dirKeysToExpandForPaths(paths: readonly string[]): Record<string, boolean> {
 	const expanded: Record<string, boolean> = {};
 	for (const raw of paths) {

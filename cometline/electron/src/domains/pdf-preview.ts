@@ -131,7 +131,6 @@ export function createPdfPreviewRegistry(dependencies: PdfPreviewDependencies) {
 
 export type PdfPreviewRegistry = ReturnType<typeof createPdfPreviewRegistry>;
 
-/** Serves only files granted by the registry, without exposing their real paths. */
 export function registerPdfPreviewProtocol(dependencies: {
 	protocol: Pick<Protocol, 'handle'>;
 	net: Pick<Net, 'fetch'>;

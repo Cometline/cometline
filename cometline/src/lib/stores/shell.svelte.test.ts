@@ -283,7 +283,6 @@ describe('shellStore workspace panel focus behavior', () => {
 			mode: 'file',
 			filePath: 'src/app.ts'
 		});
-		// Wiki file remains owned by the wiki surface.
 		expect(shellStore.getSurfaceContent('wiki')).toEqual({
 			mode: 'file',
 			filePath: '@runtime/wiki/index.md'
@@ -337,7 +336,6 @@ describe('shellStore workspace panel focus behavior', () => {
 		expect(shellStore.panelHistoryForward()).toBe(true);
 		expect(shellStore.workspacePanelFilePath).toBe('@runtime/wiki/index.md');
 
-		// Layered Cmd+W: first dismisses content, second soft-hides.
 		shellStore.closeWorkspacePanel();
 		expect(shellStore.workspacePanelOpen).toBe(true);
 		expect(shellStore.workspacePanelBrowseOpen).toBe(true);
@@ -357,7 +355,6 @@ describe('shellStore workspace panel focus behavior', () => {
 		expect(shellStore.getSurfaceContent('wiki')).not.toBeNull();
 		expect(shellStore.getSurfaceContent('workspace')).not.toBeNull();
 
-		// 1) Dismiss web page → stay on web search.
 		shellStore.closeWorkspacePanel();
 		expect(shellStore.workspacePanelOpen).toBe(true);
 		expect(shellStore.contentSurface).toBe('web-search');
@@ -365,29 +362,24 @@ describe('shellStore workspace panel focus behavior', () => {
 		expect(shellStore.getSurfaceContent('wiki')).not.toBeNull();
 		expect(shellStore.getSurfaceContent('workspace')).not.toBeNull();
 
-		// 2) Leave empty web search → jump to next content dot (wiki).
 		shellStore.closeWorkspacePanel();
 		expect(shellStore.workspacePanelOpen).toBe(true);
 		expect(shellStore.contentSurface).toBe('wiki');
 		expect(shellStore.workspacePanelFilePath).toBe('@runtime/wiki/index.md');
 
-		// 3) Dismiss wiki file → wiki browse.
 		shellStore.closeWorkspacePanel();
 		expect(shellStore.contentSurface).toBe('wiki');
 		expect(shellStore.workspacePanelBrowseOpen).toBe(true);
 		expect(shellStore.getSurfaceContent('wiki')).toBeNull();
 
-		// 4) Leave wiki browse → jump to workspace content.
 		shellStore.closeWorkspacePanel();
 		expect(shellStore.contentSurface).toBe('workspace');
 		expect(shellStore.workspacePanelFilePath).toBe('src/app.ts');
 
-		// 5) Dismiss workspace file.
 		shellStore.closeWorkspacePanel();
 		expect(shellStore.workspacePanelBrowseOpen).toBe(true);
 		expect(shellStore.getSurfaceContent('workspace')).toBeNull();
 
-		// 6) No remaining dots → soft-hide; content stays cleared but trees retained.
 		shellStore.closeWorkspacePanel();
 		expect(shellStore.workspacePanelOpen).toBe(false);
 		expect(shellStore.getSurfaceContent('wiki')).toBeNull();
@@ -411,7 +403,6 @@ describe('shellStore workspace panel focus behavior', () => {
 		shellStore.setFileTreeExpanded('workspace', { src: true, 'src/lib': true });
 
 		shellStore.openFilePreviewForActive('src/lib/components/WorkspacePanel.svelte');
-		// Parents of the opened file are merged into expansion.
 		expect(shellStore.getFileTreeExpanded('workspace')).toMatchObject({
 			src: true,
 			'src/lib': true,
@@ -420,7 +411,6 @@ describe('shellStore workspace panel focus behavior', () => {
 
 		expect(shellStore.panelHistoryBack()).toBe(true);
 		expect(shellStore.workspacePanelBrowseOpen).toBe(true);
-		// Expansion still present after back (tree remount reads this map).
 		expect(shellStore.getFileTreeExpanded('workspace')['src/lib/components']).toBe(true);
 
 		shellStore.clearWorkspacePanelForSession('sess-1');
@@ -443,7 +433,6 @@ describe('shellStore workspace panel focus behavior', () => {
 		shellStore.openFilePreviewForActive('src/app.ts');
 		expect(shellStore.workspacePanelFilePath).toBe('src/app.ts');
 
-		// Back on workspace returns to workspace browse, not the wiki file.
 		expect(shellStore.panelHistoryBack()).toBe(true);
 		expect(shellStore.contentSurface).toBe('workspace');
 		expect(shellStore.workspacePanelBrowseOpen).toBe(true);
@@ -525,7 +514,6 @@ describe('shellStore workspace panel focus behavior', () => {
 		expect(shellStore.workspacePanelOpen).toBe(false);
 		expect(shellStore.terminalPanelOpen).toBe(false);
 
-		// No prior web session state → first web open lands on workspace files.
 		shellStore.toggleWorkspacePanel();
 		expect(shellStore.workspacePanelOpen).toBe(true);
 		expect(shellStore.contentSurface).toBe('workspace');

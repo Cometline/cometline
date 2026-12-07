@@ -12,15 +12,10 @@ import type { ThreadTurn } from './thread-turns';
 import type { VirtualTurnEntry } from './thread-virtualizer';
 
 export interface VisibleTurnEntry extends VirtualTurnEntry<ThreadTurn> {
-	/**
-	 * Mega turns skip Shiki only while `isInitialTranscriptPaint`.
-	 * Always false after hydration — no scroll-gated defer (#157 UX).
-	 */
 	skipHydrationMarkdown: boolean;
 }
 
 export interface ThreadVirtualDeps {
-	/** From thread-scroll. Bumps once per session change. */
 	getSessionEpoch: () => number;
 	getThreadTurns: () => readonly ThreadTurn[];
 	getScroller: () => HTMLDivElement | undefined;
@@ -31,15 +26,9 @@ export interface ThreadVirtualDeps {
 	getIsInitialTranscriptPaint: () => boolean;
 	getFindOpen: () => boolean;
 	getFindActiveTurnIndex: () => number;
-	/** Re-run find jump when query/active match changes. */
 	getFindJumpKey: () => string;
 }
 
-/**
- * Variable-height turn virtualization state + side effects.
- * Pure window math stays in thread-virtualizer.ts; this controller owns
- * measure cache, scrollTop sync, hydration rAF alignment, and find force-scroll.
- */
 export function createThreadVirtual(deps: ThreadVirtualDeps) {
 	let virtualScrollTop = $state(0);
 	let measuredTurnHeights = $state.raw<Record<string, number>>({});
@@ -96,7 +85,6 @@ export function createThreadVirtual(deps: ThreadVirtualDeps) {
 		syncFromScroller();
 	}
 
-	// Session identity comes from thread-scroll. This effect only applies the reset.
 	$effect(() => {
 		const epoch = deps.getSessionEpoch();
 		if (epoch === measureEpoch) return;
@@ -105,8 +93,6 @@ export function createThreadVirtual(deps: ThreadVirtualDeps) {
 		virtualScrollTop = 0;
 	});
 
-	// Hydration / stick-to-bottom sets scrollTop in rAF; keep the virtual window
-	// aligned even if a programmatic assignment does not emit `scroll`.
 	$effect(() => {
 		if (!deps.getIsInitialTranscriptPaint()) return;
 		const scroller = deps.getScroller();
@@ -120,8 +106,6 @@ export function createThreadVirtual(deps: ThreadVirtualDeps) {
 		return () => cancelAnimationFrame(frame);
 	});
 
-	// Jump the virtual scroller to the active find turn so it enters the window /
-	// forced-mount set without remounting the whole transcript.
 	$effect(() => {
 		if (!deps.getFindOpen()) return;
 		const turnIndex = deps.getFindActiveTurnIndex();

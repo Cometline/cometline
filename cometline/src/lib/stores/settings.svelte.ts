@@ -62,9 +62,8 @@ async function refreshModelLimits(providers: ProviderConfig[]) {
 		if (entries.length > 0) {
 			modelStore.applyLimits(entries);
 		}
-	} catch {
-		// Sidecar may be offline during early boot; cold-start ring falls back to 128k.
-	}
+	} catch { /* ignore */ }
+		/* ignore */
 }
 
 function readLocalSettings(): ProviderSettings {
@@ -77,15 +76,6 @@ function readLocalSettings(): ProviderSettings {
 	}
 }
 
-/**
- * Synchronously reads hasSeenIntro from localStorage before any async IPC
- * round-trip. Used to set the initial introOpen state so the very first
- * rendered frame is already correct — no flash of home page for returning
- * users, and no delayed intro for new users.
- *
- * Returns false (= user has NOT seen intro) when localStorage is empty or
- * unparseable, which is the safe default (show the intro).
- */
 export function readHasSeenIntroSync(): boolean {
 	try {
 		const raw = localStorage.getItem(LOCAL_SETTINGS_KEY);
@@ -97,16 +87,6 @@ export function readHasSeenIntroSync(): boolean {
 	}
 }
 
-/**
- * Synchronously reads hasCompletedSetup from localStorage. Used to set the
- * initial setup-wizard state so the first frame is already correct (no flash
- * for returning users who already configured a provider).
- */
-/**
- * Synchronously reads hasDismissedSetupWizard from localStorage. Used to
- * prevent the setup wizard from auto-opening after the user has explicitly
- * skipped it, even across app restarts.
- */
 export function readHasDismissedSetupWizardSync(): boolean {
 	try {
 		const raw = localStorage.getItem(LOCAL_SETTINGS_KEY);
@@ -172,9 +152,8 @@ function createSettingsStore() {
 						modelIds: models
 					});
 					modelStore.applyLimits(looked.map((entry) => toLimitEntry(provider.id, entry)));
-				} catch {
-					// Catalog lookup is best-effort; model list still returns without limits.
-				}
+				} catch { /* ignore */ }
+					/* ignore */
 			}
 			return { ...provider, models, enabledModels, selectedModel };
 		} catch (err) {

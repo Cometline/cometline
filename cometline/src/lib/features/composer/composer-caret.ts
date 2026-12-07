@@ -1,4 +1,3 @@
-
 function isEditorVisuallyEmpty(root: Node): boolean {
 	const text = (root.textContent ?? '').replace(/\u00a0/g, '');
 	return text.trim() === '';
@@ -11,10 +10,6 @@ function selectionInRoot(root: Node, sel: Selection): boolean {
 	return root === anchor || root.contains(anchor);
 }
 
-/**
- * Whether the collapsed caret sits at the start or end of `root`'s contents.
- * If there is no/invalid selection in `root`, an empty editor is treated as both edges.
- */
 export function isSelectionAtEditorEdge(
 	root: Node | null | undefined,
 	edge: 'start' | 'end'

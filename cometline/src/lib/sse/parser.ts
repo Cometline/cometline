@@ -15,8 +15,6 @@ export function parseSSEData(line: string): StreamEvent | 'done' | null {
 	}
 }
 
-/** Split accumulated SSE text into complete lines, keeping the trailing
- *  incomplete fragment as the new buffer. */
 export function parseSSELines(buffer: string, text: string): { lines: string[]; buffer: string } {
 	const combined = buffer + text;
 	const lines = combined.split('\n');
@@ -24,9 +22,6 @@ export function parseSSELines(buffer: string, text: string): { lines: string[]; 
 	return { lines, buffer: remaining };
 }
 
-/** Feed a chunk of SSE text into the parser and emit parsed results.
- *  This is a stateful convenience over the pure `parseSSELines`/`parseSSEData`
- *  functions; it owns the line buffer so callers can stream chunks directly. */
 export function createSSEParser() {
 	let buffer = '';
 

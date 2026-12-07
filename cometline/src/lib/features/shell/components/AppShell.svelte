@@ -161,7 +161,6 @@
 >
 	<Sidebar bind:this={sidebarRef} collapsed={!shellStore.sidebarOpen} />
 	<div class="content-row" bind:this={contentRowRef}>
-		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<main
 			class="main content-panel-surface max-[900px]:shadow-none"
 			class:utility-page={isUtilityPage}
@@ -297,7 +296,6 @@
 		margin: var(--content-panel-inset);
 		margin-left: calc(-1 * var(--content-panel-overlap));
 		overflow: hidden;
-		/* Chat metrics respond to this pane's width when the workspace panel is open. */
 		container-type: inline-size;
 		container-name: main-pane;
 		transition:
@@ -307,16 +305,13 @@
 	}
 
 	.app-shell.sidebar-collapsed .main {
-		/* Keep the floating rounded content card under the thin titlebar. */
 		margin: var(--content-panel-inset);
 	}
 
-	/* Keep a slim main strip for the collapsed titlebar when the workspace panel is wide. */
 	.app-shell.sidebar-collapsed:not(.is-fullscreen) .main {
 		min-width: 72px;
 	}
 
-	/* Utility pages keep a usable main pane beside the workspace panel. */
 	.app-shell.utility-page:not(.is-fullscreen) .main {
 		min-width: 400px;
 	}

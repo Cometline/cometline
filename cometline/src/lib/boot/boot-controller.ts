@@ -19,11 +19,6 @@ export interface BootDeps {
 	clearBootMessage: () => void;
 }
 
-/**
- * Boot decisions live here so tests hit one interface.
- * Layout only adapts reactive inputs into sync().
- * Panel width is not written here — AppShell is the only writer.
- */
 export function createBootController(deps: BootDeps) {
 	let sessionsRequested = false;
 	let setupRequested = false;
@@ -75,7 +70,6 @@ export function createBootController(deps: BootDeps) {
 		}
 	}
 
-	/** loadSessions failed. The next ready sync may try again. */
 	function sessionsFailed() {
 		sessionsRequested = false;
 	}

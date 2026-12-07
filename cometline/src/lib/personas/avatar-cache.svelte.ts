@@ -21,19 +21,11 @@ function createPersonaAvatarCache() {
 			if (result.ok) {
 				cache = { ...cache, [id]: result.dataUrl };
 			}
-		} catch {
-			// Swallow — avatar display falls back to the placeholder below.
-		} finally {
+		} catch { /* ignore */ } finally {
 			pending.delete(id);
 		}
 	}
 
-	/**
-	 * Returns the best-known avatar src for a resolved persona. For custom
-	 * personas whose avatar hasn't been fetched yet, kicks off an async fetch
-	 * (reactive — callers re-render once the cache updates) and returns a
-	 * placeholder in the meantime.
-	 */
 	function avatarSrcFor(resolved: ResolvedPersona, size: 96 | 192 | 384 = 192): string {
 		if (resolved.kind === 'builtin') {
 			return builtinPersonaAvatarSrc(resolved.id, size);

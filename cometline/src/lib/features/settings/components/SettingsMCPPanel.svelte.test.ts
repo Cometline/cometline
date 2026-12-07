@@ -31,7 +31,6 @@ afterEach(() => {
 	settingsStore.apply(defaultSettings());
 });
 
-/** Seeds settingsStore.settings.cometmind.mcp so resyncDraftFromPersistedSettings has something to pull. */
 function seedPersistedMcp(mcp: CometMindMCPSettings) {
 	const next: ProviderSettings = {
 		...defaultSettings(),
@@ -75,8 +74,6 @@ function oauthButton(container: HTMLElement): HTMLButtonElement {
 	return button!;
 }
 
-/** Finds the toolbar's refresh button, waiting out onMount's initial refresh
- *  (which flips the label to "Refreshing…" until it settles). */
 async function waitForRefreshButton(container: HTMLElement): Promise<HTMLButtonElement> {
 	let button: HTMLButtonElement | undefined;
 	await waitFor(() => {
@@ -342,8 +339,6 @@ describe('SettingsMCPPanel refresh status resync (fix for stuck toggle)', () => 
 			?.textContent?.split(',')[0];
 		expect(serverId).toBeTruthy();
 
-		// Persisted settings now show this server as disabled (e.g. saved from
-		// another window), but the user has it expanded/mid-edit here.
 		seedPersistedMcp({
 			enabled: true,
 			servers: [
@@ -377,8 +372,6 @@ describe('SettingsMCPPanel refresh status resync (fix for stuck toggle)', () => 
 	});
 
 	it('shows a reloading hint and badge while CometMind reports a server as reloading', async () => {
-		// MCP is already enabled and saved (as it would be for this scenario to
-		// be reachable in practice), then the user adds a new server locally.
 		seedPersistedMcp({ enabled: true, servers: [] });
 		const { container } = render(Harness);
 		clickAddServer(container);

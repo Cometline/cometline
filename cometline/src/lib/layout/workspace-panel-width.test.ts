@@ -21,7 +21,6 @@ describe('workspace-panel-width', () => {
 
 	it('keeps the same 2/3 cap when the sidebar opens on a wide row', () => {
 		const rowWidth = 1800;
-		// 1800 - 400 usable main = 1400 > 1200 (2/3), so ratio still wins.
 		expect(workspacePanelMaxWidth(rowWidth, { sidebarOpen: true, fullscreen: false })).toBe(
 			Math.floor(rowWidth * WORKSPACE_PANEL_MAX_RATIO)
 		);
@@ -29,7 +28,6 @@ describe('workspace-panel-width', () => {
 
 	it('yields to a usable main pane when 2/3 would crush the composer', () => {
 		const rowWidth = 1100;
-		// 2/3 ≈ 733, but 1100 - 400 = 700 → usable main binds.
 		expect(workspacePanelMaxWidth(rowWidth, { sidebarOpen: true, fullscreen: false })).toBe(
 			700
 		);

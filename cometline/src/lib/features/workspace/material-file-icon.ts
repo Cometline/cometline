@@ -1,4 +1,3 @@
-/** Resolve a curated Material Icon Theme subset without bundling its full manifest. */
 import { MATERIAL_ICON_MAP } from './material-icon-map';
 
 const icons = MATERIAL_ICON_MAP;
@@ -39,7 +38,6 @@ export function materialIconNameForPath(filePath: string): string {
 	if (byName) return byName;
 
 	const segments = lower.split('.');
-	// "foo.test.ts" → try "test.ts", then "ts"
 	if (segments.length > 1) {
 		for (let i = 1; i < segments.length; i++) {
 			const ext = segments.slice(i).join('.');

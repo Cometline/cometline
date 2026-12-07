@@ -9,10 +9,6 @@ export type GitReviewFile = {
 	section: GitChangesSectionKind;
 };
 
-/**
- * Files the review pane should open: current filter, staged block then changes.
- * A path that is both staged and unstaged appears twice, once per section.
- */
 export function reviewFilesFor(stagedFiles: GitFile[], changeFiles: GitFile[]): GitReviewFile[] {
 	return [
 		...stagedFiles.map((file) => ({ path: file.path, section: 'staged' as const })),

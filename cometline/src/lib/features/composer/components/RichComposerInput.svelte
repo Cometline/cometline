@@ -91,8 +91,6 @@
 		return rich.isCaretAtEnd();
 	}
 
-	// Keep the DOM in sync when `value` is set externally to empty (e.g. cleared
-	// after send). We only handle the clear case to avoid clobbering chips.
 	$effect(() => {
 		if (value === '' && editor && editor.textContent !== '') {
 			// eslint-disable-next-line svelte/no-dom-manipulating -- contenteditable children are owned by the editor, not Svelte
@@ -114,8 +112,6 @@
 		};
 	});
 
-	// Placeholder hides as soon as the user has typed anything, including spaces.
-	// Phantom empty-editor <br> is normalized to '' in readValue.
 	let isEmpty = $derived(value === '');
 </script>
 

@@ -7,9 +7,8 @@
 	function openNativePicker(event: Event & { currentTarget: HTMLInputElement }) {
 		try {
 			event.currentTarget.showPicker();
-		} catch {
-			// Unsupported browser, or picker already open.
-		}
+		} catch { /* ignore */ }
+			/* ignore */
 	}
 </script>
 

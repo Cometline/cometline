@@ -35,7 +35,6 @@ export function createSetupWizardAuth() {
 		startingCodexLogin = true;
 		try {
 			await window.electronAPI.startCodexLogin();
-			// Give the browser a moment, then refresh status.
 			setTimeout(() => void refreshCodexAuthStatus(), 1500);
 		} catch (err) {
 			codexAuthStatus = {

@@ -31,9 +31,6 @@ export function createAssistantMarkdown(deps: {
 	// output when the highlighter resolves out of order.
 	const STREAM_THROTTLE_MS = 40;
 
-	// User messages render synchronously (no Shiki/async), so we compute their
-	// HTML eagerly and show the embed chips on the very first paint — no flash of
-	// raw text. Assistant messages use the async markdown pipeline below.
 	const userHtml = $derived(deps.getMode() === 'user' ? renderUserText(deps.getSource()) : '');
 
 	let renderVersion = 0;
@@ -63,7 +60,6 @@ export function createAssistantMarkdown(deps: {
 			s.renderedSource = cacheKey;
 		} catch {
 			if (version !== renderVersion) return;
-			// Leave the plaintext fallback visible on failure.
 			s.rendered = false;
 			s.renderedSource = null;
 		}
@@ -105,7 +101,6 @@ export function createAssistantMarkdown(deps: {
 	});
 
 	$effect(() => {
-		// User deps.getMode() renders synchronously via the derived above; nothing to schedule.
 		if (deps.getMode() === 'user') return;
 		// Hydration-only mega skip: keep plaintext under opacity:0; do not kick Shiki.
 		// When `deps.getDeferred()` clears on this same instance, fall through to full render.
@@ -120,7 +115,6 @@ export function createAssistantMarkdown(deps: {
 			};
 		}
 		const text = deps.getSource();
-		// Re-evaluate when deps.getStreaming() flips so the final non-throttled render lands.
 		void deps.getStreaming();
 		void effectiveWikiFiles;
 		void deps.getWorkspaceResources();

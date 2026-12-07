@@ -127,7 +127,6 @@ export function createFileTreeBrowser(deps: {
 	}
 
 	function selectRelative(relativePath: string) {
-		// Remember open folders + expand parents of the file we open.
 		const next = { ...s.expanded, ...dirKeysToExpandForPaths([relativePath]) };
 		s.expanded = next;
 		persistExpanded(next);

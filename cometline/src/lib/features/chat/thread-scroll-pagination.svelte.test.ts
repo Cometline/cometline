@@ -69,7 +69,6 @@ describe('createThreadScroll maybeLoadOlderHistory', () => {
 			});
 		});
 
-		// Empty synced transcript marks paint complete (live-ready).
 		await flush();
 		expect(scroll.isInitialTranscriptPaint).toBe(false);
 
@@ -230,11 +229,9 @@ describe('createThreadScroll maybeLoadOlderHistory', () => {
 			});
 		});
 
-		// Empty synced transcript → paint complete (live-ready).
 		await flush();
 		expect(scroll.isInitialTranscriptPaint).toBe(false);
 
-		// Mid-turn first page: mega body present, anchoring user behind has_more.
 		currentItems = [
 			{ id: 'a-mega', type: 'assistant', text: 'MEGA_BODY_content' },
 			{ id: 't1', type: 'tool', toolName: 'bash', input: {}, output: 'ok' },

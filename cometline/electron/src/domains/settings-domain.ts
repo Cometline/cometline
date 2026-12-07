@@ -136,14 +136,11 @@ export function writeJsonFileAtomic(
 	mode: number,
 	processId: number
 ) {
-	// Renaming a same-directory temporary file prevents readers seeing partial JSON.
 	const tmpPath = `${targetPath}.${processId}.tmp`;
 	fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), { mode });
 	try {
 		fs.chmodSync(tmpPath, mode);
-	} catch {
-		/* ignore */
-	}
+	} catch { /* ignore */ }
 	fs.renameSync(tmpPath, targetPath);
 }
 

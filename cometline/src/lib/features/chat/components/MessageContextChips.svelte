@@ -13,14 +13,11 @@
 		userMessage = false
 	}: {
 		contexts: MessageContextRef[];
-		/** When true, chips navigate on click. */
 		interactive?: boolean;
-		/** Show per-chip remove buttons (composer pending chips). */
 		removable?: boolean;
 		onRemove?: (index: number) => void;
 		onClearAll?: () => void;
 		align?: 'start' | 'end';
-		/** Match the typography used by a rendered user message. */
 		userMessage?: boolean;
 	} = $props();
 

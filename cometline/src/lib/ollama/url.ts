@@ -1,6 +1,5 @@
 import { OLLAMA_DEFAULT_NATIVE_BASE } from './catalog';
 
-/** Canonical storage form: native daemon base without `/v1`. */
 export function normalizeOllamaNativeBase(url: string | undefined): string {
 	let base = String(url ?? '')
 		.trim()

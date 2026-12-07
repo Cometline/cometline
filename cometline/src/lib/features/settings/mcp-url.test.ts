@@ -77,7 +77,6 @@ describe('normalizeHttpConnection', () => {
 		const result = normalizeHttpConnection('https://x.com/mcp?TYPEFULLY_API_KEY=', {
 			TYPEFULLY_API_KEY: 'secret'
 		});
-		// existing param wins; the redundant custom header is dropped
 		expect(result.url).toBe('https://x.com/mcp?TYPEFULLY_API_KEY=');
 		expect(result.headers).toEqual({});
 		expect(result.movedToQuery).toEqual(['TYPEFULLY_API_KEY']);

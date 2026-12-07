@@ -25,7 +25,6 @@ type PanelNavigationDeps = {
 	webContext: WebContextStore;
 };
 
-/** Browse surfaces, Back/Forward, focus requests, and show/hide/close of the workspace panel. */
 export function createPanelNavigation({
 	panel,
 	history,
@@ -61,7 +60,6 @@ export function createPanelNavigation({
 					openWorkspacePanelUrlState(panel.panelStateFor(sessionId), entry.url)
 				);
 			} else {
-				// Empty URL = empty web-search (or cleared content on that stack).
 				panel.setContentSurface(
 					sessionId,
 					surface === 'web-search' ? 'web-search' : surface
@@ -75,9 +73,6 @@ export function createPanelNavigation({
 		});
 	}
 
-	/**
-	 * Activate a browse/search surface without clearing its (or others') content.
-	 */
 	function promoteBrowseSurface(
 		sessionId: string,
 		source: WorkspacePanelTreeSource,
@@ -91,7 +86,6 @@ export function createPanelNavigation({
 
 		if (options.recordHistory !== false) {
 			const content = panel.contentFor(sessionId, source);
-			// Only record browse when landing on a surface with no content (tree visible).
 			if (!content && (!hadSession || prevSurface !== source)) {
 				history.record(sessionId, source, { kind: 'browse', source });
 			}
@@ -140,14 +134,12 @@ export function createPanelNavigation({
 		focus.bumpAddressBarFocus();
 	}
 
-	/** Switch Wiki / Workspace / Changes — covers other layers; does not destroy them. */
 	function setWorkspacePanelBrowseSource(source: WorkspacePanelTreeSource) {
 		const sessionId = getActiveSessionId();
 		if (!sessionId) return;
 		promoteBrowseSurface(sessionId, source);
 		const content = panel.contentFor(sessionId, source);
 		if (content) {
-			// Surface already has open content — keep it visible, no filter steal.
 			focus.setFocusedPane('web');
 			return;
 		}
@@ -204,10 +196,6 @@ export function createPanelNavigation({
 		panelHistoryForward() {
 			return stepHistory('forward');
 		},
-		/**
-		 * Open the Git Changes browse surface (⌘⇧G).
-		 * A repeat while that surface is already showing cycles Changes / Graph.
-		 */
 		openGitChangesPanel() {
 			const sessionId = getActiveSessionId();
 			const alreadyShowing =
@@ -218,17 +206,10 @@ export function createPanelNavigation({
 			setWorkspacePanelBrowseSource('changes');
 			if (alreadyShowing) focus.bumpGitChangesOpen();
 		},
-		/**
-		 * Toggle the right workspace panel.
-		 * - First open for a session → workspace file tree (⌘L-like).
-		 * - Soft-hidden session → re-show last surface/content.
-		 * - Currently open → soft-hide (no content-dot walk; use closeWorkspacePanel / ⌘W for that).
-		 */
 		toggleWorkspacePanel() {
 			const sessionId = getActiveSessionId();
 			if (!sessionId) return;
 
-			// Soft-hide the open panel without dismissing open files/pages.
 			if (panel.isOpenForActive()) {
 				if (panel.activeSurface() === 'terminal') panel.removeTerminal(sessionId);
 				panel.softHide(sessionId);
@@ -238,7 +219,6 @@ export function createPanelNavigation({
 				return;
 			}
 
-			// Re-show a previously soft-hidden panel with its last surface.
 			if (panel.hasSession(sessionId)) {
 				panel.showWebSurface(sessionId);
 				focus.setFocusedPane('web');
@@ -253,7 +233,6 @@ export function createPanelNavigation({
 				return;
 			}
 
-			// First open for this session: coding-first workspace file tree.
 			setWorkspacePanelBrowseSource('workspace');
 		},
 		closeWorkspacePanel() {
@@ -266,7 +245,6 @@ export function createPanelNavigation({
 			const current = panel.panelStateFor(sessionId);
 			const next = closeWorkspacePanelState(current);
 			if (current.surface === 'terminal') {
-				// Terminal soft-hide only — leave web surface content (dots) intact.
 				panel.applyPanelState(sessionId, next);
 				focus.requestComposerFocus();
 				syncWorkspacePanelOpen(false);
@@ -276,7 +254,6 @@ export function createPanelNavigation({
 			const surface = current.contentSurface;
 			const content = current.content[surface] ?? null;
 			if (content) {
-				// 1) Close active file tab, or dismiss page → browse/search when last tab gone.
 				panel.applyPanelState(sessionId, next);
 				const stillFile = next.content[surface]?.mode === 'file';
 				const stillUrl = next.content[surface]?.mode === 'url';
@@ -297,7 +274,6 @@ export function createPanelNavigation({
 				return;
 			}
 
-			// 2) Surface already at browse/search — jump to another surface that still has a content dot.
 			if (next.contentSurface !== surface) {
 				panel.applyPanelState(sessionId, next);
 				focus.setFocusedPane('web');
@@ -305,7 +281,6 @@ export function createPanelNavigation({
 				return;
 			}
 
-			// 3) No remaining content dots — soft-hide sidebar (keep trees/history).
 			panel.applyPanelState(sessionId, next);
 			focus.requestComposerFocus();
 			syncWorkspacePanelOpen(false);

@@ -8,34 +8,28 @@ export function readWorkspacePanelTreeSource(): WorkspacePanelTreeSource {
 	try {
 		const value = localStorage.getItem(TREE_SOURCE_KEY);
 		if (value === 'wiki' || value === 'workspace' || value === 'changes') return value;
-	} catch {
-		// ignore
-	}
+	} catch { /* ignore */ }
 	return 'wiki';
 }
 
 export function writeWorkspacePanelTreeSource(source: WorkspacePanelTreeSource): void {
 	try {
 		localStorage.setItem(TREE_SOURCE_KEY, source);
-	} catch {
-		// ignore
-	}
+	} catch { /* ignore */ }
+		/* ignore */
 }
 
 export function readMarkdownFileViewMode(): MarkdownFileViewMode {
 	try {
 		const value = localStorage.getItem(MD_VIEW_MODE_KEY);
 		if (value === 'preview' || value === 'source') return value;
-	} catch {
-		// ignore
-	}
+	} catch { /* ignore */ }
 	return 'preview';
 }
 
 export function writeMarkdownFileViewMode(mode: MarkdownFileViewMode): void {
 	try {
 		localStorage.setItem(MD_VIEW_MODE_KEY, mode);
-	} catch {
-		// ignore
-	}
+	} catch { /* ignore */ }
+		/* ignore */
 }

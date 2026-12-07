@@ -60,7 +60,6 @@ function providerNameOrDefault(
 export type CodingHarness = 'opencode' | 'claude' | 'codex';
 
 export interface CometMindACPSettings {
-	/** When false, delegate_coding_task is not registered (native tools only). */
 	enabled: boolean;
 	defaultHarness: CodingHarness;
 }
@@ -124,14 +123,11 @@ export interface CometMindStorageBackupSettings {
 export interface CometMindStorageSettings {
 	cleanupIntervalMinutes: number;
 	retentionDays: number;
-	/** Delete Gallery media after its owning session has been gone for N days. 0 disables. */
 	detachedMediaRetentionDays: number;
 	maxSessionsPerWorkspace: number;
 	archivedMemoryPurgeDays: number;
 	vacuumAfterPurge: boolean;
-	/** Delete ~/.cometmind/tool-output files older than N days. 0 disables. */
 	toolOutputRetentionDays: number;
-	/** Delete ~/.cometmind/agent-tmp files older than N days. 0 disables. */
 	agentTmpRetentionDays: number;
 	backup: CometMindStorageBackupSettings;
 }
@@ -332,7 +328,6 @@ const FIXED_BUILTIN_PROVIDER_IDS = new Set([
 	'ollama'
 ]);
 
-/** Built-in integrations have a stable identity; custom endpoints remain configurable. */
 export function isFixedBuiltinProvider(id: string): boolean {
 	return FIXED_BUILTIN_PROVIDER_IDS.has(id);
 }
@@ -1013,7 +1008,6 @@ function defaultAppSettings(): AppSettings {
 		miniWindowLastActiveAt: 0,
 		miniWindowInactivityTimeoutMinutes: 30,
 		workspacePanelWidth: 0,
-		/** 0 = unset (derive from workspacePanelWidth or use CSS default). */
 		workspacePanelRatio: 0,
 		confirmCloseOnCmdW: true,
 		confirmBeforeDeletingChats: true,
@@ -1036,7 +1030,6 @@ function normalizeWorkspacePanelWidth(value: unknown): number {
 	return Math.max(0, Math.floor(value));
 }
 
-/** Preferred content-row fraction. 0 = unset; otherwise capped to the legal max. */
 function normalizeWorkspacePanelRatio(value: unknown): number {
 	if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
 		return defaultAppSettings().workspacePanelRatio;

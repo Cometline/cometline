@@ -60,9 +60,8 @@ export function startJobNotificationPoller(opts: {
 				last.set(job.id, snap);
 			}
 			jobsIndicatorStore.setOngoingCount(ongoing);
-		} catch {
-			// Sidecar may be offline.
-		}
+		} catch { /* ignore */ }
+			/* ignore */
 	}
 
 	void poll();

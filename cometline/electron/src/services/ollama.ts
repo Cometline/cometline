@@ -65,12 +65,6 @@ function resolvePullName({ catalogId, modelName }) {
 	return name;
 }
 
-/**
- * @param {{
- *   fetchImpl?: typeof fetch,
- *   sendProgress?: (payload: object) => void
- * }} [deps]
- */
 function createOllamaService(deps = {}) {
 	const fetchImpl = deps.fetchImpl || globalThis.fetch.bind(globalThis);
 	const sendProgress = typeof deps.sendProgress === 'function' ? deps.sendProgress : () => {};
@@ -214,7 +208,6 @@ function createOllamaService(deps = {}) {
 			}
 
 			if (!completed && lastStatus && lastStatus !== 'success') {
-				// Some Ollama versions end the stream without a final success line after digest.
 				completed = true;
 			}
 

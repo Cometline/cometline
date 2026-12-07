@@ -130,8 +130,6 @@ export function createSettingsPanelApp(
 	}
 
 	function replayIntro() {
-		// In a separate Settings window the intro has no AppShell to render into,
-		// so ask the main window to play it and reveal itself.
 		if (deps.getMode() === 'window' && window.electronAPI?.replayIntroInMainWindow) {
 			void window.electronAPI.replayIntroInMainWindow();
 			return;

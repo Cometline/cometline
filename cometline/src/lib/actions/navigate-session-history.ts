@@ -6,8 +6,6 @@ function sessionExists(sessionId: string): boolean {
 	return sessionStore.sessions.some((session) => session.id === sessionId);
 }
 
-/** Move through recently visited sessions (not sidebar order). */
-/** Move through recently visited sessions (not sidebar order). */
 export function navigateSessionHistory(direction: 'back' | 'forward') {
 	const targetId =
 		direction === 'back'
