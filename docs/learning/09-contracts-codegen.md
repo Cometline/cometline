@@ -141,7 +141,7 @@ The version is pinned to the `sqlc vX.Y.Z` header in the generated files, so you
 
 ### Migrations
 
-A fresh database is built from `schema.sql`. An upgrade is an embedded file `internal/db/migrations/NNNN_description.sql` (0002 through 0037). Embed means the file is built into the program. The highest file number is the current version. `TestMigrationsFromV1MatchFreshSchema` fails if `schema.sql` and the migrations drift.
+A fresh database is built from `schema.sql`. An upgrade is an embedded file in `internal/db/migrations/`. Embed means the file is built into the program. `TestMigrationsFromV1MatchFreshSchema` fails if `schema.sql` and the migrations drift.
 
 Users who already have a database need the next numbered file. Editing `schema.sql` alone is not enough. Each file checkpoints `user_version`. A file that contains `DROP TABLE` runs as a transactional rebuild. A transaction is a group of database changes that succeed or fail together. The only Go-side step is `skipIfApplied` in `internal/db/migrate.go`.
 

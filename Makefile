@@ -22,7 +22,7 @@ COMETMIND_API_KEY ?=
 COMETMIND_WORKSPACE_PATH ?= $(CURDIR)
 COMETMIND_BINARY_PATH ?= $(CURDIR)/cometmind/dist/cometmind
 
-.PHONY: help install generate check-generated check-sqlc check test build package dev fmt fmt-check lint test-race vuln sdk-build sdk-test cometmind-build cometmind-test cometline-check cometline-build cometline-package cometline-dev port clean-log
+.PHONY: help install generate check-generated check-sqlc check-invariants check test build package dev fmt fmt-check lint test-race vuln sdk-build sdk-test cometmind-build cometmind-test cometline-check cometline-build cometline-package cometline-dev port clean-log
 
 help:
 	@printf "Cometline targets:\n"
@@ -60,7 +60,10 @@ check-sqlc:
 	@git diff --exit-code -- cometmind/internal/db \
 		|| (printf '\nsqlc output is out of date. Run sqlc generate in cometmind/ and commit.\n' && exit 1)
 
-check: check-generated check-sqlc fmt-check lint sdk-test cometmind-test cometline-check
+check-invariants:
+	node scripts/check-repo-invariants.mjs
+
+check: check-generated check-sqlc check-invariants fmt-check lint sdk-test cometmind-test cometline-check
 
 # test matches the CI "Test with race detector" step in both Go modules.
 test: sdk-test cometmind-test

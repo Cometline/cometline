@@ -425,7 +425,7 @@ When Cometline is running, Settings writes `~/.cometmind/cometline-settings.json
 
 ## Database
 
-SQLite schema for a fresh database is `internal/db/schema.sql`. Upgrades are `internal/db/migrations/NNNN_description.sql` (0002 through 0037); the highest file number is the current version. Tables include:
+SQLite schema for a fresh database is `internal/db/schema.sql`. Upgrades are the files in `internal/db/migrations/`. Tables include:
 
 | Table | Purpose |
 |---|---|
