@@ -28,7 +28,7 @@ A fresh database is built from `cometmind/internal/db/schema.sql`. Upgrades are 
 
 ### Tools
 
-`internal/tools` is the registry. Families live in subpackages of that directory. `TestToolFamiliesDoNotImportParent` and the depguard rule `tool-families-not-parent` fail if a family imports the parent package. `TestDefaultRegistryCoversFamilySpecs` fails if a Spec name never reaches the default registry and is not in the optional-deps allowlist.
+`internal/tools` is the registry. Families live in subpackages of that directory. `TestToolFamiliesDoNotImportParent` fails if a family imports the parent package. depguard cannot express that rule: a deny of `internal/tools` also matches `toolkit`, `fs`, and `sandbox`. `TestDefaultRegistryCoversFamilySpecs` fails if a Spec name never reaches the default registry and is not in the optional-deps allowlist.
 
 ## Frontend
 

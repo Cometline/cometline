@@ -13,7 +13,7 @@ There is no root `go.work`. Run Go from `comet-sdk/` or `cometmind/`.
 ## When a check is not enough
 
 - A new SSE kind still needs a product decision about which surface consumes it (chat reducer, session runtime, or layout toast). `scripts/check-repo-invariants.mjs` fails if no surface names the kind. It does not decide which surface is right.
-- A new tool still needs tests for its own schema and failure behavior. Registration coverage does not prove the tool is correct. A family must not import the parent `tools` package. `TestToolFamiliesDoNotImportParent` and depguard `tool-families-not-parent` fail if it does.
+- A new tool still needs tests for its own schema and failure behavior. Registration coverage does not prove the tool is correct. A family must not import the parent `tools` package. `TestToolFamiliesDoNotImportParent` fails if it does.
 - Schema changes for existing users need a new file in `cometmind/internal/db/migrations/`, not only an edit to `schema.sql`. `TestMigrationsFromV1MatchFreshSchema` checks equivalence, not intent.
 - Do not edit `*.gen.go`, `*.sql.go`, `db.go`, or `models.go`. Change `cometmind/openapi.yaml`, `cometmind/internal/event/event.go`, `schema.sql`, or `queries/`, then `make generate` or the pinned sqlc command in the Makefile.
 - Settings the agent may write live in `~/.cometmind/cometline-settings.json`. Appearance, shortcuts, and persona live in `cometline-desktop.json`. Do not write the desktop file from agent tools.

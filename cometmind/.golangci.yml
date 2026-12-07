@@ -38,14 +38,6 @@ linters:
           deny:
             - pkg: github.com/Cometline/cometline/cometmind/internal/apigen
               desc: wire types belong to the HTTP layer; map them in the server package
-        tool-families-not-parent:
-          files:
-            - "**/cometmind/internal/tools/*/**"
-            - "!**/*_test.go"
-          deny:
-            - pkg: github.com/Cometline/cometline/cometmind/internal/tools
-              desc: a tool family must not import the parent tools package
-
     errcheck:
       exclude-functions:
         # Deferred Rollback after a successful Commit returns sql.ErrTxDone by design.
