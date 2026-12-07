@@ -102,6 +102,9 @@ jobs:
       - name: Check sqlc output is up to date
         run: make check-sqlc
 
+      - name: Check repo invariants
+        run: node scripts/check-repo-invariants.mjs
+
   sdk:
     name: comet-sdk
     needs: changes

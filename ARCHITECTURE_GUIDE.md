@@ -19,7 +19,7 @@ cometline/
 +-- cometline/       SvelteKit + Electron desktop shell
 +-- docs/            learning series and topic guides
 +-- Makefile         root orchestration for dev/check/build/package
-`-- AGENTS.md        repository-specific development rules (CLAUDE.md links here)
+`-- AGENTS.md        judgment the checks cannot make (CLAUDE.md is the same file)
 ```
 
 The Go module paths are `github.com/Cometline/cometline/comet-sdk` and `github.com/Cometline/cometline/cometmind`, on Go 1.26. CometMind builds against the in-repo SDK through a `replace` directive, and SDK releases are tagged `comet-sdk/vX.Y.Z`. The HTTP server is `cometmind/internal/server`. SQLite is opened in `cometmind/internal/sqlite`.
@@ -541,7 +541,7 @@ Important persisted formats:
 | `messages.content` for `tool_result` | JSON object `{tool_call_id, content, is_error}` | `cometmind/internal/session/service.go` |
 | `sessions.token_usage` | JSON-encoded `cometsdk.TokenUsage` snapshot | `cometmind/internal/session/service.go` |
 
-A fresh database is built from `schema.sql`. Upgrades are embedded files `cometmind/internal/db/migrations/NNNN_description.sql` (0002 through 0037). The highest file number is the current `user_version`. `TestMigrationsFromV1MatchFreshSchema` fails if `schema.sql` and the migrations drift. A file that contains `DROP TABLE` runs as a transactional rebuild. The only Go-side step is `skipIfApplied` in `internal/db/migrate.go`. Generated sqlc files under `internal/db` must not be hand-edited.
+A fresh database is built from `schema.sql`. Upgrades are the embedded files in `cometmind/internal/db/migrations/`. `TestMigrationsFromV1MatchFreshSchema` fails if `schema.sql` and the migrations drift. A file that contains `DROP TABLE` runs as a transactional rebuild. The only Go-side step is `skipIfApplied` in `internal/db/migrate.go`. Generated sqlc files under `internal/db` must not be hand-edited.
 
 ## HTTP/SSE Server
 
@@ -588,7 +588,7 @@ File tools are workspace-scoped through `internal/tools/sandbox/pathcheck.go`. W
 | Add an LLM provider | `comet-sdk/provider/<new>` then `cometmind/internal/provider/factory.go`; per-model protocol (npm/api) overrides for a method land in `cometmind/internal/modelcatalog` metadata |
 | Add a built-in tool | Matching family under `internal/tools/<family>` (`toolkit.Tool`), then register in `internal/tools/registry.go`. The family must not import `tools` |
 | Add an API endpoint | `cometmind/openapi.yaml`, then the strict-server method. Hand-register only the excluded SSE and download operations in `internal/server/routes.go` |
-| Change DB schema | `internal/db/schema.sql` plus the next `internal/db/migrations/NNNN_description.sql`, pinned sqlc regeneration (see `AGENTS.md`), session service updates |
+| Change DB schema | `internal/db/schema.sql` plus the next file in `internal/db/migrations/`, pinned sqlc regeneration, session service updates |
 | Change stream event contract | `internal/event/event.go`, server/CLI consumers, renderer types/reducer |
 | Change agent loop behavior | `internal/agent/runner.go` and its tests |
 

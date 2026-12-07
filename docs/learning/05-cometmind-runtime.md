@@ -169,7 +169,7 @@ Database path: `~/.cometmind/cometmind.db`
 
 ### Migrations
 
-A fresh database is built from `schema.sql`. An upgrade is a file `internal/db/migrations/NNNN_description.sql` (0002 through 0037). The highest file number is the current version. `TestMigrationsFromV1MatchFreshSchema` fails if `schema.sql` and those files drift.
+A fresh database is built from `schema.sql`. An upgrade is a file in `internal/db/migrations/`. `TestMigrationsFromV1MatchFreshSchema` fails if `schema.sql` and those files drift.
 
 - Tracked with `PRAGMA user_version`. Each file checkpoints that number.
 - A file that contains `DROP TABLE` runs as a transactional rebuild. A transaction is a group of database changes that succeed or fail together.

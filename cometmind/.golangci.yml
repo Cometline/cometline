@@ -38,7 +38,6 @@ linters:
           deny:
             - pkg: github.com/Cometline/cometline/cometmind/internal/apigen
               desc: wire types belong to the HTTP layer; map them in the server package
-
     errcheck:
       exclude-functions:
         # Deferred Rollback after a successful Commit returns sql.ErrTxDone by design.

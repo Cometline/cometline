@@ -24,11 +24,11 @@ The spec documents two error shapes, and both remain: `{error:{code,message}}` (
 
 ### Migrations
 
-A fresh database is built from `cometmind/internal/db/schema.sql`. Upgrades are embedded files `cometmind/internal/db/migrations/NNNN_description.sql` (0002 through 0037). The highest file number is the current version. `TestMigrationsFromV1MatchFreshSchema` fails if `schema.sql` and the migrations drift. A file that contains `DROP TABLE` runs as a transactional rebuild. The only Go-side step is `skipIfApplied` in `internal/db/migrate.go`.
+A fresh database is built from `cometmind/internal/db/schema.sql`. Upgrades are the embedded files in `cometmind/internal/db/migrations/`. `TestMigrationsFromV1MatchFreshSchema` fails if `schema.sql` and the migrations drift. A file that contains `DROP TABLE` runs as a transactional rebuild. The only Go-side step is `skipIfApplied` in `internal/db/migrate.go`.
 
 ### Tools
 
-`internal/tools` is the registry. Families live in `fsops`, `web`, `media`, `jobs`, `mcp`, `memory`, `settings`, `subagent`, `skills`, and `inbox`, plus shared `toolkit` and `fs`. A family must not import the parent `tools` package. Implement `toolkit.Tool` in the family and register it from `registry.go`.
+`internal/tools` is the registry. Families live in subpackages of that directory. `TestToolFamiliesDoNotImportParent` fails if a family imports the parent package. depguard cannot express that rule: a deny of `internal/tools` also matches `toolkit`, `fs`, and `sandbox`. `TestDefaultRegistryCoversFamilySpecs` fails if a Spec name never reaches the default registry and is not in the optional-deps allowlist.
 
 ## Frontend
 
