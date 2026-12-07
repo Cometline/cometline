@@ -88,7 +88,9 @@ export function createTerminalManager(getMainWindow: () => BrowserWindow | null)
 		try {
 			const userShell = os.userInfo().shell;
 			if (!shellPath && userShell) shellPath = userShell;
-		} catch { /* ignore */ }
+		} catch {
+			/* ignore */
+		}
 		if (
 			typeof shellPath === 'string' &&
 			path.isAbsolute(shellPath) &&

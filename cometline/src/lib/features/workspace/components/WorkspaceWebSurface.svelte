@@ -104,8 +104,10 @@
 		try {
 			webviewEl.setAudioMuted(!webviewEl.isAudioMuted());
 			syncAudio();
-		} catch { /* ignore */ }
+		} catch {
 			/* ignore */
+		}
+		/* ignore */
 	}
 
 	function currentUrl() {
@@ -253,7 +255,9 @@
 			el.removeEventListener('render-process-gone', onRenderProcessGone);
 			try {
 				el.stop();
-			} catch { /* ignore */ }
+			} catch {
+				/* ignore */
+			}
 		};
 	}
 

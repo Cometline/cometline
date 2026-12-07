@@ -249,7 +249,9 @@ export function createConversationController(
 					running = latest.running;
 					compacting = compacting || Boolean(latest.compacting);
 					sessionStore.updateSession(latest);
-				} catch { /* ignore */ }
+				} catch {
+					/* ignore */
+				}
 				if (!this.shouldSkipTranscriptLoad()) {
 					await chatStore.loadTranscript(sessionId);
 				}
@@ -381,8 +383,10 @@ export async function refreshConversationSession(sessionId: string): Promise<voi
 		window.setTimeout(() => {
 			void apply().catch(() => undefined);
 		}, 2500);
-	} catch { /* ignore */ }
+	} catch {
 		/* ignore */
+	}
+	/* ignore */
 }
 
 export function resetConversationTurnQueuesForTests() {

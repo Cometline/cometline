@@ -169,8 +169,10 @@ function createComposerHistoryStore() {
 						.filter((item): item is ComposerHistoryEntry => item != null);
 					return;
 				}
-			} catch { /* ignore */ }
+			} catch {
 				/* ignore */
+			}
+			/* ignore */
 		}
 		entries = trimHistoryEntries([...entries, full], COMPOSER_HISTORY_MAX_ENTRIES);
 		writeLocalHistoryFallback(entries);

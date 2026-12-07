@@ -22,8 +22,10 @@ function readPersistedSessionId(): string | null {
 function persistSessionId(sessionId: string) {
 	try {
 		browserStorage()?.setItem(LAST_VISITED_SESSION_STORAGE_KEY, sessionId);
-	} catch { /* ignore */ }
+	} catch {
 		/* ignore */
+	}
+	/* ignore */
 }
 
 function clearPersistedSessionId() {

@@ -60,8 +60,10 @@ export function startJobNotificationPoller(opts: {
 				last.set(job.id, snap);
 			}
 			jobsIndicatorStore.setOngoingCount(ongoing);
-		} catch { /* ignore */ }
+		} catch {
 			/* ignore */
+		}
+		/* ignore */
 	}
 
 	void poll();

@@ -54,8 +54,10 @@ export function createSettingsPanelPersonaEditor(deps: {
 			await navigator.clipboard.writeText(soulPreviewText);
 			soulPreviewCopied = true;
 			setTimeout(() => (soulPreviewCopied = false), 1500);
-		} catch { /* ignore */ }
+		} catch {
 			/* ignore */
+		}
+		/* ignore */
 	}
 
 	function closeSoulPreview() {

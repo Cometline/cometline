@@ -182,8 +182,10 @@ export const customCaret: Action<HTMLElement, CustomCaretParams> = (node, initia
 						snap.focusNode,
 						snap.focusOffset
 					);
-				} catch { /* ignore */ }
+				} catch {
 					/* ignore */
+				}
+				/* ignore */
 			}
 			measuring = false;
 		}

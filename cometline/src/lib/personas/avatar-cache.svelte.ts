@@ -21,7 +21,9 @@ function createPersonaAvatarCache() {
 			if (result.ok) {
 				cache = { ...cache, [id]: result.dataUrl };
 			}
-		} catch { /* ignore */ } finally {
+		} catch {
+			/* ignore */
+		} finally {
 			pending.delete(id);
 		}
 	}

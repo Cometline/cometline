@@ -35,8 +35,10 @@ export function parseHistoryJsonl(raw: string): ComposerHistoryEntry[] {
 			const parsed: unknown = JSON.parse(trimmed);
 			const entry = coerceHistoryEntry(parsed);
 			if (entry) entries.push(entry);
-		} catch { /* ignore */ }
+		} catch {
 			/* ignore */
+		}
+		/* ignore */
 	}
 	return entries;
 }

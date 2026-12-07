@@ -378,8 +378,10 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 				try {
 					const entry = parseComposerHistoryEntry(JSON.parse(line));
 					if (entry) entries.push(entry);
-				} catch { /* ignore */ }
+				} catch {
 					/* ignore */
+				}
+				/* ignore */
 			}
 			return entries;
 		} catch {
@@ -396,7 +398,9 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 		fs.writeFileSync(tempPath, body, { mode: 0o600 });
 		try {
 			fs.chmodSync(tempPath, 0o600);
-		} catch { /* ignore */ }
+		} catch {
+			/* ignore */
+		}
 		fs.renameSync(tempPath, filePath);
 	}
 
@@ -420,8 +424,10 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 			});
 			try {
 				fs.chmodSync(filePath, 0o600);
-			} catch { /* ignore */ }
+			} catch {
 				/* ignore */
+			}
+			/* ignore */
 		}
 		return { ok: true, entries };
 	}

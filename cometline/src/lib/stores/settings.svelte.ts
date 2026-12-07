@@ -62,8 +62,10 @@ async function refreshModelLimits(providers: ProviderConfig[]) {
 		if (entries.length > 0) {
 			modelStore.applyLimits(entries);
 		}
-	} catch { /* ignore */ }
+	} catch {
 		/* ignore */
+	}
+	/* ignore */
 }
 
 function readLocalSettings(): ProviderSettings {
@@ -152,8 +154,10 @@ function createSettingsStore() {
 						modelIds: models
 					});
 					modelStore.applyLimits(looked.map((entry) => toLimitEntry(provider.id, entry)));
-				} catch { /* ignore */ }
+				} catch {
 					/* ignore */
+				}
+				/* ignore */
 			}
 			return { ...provider, models, enabledModels, selectedModel };
 		} catch (err) {

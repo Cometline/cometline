@@ -98,8 +98,10 @@ export function createChatTurnQueue(
 			if (barrier) {
 				try {
 					await barrier;
-				} catch { /* ignore */ }
+				} catch {
 					/* ignore */
+				}
+				/* ignore */
 			}
 			if (initialPayload !== undefined) {
 				await runTurnSafely(initialPayload);

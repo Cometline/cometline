@@ -41,8 +41,10 @@
 		try {
 			fitAddon.fit();
 			void terminalStore.resize(sessionId, terminal.cols, terminal.rows);
-		} catch { /* ignore */ }
+		} catch {
 			/* ignore */
+		}
+		/* ignore */
 	}
 
 	function scheduleFit() {

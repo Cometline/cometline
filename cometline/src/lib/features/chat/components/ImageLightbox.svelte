@@ -164,8 +164,10 @@
 		dragging = false;
 		try {
 			(event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
-		} catch { /* ignore */ }
+		} catch {
 			/* ignore */
+		}
+		/* ignore */
 	}
 </script>
 

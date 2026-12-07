@@ -66,7 +66,9 @@ async function highlightCodeBlock(text: string, lang: string | undefined): Promi
 				highlighter.codeToHtml(text, { lang: resolved, theme: CODE_THEME })
 			);
 		}
-	} catch { /* ignore */ }
+	} catch {
+		/* ignore */
+	}
 	const langClass = lang ? ` class="language-${escapeHtml(lang)}"` : '';
 	return wrapCodeBlock(
 		`<pre class="shiki shiki-plain"><code${langClass}>${escapeHtml(text)}</code></pre>`

@@ -198,8 +198,10 @@ export function createSetupWizardController() {
 				enabledModels: updated.enabledModels,
 				selectedModel: updated.selectedModel
 			});
-		} catch { /* ignore */ }
+		} catch {
 			/* ignore */
+		}
+		/* ignore */
 	}
 
 	function selectModel(model: string) {

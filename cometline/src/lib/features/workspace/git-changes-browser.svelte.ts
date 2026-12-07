@@ -115,8 +115,10 @@ export function createGitChangesBrowserController(deps: { getWorkspacePath: () =
 			setTimeout(() => {
 				if (copiedPath === path) copiedPath = null;
 			}, 1200);
-		} catch { /* ignore */ }
+		} catch {
 			/* ignore */
+		}
+		/* ignore */
 	}
 
 	async function runMutation(action: () => Promise<unknown>) {

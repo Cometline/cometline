@@ -32,8 +32,10 @@ function playSound(
 		audio.volume = volume;
 		audio.currentTime = 0;
 		void audio.play().catch(() => {});
-	} catch { /* ignore */ }
+	} catch {
 		/* ignore */
+	}
+	/* ignore */
 }
 
 export function playResponseCompleteSound(

@@ -24,8 +24,10 @@
 		if (!token) return;
 		try {
 			await window.electronAPI?.revokePdfPreview?.(token);
-		} catch { /* ignore */ }
+		} catch {
 			/* ignore */
+		}
+		/* ignore */
 	}
 
 	async function load() {

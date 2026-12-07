@@ -18,6 +18,8 @@ export function openLink(rawUrl: string): void {
 			}
 			openExternalLink(rawUrl);
 		}
-	} catch { /* ignore */ }
+	} catch {
 		/* ignore */
+	}
+	/* ignore */
 }

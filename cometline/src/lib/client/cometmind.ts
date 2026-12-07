@@ -1069,7 +1069,9 @@ export function startRuntimeEventStream(
 		while (!stopped) {
 			try {
 				await onReconnect?.();
-			} catch { /* ignore */ }
+			} catch {
+				/* ignore */
+			}
 			if (stopped) return;
 			try {
 				for await (const event of streamRuntimeEvents(controller.signal)) {
@@ -1125,7 +1127,9 @@ async function* readTurnStream(
 	const finishStream = async () => {
 		try {
 			await reader.cancel();
-		} catch { /* ignore */ }
+		} catch {
+			/* ignore */
+		}
 	};
 
 	try {

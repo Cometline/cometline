@@ -7,8 +7,10 @@
 	function openNativePicker(event: Event & { currentTarget: HTMLInputElement }) {
 		try {
 			event.currentTarget.showPicker();
-		} catch { /* ignore */ }
+		} catch {
 			/* ignore */
+		}
+		/* ignore */
 	}
 </script>
 

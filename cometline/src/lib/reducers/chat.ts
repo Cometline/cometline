@@ -45,8 +45,10 @@ function cleanErrorMessage(message: string) {
 		try {
 			const parsed = JSON.parse(text.slice(jsonStart));
 			text = parsed?.error?.message || parsed?.message || text;
-		} catch { /* ignore */ }
+		} catch {
 			/* ignore */
+		}
+		/* ignore */
 	}
 	if (text.includes('OPENAI_API_KEY') || text.includes('COMETMIND_API_KEY')) {
 		return 'API key is missing. Open Settings with Command+, and save your provider API key.';

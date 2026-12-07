@@ -262,7 +262,9 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 			forceTimer = setTimeout(() => {
 				try {
 					proc.kill('SIGKILL');
-				} catch { /* ignore */ }
+				} catch {
+					/* ignore */
+				}
 				hardTimer = setTimeout(finish, PROCESS_STOP_FORCE_WAIT_MS);
 			}, PROCESS_STOP_GRACE_MS);
 			try {
@@ -354,7 +356,9 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 			try {
 				if ((await fetch(HEALTH_URL, { signal: AbortSignal.timeout(1000) })).ok)
 					return true;
-			} catch { /* ignore */ }
+			} catch {
+				/* ignore */
+			}
 			await new Promise((resolve) => setTimeout(resolve, POLL_MS));
 		}
 		return false;
@@ -428,8 +432,10 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 			for (const child of [gatewayProcess, process]) {
 				try {
 					child?.kill('SIGTERM');
-				} catch { /* ignore */ }
+				} catch {
 					/* ignore */
+				}
+				/* ignore */
 			}
 			const pid = readPidFile(gatewayPidPath());
 			if (pid != null && pid !== gatewayProcess?.pid) signalPid(pid, 'SIGTERM');

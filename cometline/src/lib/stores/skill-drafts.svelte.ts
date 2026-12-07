@@ -9,8 +9,10 @@ function createSkillDraftsStore() {
 			const drafts = await listSkillDrafts();
 			count = drafts.length;
 			loaded = true;
-		} catch { /* ignore */ }
+		} catch {
 			/* ignore */
+		}
+		/* ignore */
 	}
 
 	function setCount(next: number) {

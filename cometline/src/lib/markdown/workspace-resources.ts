@@ -48,7 +48,9 @@ export function resolveWorkspaceMarkdownPath(
 	let decoded = pathPart;
 	try {
 		decoded = decodeURIComponent(pathPart);
-	} catch { /* ignore */ }
+	} catch {
+		/* ignore */
+	}
 
 	if (/^[a-zA-Z]:/.test(decoded) || decoded.startsWith('//')) return null;
 
@@ -124,7 +126,9 @@ export async function hydrateWorkspaceMarkdownImages(
 				if (content.kind === 'image' && content.data_url) {
 					cache.set(path, content.data_url);
 				}
-			} catch { /* ignore */ }
+			} catch {
+				/* ignore */
+			}
 		})
 	);
 

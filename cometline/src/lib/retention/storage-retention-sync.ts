@@ -73,7 +73,9 @@ export function startStorageRetentionSync(getStorage: () => CometMindStorageSett
 			inFlight = true;
 			try {
 				await runStorageRetentionAndSyncSessions();
-			} catch { /* ignore */ } finally {
+			} catch {
+				/* ignore */
+			} finally {
 				inFlight = false;
 			}
 		}

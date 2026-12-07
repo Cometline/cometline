@@ -140,7 +140,9 @@ export function writeJsonFileAtomic(
 	fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), { mode });
 	try {
 		fs.chmodSync(tmpPath, mode);
-	} catch { /* ignore */ }
+	} catch {
+		/* ignore */
+	}
 	fs.renameSync(tmpPath, targetPath);
 }
 
