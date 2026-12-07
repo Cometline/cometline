@@ -18,7 +18,6 @@ export function setChatTurnContext(ctx: ChatTurnContext) {
 	setContext(CHAT_TURN_CTX, ctx);
 }
 
-/** Register context during component init; reads the latest prop on each access. */
 export function setReactiveChatTurnContext(getCtx: () => ChatTurnContext) {
 	setContext(CHAT_TURN_CTX, {
 		get value() {

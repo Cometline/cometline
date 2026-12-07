@@ -84,7 +84,6 @@ function windowCanShow(window: BrowserWindow | null): window is BrowserWindow {
 	return Boolean(window && !window.isDestroyed());
 }
 
-/** Owns BrowserWindow creation, visibility, and platform-specific window lifecycle. */
 export function createWindows(dependencies: WindowsDependencies) {
 	const {
 		app,

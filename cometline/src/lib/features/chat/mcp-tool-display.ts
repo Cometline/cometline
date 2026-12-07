@@ -1,4 +1,3 @@
-/** Mirrors cometmind/internal/mcp/config.go sanitizeToolNamePart. */
 export function sanitizeMcpToolNamePart(value: string): string {
 	let part = value.trim();
 	if (!part) return 'unknown';
@@ -31,7 +30,6 @@ export function parseMcpRegistryName(
 	return null;
 }
 
-/** User-facing label for a tool row (built-in tools pass through unchanged). */
 export function formatToolDisplayName(
 	registryName: string,
 	servers: McpServerNameLookup[] = []

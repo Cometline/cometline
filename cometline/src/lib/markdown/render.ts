@@ -28,7 +28,6 @@ import {
 
 export type { WorkspaceMarkdownResources };
 
-/** Wiki file list used while the current `renderMarkdown` call is in flight. */
 let activeWikiFiles: readonly string[] = [];
 let katexCssPromise: Promise<void> | null = null;
 
@@ -45,7 +44,6 @@ function ensureKatexCss(): Promise<void> {
 	return katexCssPromise;
 }
 
-/** Escapes text for safe inclusion in HTML. */
 function escapeHtml(value: string): string {
 	return value
 		.replace(/&/g, '&amp;')
@@ -55,7 +53,6 @@ function escapeHtml(value: string): string {
 		.replace(/'/g, '&#39;');
 }
 
-/** Wrap fenced `<pre>` with a copy button (styled/handled in AssistantMarkdown). */
 function wrapCodeBlock(preHtml: string, attributes = ''): string {
 	return `<div class="md-code-block"${attributes}><button type="button" class="md-code-copy" data-code-copy aria-label="Copy code"></button>${preHtml}</div>`;
 }
@@ -76,7 +73,7 @@ async function highlightCodeBlock(text: string, lang: string | undefined): Promi
 			);
 		}
 	} catch {
-		// Fall through to the plaintext fallback below.
+		// highlighter unavailable: plaintext below
 	}
 	const langClass = lang ? ` class="language-${escapeHtml(lang)}"` : '';
 	return wrapCodeBlock(
@@ -84,7 +81,6 @@ async function highlightCodeBlock(text: string, lang: string | undefined): Promi
 	);
 }
 
-/** Renders a LaTeX string to KaTeX HTML, falling back to escaped source on error. */
 function renderMath(tex: string, displayMode: boolean): string {
 	try {
 		return katex.renderToString(tex, {
@@ -119,7 +115,6 @@ const blockMathExtension: TokenizerAndRendererExtension = {
 	}
 };
 
-/** Inline math: `$ ... $`. Avoids matching currency by requiring non-space edges. */
 const inlineMathExtension: TokenizerAndRendererExtension = {
 	name: 'inlineMath',
 	level: 'inline',
@@ -245,7 +240,6 @@ const wikilinkEmbedExtension: TokenizerAndRendererExtension = {
 	}
 };
 
-/** Per-render cache of pre-highlighted code HTML, keyed by code token text. */
 type CodeHtmlCache = Map<string, string>;
 
 type SourceLineRange = {
@@ -458,7 +452,6 @@ const codeCache: CodeHtmlCache = new Map();
 const markedInstance = createMarkedInstance(codeCache);
 const sourceAnnotatedMarkedInstance = createMarkedInstance(codeCache, true);
 
-/** Safe URL schemes allowed on links in rendered markdown. */
 const SAFE_LINK_SCHEMES = /^(https?:|mailto:)/i;
 
 let domPurifyConfigured = false;
@@ -486,7 +479,6 @@ function ensureDomPurifyHooks(): void {
 	});
 }
 
-/** DOMPurify allowlist tuned for markdown output plus Shiki's styled spans. */
 const SANITIZE_CONFIG = {
 	ALLOWED_TAGS: [
 		'a',

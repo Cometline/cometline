@@ -1,14 +1,10 @@
 import { getActiveSessionId } from '#lib/active-session.js';
 
-/** Default vs active workspace and the sidebar group ordering derived from them. */
 export function createWorkspacePathsStore() {
-	/** Persisted default workspace (Settings); survives restarts. */
 	let defaultWorkspacePath = $state('/');
-	/** Active workspace for composer, skills, and @mention context. */
 	let workspacePath = $state('/');
 	/** Sidebar group ordering; updated on explicit commit (click, send, workspace picker). */
 	let sidebarOrderWorkspacePath = $state('/');
-	/** When true, Discord gateway sessions are ordered before workspace groups. */
 	let sidebarOrderDiscordActive = $state(false);
 
 	return {

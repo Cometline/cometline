@@ -37,14 +37,12 @@ function playSound(
 	}
 }
 
-/** Play the successful or cancelled agent-run chime. */
 export function playResponseCompleteSound(
 	options?: Partial<ResponseCompleteSoundSettings> & { force?: boolean }
 ) {
 	playSound(RESPONSE_COMPLETE_SOUND_URL, options);
 }
 
-/** Play the failed agent-run chime. */
 export function playErrorSound(options?: Partial<ResponseCompleteSoundSettings>) {
 	playSound(ERROR_SOUND_URL, options);
 }

@@ -9,7 +9,6 @@ import { buildScrollKey, followUpPinScrollMargin, shouldShowJumpToBottom } from 
 import { THREAD_HYDRATION_FAILSAFE_MS, scrollTopAfterPrepend } from './thread-virtualizer';
 
 const LOAD_OLDER_TOP_PX = 320;
-/** Max older pages to auto-fetch after hydration to re-anchor a mid-turn first page. */
 const AUTO_ANCHOR_PAGE_CAP = 5;
 
 export interface ThreadScrollDeps {
@@ -29,7 +28,6 @@ export interface ThreadScrollDeps {
 	getHasMoreHistory?: () => boolean;
 	getIsLoadingOlder?: () => boolean;
 	loadOlderTranscript?: (sessionId: string) => Promise<number>;
-	/** Keep virtualization / other listeners aligned with programmatic scrollTop. */
 	onScrollTopChange?: (top: number) => void;
 }
 
@@ -50,13 +48,11 @@ export function createThreadScroll(deps: ThreadScrollDeps) {
 	let scrollScheduleVersion = 0;
 	let isInitialTranscriptPaint = $state(true);
 	let sessionHadTranscript = false;
-	/** The follow-up user row pinned while its reply canvas is active. */
 	let activePinnedUserId = $state<string | null>(null);
 	/** Covers the post-load tick + scrollTop correction window (store flag clears earlier). */
 	let loadOlderInFlight = false;
 	/** Auto-anchor (leading orphan → loadOlder) in flight; shared with scroll-near-top gate. */
 	let autoAnchorInFlight = false;
-	/** Pages already auto-anchored for the current session (reset on session change). */
 	let autoAnchorPagesUsed = 0;
 	/**
 	 * Wall-clock escape from opacity:0. Lives outside the settle $effect so
@@ -240,7 +236,6 @@ export function createThreadScroll(deps: ThreadScrollDeps) {
 		}
 	}
 
-	/** Reveal the thread: clear opacity:0 / pointer-events:none. */
 	function finishHydrationPaint() {
 		clearHydrationFailsafe();
 		if (scroller) {
@@ -272,7 +267,6 @@ export function createThreadScroll(deps: ThreadScrollDeps) {
 		armHydrationFailsafe();
 	}
 
-	/** New session (or remount): reset the failsafe deadline for this hydration episode. */
 	function beginHydrationPaintFresh() {
 		clearHydrationFailsafe();
 		isInitialTranscriptPaint = true;

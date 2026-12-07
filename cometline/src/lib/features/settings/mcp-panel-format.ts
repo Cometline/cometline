@@ -98,7 +98,6 @@ export function connectionSummary(server: MCPServerConfig): string {
 	return String(server.url ?? '').trim() || 'No URL configured';
 }
 
-/** HTTP connectors can sign in from the row; stdio has no OAuth. */
 export function canOAuthFromRow(server: MCPServerConfig): boolean {
 	return server.transport !== 'stdio' && Boolean(String(server.url ?? '').trim());
 }
@@ -195,7 +194,6 @@ export function toolExposeMode(allowed: string[] | undefined): 'all' | 'none' | 
 	return 'list';
 }
 
-/** A tool is allowed when the allow-list is empty (expose all) or contains it. */
 export function isToolAllowed(server: MCPServerConfig, toolName: string): boolean {
 	const mode = toolExposeMode(server.allowedTools);
 	if (mode === 'all') return true;

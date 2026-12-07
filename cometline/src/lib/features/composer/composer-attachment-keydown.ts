@@ -1,4 +1,3 @@
-/** Decide which external composer attachment to remove when text is empty. */
 
 export type AttachmentRemoval =
 	| { kind: 'image'; id: string }

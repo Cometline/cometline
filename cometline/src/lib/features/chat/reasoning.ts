@@ -5,7 +5,6 @@ export type ReasoningSegment = { text: string; pending?: boolean };
 type AssistantItem = Extract<ChatItem, { type: 'assistant' }>;
 type AssistantReasoning = NonNullable<AssistantItem['reasoning']>;
 
-/** Normalize legacy flat `reasoning.text` into segments. */
 export function getReasoningSegments(
 	reasoning: AssistantReasoning | undefined
 ): ReasoningSegment[] {

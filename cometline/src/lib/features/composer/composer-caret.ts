@@ -1,4 +1,3 @@
-/** Pure DOM helpers for contenteditable caret / selection edge checks. */
 
 function isEditorVisuallyEmpty(root: Node): boolean {
 	const text = (root.textContent ?? '').replace(/\u00a0/g, '');

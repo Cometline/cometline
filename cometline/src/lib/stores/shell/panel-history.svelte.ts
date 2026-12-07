@@ -32,12 +32,10 @@ function pushSurfaceHistory(
 	return pushEntry(state, entry, seed);
 }
 
-/** Per-session, per-surface Back/Forward stacks for the workspace panel. */
 export function createPanelHistoryStore() {
 	let panelHistoryBySessionSurface = $state<
 		Record<string, Partial<Record<SurfaceContentKey, PanelHistoryState>>>
 	>({});
-	/** Suppresses history recording while applying back/forward navigation. */
 	let applyingPanelHistory = false;
 
 	function historyFor(sessionId: string, surface: SurfaceContentKey): PanelHistoryState {

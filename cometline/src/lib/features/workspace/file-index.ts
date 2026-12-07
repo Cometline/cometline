@@ -11,9 +11,7 @@ export interface FileIndexEntry {
 	truncated: boolean;
 }
 
-/** Page size for the warm search index (gitignore / build dirs skipped). */
 export const INDEX_LIMIT = 50_000;
-/** Page size for an on-demand server-side search in a truncated workspace. */
 const SEARCH_LIMIT = 50;
 const MAX_CACHED_INDEXES = 3;
 
@@ -33,10 +31,8 @@ function touchIndex(workspacePath: string) {
 	}
 }
 
-/** How long a loaded index is considered fresh before a background refresh. */
 export const FILE_INDEX_TTL_MS = 30_000;
 
-/** Canonical cache key for a workspace path (trimmed, no trailing slash). */
 export function normalizeWorkspacePath(workspacePath: string): string {
 	const trimmed = workspacePath.trim();
 	if (!trimmed || trimmed === '/') return trimmed;
@@ -184,7 +180,6 @@ export function filterFileIndex(files: string[], query: string): string[] {
 	return files.filter((path) => path.toLowerCase().includes(q));
 }
 
-/** Unique parent directories (with trailing `/`) derived from indexed file paths. */
 export function directoriesFromFileIndex(files: string[]): string[] {
 	const dirs = new Set<string>();
 	for (const entry of files) {
@@ -209,7 +204,6 @@ export type MentionPath = {
 	kind: MentionPathKind;
 };
 
-/** Mixed file + directory mention results, directories first when scores tie. */
 export function filterMentionPaths(files: string[], query: string, limit = 50): MentionPath[] {
 	const q = query.trim().toLowerCase();
 	const dirs = directoriesFromFileIndex(files);

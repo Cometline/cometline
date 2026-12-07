@@ -1,6 +1,5 @@
 import { isLocalSlashCommand } from '#lib/features/skills/slash-commands.js';
 
-/** Pure helpers for Claude Code–style composer ↑/↓ history recall. */
 
 export const COMPOSER_HISTORY_MAX_ENTRIES = 2000;
 
@@ -97,7 +96,6 @@ export function serializeHistoryEntry(entry: ComposerHistoryEntry): string {
 	});
 }
 
-/** Keep the newest `max` entries (array is oldest→newest). */
 export function trimHistoryEntries(
 	entries: ComposerHistoryEntry[],
 	max = COMPOSER_HISTORY_MAX_ENTRIES
@@ -159,7 +157,6 @@ export function buildRecallList(options: {
 	return out;
 }
 
-/** Newest-first user message texts from chat items. */
 export function listUserMessageTexts(items: Array<{ type: string; text?: string }>): string[] {
 	const out: string[] = [];
 	for (let i = items.length - 1; i >= 0; i--) {

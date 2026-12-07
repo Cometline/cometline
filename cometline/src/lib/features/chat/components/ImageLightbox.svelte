@@ -18,7 +18,6 @@
 		onClose: () => void;
 	} = $props();
 
-	/** Zoom model: transform-origin center + translate(offset) scale(s). */
 	let scaleFactor = $state(1);
 	let offsetX = $state(0);
 	let offsetY = $state(0);

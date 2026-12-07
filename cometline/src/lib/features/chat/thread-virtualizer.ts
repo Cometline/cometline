@@ -41,7 +41,6 @@ const STATUS_ROW = 32;
 const CHARS_PER_LINE = 88;
 const LINE_HEIGHT = 22;
 
-/** Wide / CJK code points count as ~2 Latin columns for line estimates. */
 const WIDE_CHAR_RE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︐-︙︰-﹯＀-｠￠-￦]/u;
 
 export interface VirtualWindow {
@@ -57,7 +56,6 @@ export interface VirtualTurnEntry<T = ThreadTurn> {
 	offset: number;
 }
 
-/** Visual column count: CJK / fullwidth ≈ 2, else 1. */
 export function visualColumnCount(text: string): number {
 	let cols = 0;
 	for (const ch of text) {
@@ -66,7 +64,6 @@ export function visualColumnCount(text: string): number {
 	return cols;
 }
 
-/** Rough block height from plaintext length (markdown/layout TBD until measured). */
 function textBlockHeight(text: string | undefined, base: number): number {
 	const raw = text?.trim() ?? '';
 	if (raw.length === 0) return base;
@@ -118,7 +115,6 @@ export function estimateTurnHeight(turn: ThreadTurn): number {
 	);
 }
 
-/** True when any assistant body in the turn is large enough to defer Shiki. */
 export function isOversizedAssistantText(text: string | undefined): boolean {
 	return (text?.length ?? 0) >= THREAD_MEGA_ASSISTANT_CHARS;
 }
@@ -165,7 +161,6 @@ export function resolveTurnSizes(
 	});
 }
 
-/** Start offset for each turn; `offsets[count]` is totalHeight. */
 export function prefixOffsets(sizes: readonly number[], gap = THREAD_TURN_GAP): number[] {
 	const offsets = new Array<number>(sizes.length + 1);
 	offsets[0] = 0;

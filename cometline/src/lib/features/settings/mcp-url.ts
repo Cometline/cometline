@@ -14,10 +14,8 @@ import type { MCPServerConfig } from '#lib/cometmind-settings.js';
  * misplaced API-key header be folded back into the URL query string.
  */
 
-/** Matches header names that look like an API key / token credential. */
 const API_KEY_HEADER = /^(?:[a-z0-9]+_)*(?:api[_-]?key|api[_-]?token|access[_-]?token|token|key)$/i;
 
-/** A header that already carries the credential the canonical way. */
 function isBearerHeader(name: string): boolean {
 	return name.trim().toLowerCase() === 'authorization';
 }
@@ -28,7 +26,6 @@ export function looksLikeApiKeyHeader(name: string): boolean {
 	return API_KEY_HEADER.test(trimmed);
 }
 
-/** Returns the lower-cased set of query parameter names present in a URL. */
 function queryParamNames(url: string): Set<string> {
 	const out = new Set<string>();
 	const qIndex = url.indexOf('?');

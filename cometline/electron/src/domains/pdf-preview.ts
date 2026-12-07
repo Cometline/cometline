@@ -34,7 +34,6 @@ function withinRoot(root: string, target: string, pathService: PathService) {
 	return target === root || target.startsWith(`${root}${pathService.sep}`);
 }
 
-/** Owns short-lived, exact-file grants used by the PDF protocol. */
 export function createPdfPreviewRegistry(dependencies: PdfPreviewDependencies) {
 	const entries = new Map<string, PreviewEntry>();
 	const now = dependencies.now ?? Date.now;

@@ -10,7 +10,6 @@ export type WorkspaceMarkdownResources = {
 	readFile: (relativePath: string) => Promise<{ kind: string; data_url?: string }>;
 };
 
-/** Posix dirname; empty string for a root-level file. */
 export function dirnamePosix(path: string): string {
 	const normalized = path.replace(/\\/g, '/').replace(/\/+$/, '');
 	const idx = normalized.lastIndexOf('/');

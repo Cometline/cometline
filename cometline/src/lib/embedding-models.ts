@@ -85,7 +85,6 @@ export function savedEmbeddingFromApi(api: MemoryEmbeddingFields | undefined): S
 	};
 }
 
-/** Merge API embedding with local saved embedding; local fills missing API fields. */
 export function mergeEmbeddingFields(
 	api: MemoryEmbeddingFields | undefined,
 	local: SavedEmbeddingRef | undefined

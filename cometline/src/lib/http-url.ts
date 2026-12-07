@@ -18,7 +18,6 @@ function looksLikeNavigableHost(hostname: string): boolean {
 	return hostname.includes('.');
 }
 
-/** Normalizes user-typed URLs for the workspace panel address bar. */
 export function normalizeUserUrl(input: string): string | null {
 	const trimmed = input.trim();
 	if (!trimmed) return null;

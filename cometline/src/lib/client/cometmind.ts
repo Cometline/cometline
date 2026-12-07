@@ -1029,7 +1029,6 @@ export async function* streamSessionEvents(
 	yield* readTurnStream(res, signal);
 }
 
-/** Stream events that can outlive a request-scoped message stream. */
 export async function* streamRuntimeEvents(
 	signal?: AbortSignal
 ): AsyncGenerator<StreamEvent, void, unknown> {
@@ -1063,7 +1062,6 @@ export async function* streamRuntimeEvents(
 	}
 }
 
-/** Keep a background event subscription alive until the caller stops it. */
 export function startRuntimeEventStream(
 	onEvent: (event: StreamEvent) => void,
 	onReconnect?: () => unknown | Promise<unknown>

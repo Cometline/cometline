@@ -117,7 +117,6 @@ export function createWorkspacePanelView(panel: WorkspacePanelStore, history: Pa
 			if (!key) return false;
 			return history.canGoForward(key, panel.contentSurfaceFor(key));
 		},
-		/** True when a browse layer is active and that surface has no open content. */
 		get workspacePanelBrowseOpen() {
 			const key = getActiveSessionId();
 			if (!key || !panel.isVisible(key)) return false;

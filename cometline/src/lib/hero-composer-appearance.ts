@@ -9,7 +9,6 @@ export interface HeroComposerPreset {
 export type HeroComposerPresetId = 'clay' | 'blue' | 'rose';
 export type HeroComposerPresetSelection = HeroComposerPresetId | 'custom';
 
-/** Dusty clay glow with a gray border — default hero glow. */
 export const HERO_COMPOSER_PRESET_CLAY: HeroComposerAppearance = {
 	presetId: 'clay',
 	glowColor: '#935353',
@@ -22,7 +21,6 @@ export const HERO_COMPOSER_PRESET_ROSE: HeroComposerAppearance = {
 	ringColor: '#fb7185'
 };
 
-/** Soft Arc-style blue. */
 export const HERO_COMPOSER_PRESET_BLUE: HeroComposerAppearance = {
 	presetId: 'blue',
 	glowColor: '#64b6f4',

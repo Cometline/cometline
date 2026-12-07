@@ -6,7 +6,6 @@ import { shellStore } from '#lib/stores/shell.svelte.js';
 import { sessionVisitHistory } from '#lib/stores/session-visit-history.svelte.js';
 import type { Session } from '#lib/types.js';
 
-/** Create and activate a new persisted session using the configured default model. */
 export async function createNewSession(workspacePath?: string): Promise<Session> {
 	if (modelStore.options.length === 0) {
 		await settingsStore.load();

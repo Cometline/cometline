@@ -14,7 +14,6 @@
 		onMutated: () => unknown;
 	} = $props();
 
-	/** How many file diffs to fetch around the viewport. */
 	const WINDOW = 6;
 
 	let scroller = $state<HTMLDivElement | null>(null);

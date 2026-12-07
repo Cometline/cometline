@@ -14,7 +14,6 @@ export function createShellFocusStore() {
 	let fileTreeFilterFocusRequestId = $state(0);
 	let gitChangesOpenRequestId = $state(0);
 	let terminalFocusRequestId = $state(0);
-	/** Last focus target while the web slot is open: filter vs web address. */
 	let lastWorkspacePanelFocusTarget = $state<'filter' | 'address'>('filter');
 	let composerFocusRequest = $state<ComposerFocusRequest>({ id: 0, sessionId: null });
 	let sessionFindRequestId = $state(0);

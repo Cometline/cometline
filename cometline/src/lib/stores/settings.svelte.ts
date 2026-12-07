@@ -40,7 +40,6 @@ function toLimitEntry(
 	};
 }
 
-/** Re-resolve catalog caps for every fetched model id (enabled + disabled). */
 async function refreshModelLimits(providers: ProviderConfig[]) {
 	try {
 		const batches = await Promise.all(

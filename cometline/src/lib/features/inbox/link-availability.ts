@@ -36,7 +36,6 @@ async function probeLink(kind: LinkKind, id: string): Promise<LinkAvailability> 
 	}
 }
 
-/** Probe job/session deep links; returns a map keyed as `job:<id>` / `session:<id>`. */
 export async function resolveInboxLinkAvailability(
 	messages: Array<{ job_id?: string; session_id?: string }>,
 	options: { signal?: AbortSignal } = {}

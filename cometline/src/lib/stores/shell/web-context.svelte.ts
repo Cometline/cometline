@@ -47,7 +47,6 @@ function toWireWebContext(context: PendingWebContext): WebContext | null {
 /** Last visible page/file key. Not $state — noting context must not retrigger the caller. */
 let lastNotedVisibleContextKey = '';
 
-/** Per-session pending web/page/file context attached to the next composer turn. */
 export function createWebContextStore() {
 	let webContextsBySession = $state<Record<string, PendingWebContext[]>>({});
 	let resolvePageContext: ((source: string) => Promise<WebContext | null>) | null = null;

@@ -6,7 +6,6 @@ export type GitDiffLine = {
 	text: string;
 };
 
-/** Split a unified diff into classified lines for colorized rendering. */
 export function parseGitDiffLines(diff: string): GitDiffLine[] {
 	const text = String(diff ?? '').replace(/\r\n/g, '\n');
 	if (!text) return [];

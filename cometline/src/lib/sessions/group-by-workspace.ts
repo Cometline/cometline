@@ -13,27 +13,22 @@ export interface SidebarSessionLayout {
 	pinnedSessions: Session[];
 	workspaceGroups: WorkspaceSessionGroup[];
 	discordSessions: Session[];
-	/** True when Discord is the committed sidebar context and should appear first. */
 	discordFirst: boolean;
 }
 
-/** Returns the final path segment used as a short directory label. */
 export function workspaceLabel(path: string): string {
 	const parts = path.split(/[/\\]/).filter(Boolean);
 	return parts[parts.length - 1] || path;
 }
 
-/** True when the session is linked to a Discord gateway mapping. */
 export function isDiscordSession(session: Session): boolean {
 	return session.gateway?.platform === 'discord';
 }
 
-/** Sort sessions by most recently updated first. */
 export function sortSessionsByRecency(sessions: Session[]): Session[] {
 	return [...sessions].sort((a, b) => (b.updated_at ?? 0) - (a.updated_at ?? 0));
 }
 
-/** Split sessions into pinned and unpinned lists. */
 export function partitionPinnedSessions(sessions: Session[]): {
 	pinned: Session[];
 	unpinned: Session[];
@@ -102,7 +97,6 @@ export function layoutSessionsForSidebar(
 	};
 }
 
-/** Flatten sessions in sidebar group order for keyboard navigation. */
 export function flattenSessionsInSidebarOrder(
 	sessions: Session[],
 	orderWorkspacePath = '',
@@ -117,7 +111,6 @@ export function flattenSessionsInSidebarOrder(
 	return [...pinnedSessions, ...workspaceSessions, ...discordSessions];
 }
 
-/** Gateway subtitle for Discord sidebar rows. */
 export function gatewaySessionLabel(session: Session): string {
 	const ws = workspaceLabel(session.workspace_path);
 	const channel = session.gateway?.channel_id ?? '';

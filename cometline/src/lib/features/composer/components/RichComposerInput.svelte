@@ -79,7 +79,6 @@
 		rich.setText(text, pastes, display);
 	}
 
-	/** Clears the editor (used after send). */
 	export function clear() {
 		rich.clear();
 	}

@@ -173,7 +173,6 @@ function graphY(row: number, expansion?: { index: number; height: number }): num
 	return row * graphRow + graphRow / 2 + extra;
 }
 
-/** Continuous rails, the way Git Graph draws a branch as one path. */
 export function graphStrokes(
 	commits: GitGraphCommit[],
 	includeWorking: boolean,
@@ -228,7 +227,6 @@ export function graphStrokes(
 	return strokes;
 }
 
-/** Commit and working-tree circles, in the same coordinates as graphStrokes. */
 export function graphNodes(
 	commits: GitGraphCommit[],
 	includeWorking: boolean,

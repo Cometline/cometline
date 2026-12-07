@@ -8,7 +8,6 @@ export const THINKING_INDICATOR_VARIANTS: readonly ThinkingIndicatorVariant[] = 
 	'nova'
 ] as const;
 
-/** Coarse UI stages — wire phases map here before picking a variant. */
 export type ThinkingUiStage = 'thinking' | 'tools' | 'composing';
 
 export const THINKING_VARIANT_STICKY_MS = 750;

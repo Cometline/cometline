@@ -214,7 +214,6 @@ export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 const LOG_LEVELS: LogLevel[] = ['debug', 'info', 'warn', 'error'];
 
-/** 1–99 stays a percent. 0, 100, and legacy absolute token counts mean model limit. */
 function normalizeLogLevel(value: unknown): LogLevel {
 	const raw = String(value ?? '')
 		.trim()

@@ -40,7 +40,6 @@ export async function activateAfterSessionDeleted(
 	await (options.createEmpty ?? startNewChat)();
 }
 
-/** Snapshot of the session list before `removeSession` mutates the store. */
 export function sessionsSnapshot(): Session[] {
 	return [...sessionStore.sessions];
 }

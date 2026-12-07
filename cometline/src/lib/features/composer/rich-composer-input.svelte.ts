@@ -371,7 +371,6 @@ export function createRichComposerInputController(deps: {
 		syncDecorations({ allowCaretEnd: true });
 	}
 
-	/** Clears the editor (used after send). */
 	function clear() {
 		const editor = deps.getEditor();
 		if (editor) editor.innerHTML = '';

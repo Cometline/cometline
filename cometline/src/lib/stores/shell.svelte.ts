@@ -14,7 +14,6 @@ import { createWorkspacePathsStore } from '#lib/stores/shell/workspace-paths.sve
 
 export type { WorkspacePanelMode } from '#lib/stores/shell/workspace-panel-view.svelte.js';
 export type { FileTreeExpandSource } from '#lib/stores/shell/file-tree.svelte.js';
-/** Surfaces that can own independent open content. */
 export type {
 	ContentSurface,
 	SurfaceContent,
@@ -167,7 +166,6 @@ function createShellStore() {
 		get canPanelHistoryForward() {
 			return view.canPanelHistoryForward;
 		},
-		/** True when a browse layer is active and that surface has no open content. */
 		get workspacePanelBrowseOpen() {
 			return view.workspacePanelBrowseOpen;
 		},

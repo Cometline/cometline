@@ -2,7 +2,6 @@ export type WorkspacePanelSurface = 'web' | 'terminal';
 export type SurfaceContentKey = 'wiki' | 'workspace' | 'changes' | 'web-search';
 export type ContentSurface = SurfaceContentKey;
 export type FileSurfaceKey = Extract<SurfaceContentKey, 'wiki' | 'workspace'>;
-/** Surfaces that own an ordered tab strip (active id lives in content). */
 export type TabSurfaceKey = FileSurfaceKey | 'web-search';
 
 export type FileRevealRange = {
@@ -175,7 +174,6 @@ function rememberUrlTab(
 	};
 }
 
-/** Add or activate a tab on a tabbed surface. */
 export function openPanelTab(
 	state: WorkspacePanelState,
 	surface: TabSurfaceKey,
@@ -217,7 +215,6 @@ export function activatePanelTab(
 	);
 }
 
-/** Replace the active tab id in place (address-bar navigate), or open if none. */
 export function replaceActivePanelTab(
 	state: WorkspacePanelState,
 	surface: TabSurfaceKey,
@@ -245,7 +242,6 @@ export function replaceActivePanelTab(
 	);
 }
 
-/** Close one tab; if it is active, fall through Cmd+W step. */
 export function closePanelTab(
 	state: WorkspacePanelState,
 	surface: TabSurfaceKey,
@@ -291,7 +287,6 @@ function closeActiveTabStep(
 	return withTabs({ ...state, content }, surface, []);
 }
 
-/** Drop one-shot line reveal after the editor has scrolled to it. */
 export function clearFileReveal(
 	state: WorkspacePanelState,
 	surface: FileSurfaceKey

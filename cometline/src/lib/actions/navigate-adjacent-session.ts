@@ -3,7 +3,6 @@ import { flattenSessionsInSidebarOrder } from '#lib/sessions/group-by-workspace.
 import { sessionStore } from '#lib/stores/session.svelte.js';
 import { shellStore } from '#lib/stores/shell.svelte.js';
 
-/** Move to the previous or next chat in committed sidebar order. */
 export function navigateAdjacentSession(direction: 'prev' | 'next') {
 	const sessions = flattenSessionsInSidebarOrder(
 		sessionStore.sessions,

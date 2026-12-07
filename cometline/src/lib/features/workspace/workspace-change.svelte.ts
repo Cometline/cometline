@@ -39,13 +39,11 @@ function recordChange(workspacePath: string, paths: string[], unknownFiles: bool
 	if (paths.length > 0 || unknownFiles) clearFileIndex(workspace);
 }
 
-/** Applies a coalesced Electron filesystem watcher notification. */
 export function applyWorkspaceChange(change: WorkspaceChange): void {
 	const paths = change.paths.map(normalizeFilePath).filter(Boolean);
 	recordChange(change.workspacePath, paths, paths.length === 0 && !change.gitChanged);
 }
 
-/** Refreshes stale state after this window regains focus. */
 export function refreshWorkspace(workspacePath: string): void {
 	recordChange(workspacePath, [], true);
 }

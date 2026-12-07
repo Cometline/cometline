@@ -1,4 +1,3 @@
-/** Geometry + easing helpers ported from Ghostty `cursor_tail.glsl`. */
 
 export type Point = { x: number; y: number };
 
@@ -58,7 +57,6 @@ export function headTailProgress(opts: {
 	};
 }
 
-/** Full caret-cell parallelogram for diagonal moves (cursor_tail.glsl). */
 export function diagonalTrailPoints(
 	head: Point,
 	tail: Point,

@@ -22,7 +22,6 @@ export interface ThreadTurn {
 	orphan?: boolean;
 }
 
-/** True when the flat transcript starts with non-user items (mid-turn page orphan). */
 export function transcriptHasLeadingOrphans(items: readonly ChatItem[]): boolean {
 	return items.length > 0 && items[0].type !== 'user';
 }

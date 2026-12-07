@@ -1,6 +1,5 @@
 import type { StreamEvent } from '#lib/types.js';
 
-/** Parse a single SSE line. Returns the event, the sentinel 'done', or null. */
 export function parseSSEData(line: string): StreamEvent | 'done' | null {
 	const trimmed = line.trim();
 	if (!trimmed.startsWith('data:')) return null;

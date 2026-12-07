@@ -25,9 +25,7 @@ export function ownerSurfaceForFile(filePath: string): FileTreeExpandSource {
 
 /** Per-session workspace panel state (visibility, surfaces, content, tabs) for the right slot. */
 export function createWorkspacePanelStore() {
-	/** Soft visibility for the web slot (false = hidden, state retained). */
 	let workspacePanelVisibleBySession = $state<Record<string, boolean>>({});
-	/** Per-surface open file / page / diff (independent lifecycles). */
 	let contentBySessionSurface = $state<
 		Record<string, Partial<Record<SurfaceContentKey, SurfaceContent>>>
 	>({});
@@ -35,9 +33,7 @@ export function createWorkspacePanelStore() {
 	let urlTabMetaBySession = $state<Record<string, WorkspacePanelState['urlTabMeta']>>({});
 	let terminalPanelsBySession = $state<Record<string, boolean>>({});
 	let workspacePanelSurfaceBySession = $state<Record<string, WorkspacePanelSurface>>({});
-	/** Active inner surface while the outer slot is `web`. */
 	let contentSurfaceBySession = $state<Record<string, ContentSurface>>({});
-	/** Per-session Wiki/Workspace/Changes preference (last browse tab + history seed). */
 	let browseSourceBySession = $state<Record<string, WorkspacePanelTreeSource>>({});
 
 	function activeSurface(): WorkspacePanelSurface {

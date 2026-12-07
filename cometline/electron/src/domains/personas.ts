@@ -86,7 +86,6 @@ export function nextCustomPersonaId(
 	return `${base}-${now()}`;
 }
 
-/** Owns persona persistence, validation, and product-icon application. */
 export function createPersonas(dependencies: PersonaDependencies) {
 	const { app, fs, nativeImage, path } = dependencies;
 	const now = dependencies.now ?? Date.now;

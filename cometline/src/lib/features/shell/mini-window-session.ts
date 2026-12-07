@@ -83,7 +83,6 @@ export async function ensureMiniWindowSession(preferredSessionId = '') {
 
 let activateInFlight: Promise<string> | null = null;
 
-/** Resolve and open the mini session once; later shortcut shows reuse this work. */
 function documentIsVisible() {
 	return typeof document !== 'undefined' && document.visibilityState === 'visible';
 }

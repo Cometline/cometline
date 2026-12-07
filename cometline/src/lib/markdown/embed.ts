@@ -5,7 +5,6 @@
  * the hostname and a favicon URL are derived from the link itself.
  */
 
-/** Escapes text for safe inclusion in an HTML attribute or text node. */
 function escapeHtml(value: string): string {
 	return value
 		.replace(/&/g, '&amp;')
@@ -15,7 +14,6 @@ function escapeHtml(value: string): string {
 		.replace(/'/g, '&#39;');
 }
 
-/** True when the URL uses an http(s) scheme (the only schemes we chip + link). */
 export function isHttpUrl(url: string): boolean {
 	try {
 		const parsed = new URL(url);
@@ -25,7 +23,6 @@ export function isHttpUrl(url: string): boolean {
 	}
 }
 
-/** Returns the hostname without a leading `www.`, or the raw input on failure. */
 export function domainFromUrl(url: string): string {
 	try {
 		const host = new URL(url).hostname;
@@ -67,7 +64,6 @@ export function buildEmbedChip(url: string, label?: string): string {
 	);
 }
 
-/** Matches bare http(s) URLs in free text. */
 const BARE_URL_GLOBAL = /https?:\/\/[^\s<]+/g;
 
 /** Trailing punctuation that should not be captured as part of a URL. */
@@ -76,20 +72,16 @@ const URL_TRAILING_PUNCTUATION = /[.,;:!?)\]}'"]+$/;
 /** Workspace-relative file mention in user text (not email addresses). */
 const FILE_MENTION_GLOBAL = /(?<![A-Za-z0-9_])@([A-Za-z0-9_][A-Za-z0-9_./-]*)/g;
 
-/** Runtime wiki paths in assistant markdown (and user text when fully qualified). */
 const RUNTIME_WIKI_MENTION_GLOBAL =
 	/(?<![A-Za-z0-9_])@runtime\/wiki\/[A-Za-z0-9_][A-Za-z0-9_./-]*/g;
 
-/** Slash skill command in user text. */
 const SKILL_MENTION_GLOBAL = /(^|\s)\/([\w-]+)(?=\s|$|[.,;:!?)\]}'"])/g;
 
-/** Returns the final path segment for compact file chip labels. */
 export function fileLabelFromPath(relativePath: string): string {
 	const parts = relativePath.split(/[/\\]/).filter(Boolean);
 	return parts[parts.length - 1] || relativePath;
 }
 
-/** Formats a file path for @-mention display and composer serialization. */
 export function fileMentionText(path: string): string {
 	const trimmed = path.trim();
 	return trimmed.startsWith('@') ? trimmed : `@${trimmed}`;
@@ -126,7 +118,6 @@ export function buildFileEmbedChip(relativePath: string, displayLabel?: string):
 	);
 }
 
-/** Non-navigating chip for an unresolved `[[wikilink]]`. */
 export function buildBrokenWikilinkChip(label: string): string {
 	const text = label.trim() || 'missing';
 	const escaped = escapeHtml(text);
@@ -137,7 +128,6 @@ export function buildBrokenWikilinkChip(label: string): string {
 	);
 }
 
-/** Turns bare `@runtime/wiki/...` paths in assistant markdown into file chips. */
 export function linkifyRuntimeWikiMentions(source: string): string {
 	if (!source.includes('@runtime/wiki/')) return source;
 	return source.replace(RUNTIME_WIKI_MENTION_GLOBAL, (match) => buildFileEmbedChip(match));
@@ -158,7 +148,6 @@ export type UserTextTokenMatch =
 	| { index: number; length: number; type: 'file'; path: string }
 	| { index: number; length: number; type: 'skill'; name: string; leading: string };
 
-/** Finds the next URL, @file, or /skill token at or after `from`. */
 export function findNextUserTextToken(source: string, from: number): UserTextTokenMatch | null {
 	let best: UserTextTokenMatch | null = null;
 

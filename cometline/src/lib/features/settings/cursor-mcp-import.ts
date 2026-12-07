@@ -100,7 +100,6 @@ function parseCursorMcpEntry(
 	};
 }
 
-/** Parse Cursor-style `{ "mcpServers": { ... } }` into CometMind MCP server configs. */
 export function parseCursorMcpJson(
 	input: unknown,
 	existingIds: Iterable<string> = []

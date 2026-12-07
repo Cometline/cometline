@@ -1,7 +1,6 @@
 import { EditorSelection } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
-/** Replace the document while keeping the current scroll position. */
 export function replaceEditorDocument(view: EditorView, value: string): boolean {
 	const current = view.state.doc.toString();
 	if (current === value) return false;

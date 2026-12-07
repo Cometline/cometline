@@ -1,4 +1,3 @@
-/** Static, versioned Ollama model catalog shipped with the app. */
 
 export type OllamaCatalogRole = 'chat' | 'title' | 'embedding';
 

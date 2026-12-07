@@ -31,7 +31,6 @@ function tokensToHtml(tokens: ThemedToken[]): string {
 		.join('');
 }
 
-/** Split a classified unified-diff line into marker + body. */
 export function splitDiffContentLine(
 	kind: DiffLineKind,
 	text: string

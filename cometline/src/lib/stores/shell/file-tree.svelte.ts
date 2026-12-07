@@ -4,7 +4,6 @@ import { dirKeysToExpandForPaths } from '#lib/features/workspace/file-tree.js';
 /** File-tree sources that keep an expansion map (not Changes). */
 export type FileTreeExpandSource = 'wiki' | 'workspace';
 
-/** Per-session expansion and filter state for the Wiki/Workspace file trees. */
 export function createFileTreeStore() {
 	/**
 	 * Expanded directory keys for Wiki/Workspace file trees, per session.
@@ -13,7 +12,6 @@ export function createFileTreeStore() {
 	let fileTreeExpandedBySession = $state<
 		Record<string, Partial<Record<FileTreeExpandSource, Record<string, boolean>>>>
 	>({});
-	/** Per-session filter text for Wiki/Workspace trees (independent lifecycles). */
 	let fileTreeFilterBySession = $state<
 		Record<string, Partial<Record<FileTreeExpandSource, string>>>
 	>({});

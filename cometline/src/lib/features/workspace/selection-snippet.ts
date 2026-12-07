@@ -64,7 +64,6 @@ export function sourceLineRangeFromDomRange(
 	};
 }
 
-/** 1-based line numbers covering the character range [start, end) in `source`. */
 export function lineRangeFromOffsets(
 	source: string,
 	start: number,

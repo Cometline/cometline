@@ -14,7 +14,6 @@ export interface NavigateToSessionOptions {
 	fromHistory?: boolean;
 }
 
-/** Activate a session; composer follows the session workspace immediately. */
 export async function navigateToSession(session: Session, options: NavigateToSessionOptions = {}) {
 	const commitSidebarOrder = options.commitSidebarOrder ?? !session.pinned;
 

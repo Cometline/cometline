@@ -11,7 +11,6 @@ import {
 	type ComposerRecall
 } from '#lib/features/composer/composer-history.js';
 
-/** Up/Down history recall plus unsent-draft stashing for the composer. */
 export function createComposerDraftHistoryController(deps: {
 	getValue: () => string;
 	setValue: (value: string) => void;

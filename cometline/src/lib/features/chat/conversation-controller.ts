@@ -384,7 +384,6 @@ async function waitForContextCompaction(sessionId: string): Promise<void> {
 	}
 }
 
-/** Refresh session metadata after a turn (title, etc.). */
 export async function refreshConversationSession(sessionId: string): Promise<void> {
 	const apply = async () => {
 		const latest = await getSession(sessionId);
@@ -406,7 +405,6 @@ export async function refreshConversationSession(sessionId: string): Promise<voi
 	}
 }
 
-/** @internal Test helper — reset module-level turn queues between tests. */
 export function resetConversationTurnQueuesForTests() {
 	turnQueues.clear();
 }

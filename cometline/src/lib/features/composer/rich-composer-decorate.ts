@@ -41,7 +41,6 @@ export function serialize(root: HTMLElement, display = false): string {
 	return out;
 }
 
-/** Paste chip bodies in document order. */
 export function pasteBodies(root: HTMLElement): string[] {
 	const bodies: string[] = [];
 	for (const chip of root.querySelectorAll('[data-pasted-text]')) {

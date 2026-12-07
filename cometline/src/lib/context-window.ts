@@ -133,7 +133,6 @@ export const OUTPUT_TOKEN_MAX = 32_000;
 /** Unknown-catalog fallback. Same value as OUTPUT_TOKEN_MAX. */
 export const DEFAULT_OUTPUT_TOKEN_CAP = OUTPUT_TOKEN_MAX;
 
-/** min(catalog output, 32k). A missing catalog uses 32k. */
 export function effectiveMaxTokens(catalogOutput?: number | null): number {
 	const output =
 		Number.isFinite(catalogOutput) && (catalogOutput as number) > 0

@@ -13,7 +13,6 @@
 	const view = createWorkspacePanelView();
 	const panel = createWorkspacePanelController(view);
 
-	/** Used by AppShell shared ⌘[ / ⌘] routing when the workspace panel is focused. */
 	export function navigateBack() {
 		panel.onBack();
 	}

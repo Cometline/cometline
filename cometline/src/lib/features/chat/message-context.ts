@@ -6,7 +6,6 @@ import { shellStore, type PendingWebContext } from '#lib/stores/shell.svelte.js'
 
 export type { MessageContextRef };
 
-/** Map wire web_contexts to slim UI refs (no content bodies). */
 export function messageContextRefsFromWebContexts(
 	webContexts: WebContext[] | undefined
 ): MessageContextRef[] | undefined {
@@ -24,7 +23,6 @@ export function messageContextRefsFromWebContexts(
 	});
 }
 
-/** Map composer pending chips (incl. lazy page / viewing) to UI refs. */
 export function messageContextRefsFromPending(pending: PendingWebContext[]): MessageContextRef[] {
 	return pending.map((context) => {
 		const ref: MessageContextRef = {

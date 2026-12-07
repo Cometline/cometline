@@ -88,7 +88,6 @@ export function fileTreeDirKey(parentKey: string, name: string): string {
 	return parentKey ? `${parentKey}/${name}` : name;
 }
 
-/** Flat list of currently visible tree rows (respecting expansion). */
 export type FileTreeVisibleRow =
 	| { kind: 'dir'; key: string; name: string }
 	| { kind: 'file'; key: string; name: string; path: string };

@@ -14,7 +14,6 @@ export type SessionFindMatch = {
 	root: HTMLElement;
 };
 
-/** Store-backed match used while the thread is virtualized (no full DOM mount). */
 export type SessionItemFindMatch = {
 	itemId: string;
 	turnId: string;

@@ -40,7 +40,6 @@ export function createWebTabs({ panel, history, focus, navigation }: WebTabsDeps
 
 	return {
 		openWorkspacePanelUrl,
-		/** Opens a URL in the panel for the active session. */
 		openWorkspacePanelUrlForActive(url: string) {
 			const sessionId = getActiveSessionId();
 			if (!sessionId) return;

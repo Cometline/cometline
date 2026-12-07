@@ -31,7 +31,6 @@
 	let editorView = $state<EditorView | null>(null);
 	let lastAppliedRevealKey = $state<string | null>(null);
 
-	/** Selected text + 1-based line range, or null when empty. */
 	export function getSelectionRange(): {
 		text: string;
 		startLine: number;

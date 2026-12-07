@@ -1,4 +1,3 @@
-/** Paragraph break inserted between assistant beats in one bubble. */
 const PARAGRAPH_BREAK = '\n\n';
 
 /**

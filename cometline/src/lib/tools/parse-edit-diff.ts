@@ -10,7 +10,6 @@ import {
 export type { DiffArtifact, DiffLineKind, ParsedDiffLine };
 export { DIFF_BEGIN_MARKER, DIFF_END_MARKER, looksLikeDiffArtifact };
 
-/** Extract DiffArtifact from edit_file tool output (Format projection). */
 export function parseEditDiff(output: string): DiffArtifact | null {
 	const text = String(output ?? '').replace(/\r\n/g, '\n');
 	const begin = text.indexOf(DIFF_BEGIN_MARKER);
@@ -55,7 +54,6 @@ export function isEditFileTool(toolName: string | undefined | null): boolean {
 	return name === 'edit_file' || name.endsWith('__edit_file') || name.endsWith('/edit_file');
 }
 
-/** Whether tool output should render via EditDiffBlock. */
 export function shouldRenderEditDiff(
 	toolName: string | undefined | null,
 	output: string | undefined | null

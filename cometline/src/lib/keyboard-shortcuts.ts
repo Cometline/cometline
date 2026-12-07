@@ -374,7 +374,6 @@ export function matchesShortcut(
 	return true;
 }
 
-/** Modifier/key snapshot shared by DOM KeyboardEvent and Electron Input. */
 export type ReloadShortcutInput = {
 	key?: string;
 	code?: string;

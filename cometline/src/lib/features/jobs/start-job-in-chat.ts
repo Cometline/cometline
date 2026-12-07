@@ -37,7 +37,6 @@ async function sendViaQueue(sessionId: string, payload: ChatTurnPayload): Promis
 	await gotoSession(sessionId);
 }
 
-/** Claim and start a job in-session, forking when the job workspace differs. */
 export async function startJobInSession(
 	job: JobResource,
 	sessionId: string,

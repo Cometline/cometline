@@ -47,10 +47,8 @@ export function createGitChangesBrowserController(deps: { getWorkspacePath: () =
 		return file.path.toLowerCase().includes(query);
 	}
 
-	/** Staged section (VS Code "Staged Changes"). */
 	const stagedFiles = $derived(allFiles.filter((f) => f.staged && matchesFilter(f)));
 
-	/** Working tree section (VS Code "Changes") — unstaged + untracked. */
 	const changeFiles = $derived(allFiles.filter((f) => hasUnstagedSide(f) && matchesFilter(f)));
 
 	const stagedCount = $derived(allFiles.filter((f) => f.staged).length);
@@ -97,7 +95,6 @@ export function createGitChangesBrowserController(deps: { getWorkspacePath: () =
 		reviewOpen = true;
 	}
 
-	/** Reload status, then move cards that were staged or discarded. */
 	async function refreshReview() {
 		await load();
 		if (reviewOpen) reviewFiles = reviewFilesFor(stagedFiles, changeFiles);

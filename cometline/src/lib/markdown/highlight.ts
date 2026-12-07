@@ -43,7 +43,6 @@ export const SUPPORTED_LANGUAGES = [
 	'rust'
 ] as const;
 
-/** The single light theme used for code blocks; matches the app's light UI. */
 export const CODE_THEME = 'github-light';
 
 let highlighterPromise: Promise<HighlighterCore> | null = null;

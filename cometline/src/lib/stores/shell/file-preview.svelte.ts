@@ -74,7 +74,6 @@ export function createFilePreview({
 			};
 		},
 		openFilePreview,
-		/** Opens a workspace file in the panel for the active session. */
 		openFilePreviewForActive(filePath: string, reveal?: FileRevealRange | null) {
 			const sessionId = getActiveSessionId();
 			if (!sessionId) return Promise.resolve(false);

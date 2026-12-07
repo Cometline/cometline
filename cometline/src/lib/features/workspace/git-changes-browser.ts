@@ -4,7 +4,6 @@ export type GitFile = WorkspaceGitStatus['files'][number];
 export type GitChangesSectionKind = 'staged' | 'changes';
 export type DiscardConfirm = { kind: 'one'; path: string } | { kind: 'all' };
 
-/** One row in the multi-file review, in list order. */
 export type GitReviewFile = {
 	path: string;
 	section: GitChangesSectionKind;

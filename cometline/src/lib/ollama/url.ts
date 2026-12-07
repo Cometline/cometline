@@ -12,7 +12,6 @@ export function normalizeOllamaNativeBase(url: string | undefined): string {
 	return base || OLLAMA_DEFAULT_NATIVE_BASE;
 }
 
-/** OpenAI-compatible chat completions base (`…/v1`). */
 export function ollamaChatBaseURL(nativeBase: string | undefined): string {
 	return `${normalizeOllamaNativeBase(nativeBase)}/v1`;
 }

@@ -1,4 +1,3 @@
-/** OpenCode collapses a paste at 3 lines or 150 characters. */
 export const PASTE_COLLAPSE_MIN_LINES = 3;
 export const PASTE_COLLAPSE_MIN_CHARS = 150;
 
@@ -16,7 +15,6 @@ export function shouldCollapsePastedText(text: string): boolean {
 	);
 }
 
-/** Trimmed paste body, or null when the paste should stay editable text. */
 export function storedPastedText(text: string): string | null {
 	const trimmed = text.replace(/\r\n?/g, '\n').trim();
 	return shouldCollapsePastedText(trimmed) ? trimmed : null;

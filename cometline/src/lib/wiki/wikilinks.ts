@@ -16,7 +16,6 @@ export type ParsedWikilink = {
 	alias?: string;
 };
 
-/** Parses the inside of `[[...]]` (without brackets): `Page` or `Page|alias`. */
 export function parseWikilinkInner(inner: string): ParsedWikilink | null {
 	const trimmed = inner.trim();
 	if (!trimmed) return null;

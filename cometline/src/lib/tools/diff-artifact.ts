@@ -19,7 +19,6 @@ export type ParsedDiffLine = {
 	text: string;
 };
 
-/** Structured edit_file diff (UI side of DiffArtifact). */
 export type DiffArtifact = {
 	summary: string;
 	path?: string;
@@ -28,7 +27,6 @@ export type DiffArtifact = {
 	lines: ParsedDiffLine[];
 };
 
-/** Display agentName for a persisted subagent_kind. */
 export function agentLabelForSessionKind(kind: string | undefined | null): string {
 	switch (kind) {
 		case SESSION_KIND_CODING:

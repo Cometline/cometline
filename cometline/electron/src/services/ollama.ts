@@ -75,7 +75,6 @@ function createOllamaService(deps = {}) {
 	const fetchImpl = deps.fetchImpl || globalThis.fetch.bind(globalThis);
 	const sendProgress = typeof deps.sendProgress === 'function' ? deps.sendProgress : () => {};
 
-	/** @type {{ controller: AbortController, model: string } | null} */
 	let activePull = null;
 
 	async function checkHealth(baseURL): Promise<OllamaHealthResult> {

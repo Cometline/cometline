@@ -1,13 +1,10 @@
-/** Minimum usable web/file panel width while dragging or restoring. */
 export const WORKSPACE_PANEL_MIN_WIDTH = 320;
 
-/** Workspace panel may occupy at most this fraction of the content row. */
 export const WORKSPACE_PANEL_MAX_RATIO = 2 / 3;
 
 /** Matches the CSS default `--workspace-panel-width: 50vw` when nothing is persisted. */
 export const WORKSPACE_PANEL_DEFAULT_RATIO = 0.5;
 
-/** Slim strip for the collapsed shell titlebar when the sidebar is hidden. */
 export const COLLAPSED_MAIN_MIN_WIDTH = 72;
 
 /**
@@ -33,7 +30,6 @@ function mainPaneReservation(chrome: WorkspacePanelWidthChrome): number {
 	return COLLAPSED_MAIN_MIN_WIDTH;
 }
 
-/** Upper bound for the workspace panel given the content-row width and shell chrome. */
 export function workspacePanelMaxWidth(
 	rowWidth: number,
 	chrome: WorkspacePanelWidthChrome
@@ -43,7 +39,6 @@ export function workspacePanelMaxWidth(
 	return Math.min(byRatio, byMain);
 }
 
-/** Clamp a desired workspace panel width into the allowed range. */
 export function clampWorkspacePanelWidth(
 	width: number,
 	rowWidth: number,
@@ -53,13 +48,11 @@ export function clampWorkspacePanelWidth(
 	return Math.min(Math.max(width, WORKSPACE_PANEL_MIN_WIDTH), max);
 }
 
-/** Clamp a stored/dragged ratio into the legal preference range. */
 export function clampWorkspacePanelRatio(ratio: number): number {
 	if (!Number.isFinite(ratio) || ratio <= 0) return WORKSPACE_PANEL_DEFAULT_RATIO;
 	return Math.min(Math.max(ratio, 0), WORKSPACE_PANEL_MAX_RATIO);
 }
 
-/** Convert an absolute width into a content-row ratio. */
 export function widthToRatio(width: number, rowWidth: number): number {
 	if (!(rowWidth > 0) || !Number.isFinite(width)) return WORKSPACE_PANEL_DEFAULT_RATIO;
 	return clampWorkspacePanelRatio(width / rowWidth);
@@ -73,7 +66,6 @@ export function resolveWorkspacePanelRatio(
 	return WORKSPACE_PANEL_DEFAULT_RATIO;
 }
 
-/** Map a preferred ratio onto a legal pixel width for the current layout. */
 export function widthFromRatio(
 	ratio: number,
 	rowWidth: number,

@@ -181,7 +181,6 @@ export function buildThinkingAttribution(items: readonly ChatItem[]): ThinkingAt
 	return { map, toolIdsInBuffer, subagentIdsInBuffer, memoryIdsInBuffer, errorIdsInBuffer };
 }
 
-/** Build chronological thinking/tool entries for one assistant turn. */
 export function buildAssistantTimeline(
 	assistantId: string,
 	items: readonly ChatItem[],
@@ -277,7 +276,6 @@ export function coalesceReasoningEntries(entries: readonly TimelineEntry[]): Tim
 	return out;
 }
 
-/** Nested activity-group rows stay closed until a segment/tool/subagent settles. */
 export function isTimelineEntryToggleDisabled(entry: TimelineEntry): boolean {
 	if (entry.kind === 'reasoning') return entry.pending === true;
 	if (entry.kind === 'tool') return entry.tool.pending === true;
@@ -323,7 +321,6 @@ export function defaultActivityGroupExpanded(
 	return !assistant.text.trim();
 }
 
-/** Whether an assistant turn is still in the pre-final / streaming response phase. */
 export function isAssistantResponseActive(
 	assistant: AssistantItem,
 	streamingAssistantId: string | null,
@@ -332,7 +329,6 @@ export function isAssistantResponseActive(
 	return !assistant.text.trim() || (assistant.id === streamingAssistantId && sessionStreaming);
 }
 
-/** Default thinking fold: all segments start collapsed; user expands manually. */
 export function defaultThinkingExpanded(
 	_segmentIndex: number,
 	_pending: boolean | undefined,
