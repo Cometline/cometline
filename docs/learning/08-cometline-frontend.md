@@ -17,7 +17,7 @@ It is never a second source of truth for messages, tool results, jobs, or memori
 
 | Layer | Choice |
 |-------|--------|
-| Framework | SvelteKit 2 + Svelte 5 (runes: `$state`, `$derived`, `$effect`) |
+| Framework | SvelteKit 3 + Svelte 5 (runes: `$state`, `$derived`, `$effect`) |
 | Language | TypeScript strict mode |
 | Styling | Tailwind CSS v4 |
 | State | Module-level Svelte 5 `$state` singletons; `$state.raw` on hot collections |
@@ -431,6 +431,10 @@ The commands do not all use one dispatch path. A dispatch path is the code that 
 `/change`, `/clear`, `/compact`, `/model`, and `/job` are local slash commands. `isLocalSlashCommand` in `slash-commands.ts` marks them. After they run, the composer clears. Session restore must not bring that text back as an unsent draft. `/create-skill` and a discovered skill are not local commands. A normal unsent prompt is still restored.
 
 The Skills page is `/skills`. Search matches name, description, path, and tag. Tag chips filter the list. A skill written by the hidden review can show a recent badge until you open the page. Self-improvement skills can also show an expiry label, such as "archives in N days". A pinned skill does not expire.
+
+The page has three tabs: drafts, skills, and archived. Repeating the skills shortcut cycles those tabs. `nextSkillsTab` owns the order. The archived tab lists skills the curator already archived. It uses the same preview shape as drafts. An archived skill's label counts down to deletion, not to another archive.
+
+The Jobs page views are active, archived, and scheduled. Repeating the jobs shortcut cycles them through `nextJobsView`. The first press still opens the page. The cycle lives in the page, not in a new shortcut.
 
 ## Settings UI
 
