@@ -14,8 +14,6 @@
 	} = $props();
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
 	class="panel-resizer"
 	class:resizing
@@ -51,7 +49,6 @@
 		width: 4px;
 		height: 36px;
 		border-radius: 999px;
-		/* background: var(--border-subtle, rgba(148, 163, 184, 0.4)); */
 		opacity: 0;
 		transition: opacity var(--duration-fast) var(--ease-smooth);
 	}

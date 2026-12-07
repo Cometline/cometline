@@ -47,7 +47,6 @@ export function createRichComposerInputController(deps: {
 	let syncing = false;
 	// IME composition guard — Enter during candidate selection must not trigger send.
 	let composing = false;
-	// Mention state used by the parent composer to show/hide the file picker.
 	let lastMentionActive = $state(false);
 	let lastMentionQuery = $state('');
 
@@ -197,7 +196,6 @@ export function createRichComposerInputController(deps: {
 	}
 
 	function onCompositionEnd() {
-		// Defer reset: some browsers fire the confirming keydown after compositionend.
 		setTimeout(() => {
 			composing = false;
 			scheduleCaretMeasure();
@@ -214,16 +212,10 @@ export function createRichComposerInputController(deps: {
 		if (!(target instanceof Element)) return;
 		const chip = target.closest('.rce-chip');
 		if (!(chip instanceof HTMLElement)) return;
-		// A paste chip expands back into editable text when it is small enough
-		// to lay out. Crash-sized pastes stay collapsed and are still sent.
-		// Keep paste chips collapsed. Expanding them back into the editor is what
-		// makes a sidebar resize reflow the whole paste.
 		if (chip.dataset.pastedText != null) {
 			e.preventDefault();
 			return;
 		}
-		// A plain click on a file chip opens it in the side-panel editor.
-		// Directory chips open the WorkspacePanel file browser.
 		if (chip.dataset.filePath) {
 			e.preventDefault();
 			const path = chip.dataset.filePath;
@@ -234,7 +226,6 @@ export function createRichComposerInputController(deps: {
 			openWorkspaceFilePreview(path);
 			return;
 		}
-		// A plain click on a URL chip opens its link.
 		if (chip.dataset.url) {
 			e.preventDefault();
 			openLink(chip.dataset.url);
@@ -357,8 +348,6 @@ export function createRichComposerInputController(deps: {
 		// pastes as a chip so the editor never lays the body out.
 		if (storedPastedText(text)) {
 			syncing = true;
-			// Trailing space is a caret anchor only. Keep `value` equal to the
-			// recalled text so history browse does not treat it as an edit.
 			editor.replaceChildren(makePasteChip(text), document.createTextNode('\u00a0'));
 			syncing = false;
 			deps.setValue(text);
@@ -371,14 +360,11 @@ export function createRichComposerInputController(deps: {
 		syncDecorations({ allowCaretEnd: true });
 	}
 
-	/** Clears the editor (used after send). */
 	function clear() {
 		const editor = deps.getEditor();
 		if (editor) editor.innerHTML = '';
 		deps.setValue('');
 		resetCaretTrail();
-		// Editor often keeps focus after send, but innerHTML = '' drops the selection.
-		// Re-seat the caret and remeasure so the custom caret layer becomes visible.
 		if (focused && editor) {
 			editor.focus({ preventScroll: true });
 			setCaretPosition(editor, false);

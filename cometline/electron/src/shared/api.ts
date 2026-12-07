@@ -224,22 +224,14 @@ export interface UpdateState {
 	updatedAt?: number;
 }
 
-/**
- * Real outcome of applying a settings save to the running CometMind sidecar.
- * `action` distinguishes a confirmed in-place reload from a fallback/cold
- * restart so the UI can report what actually happened instead of assuming
- * every save silently succeeded.
- */
 export interface RuntimeReloadOutcome {
 	action: 'reload' | 'restart' | 'restart-fallback' | 'gateway';
 	healthy: boolean;
-	/** Present when action is 'restart-fallback': why the in-place reload failed. */
 	error?: string;
 }
 
 export interface SaveProviderSettingsResult {
 	settings: ProviderSettings;
-	/** null when the save did not request any runtime action (e.g. shortcuts). */
 	reload: RuntimeReloadOutcome | null;
 }
 

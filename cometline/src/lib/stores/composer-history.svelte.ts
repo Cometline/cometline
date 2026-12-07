@@ -64,7 +64,6 @@ function createComposerHistoryStore() {
 	let entries = $state.raw<ComposerHistoryEntry[]>([]);
 	let loaded = $state(false);
 	let loadPromise: Promise<void> | null = null;
-	/** In-memory images for pending unsent drafts (not persisted — may be large). */
 	const pendingImages = new Map<string, ImageAttachment[]>();
 
 	async function ensureLoaded() {
@@ -171,8 +170,9 @@ function createComposerHistoryStore() {
 					return;
 				}
 			} catch {
-				/* fall through to local */
+				/* ignore */
 			}
+			/* ignore */
 		}
 		entries = trimHistoryEntries([...entries, full], COMPOSER_HISTORY_MAX_ENTRIES);
 		writeLocalHistoryFallback(entries);

@@ -126,7 +126,6 @@
 
 <svelte:window onresize={onViewportChange} onscroll={onViewportChange} />
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
 <span
 	class="tooltip-wrap"
 	bind:this={wrapEl}

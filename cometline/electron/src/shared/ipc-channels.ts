@@ -1,12 +1,5 @@
 import type { ElectronAPI } from './api.js';
 
-/**
- * Single registry of Electron IPC channel names, keyed by the `ElectronAPI`
- * method that uses them. Preload, main-process handler registration, and
- * main-process event senders all read channel strings from here.
- */
-
-/** Renderer → main request/response (`ipcRenderer.invoke` ↔ `ipcMain.handle`). */
 export const INVOKE_CHANNELS = {
 	openExternal: 'cometline:open-external',
 	copyMediaFile: 'cometline:copy-media-file',
@@ -67,7 +60,6 @@ export const INVOKE_CHANNELS = {
 	appendComposerHistory: 'cometline:append-composer-history'
 } as const satisfies Partial<Record<keyof ElectronAPI, string>>;
 
-/** Renderer → main fire-and-forget (`ipcRenderer.send` ↔ `ipcMain.on`). */
 export const SEND_CHANNELS = {
 	restartCometMind: 'cometmind:restart',
 	setSidebarOpen: 'cometline:set-sidebar-open',
@@ -79,7 +71,6 @@ export const SEND_CHANNELS = {
 	notifyJob: 'jobs:notify'
 } as const satisfies Partial<Record<keyof ElectronAPI, string>>;
 
-/** Main → renderer push (`webContents.send` ↔ `ipcRenderer.on`). */
 export const EVENT_CHANNELS = {
 	onTerminalData: 'cometline:terminal-data',
 	onTerminalExit: 'cometline:terminal-exit',

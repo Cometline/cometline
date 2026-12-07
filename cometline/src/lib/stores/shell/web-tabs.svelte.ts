@@ -18,7 +18,6 @@ type WebTabsDeps = {
 	navigation: PanelNavigation;
 };
 
-/** Web-search surface: URL tabs, address-bar navigation, and guest URL sync. */
 export function createWebTabs({ panel, history, focus, navigation }: WebTabsDeps) {
 	function openWorkspacePanelUrl(url: string, sessionId: string) {
 		panel.showWebSurface(sessionId);
@@ -40,7 +39,6 @@ export function createWebTabs({ panel, history, focus, navigation }: WebTabsDeps
 
 	return {
 		openWorkspacePanelUrl,
-		/** Opens a URL in the panel for the active session. */
 		openWorkspacePanelUrlForActive(url: string) {
 			const sessionId = getActiveSessionId();
 			if (!sessionId) return;
@@ -78,13 +76,11 @@ export function createWebTabs({ panel, history, focus, navigation }: WebTabsDeps
 			syncWorkspacePanelOpen(true);
 			navigation.requestFileTreeFilterFocus();
 		},
-		/** ⌘O: new web tab (Chrome-like) and focus the address bar. */
 		openWebSearchPanel() {
 			const sessionId = getActiveSessionId();
 			if (!sessionId) return;
 			panel.showWebSurface(sessionId);
 			const current = panel.panelStateFor(sessionId);
-			// Unique blank so repeated ⌘O stacks new tabs (about:blank alone would activate).
 			const blankUrl = `about:blank#${Date.now().toString(36)}`;
 			panel.applyPanelState(sessionId, openWorkspacePanelUrlState(current, blankUrl));
 			history.record(sessionId, 'web-search', { kind: 'url', url: blankUrl });

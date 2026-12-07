@@ -1,10 +1,9 @@
 import type { ChatItem } from '#lib/stores/chat.svelte.js';
 import type { ThreadTurn } from './thread-turns';
 
-/** Gap between `.thread-turn` siblings (ChatThread mobile-first CSS). */
+/** CSS gap between `.thread-turn` siblings, in px. */
 export const THREAD_TURN_GAP = 14;
 
-/** Extra turns mounted above/below the viewport. */
 export const THREAD_VIRTUAL_OVERSCAN = 2;
 
 /** Floor for empty/short turns so placeholders never collapse to zero. */
@@ -17,18 +16,8 @@ export const THREAD_TURN_ESTIMATE_MIN = 120;
  */
 export const THREAD_TURN_ESTIMATE_MAX = 48_000;
 
-/**
- * Assistant bodies at or above this length skip full AssistantMarkdown / Shiki
- * only while `isInitialTranscriptPaint` (open cost). After hydration clears,
- * the same component instance runs full markdown once — no scroll-gated defer.
- */
 export const THREAD_MEGA_ASSISTANT_CHARS = 4_000;
 
-/**
- * Wall-clock failsafe for clearing isInitialTranscriptPaint (ms).
- * Armed once when hydration begins; must survive settle-effect restarts from
- * threadItems / sync churn (that was the #157 miss).
- */
 export const THREAD_HYDRATION_FAILSAFE_MS = 400;
 
 const USER_BASE = 72;
@@ -41,7 +30,6 @@ const STATUS_ROW = 32;
 const CHARS_PER_LINE = 88;
 const LINE_HEIGHT = 22;
 
-/** Wide / CJK code points count as ~2 Latin columns for line estimates. */
 const WIDE_CHAR_RE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︐-︙︰-﹯＀-｠￠-￦]/u;
 
 export interface VirtualWindow {
@@ -57,7 +45,6 @@ export interface VirtualTurnEntry<T = ThreadTurn> {
 	offset: number;
 }
 
-/** Visual column count: CJK / fullwidth ≈ 2, else 1. */
 export function visualColumnCount(text: string): number {
 	let cols = 0;
 	for (const ch of text) {
@@ -66,7 +53,6 @@ export function visualColumnCount(text: string): number {
 	return cols;
 }
 
-/** Rough block height from plaintext length (markdown/layout TBD until measured). */
 function textBlockHeight(text: string | undefined, base: number): number {
 	const raw = text?.trim() ?? '';
 	if (raw.length === 0) return base;
@@ -103,13 +89,11 @@ function estimateItemHeight(item: ChatItem): number {
 	}
 }
 
-/** Estimate a turn's laid-out height before the row is measured. Prefers slight overestimate. */
 export function estimateTurnHeight(turn: ThreadTurn): number {
 	let height = turn.user ? estimateItemHeight(turn.user) : 0;
 	for (const entry of turn.items) {
 		height += estimateItemHeight(entry.item);
 	}
-	// Inter-row gaps inside a turn (user + follow-ups share the turn's flex gap).
 	const rowCount = (turn.user ? 1 : 0) + turn.items.length;
 	if (rowCount > 1) height += (rowCount - 1) * THREAD_TURN_GAP;
 	return Math.min(
@@ -118,7 +102,6 @@ export function estimateTurnHeight(turn: ThreadTurn): number {
 	);
 }
 
-/** True when any assistant body in the turn is large enough to defer Shiki. */
 export function isOversizedAssistantText(text: string | undefined): boolean {
 	return (text?.length ?? 0) >= THREAD_MEGA_ASSISTANT_CHARS;
 }
@@ -129,11 +112,6 @@ export function turnHasOversizedAssistant(turn: ThreadTurn): boolean {
 	);
 }
 
-/**
- * Mega assistant turns skip full markdown/Shiki **only** while hydrating.
- * The moment hydration clears, callers must run full markdown on the same
- * mounted instance — no scroll-gated plaintext defer after interactive (#157 UX).
- */
 export function shouldSkipMegaMarkdownDuringHydration(
 	turn: ThreadTurn,
 	isHydrating: boolean
@@ -165,7 +143,6 @@ export function resolveTurnSizes(
 	});
 }
 
-/** Start offset for each turn; `offsets[count]` is totalHeight. */
 export function prefixOffsets(sizes: readonly number[], gap = THREAD_TURN_GAP): number[] {
 	const offsets = new Array<number>(sizes.length + 1);
 	offsets[0] = 0;
@@ -208,10 +185,6 @@ function findStartIndex(
 	return Math.min(start, n);
 }
 
-/**
- * Variable-height window: mount `[start, end)` plus overscan. `offset` is the
- * absolute top of `start` (for translate/absolute positioning).
- */
 export function computeVirtualWindow(
 	sizes: readonly number[],
 	scrollTop: number,
@@ -230,7 +203,6 @@ export function computeVirtualWindow(
 	const safeViewport = Math.max(0, viewportHeight);
 
 	if (safeViewport <= 0) {
-		// Prefer the tail so stick-to-bottom hydration measures real bottom rows first.
 		const start = Math.max(0, count - Math.max(overscan * 2 + 3, 1));
 		return { start, end: count, offset: offsets[start], totalHeight };
 	}
@@ -268,10 +240,6 @@ export function virtualTurnEntries<T>(
 	return entries;
 }
 
-/**
- * When a measured height changes for a row above the viewport, shift scrollTop
- * by the delta so content under the user's eyes does not jump.
- */
 export function scrollDeltaForSizeChange(
 	itemOffset: number,
 	scrollTop: number,
@@ -283,12 +251,6 @@ export function scrollDeltaForSizeChange(
 	return nextSize - prevSize;
 }
 
-/**
- * Build absolute-positioned entries for the viewport window, plus any forced
- * indices that fall outside it (latest sentinel / active pin). Forced extras
- * stay individually mounted — the contiguous window is not expanded to span
- * the gap (that would remount the entire transcript).
- */
 export function virtualTurnEntriesWithForced<T>(
 	items: readonly T[],
 	sizes: readonly number[],
@@ -307,11 +269,6 @@ export function virtualTurnEntriesWithForced<T>(
 		.map((index) => ({ item: items[index], index, offset: offsets[index] }));
 }
 
-/**
- * Keep the viewport anchored when older rows are prepended above the current
- * window. Without this, scrollTop stays put while content height grows upward
- * and the user sees a jump / blank hole.
- */
 export function scrollTopAfterPrepend(
 	prevScrollTop: number,
 	prevScrollHeight: number,

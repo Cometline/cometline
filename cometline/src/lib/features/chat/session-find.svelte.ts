@@ -27,9 +27,7 @@ function highlightConstructor(): HighlightConstructor | null {
 
 export interface SessionFindDeps {
 	getRoot: () => HTMLElement | null;
-	/** Transcript turns for store-backed search (virtualized threads). */
 	getTurns: () => readonly ThreadTurn[];
-	/** Optional shell/session wiring so ChatThread stays a thin orchestrator. */
 	getSessionId?: () => string;
 	getIsSessionSynced?: () => boolean;
 	getFindRequestId?: () => number;
@@ -94,7 +92,6 @@ export function createSessionFindController(deps: SessionFindDeps) {
 		const active = activeItemMatch();
 		if (!active) return;
 		const version = ++paintVersion;
-		// Allow ChatThread to force-mount + scroll the target turn first.
 		await tick();
 		await tick();
 		if (version !== paintVersion) return;
@@ -188,7 +185,6 @@ export function createSessionFindController(deps: SessionFindDeps) {
 			if (timer) return;
 			timer = setTimeout(() => {
 				timer = null;
-				// Store match list is authoritative; only refresh DOM highlights / expand.
 				rebuild({ preserveIndex: true });
 			}, 120);
 		});

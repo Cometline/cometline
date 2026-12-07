@@ -27,7 +27,6 @@ type FilePreviewDeps = {
 	navigation: PanelNavigation;
 };
 
-/** Wiki/Workspace file tabs and the dirty-editor leave guard that can veto replacing them. */
 export function createFilePreview({
 	panel,
 	history,
@@ -74,7 +73,6 @@ export function createFilePreview({
 			};
 		},
 		openFilePreview,
-		/** Opens a workspace file in the panel for the active session. */
 		openFilePreviewForActive(filePath: string, reveal?: FileRevealRange | null) {
 			const sessionId = getActiveSessionId();
 			if (!sessionId) return Promise.resolve(false);

@@ -60,7 +60,6 @@ export async function requestScreenCaptureAccess(
 		return { preferred: true, status };
 	}
 
-	// Trigger the TCC prompt by enumerating desktop sources.
 	try {
 		await desktopCapturer.getSources({
 			types: ['screen'],

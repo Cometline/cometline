@@ -12,5 +12,4 @@ export type WebTabActivity = {
 	surface: ReturnType<typeof WorkspaceWebSurface>;
 };
 
-// References to live guests only. Binding teardown removes entries; nothing is persisted.
 export const webTabActivity = new SvelteMap<string, WebTabActivity>();

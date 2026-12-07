@@ -241,10 +241,8 @@ describe('mega-turn estimates and hydration-only skip', () => {
 			{ id: 'u2', type: 'user', text: 'hi' }
 		]);
 		expect(turns).toHaveLength(2);
-		// During hydration: skip mega (including mega-above-hi and mega-as-last).
 		expect(shouldSkipMegaMarkdownDuringHydration(turns[0], true)).toBe(true);
 		expect(shouldSkipMegaMarkdownDuringHydration(turns[1], true)).toBe(false);
-		// After hydration: always run full markdown — no scroll gate.
 		expect(shouldSkipMegaMarkdownDuringHydration(turns[0], false)).toBe(false);
 		expect(shouldSkipMegaMarkdownDuringHydration(turns[1], false)).toBe(false);
 	});

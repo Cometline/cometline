@@ -29,7 +29,6 @@ function withinRoot(root: string, target: string, pathService: PathService): boo
 	return target === root || target.startsWith(`${root}${pathService.sep}`);
 }
 
-/** Copies a registered CometMind video as a file without accepting renderer-supplied paths. */
 export function createMediaClipboard(dependencies: MediaClipboardDependencies) {
 	const run = dependencies.run ?? execFileAsync;
 

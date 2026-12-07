@@ -13,7 +13,6 @@
 	const view = createWorkspacePanelView();
 	const panel = createWorkspacePanelController(view);
 
-	/** Used by AppShell shared ⌘[ / ⌘] routing when the workspace panel is focused. */
 	export function navigateBack() {
 		panel.onBack();
 	}
@@ -25,8 +24,6 @@
 	$effect(() => shellStore.registerPageContextResolver(panel.resolvePageContext));
 	$effect(() => shellStore.registerWorkspacePanelLeaveGuard(panel.requestLeaveEditor));
 
-	// Reads visibility only. noteVisibleContext does not expose the context list,
-	// so this effect is not both reader and writer of the same state.
 	$effect(() => panel.noteVisibleContext());
 
 	$effect(() => {
@@ -84,7 +81,6 @@
 		tabindex="-1"
 	>
 		<WorkspacePanelToolbar {view} {panel} />
-		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="workspace-panel-content" onmousedown={panel.handlePanelMouseDown}>
 			<WorkspacePanelSurfaces {view} {panel} />
 			{#if view.showWebSearchField}

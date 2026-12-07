@@ -1,6 +1,5 @@
 const WIKI_FILE_EXT = /\.(md|html|htm)$/i;
 
-/** Basename stem without `.md` / `.html` extension. */
 export function wikiStemFromPath(path: string): string {
 	const normalized = path.trim().replace(/\\/g, '/');
 	const base = normalized.split('/').pop() ?? normalized;
@@ -16,7 +15,6 @@ export type ParsedWikilink = {
 	alias?: string;
 };
 
-/** Parses the inside of `[[...]]` (without brackets): `Page` or `Page|alias`. */
 export function parseWikilinkInner(inner: string): ParsedWikilink | null {
 	const trimmed = inner.trim();
 	if (!trimmed) return null;
@@ -44,10 +42,6 @@ function pathRank(path: string): number {
 	return 3;
 }
 
-/**
- * Resolves a wikilink target to a wiki-root-relative `.md` path.
- * Prefers exact path match, then unique basename stem (case-insensitive).
- */
 export function resolveWikilink(target: string, files: readonly string[]): string | null {
 	const raw = target.trim().replace(/\\/g, '/');
 	if (!raw || files.length === 0) return null;

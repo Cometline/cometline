@@ -7,7 +7,6 @@ import type { ChatItem } from '#lib/types.js';
 
 export type SubagentChatItem = Extract<ChatItem, { type: 'subagent' }>;
 
-/** In-process CometMind subagents (research or coding); external harnesses use other names. */
 export function isGeneralSubagent(subagent: SubagentChatItem): boolean {
 	const name = subagent.agentName.trim().toLowerCase();
 	return (
@@ -29,7 +28,6 @@ function codingHarnessLabel(agentName: string): string {
 	return agentName;
 }
 
-/** True when the subagent hit its step limit rather than a hard error. */
 export function isSubagentStepLimit(subagent: SubagentChatItem): boolean {
 	if (subagent.status !== 'failed' && subagent.status !== 'incomplete') return false;
 	const haystack = [
@@ -41,7 +39,6 @@ export function isSubagentStepLimit(subagent: SubagentChatItem): boolean {
 	return haystack.includes('max steps exceeded') || haystack.includes('step limit reached');
 }
 
-/** Human-readable label for the subagent card header. */
 export function subagentProgressLabel(subagent: SubagentChatItem): string {
 	const tools = subagent.progress.filter((entry) => entry.kind === 'tool');
 	const toolTypeCount = tools.length;
@@ -70,12 +67,10 @@ export function subagentProgressLabel(subagent: SubagentChatItem): string {
 	return prefix;
 }
 
-/** Turn phase slug → readable chip label. */
 export function formatSubagentPhaseLabel(phase: string): string {
 	return phase.trim().replace(/_/g, ' ');
 }
 
-/** Resolve display agentName from tool output kind or session kind. */
 export function resolveInProcessAgentName(kind: string | undefined): string {
 	if (kind === 'coding' || kind === 'code') return AGENT_LABEL_CODING;
 	if (kind === 'research' || kind === 'general' || !kind) return AGENT_LABEL_RESEARCH;

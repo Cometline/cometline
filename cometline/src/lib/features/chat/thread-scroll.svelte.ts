@@ -9,7 +9,6 @@ import { buildScrollKey, followUpPinScrollMargin, shouldShowJumpToBottom } from 
 import { THREAD_HYDRATION_FAILSAFE_MS, scrollTopAfterPrepend } from './thread-virtualizer';
 
 const LOAD_OLDER_TOP_PX = 320;
-/** Max older pages to auto-fetch after hydration to re-anchor a mid-turn first page. */
 const AUTO_ANCHOR_PAGE_CAP = 5;
 
 export interface ThreadScrollDeps {
@@ -19,17 +18,13 @@ export interface ThreadScrollDeps {
 	getSessionStreaming: () => boolean;
 	getLastUserId: () => string | null;
 	getUserMessageCount: () => number;
-	/** Flat transcript, including leading status rows a fork may prepend. */
 	getItems?: () => readonly ChatItem[];
 	getIsLoading: () => boolean;
 	sessionHasCachedTranscript: (sessionId: string) => boolean;
-	/** Optional — when provided, the controller tracks the bound scroller. */
 	getScroller?: () => HTMLDivElement | undefined;
-	/** Optional keyset pagination — near-top prepend into the same chat store. */
 	getHasMoreHistory?: () => boolean;
 	getIsLoadingOlder?: () => boolean;
 	loadOlderTranscript?: (sessionId: string) => Promise<number>;
-	/** Keep virtualization / other listeners aligned with programmatic scrollTop. */
 	onScrollTopChange?: (top: number) => void;
 }
 
@@ -43,20 +38,15 @@ export function createThreadScroll(deps: ThreadScrollDeps) {
 	 * Written only inside untrack so this module's other effects do not depend on it.
 	 */
 	let sessionEpoch = $state(0);
-	/** Successfully presented follow-up user id (only advanced when pin runs). */
 	let lastScrolledUserId: string | null = null;
 	let viewportHeight = $state(0);
 	let scrollFrame = 0;
 	let scrollScheduleVersion = 0;
 	let isInitialTranscriptPaint = $state(true);
 	let sessionHadTranscript = false;
-	/** The follow-up user row pinned while its reply canvas is active. */
 	let activePinnedUserId = $state<string | null>(null);
-	/** Covers the post-load tick + scrollTop correction window (store flag clears earlier). */
 	let loadOlderInFlight = false;
-	/** Auto-anchor (leading orphan → loadOlder) in flight; shared with scroll-near-top gate. */
 	let autoAnchorInFlight = false;
-	/** Pages already auto-anchored for the current session (reset on session change). */
 	let autoAnchorPagesUsed = 0;
 	/**
 	 * Wall-clock escape from opacity:0. Lives outside the settle $effect so
@@ -114,7 +104,6 @@ export function createThreadScroll(deps: ThreadScrollDeps) {
 		try {
 			const prepended = await loadOlder(deps.getSessionId());
 			if (!prepended || !scroller) return;
-			// Flush derived virtual spacer height before correcting scrollTop.
 			await tick();
 			if (!scroller) return;
 			const nextHeight = scroller.scrollHeight;
@@ -125,11 +114,6 @@ export function createThreadScroll(deps: ThreadScrollDeps) {
 		}
 	}
 
-	/**
-	 * After first transcript page apply / hydration, if hasMore and the page starts
-	 * mid-turn (leading non-user orphans), keep loading older pages until an
-	 * anchoring user appears or AUTO_ANCHOR_PAGE_CAP is hit. Not scroll-gated.
-	 */
 	async function maybeAutoAnchorLeadingOrphans() {
 		const loadOlder = deps.loadOlderTranscript;
 		if (!loadOlder) return;
@@ -240,7 +224,6 @@ export function createThreadScroll(deps: ThreadScrollDeps) {
 		}
 	}
 
-	/** Reveal the thread: clear opacity:0 / pointer-events:none. */
 	function finishHydrationPaint() {
 		clearHydrationFailsafe();
 		if (scroller) {
@@ -249,7 +232,6 @@ export function createThreadScroll(deps: ThreadScrollDeps) {
 		}
 		isInitialTranscriptPaint = false;
 		updateJumpToBottom();
-		// Post-hydration kick: re-anchor mid-turn first page (not scroll-only).
 		void maybeAutoAnchorLeadingOrphans();
 	}
 
@@ -272,7 +254,6 @@ export function createThreadScroll(deps: ThreadScrollDeps) {
 		armHydrationFailsafe();
 	}
 
-	/** New session (or remount): reset the failsafe deadline for this hydration episode. */
 	function beginHydrationPaintFresh() {
 		clearHydrationFailsafe();
 		isInitialTranscriptPaint = true;
@@ -308,11 +289,6 @@ export function createThreadScroll(deps: ThreadScrollDeps) {
 			return;
 		}
 		if (threadItems.length === 0) {
-			// Once an empty transcript is fully synchronized, the next rows are a
-			// live first turn rather than historical content being hydrated. This
-			// distinction matters when /clear empties the current session without
-			// changing its id: keeping the hydration flag set would hide the next
-			// user flight and assistant handoff behind the transcript paint state.
 			clearHydrationFailsafe();
 			isInitialTranscriptPaint = false;
 			lastScrolledUserId = null;
@@ -336,8 +312,6 @@ export function createThreadScroll(deps: ThreadScrollDeps) {
 
 		if (!isInitialTranscriptPaint) return;
 
-		// Ensure failsafe is armed even if we entered hydrating via a path that
-		// did not call beginHydrationPaint (e.g. initial controller mount).
 		armHydrationFailsafe();
 
 		let cancelled = false;
@@ -425,8 +399,6 @@ export function createThreadScroll(deps: ThreadScrollDeps) {
 		}
 		if (userId === lastScrolledUserId) return;
 
-		// Transcript refresh may remap the pinned user id after the stream ends.
-		// Retarget the reply canvas without scrolling again.
 		if (activePinnedUserId !== null && !streaming && followUp && !hydrating) {
 			activePinnedUserId = userId;
 			lastScrolledUserId = userId;
@@ -442,7 +414,6 @@ export function createThreadScroll(deps: ThreadScrollDeps) {
 		presentFollowUpTurn(userId);
 	});
 
-	// If leading orphans appear after paint (or hasMore flips), keep auto-anchoring.
 	$effect(() => {
 		if (isInitialTranscriptPaint) return;
 		if (!deps.getIsSessionSynced()) return;

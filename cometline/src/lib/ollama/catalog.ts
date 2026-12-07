@@ -1,14 +1,10 @@
-/** Static, versioned Ollama model catalog shipped with the app. */
-
 export type OllamaCatalogRole = 'chat' | 'title' | 'embedding';
 
 export interface OllamaCatalogCapabilities {
 	chat: boolean;
 	title: boolean;
 	embedding: boolean;
-	/** Not advertised until Phase 0 agent validation passes. */
 	agent: boolean;
-	/** Not advertised until JSON-only extraction validation passes. */
 	extraction: boolean;
 }
 

@@ -61,8 +61,6 @@
 			notifyConnectionChange(previousConnectionStatus, next);
 		previousConnectionStatus = next;
 	});
-	// Fast synchronous read so the very first effect tick already knows
-	// whether the user previously dismissed the wizard.
 	let dismissedSetupSync = readHasDismissedSetupWizardSync();
 
 	onMount(() => {
@@ -162,8 +160,6 @@
 				settingsStore.apply(settings);
 			}
 		);
-		// A custom persona's avatar image was replaced (same id) — drop the stale
-		// cached data URL so intro/avatars re-fetch the new image.
 		const unsubscribePersonaAvatar = window.electronAPI?.onPersonaAvatarChanged?.(
 			(personaId) => {
 				personaAvatarCache.invalidate(personaId);
@@ -181,13 +177,6 @@
 			stopStorageRetentionSync = startStorageRetentionSync(
 				() => settingsStore.settings.cometmind.storage
 			);
-			// The sync localStorage read in shell.svelte.ts already sets introOpen
-			// correctly for the first frame. This IPC result is the authoritative
-			// source and handles edge cases:
-			// - localStorage cleared but JSON file still has hasSeenIntro=true
-			//   → close any intro that the sync read left open.
-			// - Fresh install with no localStorage → hasSeenIntro=false
-			//   → intro already open; openIntro() is a no-op.
 			if (settingsStore.settings.app.hasSeenIntro) {
 				shellStore.closeIntro();
 			} else {
@@ -210,10 +199,6 @@
 		};
 	});
 
-	// Auto-open the setup wizard once when the intro has finished and the user
-	// hasn't completed setup. Skipping the wizard sets hasDismissedSetupWizard,
-	// which is read synchronously on startup and authoritative once settings load.
-	// DOM adapter. Not boot state.
 	$effect(() => {
 		const vars = heroComposerCssVars(settingsStore.settings.appearance.heroComposer);
 		const root = document.documentElement;
@@ -221,10 +206,6 @@
 			root.style.setProperty(key, value);
 		}
 	});
-
-	// AppShell is the only writer of --workspace-panel-width. A second seed
-	// here, keyed on window.innerWidth, shrink-then-grew the panel when the
-	// sidebar opened.
 
 	const boot = createBootController({
 		loadSessions: () => {
@@ -245,7 +226,6 @@
 		}
 	});
 
-	// One adapter. Decisions live in the boot module.
 	$effect(() => {
 		boot.sync({
 			connectionReady: connectionState.status === 'ready',
@@ -278,12 +258,9 @@
 			shellStore.setBootMessage('');
 		} catch (err) {
 			if (connectionState.status === 'connecting') {
-				// Let the runtime overlay own startup copy while the sidecar is still
-				// warming up; we'll retry automatically once it reports healthy.
 				boot.sessionsFailed();
 				return;
 			}
-			// Allow a later ready tick to retry (e.g. backend not healthy yet).
 			boot.sessionsFailed();
 			shellStore.setBootMessage(
 				err instanceof Error ? err.message : 'Failed to load sessions'

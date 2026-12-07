@@ -83,9 +83,6 @@ export function createComposerTurnController(deps: {
 		} finally {
 			resolvingWebContext = false;
 		}
-		// Paste chips and typed text are different parts. The model gets the
-		// expanded string; the bubble gets the display projection so typed
-		// text is not swallowed into the chip.
 		const pasteDisplay = deps.getInput()?.getPasteDisplayText?.()?.trim();
 		const displayText =
 			action.displayText ??

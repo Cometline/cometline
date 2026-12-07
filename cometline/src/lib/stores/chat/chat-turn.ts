@@ -30,7 +30,6 @@ export function reconcileStreamCtx(cached: ChatItem[], ctx: StreamCtx) {
 	}
 }
 
-/** True when the latest user turn left something the user can read. */
 export function turnHasVisibleContent(
 	sessionItems: ChatItem[],
 	assistant: AssistantItem | null

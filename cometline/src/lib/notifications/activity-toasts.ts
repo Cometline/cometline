@@ -130,7 +130,6 @@ export function isNotifiableChat(session: Pick<Session, 'origin' | 'parent_sessi
 	return session.origin === 'user' && !session.parent_session_id;
 }
 
-/** Toast when a user chat the viewer is not looking at finishes. */
 export function notifyBackgroundRunFinished(
 	session: Pick<Session, 'id' | 'title' | 'origin' | 'parent_session_id'>,
 	activeSessionId: string | null

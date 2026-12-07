@@ -9,14 +9,9 @@ import {
 export type StickyThinkingVariantResult = {
 	variant: ThinkingIndicatorVariant;
 	stage: ThinkingUiStage;
-	/** Ms until a pending stage can commit; 0 if nothing pending. */
 	commitInMs: number;
 };
 
-/**
- * Holds the displayed thinking variant until a new UI stage has been
- * stable for `holdMs` (default 750). First observe snaps immediately.
- */
 export class StickyThinkingVariant {
 	private displayedStage: ThinkingUiStage = 'thinking';
 	private pendingStage: ThinkingUiStage | null = null;

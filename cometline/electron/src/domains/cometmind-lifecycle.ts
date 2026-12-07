@@ -105,7 +105,6 @@ function pidAlive(pid: number): boolean {
 		return true;
 	} catch (error) {
 		const code = (error as NodeJS.ErrnoException).code;
-		// EPERM still means the process exists.
 		return code === 'EPERM';
 	}
 }
@@ -264,9 +263,8 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 				try {
 					proc.kill('SIGKILL');
 				} catch {
-					// Ignore a process that has already exited.
+					/* ignore */
 				}
-				// Keep waiting for the real exit event; only hard-stop after a short grace.
 				hardTimer = setTimeout(finish, PROCESS_STOP_FORCE_WAIT_MS);
 			}, PROCESS_STOP_GRACE_MS);
 			try {
@@ -359,7 +357,7 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 				if ((await fetch(HEALTH_URL, { signal: AbortSignal.timeout(1000) })).ok)
 					return true;
 			} catch {
-				// Keep polling while the sidecar warms up.
+				/* ignore */
 			}
 			await new Promise((resolve) => setTimeout(resolve, POLL_MS));
 		}
@@ -435,8 +433,9 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 				try {
 					child?.kill('SIGTERM');
 				} catch {
-					// Ignore a process that already exited.
+					/* ignore */
 				}
+				/* ignore */
 			}
 			const pid = readPidFile(gatewayPidPath());
 			if (pid != null && pid !== gatewayProcess?.pid) signalPid(pid, 'SIGTERM');

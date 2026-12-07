@@ -23,7 +23,6 @@ const TEXT_FIELD_MIRROR_STYLES = [
 	'lineHeight'
 ] as const;
 
-/** Native inputs/textareas have no Selection range; measure via a styled mirror. */
 export function readTextFieldCaretClientRect(
 	field: HTMLInputElement | HTMLTextAreaElement
 ): DOMRect | null {
@@ -80,7 +79,6 @@ export function readTextFieldCaretLocal(
 	return viewportDeltaToLocal(wrap, rect, textFieldCaretLineHeight(field));
 }
 
-/** Convert a viewport-space caret rect to wrap-local coordinates. */
 export function viewportDeltaToLocal(
 	wrap: HTMLElement,
 	rect: Pick<DOMRect, 'left' | 'top' | 'height'>,

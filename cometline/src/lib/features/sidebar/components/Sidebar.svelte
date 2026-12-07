@@ -64,7 +64,6 @@
 	}
 
 	let currentSessionId = $derived(page.params.id ?? null);
-	// Groups the user has explicitly collapsed. Groups default to expanded.
 	let collapsedGroups = $state<Record<string, boolean>>({});
 	let filteredSessions = $derived.by(() => {
 		const query = searchQuery.trim().toLowerCase();
@@ -104,7 +103,6 @@
 		if (path in collapsedGroups) {
 			return Boolean(collapsedGroups[path]);
 		}
-		// Discord gateway sessions stay folded until explicitly expanded.
 		return path === DISCORD_GROUP_KEY;
 	}
 </script>

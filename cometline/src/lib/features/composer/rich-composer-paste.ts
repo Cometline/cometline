@@ -1,4 +1,3 @@
-/** OpenCode collapses a paste at 3 lines or 150 characters. */
 export const PASTE_COLLAPSE_MIN_LINES = 3;
 export const PASTE_COLLAPSE_MIN_CHARS = 150;
 
@@ -16,7 +15,6 @@ export function shouldCollapsePastedText(text: string): boolean {
 	);
 }
 
-/** Trimmed paste body, or null when the paste should stay editable text. */
 export function storedPastedText(text: string): string | null {
 	const trimmed = text.replace(/\r\n?/g, '\n').trim();
 	return shouldCollapsePastedText(trimmed) ? trimmed : null;
@@ -37,11 +35,6 @@ export type PastedDisplayPart =
 
 const PASTE_DISPLAY_TOKEN = /\[(Pasted ~\d+ lines|Pasted text)\]/g;
 
-/**
- * Put each stored paste body back into the matching `[Pasted …]` token.
- * Bodies are assigned in order. A leftover token stays a label when history
- * was saved before bodies were stored.
- */
 export function restorePastedDisplay(
 	display: string,
 	pastes?: readonly string[]
@@ -57,7 +50,6 @@ export function restorePastedDisplay(
 	});
 }
 
-/** Split a display document back into chips and typed text. Null if it is not one. */
 export function parsePastedDisplay(source: string): PastedDisplayPart[] | null {
 	if (!source.includes('[Pasted ')) return null;
 	const parts: PastedDisplayPart[] = [];

@@ -42,7 +42,6 @@ export function qualifiesAsFirstAssistantItem(
 	);
 }
 
-/** First assistant that already has visible content or attributed activity (tools/memory). */
 export function selectFirstAssistantItem(
 	threadItems: readonly ChatItem[],
 	thinkingForAssistant: ThinkingAttribution

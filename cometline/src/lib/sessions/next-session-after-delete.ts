@@ -1,9 +1,5 @@
 import type { Session } from '#lib/types.js';
 
-/**
- * Picks the session that should become active after deleting `deletedId`.
- * Prefers the next row in the given ordered list; falls back to the previous.
- */
 export function nextSessionAfterDelete(
 	deletedId: string,
 	orderedSessions: readonly Session[]

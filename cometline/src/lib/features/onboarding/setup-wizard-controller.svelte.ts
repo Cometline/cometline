@@ -154,7 +154,6 @@ export function createSetupWizardController() {
 		if (idx < STEP_ORDER.length - 1) {
 			const nextStep = STEP_ORDER[idx + 1];
 			step = nextStep;
-			// Auto-check Codex auth status when entering the apikey step for codex.
 			if (
 				nextStep === 'apikey' &&
 				selectedProviders.some((provider) => provider.method === 'codex')
@@ -200,8 +199,9 @@ export function createSetupWizardController() {
 				selectedModel: updated.selectedModel
 			});
 		} catch {
-			// Error surfaced via settingsStore.error; keep the wizard usable.
+			/* ignore */
 		}
+		/* ignore */
 	}
 
 	function selectModel(model: string) {
@@ -213,7 +213,6 @@ export function createSetupWizardController() {
 		if (!defaultProvider || selectedProviderIds.length === 0) return;
 		const finalDraft = completedSetupSettings(draft, selectedProviderIds, defaultProvider);
 
-		// Apply embedding selection (may be empty = skipped).
 		const memoryPayload = memory.applyEmbeddingSelection();
 		const hasEmbedding = Boolean(memoryPayload?.embedding.model.trim());
 
@@ -227,7 +226,6 @@ export function createSetupWizardController() {
 			draft = cloneCurrentSettings();
 			await settingsStore.markSetupComplete();
 			settingsSaved = true;
-			// Poll until the sidecar is healthy after restart.
 			connecting = true;
 			connectionState.reconnect();
 			const ready = await waitForReady(20);
@@ -256,7 +254,6 @@ export function createSetupWizardController() {
 	}
 
 	function skip() {
-		// Persist the dismissal so the wizard doesn't re-open on next launch.
 		void settingsStore.markSetupDismissed();
 		shellStore.closeSetup();
 	}

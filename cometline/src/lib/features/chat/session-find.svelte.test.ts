@@ -86,7 +86,6 @@ describe('createSessionFindController', () => {
 			{ id: 'u2', type: 'user', text: 'beta' },
 			{ id: 'a2', type: 'assistant', text: 'second needle' }
 		];
-		// Only the first turn is in the DOM (virtualized offscreen later turns).
 		root.innerHTML =
 			'<div data-session-find-text data-session-find-item="a1">first needle</div>';
 

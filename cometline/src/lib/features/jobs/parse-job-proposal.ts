@@ -30,7 +30,6 @@ function parseJsonObject(raw: string): Record<string, unknown> | null {
 	return null;
 }
 
-/** Parse a propose_job tool input or output into a job proposal. */
 export function parseJobProposal(input: unknown, output?: string): JobProposal | null {
 	if (input && typeof input === 'object' && !Array.isArray(input)) {
 		const fromInput = fromRecord(input as Record<string, unknown>);

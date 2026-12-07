@@ -35,7 +35,6 @@ export type ThinkingAttribution = {
 	errorIdsInBuffer: Set<string>;
 };
 
-/** Completed propose_job tools render as standalone rows (workspace picker must stay visible). */
 export function isPinnedJobProposalTool(item: ToolChatItem): boolean {
 	return item.toolName === 'propose_job' && !item.pending && !item.error;
 }
@@ -49,7 +48,6 @@ function stopsPinnedJobScan(item: ChatItem): boolean {
 	);
 }
 
-/** Pinned propose_job tools in the same assistant turn (survives reload item ordering). */
 export function pinnedJobProposalsForAssistant(
 	assistantId: string,
 	items: readonly ChatItem[]
@@ -63,7 +61,6 @@ export function pinnedJobProposalsForAssistant(
 	for (let i = start + 1; i < items.length; i++) {
 		const item = items[i];
 		if (stopsPinnedJobScan(item)) break;
-		// Transcript reload inserts a standalone memory row between assistant and tools.
 		if (item.type === 'memory') continue;
 		if (item.type === 'tool' && isPinnedJobProposalTool(item)) {
 			pinned.push(item);
@@ -74,7 +71,6 @@ export function pinnedJobProposalsForAssistant(
 	return pinned;
 }
 
-/** Tool ids rendered inside assistant-stack instead of standalone tool rows. */
 export function pinnedJobProposalToolIds(items: readonly ChatItem[]): Set<string> {
 	const ids = new Set<string>();
 	for (let i = 0; i < items.length; i++) {
@@ -87,7 +83,6 @@ export function pinnedJobProposalToolIds(items: readonly ChatItem[]): Set<string
 	return ids;
 }
 
-/** Attribute memory/tool rows to the assistant in the same user turn (full transcript scan). */
 export function buildThinkingAttribution(items: readonly ChatItem[]): ThinkingAttribution {
 	const map = new Map<string, ThinkingBlock>();
 	const toolIdsInBuffer = new Set<string>();
@@ -107,10 +102,6 @@ export function buildThinkingAttribution(items: readonly ChatItem[]): ThinkingAt
 			continue;
 		}
 		if (item.type === 'memory') {
-			// Attribute the memory to its assistant turn so it renders inside the
-			// activity group/timeline. Only mark it buffered once it is actually
-			// attached; an orphan memory (no assistant in the turn) falls back to
-			// the standalone card.
 			if (currentAssistantId) {
 				const block = map.get(currentAssistantId);
 				if (block) {
@@ -181,7 +172,6 @@ export function buildThinkingAttribution(items: readonly ChatItem[]): ThinkingAt
 	return { map, toolIdsInBuffer, subagentIdsInBuffer, memoryIdsInBuffer, errorIdsInBuffer };
 }
 
-/** Build chronological thinking/tool entries for one assistant turn. */
 export function buildAssistantTimeline(
 	assistantId: string,
 	items: readonly ChatItem[],
@@ -201,9 +191,6 @@ export function buildAssistantTimeline(
 	const segments = getReasoningSegments(assistant.reasoning);
 	const timeline: TimelineEntry[] = [];
 
-	// Memory is injected before any reasoning/tool activity, so it leads the timeline
-	// as a first-class entry. This keeps the memory card visible (and wrapped by the
-	// activity group) regardless of whether the model produced reasoning.
 	if (memories.length > 0) {
 		timeline.push({ kind: 'memory', memories });
 	}
@@ -257,7 +244,6 @@ export function buildAssistantTimeline(
 	return timeline;
 }
 
-/** Join back-to-back reasoning segments so a truncated continuation is one thought, not a stack of Thinking rows. */
 export function coalesceReasoningEntries(entries: readonly TimelineEntry[]): TimelineEntry[] {
 	const out: TimelineEntry[] = [];
 	for (const entry of entries) {
@@ -277,7 +263,6 @@ export function coalesceReasoningEntries(entries: readonly TimelineEntry[]): Tim
 	return out;
 }
 
-/** Nested activity-group rows stay closed until a segment/tool/subagent settles. */
 export function isTimelineEntryToggleDisabled(entry: TimelineEntry): boolean {
 	if (entry.kind === 'reasoning') return entry.pending === true;
 	if (entry.kind === 'tool') return entry.tool.pending === true;
@@ -292,7 +277,6 @@ export function isTimelineEntryToggleDisabled(entry: TimelineEntry): boolean {
 	return false;
 }
 
-/** Collapse pre-response timeline into one parent block once activity grows or final text exists. */
 export function shouldGroupAssistantTimeline(
 	assistant: AssistantItem,
 	timeline: TimelineEntry[]
@@ -308,12 +292,6 @@ export function shouldGroupAssistantTimeline(
 	return assistant.text.trim().length > 0;
 }
 
-/**
- * Parent activity group fold before any user toggle.
- * The turn that is streaming now is open, including the first turn of a new
- * session. A settled turn is collapsed once it has final text, and stays open
- * when it ended with only tools or reasoning.
- */
 export function defaultActivityGroupExpanded(
 	assistant: AssistantItem,
 	streamingAssistantId: string | null,
@@ -323,7 +301,6 @@ export function defaultActivityGroupExpanded(
 	return !assistant.text.trim();
 }
 
-/** Whether an assistant turn is still in the pre-final / streaming response phase. */
 export function isAssistantResponseActive(
 	assistant: AssistantItem,
 	streamingAssistantId: string | null,
@@ -332,7 +309,6 @@ export function isAssistantResponseActive(
 	return !assistant.text.trim() || (assistant.id === streamingAssistantId && sessionStreaming);
 }
 
-/** Default thinking fold: all segments start collapsed; user expands manually. */
 export function defaultThinkingExpanded(
 	_segmentIndex: number,
 	_pending: boolean | undefined,

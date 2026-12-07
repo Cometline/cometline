@@ -48,7 +48,6 @@ import { createWindowChrome } from './window-chrome.js';
 import { createWindows } from './windows.js';
 import { createWorkspaceWatcher } from './workspace-watcher.js';
 
-// Keep production path resolution stable after compiling this source into electron/dist.
 const runtimeDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 type Windows = ReturnType<typeof createWindows>;
@@ -96,7 +95,6 @@ function selectBackupFolder(): Promise<SettingsFileResult> {
 	);
 }
 
-/** Explicit Electron composition entrypoint. Must run before app readiness. */
 export function initializeRuntime() {
 	if (initialized) return;
 	initialized = true;

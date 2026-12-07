@@ -34,7 +34,6 @@ function withinRoot(root: string, target: string, pathService: PathService) {
 	return target === root || target.startsWith(`${root}${pathService.sep}`);
 }
 
-/** Owns short-lived, exact-file grants used by the PDF protocol. */
 export function createPdfPreviewRegistry(dependencies: PdfPreviewDependencies) {
 	const entries = new Map<string, PreviewEntry>();
 	const now = dependencies.now ?? Date.now;
@@ -132,7 +131,6 @@ export function createPdfPreviewRegistry(dependencies: PdfPreviewDependencies) {
 
 export type PdfPreviewRegistry = ReturnType<typeof createPdfPreviewRegistry>;
 
-/** Serves only files granted by the registry, without exposing their real paths. */
 export function registerPdfPreviewProtocol(dependencies: {
 	protocol: Pick<Protocol, 'handle'>;
 	net: Pick<Net, 'fetch'>;

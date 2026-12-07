@@ -32,7 +32,6 @@
 		item: AssistantItem;
 		context: AssistantStackContext;
 		showActivitySpinner: boolean;
-		/** Skip AssistantMarkdown/Shiki while transcript is hydrating (mega only). */
 		deferMarkdown?: boolean;
 	} = $props();
 
@@ -177,7 +176,6 @@
 		flex: 0 1 auto;
 		align-items: flex-start;
 		--assistant-activity-width: 80%;
-		/* Definite inline size for image max-width: min(420px, 100cqi). */
 		container-type: inline-size;
 		container-name: assistant-stack;
 	}

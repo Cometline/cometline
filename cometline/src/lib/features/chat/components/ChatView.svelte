@@ -61,9 +61,6 @@
 	let queuedCount = $state(0);
 	let queuedMessages = $state<QueuedMessage[]>([]);
 
-	// Phase owns snapshot, flight flags, and composer dock. ChatView only
-	// calls onSession when the session id changes — before the activation
-	// effect can dock on the previous session's visibility.
 	const phase = createSessionPhase({
 		getSessionId: () => sessionId,
 		abortFlights: () => flight.abortFlights(),
@@ -120,8 +117,6 @@
 		chatView.syncSessionFromStore();
 	});
 
-	// Soft swaps keep ChatView mounted. One pre-effect calls onSession so stale
-	// flight flags clear before composer phase can dock on the previous session.
 	$effect.pre(() => {
 		phase.onSession(sessionId);
 	});

@@ -1,5 +1,3 @@
-/* Shared layout for Settings modal panels */
-
 .settings-panel-stack {
 	display: flex;
 	flex-direction: column;
@@ -319,8 +317,6 @@
 .settings-panel-frame select.locked {
 	--settings-select-chevron-color: var(--color-94a3b8);
 }
-
-/* ---- Settings UI: click / hover feedback ---- */
 
 .settings-ui {
 	--settings-control-transition:

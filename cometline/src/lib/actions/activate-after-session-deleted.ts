@@ -12,14 +12,6 @@ export type ActivateAfterSessionDeletedOptions = {
 	createEmpty?: () => Promise<unknown>;
 };
 
-/**
- * After deleting the active session, select the next existing chat in sidebar
- * order. If none remain, start a new persisted session (same as New Chat).
- *
- * `sessionsBeforeDelete` should be the list snapshot before remove. Any ids that
- * are no longer in `sessionStore.sessions` (e.g. bulk retention) are skipped
- * when choosing a neighbor.
- */
 export async function activateAfterSessionDeleted(
 	deletedId: string,
 	sessionsBeforeDelete: readonly Session[],
@@ -40,7 +32,6 @@ export async function activateAfterSessionDeleted(
 	await (options.createEmpty ?? startNewChat)();
 }
 
-/** Snapshot of the session list before `removeSession` mutates the store. */
 export function sessionsSnapshot(): Session[] {
 	return [...sessionStore.sessions];
 }

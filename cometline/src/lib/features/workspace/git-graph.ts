@@ -173,7 +173,6 @@ function graphY(row: number, expansion?: { index: number; height: number }): num
 	return row * graphRow + graphRow / 2 + extra;
 }
 
-/** Continuous rails, the way Git Graph draws a branch as one path. */
 export function graphStrokes(
 	commits: GitGraphCommit[],
 	includeWorking: boolean,
@@ -183,8 +182,6 @@ export function graphStrokes(
 	const columns = laneColumnCount(commits);
 	const headLane = commits[0]?.lane ?? 0;
 	if (includeWorking && commits.length > 0) {
-		// Meet the next commit's circle. A rail that stops at this row's bottom
-		// leaves a gap, because the next stroke starts at its own center.
 		strokes.push({
 			d: `M${graphX(headLane)},${graphRow / 2} L${graphX(headLane)},${graphY(1)}`,
 			color: laneColor(headLane)
@@ -228,7 +225,6 @@ export function graphStrokes(
 	return strokes;
 }
 
-/** Commit and working-tree circles, in the same coordinates as graphStrokes. */
 export function graphNodes(
 	commits: GitGraphCommit[],
 	includeWorking: boolean,

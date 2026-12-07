@@ -6,7 +6,6 @@ function sessionExists(sessionId: string): boolean {
 	return sessionStore.sessions.some((session) => session.id === sessionId);
 }
 
-/** Move through recently visited sessions (not sidebar order). */
 export function navigateSessionHistory(direction: 'back' | 'forward') {
 	const targetId =
 		direction === 'back'
@@ -20,7 +19,6 @@ export function navigateSessionHistory(direction: 'back' | 'forward') {
 	navigateToSession(session, { fromHistory: true, commitSidebarOrder: false });
 }
 
-/** Jump to the most recently visited session from any route. */
 export function navigateToRecentSession() {
 	const targetId = sessionVisitHistory.mostRecent(sessionExists);
 	if (!targetId) return;

@@ -55,8 +55,9 @@ export function createSettingsPanelPersonaEditor(deps: {
 			soulPreviewCopied = true;
 			setTimeout(() => (soulPreviewCopied = false), 1500);
 		} catch {
-			// ignore clipboard failures
+			/* ignore */
 		}
+		/* ignore */
 	}
 
 	function closeSoulPreview() {
@@ -83,7 +84,6 @@ export function createSettingsPanelPersonaEditor(deps: {
 			if (avatar.ok) personaEditorAvatarDataUrl = avatar.dataUrl;
 		}
 		personaEditorOpen = true;
-		// Load current SOUL text for editing by reading it back via readBuiltinSoul-style path.
 		if (window.electronAPI?.readBuiltinSoul) {
 			const soul = await window.electronAPI.readBuiltinSoul(persona.id);
 			if (soul.ok) personaEditorSoul = soul.content;

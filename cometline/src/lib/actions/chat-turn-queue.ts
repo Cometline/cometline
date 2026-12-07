@@ -1,8 +1,3 @@
-/**
- * Serializes chat turns so only one startChat/send runs at a time.
- * Additional submits while busy are queued FIFO and drained automatically.
- */
-
 import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
 
 export interface QueuedMessage extends ChatTurnPayload {
@@ -104,9 +99,9 @@ export function createChatTurnQueue(
 				try {
 					await barrier;
 				} catch {
-					// Activation failures are rendered by their owner. The queue should
-					// still release any user turns that arrived while it was checking.
+					/* ignore */
 				}
+				/* ignore */
 			}
 			if (initialPayload !== undefined) {
 				await runTurnSafely(initialPayload);

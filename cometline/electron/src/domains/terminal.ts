@@ -89,7 +89,7 @@ export function createTerminalManager(getMainWindow: () => BrowserWindow | null)
 			const userShell = os.userInfo().shell;
 			if (!shellPath && userShell) shellPath = userShell;
 		} catch {
-			// Fall through to macOS's default interactive shell.
+			/* ignore */
 		}
 		if (
 			typeof shellPath === 'string' &&

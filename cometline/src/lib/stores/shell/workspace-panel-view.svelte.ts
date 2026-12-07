@@ -16,7 +16,6 @@ import type { WorkspacePanelStore } from './workspace-panel.svelte';
 
 export type WorkspacePanelMode = 'url' | 'file' | 'git-diff';
 
-/** Read-only, active-session view of the workspace panel for components. */
 export function createWorkspacePanelView(panel: WorkspacePanelStore, history: PanelHistoryStore) {
 	return {
 		get workspacePanelOpen() {
@@ -94,7 +93,6 @@ export function createWorkspacePanelView(panel: WorkspacePanelStore, history: Pa
 			const key = getActiveSessionId();
 			return key ? panel.browseSourceFor(key) : readWorkspacePanelTreeSource();
 		},
-		/** Active inner surface for the web right-sidebar stack. */
 		get contentSurface(): ContentSurface {
 			const key = getActiveSessionId();
 			return key ? panel.contentSurfaceFor(key) : 'wiki';
@@ -103,7 +101,6 @@ export function createWorkspacePanelView(panel: WorkspacePanelStore, history: Pa
 			const key = getActiveSessionId();
 			return Boolean(key && panel.hasSession(key));
 		},
-		/** Storage key for the active session's panel, or null when none is open. */
 		get workspacePanelSessionKey() {
 			return getActiveSessionId();
 		},
@@ -117,7 +114,6 @@ export function createWorkspacePanelView(panel: WorkspacePanelStore, history: Pa
 			if (!key) return false;
 			return history.canGoForward(key, panel.contentSurfaceFor(key));
 		},
-		/** True when a browse layer is active and that surface has no open content. */
 		get workspacePanelBrowseOpen() {
 			const key = getActiveSessionId();
 			if (!key || !panel.isVisible(key)) return false;
@@ -132,7 +128,6 @@ export function createWorkspacePanelView(panel: WorkspacePanelStore, history: Pa
 			const content = panel.contentFor(key, 'changes');
 			return panel.contentSurfaceFor(key) === 'changes' && content?.mode === 'git-diff';
 		},
-		/** Read content owned by a specific surface (for stacked UI layers). */
 		getSurfaceContent(surface: SurfaceContentKey): SurfaceContent | null {
 			const key = getActiveSessionId();
 			return key ? panel.contentFor(key, surface) : null;

@@ -140,7 +140,6 @@ export function shortcutBindingToAccelerator(binding: ShortcutBinding | undefine
 	return [...modifiers, key].join('+');
 }
 
-/** Matches renderer input, guest input, and the mini-window global shortcut. */
 export function createShortcutCoordinator(dependencies: ShortcutCoordinatorDependencies) {
 	const {
 		context,

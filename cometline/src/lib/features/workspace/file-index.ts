@@ -6,14 +6,10 @@ export interface FileIndexEntry {
 	loaded: boolean;
 	error: string | null;
 	loadedAt: number;
-	// True when the workspace has more matching files than the cached page, so
-	// type-to-filter must fall back to a server-side query to find them all.
 	truncated: boolean;
 }
 
-/** Page size for the warm search index (gitignore / build dirs skipped). */
 export const INDEX_LIMIT = 50_000;
-/** Page size for an on-demand server-side search in a truncated workspace. */
 const SEARCH_LIMIT = 50;
 const MAX_CACHED_INDEXES = 3;
 
@@ -33,10 +29,8 @@ function touchIndex(workspacePath: string) {
 	}
 }
 
-/** How long a loaded index is considered fresh before a background refresh. */
 export const FILE_INDEX_TTL_MS = 30_000;
 
-/** Canonical cache key for a workspace path (trimmed, no trailing slash). */
 export function normalizeWorkspacePath(workspacePath: string): string {
 	const trimmed = workspacePath.trim();
 	if (!trimmed || trimmed === '/') return trimmed;
@@ -55,7 +49,6 @@ export function isFileIndexReady(workspacePath: string): boolean {
 	return Boolean(entry?.loaded && !entry.loading);
 }
 
-/** True when the index is loaded and within its TTL (no refresh needed). */
 export function isFileIndexFresh(workspacePath: string, ttlMs = FILE_INDEX_TTL_MS): boolean {
 	const entry = cache.get(normalizeWorkspacePath(workspacePath));
 	if (!entry?.loaded || entry.loading) return false;
@@ -98,9 +91,6 @@ export async function refreshFileIndex(workspacePath: string): Promise<FileIndex
 
 	const entry = cache.get(workspacePath);
 	if (entry?.loaded) {
-		// Already have a usable list — refresh in the background without
-		// flipping into a loading state, so the picker keeps showing the
-		// current files while fresh ones load in.
 		entry.error = null;
 	} else if (entry) {
 		entry.loading = true;
@@ -154,18 +144,10 @@ async function load(workspacePath: string): Promise<void> {
 	}
 }
 
-/**
- * Whether the cached index for this workspace is incomplete, meaning
- * type-to-filter should query the backend to find files outside the cached page.
- */
 export function isFileIndexTruncated(workspacePath: string): boolean {
 	return Boolean(cache.get(normalizeWorkspacePath(workspacePath))?.truncated);
 }
 
-/**
- * Server-side filename search for a workspace, used when the cached index is
- * truncated so the user can still find files beyond the cached page.
- */
 export async function searchWorkspaceFiles(
 	workspacePath: string,
 	query: string
@@ -184,7 +166,6 @@ export function filterFileIndex(files: string[], query: string): string[] {
 	return files.filter((path) => path.toLowerCase().includes(q));
 }
 
-/** Unique parent directories (with trailing `/`) derived from indexed file paths. */
 export function directoriesFromFileIndex(files: string[]): string[] {
 	const dirs = new Set<string>();
 	for (const entry of files) {
@@ -209,7 +190,6 @@ export type MentionPath = {
 	kind: MentionPathKind;
 };
 
-/** Mixed file + directory mention results, directories first when scores tie. */
 export function filterMentionPaths(files: string[], query: string, limit = 50): MentionPath[] {
 	const q = query.trim().toLowerCase();
 	const dirs = directoriesFromFileIndex(files);

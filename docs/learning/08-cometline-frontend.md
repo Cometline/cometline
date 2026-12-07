@@ -17,7 +17,7 @@ It is never a second source of truth for messages, tool results, jobs, or memori
 
 | Layer | Choice |
 |-------|--------|
-| Framework | SvelteKit 2 + Svelte 5 (runes: `$state`, `$derived`, `$effect`) |
+| Framework | SvelteKit 3 + Svelte 5 (runes: `$state`, `$derived`, `$effect`) |
 | Language | TypeScript strict mode |
 | Styling | Tailwind CSS v4 |
 | State | Module-level Svelte 5 `$state` singletons; `$state.raw` on hot collections |
@@ -432,6 +432,10 @@ The commands do not all use one dispatch path. A dispatch path is the code that 
 
 The Skills page is `/skills`. Search matches name, description, path, and tag. Tag chips filter the list. A skill written by the hidden review can show a recent badge until you open the page. Self-improvement skills can also show an expiry label, such as "archives in N days". A pinned skill does not expire.
 
+The page has three tabs: drafts, skills, and archived. Repeating the skills shortcut cycles those tabs. `nextSkillsTab` owns the order. The archived tab lists skills the curator already archived. It uses the same preview shape as drafts. An archived skill's label counts down to deletion, not to another archive.
+
+The Jobs page views are active, archived, and scheduled. Repeating the jobs shortcut cycles them through `nextJobsView`. The first press still opens the page. The cycle lives in the page, not in a new shortcut.
+
 ## Settings UI
 
 Settings panels live under `src/lib/features/settings/`. `src/lib/components/` is shared primitives only. Validation lives in `settings/schema.ts`.
@@ -469,6 +473,18 @@ The normal new-chat action creates an empty saved session and opens it. The user
 The pending-message path is for flows that already have a payload before navigation. It is keyed by session ID. A route change cannot take another session's payload.
 
 The queue stages the user row and starts the SSE request once each. Both guards are required. Without them, navigation can race transcript hydration. A race means two actions overlap, and the result depends on which one finishes first. Hydration means loading saved messages into the UI. The race can create a duplicate first bubble, or it can drop the first bubble.
+
+## Constraints the components do not show
+
+The renderer files no longer narrate what the next line does. A comment that only restates the code gets copied into the next file. These constraints used to live next to the code. They belong here because a reader, or an agent, cannot see them from the component alone.
+
+- The root layout also runs in the mini window and the settings window. Health polling and desktop notifications stay on the main window. A second window polling the same job would raise the same notification again.
+- `--workspace-panel-width` has one writer, `AppShell`. A second seed that uses `window.innerWidth` shrinks the panel and then grows it when the sidebar opens.
+- Transcript hydration hides the thread until the first page is anchored. The opacity failsafe is a wall-clock deadline. Resetting it when `threadItems` changes leaves the thread invisible. That was issue 157.
+- A mega assistant body skips full Shiki only while that first paint is running. After hydration, the same mounted instance renders full markdown. Do not add a second, scroll-gated plaintext mode.
+- Virtual row estimates have a floor and a ceiling so an empty turn does not collapse and one huge guess does not punch a blank hole under the spacer. Measured height wins. A height change above the viewport must move `scrollTop` by the same delta, or the text under the cursor jumps.
+- Prepending older pages grows content upward. `scrollTop` has to move with that growth. Leaving it in place looks like a jump to a blank hole.
+- Shiki highlighting is async, then cached, because Marked's code renderer is synchronous. If the highlighter fails, the block is escaped plaintext. KaTeX CSS loads only after the HTML actually contains math.
 
 ## Frontend data flow diagram
 

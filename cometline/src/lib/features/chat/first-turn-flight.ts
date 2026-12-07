@@ -3,9 +3,7 @@ import type { ImageAttachment } from '#lib/types.js';
 
 export const FLIGHT_MS = 560;
 export const FLIGHT_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
-/** Fraction of horizontal travel from composer → thread (lower = shorter slide-in). */
 export const USER_BUBBLE_FLIGHT_HORIZONTAL_BLEND = 0.35;
-/** Fraction of vertical travel from composer → thread (lower = shorter slide-in). */
 export const USER_BUBBLE_FLIGHT_VERTICAL_BLEND = 0.35;
 
 export interface BlendFlightOriginOptions {
@@ -74,7 +72,6 @@ export function rectTransform(from: DOMRect, to: DOMRect): RectTransform {
 	};
 }
 
-/** Wait for an element's CSS animation, with a timeout fallback. */
 export async function waitForAnimationEnd(
 	element: HTMLElement | null,
 	extraMs = 160
@@ -96,7 +93,6 @@ export async function waitForAnimationEnd(
 	});
 }
 
-/** Measure a layout rect after it stops changing for two paint cycles. */
 export async function measureStableRect(element: HTMLElement): Promise<DOMRect> {
 	let rect = element.getBoundingClientRect();
 	let stableFrames = 0;
@@ -123,7 +119,6 @@ export async function measureStableRect(element: HTMLElement): Promise<DOMRect> 
 	return rect;
 }
 
-/** Animate an element from its previous rect to its current layout rect. */
 export async function animateElementToRect(
 	element: HTMLElement,
 	from: DOMRect | null
@@ -166,7 +161,6 @@ export async function animateElementToRect(
 const LAYOUT_STABLE_FRAMES = 2;
 const MAX_LAYOUT_WAIT_FRAMES = 24;
 
-/** Wait until `.user-stack` width stops changing, then measure the hidden bubble. */
 export async function measureStableUserBubble(target: HTMLElement): Promise<DOMRect> {
 	const stack = target.closest('.user-stack');
 	let prevWidth = -1;
@@ -189,7 +183,6 @@ export async function measureStableUserBubble(target: HTMLElement): Promise<DOMR
 	return target.getBoundingClientRect();
 }
 
-/** Pull the flight origin closer to the target so the bubble does not slide as far. */
 export function blendFlightOrigin(
 	from: DOMRect,
 	to: DOMRect,
@@ -204,7 +197,6 @@ export function blendFlightOrigin(
 
 export type UserBubbleFlightOrigin = 'textarea' | 'above-composer';
 
-/** Origin rect for the user bubble — starts at the composer textarea. */
 export function textareaUserOrigin(textarea: DOMRect, target: DOMRect): DOMRect {
 	const width = target.width;
 	const height = target.height;
@@ -213,7 +205,6 @@ export function textareaUserOrigin(textarea: DOMRect, target: DOMRect): DOMRect 
 	return new DOMRect(left, top, width, height);
 }
 
-/** Origin rect for docked follow-up turns — starts just above the composer shell. */
 export function dockUserOrigin(composerWrapper: DOMRect, target: DOMRect, gap = 12): DOMRect {
 	const width = target.width;
 	const height = target.height;
@@ -235,7 +226,6 @@ export function wait(ms: number, signal?: AbortSignal): Promise<void> {
 	});
 }
 
-/** Wait until the browser has painted pending DOM updates. */
 export function afterPaint(): Promise<void> {
 	return new Promise((resolve) => {
 		requestAnimationFrame(() => {
@@ -299,25 +289,18 @@ export interface FlyUserBubbleParams {
 	stageUser: (text: string, images?: ImageAttachment[]) => void;
 	revealStagedUser: () => void;
 	onPrepare?: () => void;
-	/** When true, `onPrepare` was already invoked by the caller. */
 	skipOnPrepare?: boolean;
-	/** Textarea rect captured before layout changes (first turn). */
 	textareaFrom?: DOMRect | null;
-	/** When true, the caller invokes `revealStagedUser` after coordinated animations. */
 	deferReveal?: boolean;
 	/** When true, never call `revealStagedUser` (caller owns reveal). */
 	skipReveal?: boolean;
-	/** When true, the caller dismisses the particle after the thread handoff. */
 	deferHideParticle?: boolean;
-	/** When true, the caller already staged the user bubble. */
 	skipStage?: boolean;
-	/** First turn uses the textarea; follow-up turns launch above the docked composer. */
 	origin?: UserBubbleFlightOrigin;
 	onShowParticle: (text: string, images: ImageAttachment[] | undefined, style: string) => void;
 	onHideParticle: () => void;
 }
 
-/** Composer → thread user-bubble flight used on every send. */
 export async function flyUserBubble(params: FlyUserBubbleParams): Promise<boolean> {
 	const {
 		root,

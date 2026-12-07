@@ -23,8 +23,9 @@ function persistSessionId(sessionId: string) {
 	try {
 		browserStorage()?.setItem(LAST_VISITED_SESSION_STORAGE_KEY, sessionId);
 	} catch {
-		// Session navigation must still work when browser storage is unavailable.
+		/* ignore */
 	}
+	/* ignore */
 }
 
 function clearPersistedSessionId() {
@@ -65,7 +66,6 @@ function createSessionVisitHistoryStore() {
 			index -= 1;
 			const id = stack[index];
 			if (exists(id)) return id;
-			// Drop missing entry; index now sits on the next older candidate.
 			stack = [...stack.slice(0, index), ...stack.slice(index + 1)];
 		}
 		return null;
@@ -76,14 +76,12 @@ function createSessionVisitHistoryStore() {
 			index += 1;
 			const id = stack[index];
 			if (exists(id)) return id;
-			// Drop missing entry; keep index pointing at the slot that shifted in.
 			stack = [...stack.slice(0, index), ...stack.slice(index + 1)];
 			index -= 1;
 		}
 		return null;
 	}
 
-	/** Peek the current visit pointer (or older entries) without moving history. */
 	function mostRecent(exists: (sessionId: string) => boolean): string | null {
 		if (stack.length === 0) {
 			const persisted = readPersistedSessionId();

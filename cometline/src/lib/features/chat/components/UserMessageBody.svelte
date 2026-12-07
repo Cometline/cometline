@@ -4,7 +4,6 @@
 
 	let { text }: { text: string } = $props();
 
-	// Only text that left the composer as a paste chip carries a display token.
 	let parts = $derived(parsePastedDisplay(text));
 </script>
 

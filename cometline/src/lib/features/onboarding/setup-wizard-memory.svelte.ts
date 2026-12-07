@@ -38,7 +38,6 @@ export function createSetupWizardMemory(deps: {
 	let pullingPrivateMemory = $state(false);
 	let ollamaWizardError = $state('');
 
-	// Embedding dropdown options derived from enabled providers.
 	const embeddingOptions = $derived(
 		buildEmbeddingDropdownOptions(
 			deps

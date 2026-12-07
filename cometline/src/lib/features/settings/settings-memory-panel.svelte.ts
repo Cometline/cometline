@@ -204,9 +204,6 @@ export function createSettingsMemoryPanel(deps: {
 		markSavedSnapshot(next);
 	}
 
-	// `isDirty()` is read inside a `$derived` (`saveDisabled`). It must stay a pure
-	// read: `buildSavePayload()` / `applyEmbeddingSelection()` assign `$state` and
-	// break that dependency, so the embedding dropdown no longer enables Save.
 	function isDirty(): boolean {
 		if (s.loading || !s.settings) return false;
 		const candidate = computeEmbeddingPayload(s.settings);
@@ -311,7 +308,6 @@ export function createSettingsMemoryPanel(deps: {
 					if (finished?.status === 'cancelled') {
 						throw new Error('Re-embed cancelled');
 					}
-					// Job already applied the embedding; refresh s.settings for other fields.
 					const refreshed = await getMemorySettings();
 					s.settings = {
 						...payload,
@@ -322,7 +318,6 @@ export function createSettingsMemoryPanel(deps: {
 					try {
 						s.settings = await putMemorySettings(s.settings);
 					} catch {
-						// Embedding already migrated; ignore a second conflict.
 						s.settings = await getMemorySettings();
 					}
 					s.reembedStatus = 'Re-embed complete. Retrieval now uses the new model.';
@@ -344,9 +339,7 @@ export function createSettingsMemoryPanel(deps: {
 		}
 	}
 
-	function syncFields() {
-		// Memory s.settings persist via SettingsPanel Save changes.
-	}
+	function syncFields() {}
 
 	async function applyMemorySearch(query: string) {
 		if (!query) {

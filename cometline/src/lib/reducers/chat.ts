@@ -46,8 +46,9 @@ function cleanErrorMessage(message: string) {
 			const parsed = JSON.parse(text.slice(jsonStart));
 			text = parsed?.error?.message || parsed?.message || text;
 		} catch {
-			// Keep the original message if the server body is not JSON.
+			/* ignore */
 		}
+		/* ignore */
 	}
 	if (text.includes('OPENAI_API_KEY') || text.includes('COMETMIND_API_KEY')) {
 		return 'API key is missing. Open Settings with Command+, and save your provider API key.';
@@ -422,13 +423,7 @@ function applyEvent(
 			items[index] = { ...existing, toolName: event.tool, input: event.input };
 			return;
 		}
-		// Mirror itemsFromTranscript.ensureAssistant: own the tool under an assistant
-		// so thinking-attribution groups it. Reasoning-less providers often emit
-		// tool_call first; without this the FirstTurn slot stays on a spinner.
 		ensureAssistantForText();
-		// Settle the current assistant so reasoning is no longer pending, but keep
-		// assistant.current alive so the next text_delta appends to the same turn
-		// instead of creating a fresh assistant row (which would lose its avatar).
 		settleTurn();
 		reasoning.current = null;
 		if (assistant.current) {
@@ -468,8 +463,6 @@ function applyEvent(
 	}
 
 	if (event.type === 'step_finish') {
-		// Settle reasoning/assistant state without clearing assistant.current so a
-		// multi-step turn keeps streaming into one assistant bubble.
 		settleTurn();
 		reasoning.current = null;
 		if (assistant.current?.text.trim()) {
@@ -542,8 +535,6 @@ function applyEvent(
 	}
 
 	if (event.type === 'memory_injected') {
-		// Same as tool_call: ensure an owning assistant exists first so memory is
-		// attributed into the activity timeline instead of a standalone card.
 		ensureAssistantForText();
 		const id = localID('memory', draft.nextId++).id;
 		items.push({
@@ -651,7 +642,6 @@ function isDeltaOnlyEvent(event: StreamEvent): boolean {
 	);
 }
 
-/** Shallow-copy items array only; mutates assistant/reasoning in place for streaming deltas. */
 function reduceChatStateDelta(state: ChatState, event: StreamEvent): ChatState {
 	const items = state.items.slice();
 	const draft: ChatState = {

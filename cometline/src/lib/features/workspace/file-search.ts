@@ -56,7 +56,6 @@ export function rankMatchingFiles(files: string[], query: string, limit: number)
 	);
 }
 
-/** Rank paths for quick-open: exact / basename / prefix beats substring. */
 export function rankFilePaths(files: string[], query: string): string[] {
 	const trimmed = query.trim();
 	if (!trimmed) {
@@ -104,7 +103,6 @@ async function loadWorkspaceOptions(
 	return matches;
 }
 
-/** Load ranked file paths for the ⌘P file search modal. */
 export async function loadFileSearchOptions(
 	source: FileSearchSource,
 	workspacePath: string,

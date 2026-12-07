@@ -98,7 +98,6 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		/* width: 70%; */
 		border: 1px solid var(--border-soft);
 		border-radius: 13px;
 		background: rgba(255, 255, 255, 0.72);

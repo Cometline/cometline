@@ -177,7 +177,6 @@
 		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 	}
 
-	/* Rightmost column — after action icons. */
 	.git-badge {
 		flex: 0 0 auto;
 		min-width: 18px;

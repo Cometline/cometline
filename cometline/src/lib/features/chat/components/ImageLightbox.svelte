@@ -18,7 +18,6 @@
 		onClose: () => void;
 	} = $props();
 
-	/** Zoom model: transform-origin center + translate(offset) scale(s). */
 	let scaleFactor = $state(1);
 	let offsetX = $state(0);
 	let offsetY = $state(0);
@@ -83,11 +82,6 @@
 		return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
 	}
 
-	/**
-	 * Cursor-anchored zoom around transform-origin: center.
-	 * Keeps the screen point under (clientX, clientY) fixed while scale changes
-	 * by adjusting translate: offset += deltaFromCenter * (1 - next/prev).
-	 */
 	function zoomAt(clientX: number, clientY: number, nextScale: number) {
 		const prev = scaleFactor;
 		const next = clampScale(nextScale);
@@ -123,8 +117,6 @@
 
 		if (isPinch) {
 			event.preventDefault();
-			// Pixel deltas from trackpad pinch; exponential keeps speed perceptually even
-			// across scale levels (closer to Photos / Maps than fixed 1.1 steps).
 			let dy = event.deltaY;
 			if (event.deltaMode === 1) dy *= 16; // DOM_DELTA_LINE
 			if (event.deltaMode === 2) dy *= 32; // DOM_DELTA_PAGE
@@ -173,8 +165,9 @@
 		try {
 			(event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
 		} catch {
-			/* already released */
+			/* ignore */
 		}
+		/* ignore */
 	}
 </script>
 
@@ -290,7 +283,6 @@
 		max-height: min(88vh, 100%);
 	}
 
-	/* Single transform unit: panel chrome + image scale/pan together. */
 	.surface {
 		max-width: min(92vw, 1200px);
 		max-height: min(88vh, 100%);

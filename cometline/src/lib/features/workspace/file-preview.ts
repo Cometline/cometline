@@ -58,7 +58,6 @@ export function isPdfPath(filePath: string): boolean {
 	return extensionFromPath(filePath) === '.pdf';
 }
 
-/** Skip a watch/focus reload when the on-disk text matches the open buffer. */
 export function shouldSkipTextPreviewReload(
 	keepView: boolean,
 	previewKind: 'text' | 'image' | 'pdf' | null,

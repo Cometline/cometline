@@ -19,6 +19,7 @@ A **streaming contract** is the rule for events sent while a reply is still runn
 - **Auto-extract.** After a conversation ends, new facts are saved.
 - **Workspace-scoped.** Memories belong to the active project. A **workspace** is one project folder.
 - **Compaction.** Stale entries can be merged or removed. **Stale** means old or no longer useful. You can run this from Settings → Memory. It can also run automatically after extraction.
+- **Stale warning.** Task outcomes and semantic memories are marked in the prompt as past records. A file, a command result, or a later correction wins. Preferences are not marked that way.
 
 ### Code map
 
@@ -133,6 +134,8 @@ A separate personal wiki lives at `~/.cometmind/wiki/`. In file tools, that path
 
 The Skills page can filter by tag. It also marks skills that the review just wrote. Self-improvement skills have a lifecycle in `internal/skillcurator`. An unused skill can be archived after 30 days. An archived skill can be deleted 10 days later. A pinned skill does not expire. Loading the skill again restarts the archive clock. The page shows an expiry label. The user does not have to archive the skill first. The clock starts on its own.
 
+The page tabs are drafts, skills, and archived. Archived skills stay readable until the delete clock ends. The desktop shortcut that opens Skills cycles those tabs on a later press.
+
 ---
 
 ## MCP client
@@ -146,6 +149,8 @@ A **subagent** is a smaller agent started by the main agent. A **harness** is an
 ### Configuration
 
 Open Settings, then Connector. The data is still stored in `cometmind.mcp` inside `cometline-settings.json`. You can import a Cursor-style `mcp.json`.
+
+After the Mac wakes, `POST /api/v1/mcp/recovery-runs` asks CometMind to reconnect enabled servers left in a transient error. A lid close does not kill the process, so a server can still look connected until the next ping. Auth, config, and missing-binary errors are left for the user. Recovery does not stack if one is already running.
 
 The Connector page also loads a remote catalog of verified connectors from `cometline-connector`. The page shows the last saved catalog at once. It then refreshes that catalog in the background. If the fetch fails, the saved catalog stays on screen. Connecting a catalog card writes a normal MCP server. The server id is `connector-{catalogId}`. A card marked unavailable stays visible, but you cannot connect it.
 
@@ -323,6 +328,10 @@ Jobs move through `todo`, `ongoing`, `done`, and `blocked`. A worker claims a le
 A scheduled job is a definition, not the running job itself. It has either a one-shot `run_at` or a repeating `cron_expr`. **One-shot** means it runs once. **Cron** is a text rule for a repeating time. `scheduler.MaterializeDue` creates ordinary jobs from due schedules. Execution then uses the same lease and completion path.
 
 **Due** means the scheduled time has arrived. **Materialize** means create the real job row.
+
+If the app was closed, a due schedule is missed. `missedWhileOffline` treats a `next_run_at` older than one poll interval as missed. On the next start, that occurrence is caught up before the scheduler waits for the next tick. A firing that is only a few seconds late is still the same occurrence. It does not clear an open job.
+
+`POST /api/v1/scheduled-jobs/{id}/runs` runs one schedule now. It clears an outstanding job from the previous firing first. Otherwise an overdue schedule stays due forever. A recurring schedule then advances to the next cron time. A one-shot schedule is marked fired.
 
 ### Autonomous worker
 

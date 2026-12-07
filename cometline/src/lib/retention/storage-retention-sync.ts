@@ -74,7 +74,7 @@ export function startStorageRetentionSync(getStorage: () => CometMindStorageSett
 			try {
 				await runStorageRetentionAndSyncSessions();
 			} catch {
-				// The connection poller and settings UI surface runtime health/errors.
+				/* ignore */
 			} finally {
 				inFlight = false;
 			}

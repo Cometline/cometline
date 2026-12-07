@@ -84,7 +84,6 @@
 				{/if}
 				<FilePreviewExternal {panel} mode="notice" />
 				{#if panel.effectiveViewMode === 'preview'}
-					<!-- svelte-ignore a11y_no_static_element_interactions -->
 					<div
 						bind:this={panel.s.markdownScrollEl}
 						class="file-preview-markdown scrollbar-none"
@@ -110,7 +109,6 @@
 						{/if}
 					</div>
 				{:else}
-					<!-- svelte-ignore a11y_no_static_element_interactions -->
 					<div class="file-preview-source-wrap" onmouseup={panel.onSourceMouseUp}>
 						<div data-file-path={filePath}>
 							<FileEditor

@@ -89,8 +89,6 @@
 	});
 
 	let thinkingForAssistant = $derived(buildThinkingAttribution(threadItems));
-	// Prefer attributed tools/memory (hasVisibleThinkingBlock) so first-turn activity
-	// pills mount live without waiting for text/reasoning — half-UI spinner otherwise.
 	let firstAssistantItem = $derived(selectFirstAssistantItem(threadItems, thinkingForAssistant));
 	let firstAssistantRowId = $derived(
 		threadItems.find((item) => item.type === 'assistant')?.id ?? null
@@ -321,7 +319,6 @@
 	}
 
 	.thread-inner {
-		/* Fill the row after the avatar; thread-inner width already caps the measure. */
 		--chat-content-column: calc(100% - var(--chat-avatar-size) - var(--chat-row-gap));
 		--chat-assistant-column: var(--chat-content-column);
 		width: 100%;

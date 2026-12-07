@@ -54,10 +54,7 @@ describe('createThreadVirtual', () => {
 		expect(controller.virtualScrollTop).toBe(240);
 
 		sessionId = 'b';
-		// Flush session-reset effect.
 		controller.setScrollTop(240);
-		// Re-read after effect microtask by creating a nested flush via setScrollTop
-		// The session effect runs synchronously when tracked deps are read in the same root...
 		cleanup();
 
 		const cleanup2 = $effect.root(() => {

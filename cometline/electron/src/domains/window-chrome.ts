@@ -54,7 +54,6 @@ function cubicBezier(x1: number, y1: number, x2: number, y2: number) {
 
 const sidebarChromeEase = cubicBezier(0.22, 1, 0.36, 1);
 
-/** Coordinates macOS traffic-light placement and fullscreen renderer notifications. */
 export function createWindowChrome(context: ShellWindowContext) {
 	let animationTimer: ReturnType<typeof setTimeout> | null = null;
 	let windowButtonPosition = { x: 16, y: 17 };

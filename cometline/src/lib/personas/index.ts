@@ -22,7 +22,6 @@ export type ResolvedPersona =
 	| { kind: 'builtin'; id: BuiltinPersonaId; label: string }
 	| { kind: 'custom'; id: string; label: string; persona: CustomPersona };
 
-/** Resolves a `personaId` against the builtin registry and a list of custom personas. */
 export function resolvePersona(
 	personaId: string | undefined,
 	customPersonas: CustomPersona[] | undefined
@@ -35,17 +34,9 @@ export function resolvePersona(
 	if (custom) {
 		return { kind: 'custom', id: custom.id, label: custom.name, persona: custom };
 	}
-	// Unknown/missing personaId falls back to the default builtin.
 	return { kind: 'builtin', id: 'minako', label: 'Minako' };
 }
 
-/**
- * Synchronous avatar src for a resolved persona. Builtin personas resolve to a
- * static bundled asset path. Custom personas have no static path (their avatar
- * lives under `~/.cometmind/personas/<id>/` and must be fetched asynchronously
- * via `electronAPI.readPersonaAvatar`); callers should use the persona avatar
- * store/helper for custom personas and fall back to this for a placeholder.
- */
 export function personaAvatarSrc(resolved: ResolvedPersona, size: 96 | 192 | 384 = 192): string {
 	if (resolved.kind === 'builtin') {
 		return builtinPersonaAvatarSrc(resolved.id, size);
@@ -82,10 +73,6 @@ export function normalizeCustomPersonas(value: unknown): CustomPersona[] {
 	return result;
 }
 
-/**
- * Normalizes a `personaId` given the known custom personas. Falls back to the
- * default builtin if the id doesn't match a builtin or a known custom persona.
- */
 export function normalizePersonaId(
 	value: unknown,
 	customPersonas: CustomPersona[] | undefined

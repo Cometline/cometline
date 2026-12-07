@@ -396,7 +396,6 @@
 			0 0 0 3px var(--plan-ring);
 	}
 
-	/* Drag feedback stays visible over plan styling. */
 	.composer.plan.dragging {
 		border-color: rgba(37, 99, 235, 0.26);
 		box-shadow:

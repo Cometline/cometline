@@ -29,8 +29,6 @@ function createChatStore() {
 		subscribeWindowSync((message) => {
 			if (message.type === 'chat-items') {
 				if (state.streamHandles.has(message.sessionId)) return;
-				// Flight visibility belongs to the sending renderer. Other windows have
-				// no matching particle, so render their copy immediately.
 				cache.writeSessionItems(message.sessionId, revealRemoteUserItems(message.items), {
 					broadcast: false
 				});
@@ -49,8 +47,6 @@ function createChatStore() {
 				message.unread &&
 				state.sessionID === message.sessionId
 			) {
-				// Another window generated output while this window is already showing
-				// the session, so keep the shared marker cleared.
 				unreadSessionOutputStore.markRead(message.sessionId);
 			}
 		});

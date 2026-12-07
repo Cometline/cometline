@@ -2,7 +2,6 @@
 	import ThinkingIndicator from './ThinkingIndicator.svelte';
 	import type { ThinkingIndicatorVariant } from './thinking-indicator';
 
-	/** Inline-sized comet indicator (alias for ThinkingIndicator). */
 	let {
 		size = 12,
 		color,

@@ -11,7 +11,6 @@ import {
 	type ComposerRecall
 } from '#lib/features/composer/composer-history.js';
 
-/** Up/Down history recall plus unsent-draft stashing for the composer. */
 export function createComposerDraftHistoryController(deps: {
 	getValue: () => string;
 	setValue: (value: string) => void;
@@ -125,7 +124,6 @@ export function createComposerDraftHistoryController(deps: {
 			historyAppliedText !== null &&
 			deps.getValue() !== historyAppliedText
 		) {
-			// User edited while browsing — leave history mode.
 			resetHistoryBrowse();
 		}
 		// While browsing history, do not treat recalled text as a live draft to stash.

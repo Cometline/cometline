@@ -16,10 +16,6 @@ export type TooltipPosition = {
 	placement: TooltipPlacement;
 };
 
-/**
- * Prefer above the anchor; flip below if needed. Horizontally center on the
- * anchor, then clamp so the tip stays inside the viewport with a margin.
- */
 export function clampTooltipPosition(input: {
 	anchor: { top: number; left: number; width: number; height: number; bottom: number };
 	tip: TooltipBox;

@@ -4,7 +4,7 @@ This is a reading path for the Cometline monorepo. A **monorepo** is one git rep
 
 These guides are built from the **GitNexus knowledge graph** for `cometline`. They also use the main architecture doc (`ARCHITECTURE_GUIDE.md`). A knowledge graph is a stored map of code names and the links between them. Use GitNexus status when you need current index counts. Do not copy counts that change over time into these docs.
 
-The series was last checked against `v1.9.3` (`main` at that release). Later commits can change a path or a setting name. When a detail matters, check the code named in that section.
+The series was last checked against `v1.9.17` (`main` at that release). Later commits can change a path or a setting name. When a detail matters, check the code named in that section.
 
 The tables below use a few technical words.
 
@@ -53,6 +53,7 @@ The tables below use a few technical words.
 | Add a new LLM provider | [04-comet-sdk.md](./04-comet-sdk.md) → [10-development-guide.md](./10-development-guide.md) |
 | Add a built-in tool | [05-cometmind-runtime.md](./05-cometmind-runtime.md) → Tools section |
 | Fix streaming UI bugs | [08-cometline-frontend.md](./08-cometline-frontend.md) |
+| See why a frontend constraint is not next to the component | [08-cometline-frontend.md](./08-cometline-frontend.md) → Constraints the components do not show |
 | Change the API or SSE contract | [09-contracts-codegen.md](./09-contracts-codegen.md) |
 | Understand MCP OAuth | [06-cometmind-features.md](./06-cometmind-features.md) → MCP section |
 | Follow the Git graph in the workspace panel | [08-cometline-frontend.md](./08-cometline-frontend.md) → Workspace panel, and [03-data-flows.md](./03-data-flows.md) → Flow 14 |
@@ -61,6 +62,7 @@ The tables below use a few technical words.
 | Understand skill review, the wiki, or skill expiry | [06-cometmind-features.md](./06-cometmind-features.md) → Agent Skills |
 | Understand coding-harness delegation | [06-cometmind-features.md](./06-cometmind-features.md) → Coding task delegation |
 | Understand jobs and scheduled jobs | [06-cometmind-features.md](./06-cometmind-features.md) → Jobs section |
+| See why a closed laptop still runs a due schedule | [06-cometmind-features.md](./06-cometmind-features.md) → Scheduled jobs |
 | Understand settings persistence | [07-cometline-desktop.md](./07-cometline-desktop.md) → Settings persistence + [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md) |
 
 ## Companion docs (outside this series)

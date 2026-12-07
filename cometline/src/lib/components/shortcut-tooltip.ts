@@ -5,7 +5,6 @@ import {
 	type ShortcutBinding
 } from '#lib/keyboard-shortcuts.js';
 
-/** Resolve the live binding for a shortcut action, if any. */
 export function resolveShortcutBinding(
 	action: ShortcutAction | undefined,
 	shortcuts: KeyboardShortcuts
@@ -14,10 +13,6 @@ export function resolveShortcutBinding(
 	return shortcuts[action];
 }
 
-/**
- * Accessible / visual tip copy: action label plus formatted shortcut when bound.
- * Returns only the label when there is no action or no binding.
- */
 export function shortcutTooltipText(
 	label: string,
 	action: ShortcutAction | undefined,
@@ -30,7 +25,6 @@ export function shortcutTooltipText(
 	return `${label} (${formatted})`;
 }
 
-/** Formatted shortcut chord for kbd display, or undefined when unbound. */
 export function shortcutTooltipKbd(
 	action: ShortcutAction | undefined,
 	shortcuts: KeyboardShortcuts

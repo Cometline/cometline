@@ -1,17 +1,14 @@
 const MAIN_MIN_WIDTH_FALLBACK = 560;
 const MINI_WIDTH_FLOOR = 360;
 const MINI_HEIGHT_FLOOR = 440;
-/** Legacy 460×640 mini window aspect ratio. */
 const MINI_HEIGHT_PER_WIDTH = 640 / 460;
 
-/** Main window minimum width as one third of the display work area. */
 export function mainWindowMinWidthForWorkArea(workAreaWidth: number): number {
 	const width = Number(workAreaWidth);
 	if (!Number.isFinite(width) || width <= 0) return MAIN_MIN_WIDTH_FALLBACK;
 	return Math.max(1, Math.round(width / 3));
 }
 
-/** Mini window size from the cursor display work area (width ≈ ⅓, height by aspect, capped). */
 export function miniWindowSizeForWorkArea(
 	workAreaWidth: number,
 	workAreaHeight: number,

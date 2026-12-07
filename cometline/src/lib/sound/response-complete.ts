@@ -33,18 +33,17 @@ function playSound(
 		audio.currentTime = 0;
 		void audio.play().catch(() => {});
 	} catch {
-		// Ignore playback failures (autoplay policy, missing file, etc.).
+		/* ignore */
 	}
+	/* ignore */
 }
 
-/** Play the successful or cancelled agent-run chime. */
 export function playResponseCompleteSound(
 	options?: Partial<ResponseCompleteSoundSettings> & { force?: boolean }
 ) {
 	playSound(RESPONSE_COMPLETE_SOUND_URL, options);
 }
 
-/** Play the failed agent-run chime. */
 export function playErrorSound(options?: Partial<ResponseCompleteSoundSettings>) {
 	playSound(ERROR_SOUND_URL, options);
 }

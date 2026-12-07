@@ -6,7 +6,6 @@
 		size = 16,
 		alt = ''
 	}: {
-		/** Workspace-relative or absolute file path (name + extension used). */
 		path: string;
 		size?: number;
 		alt?: string;
@@ -40,7 +39,6 @@
 		display: block;
 		flex: 0 0 auto;
 		object-fit: contain;
-		/* Material SVGs are already colored; keep crisp at 16px. */
 		image-rendering: auto;
 		user-select: none;
 		pointer-events: none;

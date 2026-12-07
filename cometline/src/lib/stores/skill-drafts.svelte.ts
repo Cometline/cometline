@@ -10,8 +10,9 @@ function createSkillDraftsStore() {
 			count = drafts.length;
 			loaded = true;
 		} catch {
-			// Keep the last known count if the sidecar is briefly unavailable.
+			/* ignore */
 		}
+		/* ignore */
 	}
 
 	function setCount(next: number) {

@@ -41,12 +41,9 @@ export function createChatViewActivation(deps: {
 		if (composerFocusRequest.sessionId !== id) {
 			shellStore.requestComposerFocus(id);
 		}
-		// The request effect can run before this session finishes binding. Retry
-		// after activation so a main-window route switch always reaches its composer.
 		deps.getComposer()?.focus();
 	}
 
-	/** Effect body: binds and activates each newly shown session once. */
 	function activate() {
 		const sessionId = deps.getSessionId();
 		if (!sessionId) return;
@@ -58,7 +55,6 @@ export function createChatViewActivation(deps: {
 		void activateSession(sessionId, run);
 	}
 
-	/** Effect body: applies shell composer-focus requests addressed to this session. */
 	function applyComposerFocusRequest() {
 		if (
 			!shouldApplyComposerFocus({

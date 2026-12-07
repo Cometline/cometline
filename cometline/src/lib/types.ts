@@ -88,10 +88,8 @@ export interface TerminalAppearanceSettings {
 	theme: TerminalThemeId;
 }
 
-/** Chime when an agent run completes, is stopped, or fails. */
 export interface ResponseCompleteSoundSettings {
 	enabled: boolean;
-	/** 0–1 linear gain applied to the HTMLAudioElement volume. */
 	volume: number;
 }
 
@@ -129,22 +127,12 @@ export interface AppSettings {
 	miniWindowSessionId: string;
 	miniWindowLastActiveAt: number;
 	miniWindowInactivityTimeoutMinutes: number;
-	/** Web/file panel width in px. 0 means use the default (50vw). */
 	workspacePanelWidth: number;
-	/**
-	 * Preferred web/file panel width as a fraction of the content row.
-	 * 0 means unset (derive from workspacePanelWidth or use the CSS default).
-	 */
 	workspacePanelRatio: number;
-	/** When true, Cmd+W shows a Close confirmation before hiding the main window. */
 	confirmCloseOnCmdW: boolean;
-	/** When true, deleting a chat requires confirmation. */
 	confirmBeforeDeletingChats: boolean;
-	/** When true, deleting Gallery media requires confirmation. */
 	confirmBeforeDeletingMedia: boolean;
-	/** Default source for the ⌘P file search modal. */
 	fileSearchSource: 'wiki' | 'workspace' | 'content';
-	/** User preference to enable screen / system-audio capture for presenting screenshots. */
 	screenCapturePreferred: boolean;
 }
 
@@ -199,7 +187,6 @@ export type ChatItem =
 			pending?: boolean;
 			startedAt?: number;
 			durationMs?: number;
-			/** Index of the reasoning segment this tool follows (0-based). */
 			afterSegment?: number;
 	  }
 	| { id: string; type: 'status'; text: string; usage?: TokenUsage }

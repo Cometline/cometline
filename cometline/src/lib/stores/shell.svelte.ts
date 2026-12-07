@@ -14,7 +14,6 @@ import { createWorkspacePathsStore } from '#lib/stores/shell/workspace-paths.sve
 
 export type { WorkspacePanelMode } from '#lib/stores/shell/workspace-panel-view.svelte.js';
 export type { FileTreeExpandSource } from '#lib/stores/shell/file-tree.svelte.js';
-/** Surfaces that can own independent open content. */
 export type {
 	ContentSurface,
 	SurfaceContent,
@@ -115,7 +114,6 @@ function createShellStore() {
 		get workspacePanelUrlTabs() {
 			return view.workspacePanelUrlTabs;
 		},
-		/** Live web guests follow tab ownership, not the currently selected session/surface. */
 		get workspaceWebTabs() {
 			return view.workspaceWebTabs;
 		},
@@ -125,7 +123,6 @@ function createShellStore() {
 		get workspacePanelBrowseSource() {
 			return view.workspacePanelBrowseSource;
 		},
-		/** Active inner surface for the web right-sidebar stack. */
 		get contentSurface() {
 			return view.contentSurface;
 		},
@@ -135,7 +132,6 @@ function createShellStore() {
 		get hasWorkspacePanelForSession() {
 			return view.hasWorkspacePanelForSession;
 		},
-		/** Storage key for the active session's panel, or null when none is open. */
 		get workspacePanelSessionKey() {
 			return view.workspacePanelSessionKey;
 		},
@@ -148,7 +144,6 @@ function createShellStore() {
 		get gitChangesOpenRequestId() {
 			return focus.gitChangesOpenRequestId;
 		},
-		/** Last ⌘O target while browsing: filter vs web address. */
 		get lastWorkspacePanelFocusTarget() {
 			return focus.lastWorkspacePanelFocusTarget;
 		},
@@ -167,7 +162,6 @@ function createShellStore() {
 		get canPanelHistoryForward() {
 			return view.canPanelHistoryForward;
 		},
-		/** True when a browse layer is active and that surface has no open content. */
 		get workspacePanelBrowseOpen() {
 			return view.workspacePanelBrowseOpen;
 		},

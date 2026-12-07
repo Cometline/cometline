@@ -36,7 +36,6 @@ describe('renderMarkdown', () => {
 		const html = await renderMarkdown('```ts\nconst a: number = 1\n```');
 		expect(html).toContain('<pre');
 		expect(html).toContain('<code');
-		// Shiki tokenizes into colored spans for a known language.
 		expect(html).toContain('<span');
 	});
 
@@ -65,7 +64,6 @@ describe('renderMarkdown', () => {
 
 	it('heals incomplete inline markdown (streaming)', async () => {
 		const html = await renderMarkdown('partial **bold');
-		// remend closes the dangling ** so it renders as bold rather than literal.
 		expect(html).toContain('<strong>bold</strong>');
 	});
 
@@ -77,7 +75,6 @@ describe('renderMarkdown', () => {
 
 	it('strips event-handler attributes from allowed raw HTML', async () => {
 		const html = await renderMarkdown('<img src="x" onerror="alert(1)">');
-		// <img> is allowed, but DOMPurify removes the onerror handler.
 		expect(html).not.toContain('onerror');
 	});
 
@@ -208,7 +205,6 @@ describe('renderMarkdown', () => {
 	it('keeps trailing sentence punctuation outside the chip', async () => {
 		const html = await renderMarkdown('visit https://grok.com.');
 		expect(html).toContain('data-embed-url="https://grok.com"');
-		// The trailing period is not part of the hostname sent to the favicon service.
 		expect(html).toContain('domain=grok.com&amp;');
 		expect(html).not.toContain('domain=grok.com.');
 	});

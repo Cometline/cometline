@@ -39,7 +39,6 @@ function promptSizedToolOutput(text: string): string {
 	return `${runes.slice(0, TOOL_RESULT_PROMPT_RUNE_LIMIT).join('')}\n\n(tool result truncated for prompt)`;
 }
 
-/** Estimates prompt tokens from visible transcript items (approximate). */
 export function estimateChatContextTokens(items: ChatItem[]): number {
 	let total = 0;
 	for (const item of items) {
@@ -130,10 +129,8 @@ export type ModelLimitHints = {
 /** OpenCode ceiling. Matches agent.OutputTokenMax. */
 export const OUTPUT_TOKEN_MAX = 32_000;
 
-/** Unknown-catalog fallback. Same value as OUTPUT_TOKEN_MAX. */
 export const DEFAULT_OUTPUT_TOKEN_CAP = OUTPUT_TOKEN_MAX;
 
-/** min(catalog output, 32k). A missing catalog uses 32k. */
 export function effectiveMaxTokens(catalogOutput?: number | null): number {
 	const output =
 		Number.isFinite(catalogOutput) && (catalogOutput as number) > 0
@@ -143,10 +140,6 @@ export function effectiveMaxTokens(catalogOutput?: number | null): number {
 	return Math.min(output, OUTPUT_TOKEN_MAX);
 }
 
-/**
- * Available prompt budget matching ResolveSessionBudget:
- * reserve = max(effectiveMaxTokens, 20_000); available = context - reserve.
- */
 export function resolveContextAvailableBudget(
 	contextWindow?: number | null,
 	catalogOutput?: number | null
@@ -157,10 +150,6 @@ export function resolveContextAvailableBudget(
 	return Math.max(1, window - reserve);
 }
 
-/**
- * Prefer server context_budget (same math as MaybeCompact); fall back to visible
- * transcript estimate with the same available-budget denominator.
- */
 export function resolveContextWindowUsage(input: {
 	budget: ContextBudgetSnapshot | null | undefined;
 	items: ChatItem[];

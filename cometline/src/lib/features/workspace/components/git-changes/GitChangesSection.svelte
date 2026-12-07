@@ -122,10 +122,8 @@
 			box-shadow var(--duration-fast, 150ms) var(--ease-smooth, ease);
 	}
 
-	/* Staged = “active” workspace group: hero glow surface like the focused sidebar group. */
 	.git-section-staged {
 		--git-section-accent: var(--hero-composer-glow-color, var(--accent));
-		/* Recompute session-row tokens so nested file hovers pick up the active tint. */
 		--session-row-bg-hover: color-mix(in srgb, var(--git-section-accent) 11%, transparent);
 		--session-row-ring: color-mix(in srgb, var(--git-section-accent) 36%, var(--border-soft));
 		background: linear-gradient(
@@ -252,7 +250,6 @@
 		cursor: not-allowed;
 	}
 
-	/* Nested under group header — same visual tab as sidebar sessions under a workspace. */
 	.git-file-list {
 		list-style: none;
 		margin: 0;
@@ -260,7 +257,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		/* Small indent so files sit under the group, like SessionRow under WorkspaceGroup. */
 		padding-left: 10px;
 	}
 </style>

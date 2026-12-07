@@ -116,7 +116,6 @@
 		height: min(760px, 88vh);
 		max-height: min(760px, 88vh);
 		overflow: hidden;
-		/* Must be opaque — --bg-elevated/--bg-main are not theme tokens. */
 		background: var(--panel-bg, var(--panel-bg));
 		border: 1px solid var(--border-soft);
 		border-radius: 18px;

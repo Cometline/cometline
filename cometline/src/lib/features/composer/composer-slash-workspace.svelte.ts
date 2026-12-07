@@ -107,8 +107,6 @@ export function createComposerWorkspaceCommands(deps: {
 			deps.setValue('');
 			highlight.index = 0;
 			if (forkedId) {
-				// Remount-equivalent before soft navigate: empty fork must start
-				// centered so first-turn flight + follow-up transitions work.
 				shellStore.centerComposer();
 				deps.setDropMessage(`Forked session into ${clean}`);
 				await gotoSession(forkedId);

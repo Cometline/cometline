@@ -1,7 +1,6 @@
 import { faviconUrl, domainFromUrl, fileMentionText } from '#lib/markdown/embed.js';
 import { pastedTextLabel } from '#lib/features/composer/rich-composer-paste.js';
 
-/** Build a non-editable inline chip element for a URL. */
 export function makeChip(url: string): HTMLElement {
 	const chip = document.createElement('span');
 	chip.className = 'rce-chip';
@@ -69,7 +68,6 @@ export function makeDirChip(path: string): HTMLElement {
 	return chip;
 }
 
-/** Non-editable stand-in for a large paste. The full text lives on the dataset, not in the layout. */
 export function makePasteChip(text: string): HTMLElement {
 	const chip = document.createElement('span');
 	chip.className = 'rce-chip rce-paste-chip';

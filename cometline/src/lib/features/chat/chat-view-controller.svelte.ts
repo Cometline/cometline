@@ -82,8 +82,6 @@ export function createChatViewController(deps: {
 	function pollAutonomousTranscript() {
 		const id = deps.getSessionId();
 		const current = sessionStore.current;
-		// User-origin turns already update through SSE/window sync. Only autonomous
-		// sessions need polling for transcript writes made by the background worker.
 		if (!id || current?.id !== id || current.origin !== 'autonomy') return;
 		const interval = window.setInterval(() => {
 			if (chatStore.isStreamingFor(id) || chatStore.hasInFlightTurn(id)) return;

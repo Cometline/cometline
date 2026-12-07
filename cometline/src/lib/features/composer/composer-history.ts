@@ -1,28 +1,16 @@
 import { isLocalSlashCommand } from '#lib/features/skills/slash-commands.js';
 
-/** Pure helpers for Claude Code–style composer ↑/↓ history recall. */
-
 export const COMPOSER_HISTORY_MAX_ENTRIES = 2000;
 
 export type ComposerHistoryEntry = {
-	/** What the composer showed, including `[Pasted ~N lines]` tokens. */
 	display: string;
-	/**
-	 * Full composer text when it differs from `display`. Paste chips keep their
-	 * body here so history recall can rebuild them. Omitted for plain prompts.
-	 */
 	text?: string;
-	/** Paste chip bodies, in the order their `[Pasted …]` tokens appear in `display`. */
 	pastes?: string[];
 	timestamp: number;
 	workspacePath: string;
 	sessionId: string;
 };
 
-/**
- * Decide what to do with composer text when the box clears or the session changes.
- * Local slash commands are not unsent drafts.
- */
 export function unsentDraftAction(text: string): 'clear' | 'stash' | 'ignore' {
 	if (isLocalSlashCommand(text)) return 'clear';
 	if (text.trim()) return 'stash';
@@ -48,8 +36,9 @@ export function parseHistoryJsonl(raw: string): ComposerHistoryEntry[] {
 			const entry = coerceHistoryEntry(parsed);
 			if (entry) entries.push(entry);
 		} catch {
-			/* skip corrupt lines */
+			/* ignore */
 		}
+		/* ignore */
 	}
 	return entries;
 }
@@ -97,7 +86,6 @@ export function serializeHistoryEntry(entry: ComposerHistoryEntry): string {
 	});
 }
 
-/** Keep the newest `max` entries (array is oldest→newest). */
 export function trimHistoryEntries(
 	entries: ComposerHistoryEntry[],
 	max = COMPOSER_HISTORY_MAX_ENTRIES
@@ -106,14 +94,8 @@ export function trimHistoryEntries(
 	return entries.slice(entries.length - max);
 }
 
-/**
- * Build newest-first recall list for ↑ navigation.
- * Order: pendingUnsent → workspace history file → transcript user texts (fill gaps).
- */
 export type ComposerRecall = {
-	/** Label form restored into the editor, including paste tokens. */
 	display: string;
-	/** Expanded composer text when a paste body was stored. Absent for plain prompts. */
 	text?: string;
 	pastes?: string[];
 };
@@ -144,7 +126,6 @@ export function buildRecallList(options: {
 	const pending = options.pendingText?.trim();
 	if (pending) push(options.pendingText!);
 
-	// historyEntries stored oldest→newest; walk newest-first
 	for (let i = options.historyEntries.length - 1; i >= 0; i--) {
 		const entry = options.historyEntries[i];
 		if (normalizeWorkspacePath(entry.workspacePath) !== workspace) continue;
@@ -159,7 +140,6 @@ export function buildRecallList(options: {
 	return out;
 }
 
-/** Newest-first user message texts from chat items. */
 export function listUserMessageTexts(items: Array<{ type: string; text?: string }>): string[] {
 	const out: string[] = [];
 	for (let i = items.length - 1; i >= 0; i--) {
@@ -172,14 +152,9 @@ export function listUserMessageTexts(items: Array<{ type: string; text?: string 
 }
 
 export type HistoryStepResult = {
-	/** null means exit history mode and restore live draft */
 	index: number | null;
 };
 
-/**
- * Step through a newest-first recall list.
- * `current === null` means not yet in history mode (live draft).
- */
 export function stepHistoryIndex(
 	current: number | null,
 	direction: 'up' | 'down',
@@ -192,7 +167,6 @@ export function stepHistoryIndex(
 		return { index: Math.min(current + 1, length - 1) };
 	}
 
-	// down
 	if (current === null) return { index: null };
 	if (current <= 0) return { index: null };
 	return { index: current - 1 };

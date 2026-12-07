@@ -18,7 +18,6 @@ vi.mock('#lib/client/cometmind.js', () => ({
 	listWorkspaceFiles: vi.fn()
 }));
 
-/** Build the client return shape { files, truncated }. */
 function wf(files: string[], truncated = false) {
 	return { files, truncated };
 }
@@ -104,7 +103,6 @@ describe('file-index', () => {
 			expect(isFileIndexFresh('/workspace', 1000)).toBe(true);
 			vi.advanceTimersByTime(1500);
 			expect(isFileIndexFresh('/workspace', 1000)).toBe(false);
-			// Still ready (usable), just stale.
 			expect(isFileIndexReady('/workspace')).toBe(true);
 		} finally {
 			vi.useRealTimers();
@@ -121,7 +119,6 @@ describe('file-index', () => {
 			() => new Promise((r) => (resolve = r))
 		);
 		const refreshing = refreshFileIndex('/workspace');
-		// During the background refresh the index stays "ready" with old files.
 		expect(isFileIndexReady('/workspace')).toBe(true);
 		expect(getFileIndex('/workspace')?.files).toEqual(['a.go']);
 

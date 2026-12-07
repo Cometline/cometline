@@ -104,7 +104,6 @@ export function canAdvanceStep(
 			selectedProviders.length > 0 &&
 			selectedProviders.every((provider) => provider.enabledModels.length > 0)
 		);
-	// Embedding and permissions steps are always skippable.
 	return true;
 }
 
@@ -146,7 +145,6 @@ export function embeddingSelectionPayload(
 ): MemorySettings | null {
 	if (!memorySettings) return null;
 	if (!selectedEmbeddingKey) {
-		// No selection — clear embedding fields.
 		return {
 			...memorySettings,
 			embedding: { provider_id: '', provider: '', model: '', base_url: '', api_key: '' }
@@ -186,7 +184,6 @@ export function completedSetupSettings(
 	selectedProviderIds: string[],
 	defaultProvider: ProviderConfig
 ): ProviderSettings {
-	// The provider selection is authoritative for the completed setup.
 	const finalProviders = draft.providers.map((p) =>
 		cloneProvider({ ...p, enabled: selectedProviderIds.includes(p.id) })
 	);

@@ -9,7 +9,7 @@ export function readWorkspacePanelTreeSource(): WorkspacePanelTreeSource {
 		const value = localStorage.getItem(TREE_SOURCE_KEY);
 		if (value === 'wiki' || value === 'workspace' || value === 'changes') return value;
 	} catch {
-		// ignore
+		/* ignore */
 	}
 	return 'wiki';
 }
@@ -18,8 +18,9 @@ export function writeWorkspacePanelTreeSource(source: WorkspacePanelTreeSource):
 	try {
 		localStorage.setItem(TREE_SOURCE_KEY, source);
 	} catch {
-		// ignore
+		/* ignore */
 	}
+	/* ignore */
 }
 
 export function readMarkdownFileViewMode(): MarkdownFileViewMode {
@@ -27,7 +28,7 @@ export function readMarkdownFileViewMode(): MarkdownFileViewMode {
 		const value = localStorage.getItem(MD_VIEW_MODE_KEY);
 		if (value === 'preview' || value === 'source') return value;
 	} catch {
-		// ignore
+		/* ignore */
 	}
 	return 'preview';
 }
@@ -36,6 +37,7 @@ export function writeMarkdownFileViewMode(mode: MarkdownFileViewMode): void {
 	try {
 		localStorage.setItem(MD_VIEW_MODE_KEY, mode);
 	} catch {
-		// ignore
+		/* ignore */
 	}
+	/* ignore */
 }

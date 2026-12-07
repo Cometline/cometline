@@ -6,7 +6,6 @@ import { shellStore, type PendingWebContext } from '#lib/stores/shell.svelte.js'
 
 export type { MessageContextRef };
 
-/** Map wire web_contexts to slim UI refs (no content bodies). */
 export function messageContextRefsFromWebContexts(
 	webContexts: WebContext[] | undefined
 ): MessageContextRef[] | undefined {
@@ -24,7 +23,6 @@ export function messageContextRefsFromWebContexts(
 	});
 }
 
-/** Map composer pending chips (incl. lazy page / viewing) to UI refs. */
 export function messageContextRefsFromPending(pending: PendingWebContext[]): MessageContextRef[] {
 	return pending.map((context) => {
 		const ref: MessageContextRef = {
@@ -71,7 +69,6 @@ export type ParsedFileContextSource = {
 	range: SelectionLineRange | null;
 };
 
-/** Parse `workspace-file:path#L2-L3` / `@runtime/wiki/…#L2-L3` into path + line range. */
 export function parseFileContextSource(source: string): ParsedFileContextSource {
 	const trimmed = source.trim();
 	const hashIndex = trimmed.indexOf('#');
@@ -101,7 +98,6 @@ function parseLineAnchor(anchor: string): SelectionLineRange | null {
 	};
 }
 
-/** Navigate from a context chip: file (+ optional lines), page URL, or terminal panel. */
 export function openMessageContext(context: MessageContextRef): void {
 	if (context.kind === 'message') {
 		const targets = Array.from(

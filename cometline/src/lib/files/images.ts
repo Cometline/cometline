@@ -77,12 +77,10 @@ export function imageDataURL(
 	return '';
 }
 
-/** URL for assistant media-store files loaded by id (no inline base64). */
 export function sessionMediaURL(sessionId: string, mediaId: string): string {
 	return `http://127.0.0.1:7700/api/v1/sessions/${encodeURIComponent(sessionId)}/media/${encodeURIComponent(mediaId)}`;
 }
 
-/** URL for cataloged gallery media that still works after the session is deleted. */
 export function mediaContentURL(mediaId: string): string {
 	return `http://127.0.0.1:7700/api/v1/media/${encodeURIComponent(mediaId)}/content`;
 }

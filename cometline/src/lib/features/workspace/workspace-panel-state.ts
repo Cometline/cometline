@@ -2,7 +2,6 @@ export type WorkspacePanelSurface = 'web' | 'terminal';
 export type SurfaceContentKey = 'wiki' | 'workspace' | 'changes' | 'web-search';
 export type ContentSurface = SurfaceContentKey;
 export type FileSurfaceKey = Extract<SurfaceContentKey, 'wiki' | 'workspace'>;
-/** Surfaces that own an ordered tab strip (active id lives in content). */
 export type TabSurfaceKey = FileSurfaceKey | 'web-search';
 
 export type FileRevealRange = {
@@ -26,13 +25,7 @@ export type WorkspacePanelState = {
 	terminalVisible: boolean;
 	contentSurface: ContentSurface;
 	content: Partial<Record<SurfaceContentKey, SurfaceContent>>;
-	/**
-	 * Ordered tab ids per tabbed surface.
-	 * wiki/workspace ids are file paths; web-search ids are stable slot ids.
-	 * Active file id is content[surface].filePath; active url id is content.tabId.
-	 */
 	tabs: Partial<Record<TabSurfaceKey, string[]>>;
-	/** Location + remembered chip title, keyed by web-search tab id. */
 	urlTabMeta: Record<string, UrlTabMeta>;
 };
 
@@ -175,7 +168,6 @@ function rememberUrlTab(
 	};
 }
 
-/** Add or activate a tab on a tabbed surface. */
 export function openPanelTab(
 	state: WorkspacePanelState,
 	surface: TabSurfaceKey,
@@ -217,7 +209,6 @@ export function activatePanelTab(
 	);
 }
 
-/** Replace the active tab id in place (address-bar navigate), or open if none. */
 export function replaceActivePanelTab(
 	state: WorkspacePanelState,
 	surface: TabSurfaceKey,
@@ -245,7 +236,6 @@ export function replaceActivePanelTab(
 	);
 }
 
-/** Close one tab; if it is active, fall through Cmd+W step. */
 export function closePanelTab(
 	state: WorkspacePanelState,
 	surface: TabSurfaceKey,
@@ -291,7 +281,6 @@ function closeActiveTabStep(
 	return withTabs({ ...state, content }, surface, []);
 }
 
-/** Drop one-shot line reveal after the editor has scrolled to it. */
 export function clearFileReveal(
 	state: WorkspacePanelState,
 	surface: FileSurfaceKey
@@ -319,10 +308,6 @@ export function nextSurfaceWithContent(state: WorkspacePanelState): SurfaceConte
 	return null;
 }
 
-/**
- * Applies one Cmd+W step without touching focus, history, or persistence.
- * Tabbed surfaces close the active tab first; last tab clears content.
- */
 export function closeWorkspacePanel(state: WorkspacePanelState): WorkspacePanelState {
 	if (state.surface === 'terminal') {
 		return { ...state, terminalVisible: false };
@@ -362,8 +347,6 @@ export function replacesActiveFile(
 	if (active?.mode !== 'file') return false;
 	return true;
 }
-
-// --- Compatibility wrappers (call sites / readability) ---
 
 export function fileTabsFor(state: WorkspacePanelState, surface: FileSurfaceKey): string[] {
 	return tabsFor(state, surface);
@@ -430,7 +413,6 @@ export function navigateWorkspacePanelUrl(
 	};
 }
 
-/** Guest navigation updates its owning tab without activating it or reopening the panel. */
 export function syncUrlTab(
 	state: WorkspacePanelState,
 	id: string,

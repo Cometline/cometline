@@ -100,7 +100,6 @@ function parseCursorMcpEntry(
 	};
 }
 
-/** Parse Cursor-style `{ "mcpServers": { ... } }` into CometMind MCP server configs. */
 export function parseCursorMcpJson(
 	input: unknown,
 	existingIds: Iterable<string> = []
@@ -119,7 +118,6 @@ export function parseCursorMcpJson(
 	return servers;
 }
 
-/** Append imported servers, assigning unique IDs when they collide with existing entries. */
 export function mergeImportedMcpServers(
 	existing: MCPServerConfig[],
 	imported: MCPServerConfig[]

@@ -114,7 +114,6 @@
 	</ul>
 {/snippet}
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
 	class="file-tree-browser"
 	bind:this={panel.s.browserEl}
@@ -215,15 +214,10 @@
 	}
 
 	.file-tree-item.is-dir {
-		/* Keep dir + nested children as one column; no group surface chrome. */
 		display: flex;
 		flex-direction: column;
 	}
 
-	/*
-	 * Nesting guide: VS Code / Cursor-style left border only, inactive group color.
-	 * Nested lists stack these so each depth gets its own vertical guide.
-	 */
 	.file-tree-children {
 		margin: 0;
 		padding: 0 0 0 6px;

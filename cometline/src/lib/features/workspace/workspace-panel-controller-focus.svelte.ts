@@ -34,9 +34,6 @@ export function createWorkspacePanelFocus(view: WorkspacePanelView) {
 		panelFocusEl?.focus({ preventScroll: true });
 	}
 
-	// Tracks the focus request id we have already satisfied, so a remounting
-	// input (or a late effect run) doesn't refocus twice and a brand-new request
-	// always wins regardless of which path observes it first.
 	let satisfiedFocusRequestId = 0;
 
 	function applyAddressFocus(force = false) {
@@ -53,8 +50,6 @@ export function createWorkspacePanelFocus(view: WorkspacePanelView) {
 
 	function trackAddressInput(node: HTMLInputElement) {
 		addressInputEl = node;
-		// The input may mount *after* a focus request was issued (panel reopen
-		// rebuilds the URL field). Focus straight from mount so no request is lost.
 		applyAddressFocus();
 		return {
 			destroy() {

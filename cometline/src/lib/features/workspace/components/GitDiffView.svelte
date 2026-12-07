@@ -71,7 +71,6 @@
 	{:else if !diff.diffText.trim()}
 		<div class="git-diff-state">{diff.message || 'No diff available.'}</div>
 	{:else}
-		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="git-diff-body-wrap" onmouseup={diff.onDiffMouseUp}>
 			<GitDiffLines lines={diff.highlightedLines} language={diff.language} />
 			{#if diff.truncated}

@@ -10,7 +10,6 @@
 	let {
 		active = false
 	}: {
-		/** When false the layer is covered; instances stay mounted. */
 		active?: boolean;
 	} = $props();
 

@@ -84,12 +84,10 @@
 		transform: rotate(-90deg);
 	}
 
-	/* Light blue empty ring — follows hero glow palette */
 	.track {
 		stroke: color-mix(in srgb, var(--hero-composer-glow-color, var(--color-72c0ff)) 42%, white);
 	}
 
-	/* Filled arc deepens toward accent as context grows */
 	.progress {
 		stroke: color-mix(
 			in srgb,

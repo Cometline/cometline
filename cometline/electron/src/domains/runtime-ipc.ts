@@ -107,7 +107,6 @@ function runtimeAction(value: unknown): RuntimeAction {
 	return options.restartCometMind === false ? 'none' : 'restart';
 }
 
-/** Composes the stable preload IPC contract from typed runtime domains. */
 export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies) {
 	const handlers = {
 		notifyJob: (_event: IpcMainEvent, payload: unknown) => {

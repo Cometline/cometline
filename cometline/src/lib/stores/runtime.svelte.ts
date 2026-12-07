@@ -1,7 +1,6 @@
 const FAST_POLL_INTERVAL_MS = 1000;
 const STEADY_POLL_INTERVAL_MS = 10_000;
 const BASE_URL = 'http://127.0.0.1:7700';
-/** Keep showing "Starting CometMind…" through cold-start failures before escalating to error. */
 const CONNECTING_GRACE_ATTEMPTS = 30;
 
 type Status = 'connecting' | 'ready' | 'error';
@@ -18,18 +17,15 @@ function createConnectionState() {
 		failedAttempts += 1;
 		message = nextMessage;
 
-		// Once healthy, a failed poll is a real outage — surface it immediately.
 		if (status === 'ready') {
 			status = 'error';
 			return;
 		}
 
-		// Already in the error UI: keep the latest message while background polls continue.
 		if (status === 'error') {
 			return;
 		}
 
-		// Startup / reconnect grace: stay on the comet loading state until we exhaust retries.
 		if (failedAttempts >= CONNECTING_GRACE_ATTEMPTS) {
 			status = 'error';
 		}
@@ -60,8 +56,6 @@ function createConnectionState() {
 	}
 
 	function pollInterval() {
-		// Startup and outages stay on the fast cadence. A healthy sidecar does not
-		// need a health request every second from every open window.
 		return status === 'ready' ? STEADY_POLL_INTERVAL_MS : FAST_POLL_INTERVAL_MS;
 	}
 

@@ -35,7 +35,6 @@ const session: Session = {
 	token_usage: { input_tokens: 0, output_tokens: 0, cache_read: 0, cache_write: 0 }
 };
 
-// Real Svelte components/DOM; only Electron's native guest methods are simulated.
 function attachGuest(container: HTMLElement, url: string) {
 	const el = Array.from(
 		container.querySelectorAll<HTMLElement & { src: string }>('webview')
@@ -129,7 +128,6 @@ describe('WorkspacePanel web tab lifetimes', () => {
 		expect(youtube.el.parentElement).toHaveAttribute('aria-hidden', 'false');
 		expect(youtube.srcWrites).not.toHaveBeenCalled();
 
-		// Closing an earlier tab changes the array index, not the surviving guest identity.
 		shellStore.closeUrlTabForActive(firstId);
 		await tick();
 		expect(first.el.isConnected).toBe(false);

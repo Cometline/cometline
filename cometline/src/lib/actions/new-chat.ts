@@ -12,9 +12,6 @@ export function reportNewChatStartError(error: unknown) {
 	appToastStore.error('Could not start new chat', detail);
 }
 
-/** Create and open a persisted session, same as the sidebar New Chat controls.
- * Pass `workspacePath` to pin the new session to a sidebar group instead of the default workspace.
- */
 export async function startNewChat(workspacePath?: string) {
 	const currentSessionId = sessionStore.current?.id ?? chatStore.sessionID;
 	if (currentSessionId) {
@@ -35,8 +32,6 @@ export async function startNewChat(workspacePath?: string) {
 				.catch(() => {});
 		}
 	}
-	// Creating the next persisted session may wait on the sidecar. Unbind now so
-	// the current turn queue can keep draining without the old view staying active.
 	const session = await createNewSession(workspacePath);
 	chatStore.detachActiveSession();
 	await goto(resolve('/session/[id]', { id: session.id }));

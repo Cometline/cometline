@@ -4,7 +4,6 @@ import { createRawSnippet, flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '#lib/types.js';
 
-// Keep the real shell and session stores, but exclude unrelated child lifecycles.
 const { emptyComponent } = vi.hoisted(() => ({ emptyComponent: () => ({}) }));
 vi.mock('#lib/features/sidebar/components/Sidebar.svelte', () => ({ default: emptyComponent }));
 vi.mock('#lib/features/workspace/components/FileTreeBrowser.svelte', () => ({

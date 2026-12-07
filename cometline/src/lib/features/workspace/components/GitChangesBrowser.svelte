@@ -38,8 +38,6 @@
 		const requestId = shellStore.gitChangesOpenRequestId;
 		if (!requestId || requestId === seenGitOpenRequestId) return;
 		seenGitOpenRequestId = requestId;
-		// The store only bumps this once Changes is already showing, so a repeat
-		// ⌘⇧G toggles Changes / Graph the way ⌘P cycles search modes.
 		tab = tab === 'changes' ? 'graph' : 'changes';
 	});
 </script>

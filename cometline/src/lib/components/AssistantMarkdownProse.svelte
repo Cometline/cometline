@@ -1,5 +1,4 @@
 <script lang="ts">
-	// Prose styles for rendered markdown. Global so they apply inside AssistantMarkdown.
 </script>
 
 <style>
@@ -30,7 +29,6 @@
 		margin: 0.9em 0;
 	}
 
-	/* Inline code */
 	:global(.markdown code) {
 		font-family: 'SF Mono', ui-monospace, 'Menlo', monospace;
 		font-size: 0.88em;
@@ -59,7 +57,6 @@
 		border-radius: 3px;
 	}
 
-	/* Block math: allow horizontal scroll for wide equations. */
 	:global(.markdown .katex-display) {
 		margin: 0.6em 0;
 		overflow-x: auto;
@@ -73,8 +70,6 @@
 		font-size: 0.88em;
 	}
 
-	/* Fenced code: wrapper + copy button from render.ts.
-	   Icons match Lucide Copy/Check used by message-action. */
 	:global(.markdown .md-code-block) {
 		position: relative;
 		margin: 0 0 0.6em;

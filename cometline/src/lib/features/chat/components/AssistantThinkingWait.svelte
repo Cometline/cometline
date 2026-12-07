@@ -11,7 +11,6 @@
 		label: string;
 		detail: string;
 		color?: string;
-		/** Wire turn-status phase; drives sticky celestial variant. */
 		phase?: string;
 	} = $props();
 

@@ -31,7 +31,6 @@
 	let editorView = $state<EditorView | null>(null);
 	let lastAppliedRevealKey = $state<string | null>(null);
 
-	/** Selected text + 1-based line range, or null when empty. */
 	export function getSelectionRange(): {
 		text: string;
 		startLine: number;
@@ -123,8 +122,6 @@
 		if (!host) return;
 		const parent = host;
 
-		// Build the editor once per mount. value/language/readOnly are applied
-		// imperatively by the effects below so editing does not recreate the view.
 		return untrack(() => {
 			const saveKeymap = keymap.of([
 				{

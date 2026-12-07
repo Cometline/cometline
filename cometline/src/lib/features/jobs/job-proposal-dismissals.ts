@@ -37,7 +37,6 @@ function writeAll(all: AllDismissals) {
 	localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
 }
 
-/** Stable key for a proposal within a session (survives transcript item id changes). */
 export function jobProposalFingerprint(proposal: JobProposal): string {
 	return `${proposal.description}\0${proposal.definitionOfDone}`;
 }

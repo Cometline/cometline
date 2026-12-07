@@ -8,8 +8,9 @@
 		try {
 			event.currentTarget.showPicker();
 		} catch {
-			// Unsupported browser, or picker already open.
+			/* ignore */
 		}
+		/* ignore */
 	}
 </script>
 

@@ -8,13 +8,10 @@ import { isDiscordSession } from '#lib/sessions/group-by-workspace.js';
 import type { Session } from '#lib/types.js';
 
 export interface NavigateToSessionOptions {
-	/** When true, reorder sidebar groups immediately. Defaults to true for unpinned sessions. */
 	commitSidebarOrder?: boolean;
-	/** When true, skip recording this activation in the visit history stack. */
 	fromHistory?: boolean;
 }
 
-/** Activate a session; composer follows the session workspace immediately. */
 export async function navigateToSession(session: Session, options: NavigateToSessionOptions = {}) {
 	const commitSidebarOrder = options.commitSidebarOrder ?? !session.pinned;
 
@@ -35,7 +32,6 @@ export async function navigateToSession(session: Session, options: NavigateToSes
 	if (!options.fromHistory) {
 		sessionVisitHistory.recordVisit(session.id);
 	} else {
-		// Keep the back/forward stack intact while restoring this session on relaunch.
 		sessionVisitHistory.markActive(session.id);
 	}
 

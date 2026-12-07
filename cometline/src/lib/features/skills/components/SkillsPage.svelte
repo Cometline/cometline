@@ -148,8 +148,6 @@
 		}
 	}
 
-	/* Workspace panel steals width from this pane. Stack list over preview so
-	   the skill body stays readable instead of a clipped side-by-side strip. */
 	@container main-pane (max-width: 760px) {
 		.skills-page {
 			padding: 16px;

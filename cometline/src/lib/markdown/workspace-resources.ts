@@ -1,16 +1,12 @@
 import { toWikiUiPath } from '#lib/wiki/paths.js';
 
-/** Context for resolving local image/link paths inside a workspace or wiki markdown file. */
 export type WorkspaceMarkdownResources = {
 	kind: 'workspace' | 'wiki';
 	workspacePath: string;
-	/** Workspace- or wiki-relative path of the open markdown file. */
 	filePath: string;
-	/** Loads a relative file for image hydration (injected by the preview UI). */
 	readFile: (relativePath: string) => Promise<{ kind: string; data_url?: string }>;
 };
 
-/** Posix dirname; empty string for a root-level file. */
 export function dirnamePosix(path: string): string {
 	const normalized = path.replace(/\\/g, '/').replace(/\/+$/, '');
 	const idx = normalized.lastIndexOf('/');
@@ -18,10 +14,6 @@ export function dirnamePosix(path: string): string {
 	return normalized.slice(0, idx);
 }
 
-/**
- * Joins path segments with posix rules. Returns null when the result would
- * escape above the workspace/wiki root via `..`.
- */
 export function joinPosixSafe(...parts: string[]): string | null {
 	const segments: string[] = [];
 	for (const part of parts) {
@@ -39,10 +31,6 @@ export function joinPosixSafe(...parts: string[]): string | null {
 	return segments.join('/');
 }
 
-/**
- * Resolves a markdown `src`/`href` against the open file. Returns a workspace-
- * or wiki-relative path, or null for remote/special URLs and in-page anchors.
- */
 export function resolveWorkspaceMarkdownPath(
 	rawUrl: string,
 	markdownFilePath: string
@@ -61,7 +49,7 @@ export function resolveWorkspaceMarkdownPath(
 	try {
 		decoded = decodeURIComponent(pathPart);
 	} catch {
-		// Keep the raw path segment when decoding fails.
+		/* ignore */
 	}
 
 	if (/^[a-zA-Z]:/.test(decoded) || decoded.startsWith('//')) return null;
@@ -73,7 +61,6 @@ export function resolveWorkspaceMarkdownPath(
 	return joinPosixSafe(dirnamePosix(mdPath), decoded);
 }
 
-/** Rewrites local `<img src>` / `<a href>` to workspace data attributes before sanitize. */
 export function rewriteLocalResourcesInHtml(
 	html: string,
 	markdownFilePath: string,
@@ -112,7 +99,6 @@ export function rewriteLocalResourcesInHtml(
 	return root.innerHTML;
 }
 
-/** Loads `data-workspace-src` images via the content API and sets `src` to data URLs. */
 export async function hydrateWorkspaceMarkdownImages(
 	html: string,
 	readFile: WorkspaceMarkdownResources['readFile']
@@ -141,7 +127,7 @@ export async function hydrateWorkspaceMarkdownImages(
 					cache.set(path, content.data_url);
 				}
 			} catch {
-				// Leave the image placeholder broken when the file is missing.
+				/* ignore */
 			}
 		})
 	);

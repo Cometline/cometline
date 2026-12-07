@@ -36,7 +36,6 @@ export function resetCustomCaret(node: HTMLElement | null) {
 
 export type CaretMotionMode = 'typingTrail' | 'fullMove';
 
-/** Same-line typing → head snap + trail; wrap / arrows / selection → slide caret only. */
 export function resolveCaretMotion(opts: {
 	dy: number;
 	caretH: number;
@@ -184,8 +183,9 @@ export const customCaret: Action<HTMLElement, CustomCaretParams> = (node, initia
 						snap.focusOffset
 					);
 				} catch {
-					// Ignore restoration failures after DOM normalization.
+					/* ignore */
 				}
+				/* ignore */
 			}
 			measuring = false;
 		}
@@ -232,7 +232,6 @@ export const customCaret: Action<HTMLElement, CustomCaretParams> = (node, initia
 				clearTrail();
 			}
 		} else {
-			// fullMove: slide the caret only — no trail smear.
 			const t = easeOutCirc(progress);
 			setCaretVisual(lerp(originX, targetX, t), lerp(originY, targetY, t));
 			clearTrail();

@@ -61,8 +61,9 @@ export function startJobNotificationPoller(opts: {
 			}
 			jobsIndicatorStore.setOngoingCount(ongoing);
 		} catch {
-			// Sidecar may be offline.
+			/* ignore */
 		}
+		/* ignore */
 	}
 
 	void poll();

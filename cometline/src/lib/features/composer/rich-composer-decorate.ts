@@ -4,11 +4,6 @@ import { pastedDisplayToken } from '#lib/features/composer/rich-composer-paste.j
 
 export type DecorateOptions = { allowCaretEnd?: boolean };
 
-/**
- * Serializes the contenteditable DOM back to plain text. Paste chips become
- * their body, unless `display` is set, in which case they become a label token
- * and surrounding text is kept. <br>/block boundaries become \n.
- */
 export function serialize(root: HTMLElement, display = false): string {
 	let out = '';
 	const walk = (node: Node) => {
@@ -41,7 +36,6 @@ export function serialize(root: HTMLElement, display = false): string {
 	return out;
 }
 
-/** Paste chip bodies in document order. */
 export function pasteBodies(root: HTMLElement): string[] {
 	const bodies: string[] = [];
 	for (const chip of root.querySelectorAll('[data-pasted-text]')) {
@@ -51,13 +45,11 @@ export function pasteBodies(root: HTMLElement): string[] {
 	return bodies;
 }
 
-/** Label form of a composer that contains a paste chip. Null otherwise. */
 export function serializePasteDisplay(root: HTMLElement): string | null {
 	if (!root.querySelector('[data-pasted-text]')) return null;
 	return serialize(root, true);
 }
 
-/** Plain text for copy/cut when the selection includes a paste chip. Null means native copy is fine. */
 export function selectionTextWithPasteChips(editor: HTMLElement): string | null {
 	const sel = window.getSelection();
 	if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
@@ -84,11 +76,6 @@ function skillNameRegex(skillNames: string[]) {
 	return new RegExp(`(^|\\s)\\/(${pattern})(?=\\s|$)`, 'g');
 }
 
-/**
- * Scans text nodes in the editor and replaces any complete bare URL with a
- * chip. Only runs on text the user isn't actively typing the tail of (we
- * require a trailing boundary char or that the URL isn't at the caret end).
- */
 export function linkifyEditor(editor: HTMLElement | null, opts?: DecorateOptions) {
 	const allowCaretEnd = opts?.allowCaretEnd ?? false;
 	if (!editor) return;
@@ -97,7 +84,6 @@ export function linkifyEditor(editor: HTMLElement | null, opts?: DecorateOptions
 	const textNodes: Text[] = [];
 	let n = walker.nextNode();
 	while (n) {
-		// Skip text already inside a chip.
 		if (!(n.parentElement && n.parentElement.closest('.rce-chip'))) {
 			textNodes.push(n as Text);
 		}
@@ -115,7 +101,6 @@ export function linkifyEditor(editor: HTMLElement | null, opts?: DecorateOptions
 		let match: RegExpExecArray | null = urlRe.exec(text);
 		if (!match) continue;
 
-		// Build replacement fragment.
 		const frag = document.createDocumentFragment();
 		let cursor = 0;
 		let replaced = false;
@@ -144,14 +129,11 @@ export function linkifyEditor(editor: HTMLElement | null, opts?: DecorateOptions
 		if (!replaced) continue;
 		if (cursor < text.length) frag.appendChild(document.createTextNode(text.slice(cursor)));
 
-		// Append a trailing space + place caret after the inserted content so
-		// typing continues normally after a chip.
 		const trailingSpace = document.createTextNode('\u00a0');
 		frag.appendChild(trailingSpace);
 		textNode.replaceWith(frag);
 		didChange = true;
 
-		// Restore caret to just after the trailing space.
 		const range = document.createRange();
 		range.setStartAfter(trailingSpace);
 		range.collapse(true);

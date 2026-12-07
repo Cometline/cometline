@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/svelte';
 import RuntimeOverlay from './RuntimeOverlay.svelte';
 
-/** Exhaust the connecting grace budget so failed health checks surface as error. */
 async function exhaustConnectingGrace(
 	connectionState: { check: () => Promise<void> },
 	attempts = 30

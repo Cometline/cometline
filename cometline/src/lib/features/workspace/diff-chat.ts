@@ -26,7 +26,6 @@ export function addGitDiffToChat(filePath: string, diffText: string) {
 	shellStore.requestComposerFocus();
 }
 
-/** Popup position for a selection inside `root`, or null when it should close. */
 export function diffSelectionPopup(root: HTMLElement): DiffSelectionPopup | null {
 	const sel = window.getSelection();
 	if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
