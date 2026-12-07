@@ -53,6 +53,7 @@ The tables below use a few technical words.
 | Add a new LLM provider | [04-comet-sdk.md](./04-comet-sdk.md) → [10-development-guide.md](./10-development-guide.md) |
 | Add a built-in tool | [05-cometmind-runtime.md](./05-cometmind-runtime.md) → Tools section |
 | Fix streaming UI bugs | [08-cometline-frontend.md](./08-cometline-frontend.md) |
+| See why a frontend constraint is not next to the component | [08-cometline-frontend.md](./08-cometline-frontend.md) → Constraints the components do not show |
 | Change the API or SSE contract | [09-contracts-codegen.md](./09-contracts-codegen.md) |
 | Understand MCP OAuth | [06-cometmind-features.md](./06-cometmind-features.md) → MCP section |
 | Follow the Git graph in the workspace panel | [08-cometline-frontend.md](./08-cometline-frontend.md) → Workspace panel, and [03-data-flows.md](./03-data-flows.md) → Flow 14 |

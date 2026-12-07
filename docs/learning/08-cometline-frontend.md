@@ -470,6 +470,18 @@ The pending-message path is for flows that already have a payload before navigat
 
 The queue stages the user row and starts the SSE request once each. Both guards are required. Without them, navigation can race transcript hydration. A race means two actions overlap, and the result depends on which one finishes first. Hydration means loading saved messages into the UI. The race can create a duplicate first bubble, or it can drop the first bubble.
 
+## Constraints the components do not show
+
+The renderer files no longer narrate what the next line does. A comment that only restates the code gets copied into the next file. These constraints used to live next to the code. They belong here because a reader, or an agent, cannot see them from the component alone.
+
+- The root layout also runs in the mini window and the settings window. Health polling and desktop notifications stay on the main window. A second window polling the same job would raise the same notification again.
+- `--workspace-panel-width` has one writer, `AppShell`. A second seed that uses `window.innerWidth` shrinks the panel and then grows it when the sidebar opens.
+- Transcript hydration hides the thread until the first page is anchored. The opacity failsafe is a wall-clock deadline. Resetting it when `threadItems` changes leaves the thread invisible. That was issue 157.
+- A mega assistant body skips full Shiki only while that first paint is running. After hydration, the same mounted instance renders full markdown. Do not add a second, scroll-gated plaintext mode.
+- Virtual row estimates have a floor and a ceiling so an empty turn does not collapse and one huge guess does not punch a blank hole under the spacer. Measured height wins. A height change above the viewport must move `scrollTop` by the same delta, or the text under the cursor jumps.
+- Prepending older pages grows content upward. `scrollTop` has to move with that growth. Leaving it in place looks like a jump to a blank hole.
+- Shiki highlighting is async, then cached, because Marked's code renderer is synchronous. If the highlighter fails, the block is escaped plaintext. KaTeX CSS loads only after the HTML actually contains math.
+
 ## Frontend data flow diagram
 
 ```mermaid
