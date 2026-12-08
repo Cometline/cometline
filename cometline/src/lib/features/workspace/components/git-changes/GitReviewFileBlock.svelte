@@ -125,6 +125,7 @@
 				{review.message || (review.binary ? 'Binary file.' : 'No diff in this scope.')}
 			</p>
 		{:else}
+			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div class="review-diff" onmouseup={review.onDiffMouseUp}>
 				<GitDiffLines lines={review.lines} language={review.language} />
 				{#if review.truncated}

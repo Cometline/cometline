@@ -81,6 +81,7 @@
 		tabindex="-1"
 	>
 		<WorkspacePanelToolbar {view} {panel} />
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="workspace-panel-content" onmousedown={panel.handlePanelMouseDown}>
 			<WorkspacePanelSurfaces {view} {panel} />
 			{#if view.showWebSearchField}

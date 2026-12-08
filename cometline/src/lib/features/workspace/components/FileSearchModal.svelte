@@ -28,8 +28,9 @@
 	let loadSeq = 0;
 	let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
-	const savedSource = $derived(settingsStore.settings.app.fileSearchSource);
-	let mode = $state<'wiki' | 'workspace' | 'content'>(savedSource);
+	let mode = $state<'wiki' | 'workspace' | 'content'>(
+		settingsStore.settings.app.fileSearchSource
+	);
 	const workspacePath = $derived(normalizeWorkspacePath(shellStore.workspacePath));
 	const workspaceAvailable = $derived(Boolean(workspacePath && workspacePath !== '/'));
 

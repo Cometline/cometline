@@ -327,8 +327,4 @@
 		background: rgba(180, 130, 24, 0.14);
 		color: var(--color-8a5a10);
 	}
-
-	input {
-		width: 100%;
-	}
 </style>

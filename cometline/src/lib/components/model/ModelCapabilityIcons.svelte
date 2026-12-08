@@ -22,7 +22,7 @@
 		{#each INPUT_MODALITY_ORDER as modality (modality)}
 			{@const active = supported.has(modality)}
 			{@const label = INPUT_MODALITY_LABEL[modality as InputModality]}
-			<span class="capability-icon" class:active role="img" aria-label={label} tabindex="0">
+			<span class="capability-icon" class:active title={label}>
 				{#if modality === 'text'}
 					<span class="capability-letter">T</span>
 				{:else if modality === 'image'}

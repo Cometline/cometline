@@ -356,12 +356,6 @@
 		font-size: 11px;
 	}
 
-	.drawer-error {
-		margin: 0;
-		font-size: 12px;
-		color: var(--status-error);
-	}
-
 	@media (max-width: 900px) {
 		.drawer-scrim.workspace-open {
 			right: 0;

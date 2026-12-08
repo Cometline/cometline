@@ -44,6 +44,23 @@ export default [
 		}
 	},
 	{
+		files: [
+			'src/lib/features/workspace/components/FilePreview.svelte',
+			'src/lib/features/workspace/components/GitDiffView.svelte',
+			'src/lib/features/workspace/components/WorkspacePanel.svelte',
+			'src/lib/features/workspace/components/git-changes/GitReviewFileBlock.svelte',
+			'src/lib/features/workspace/components/workspace-panel/WorkspacePanelToolbar.svelte',
+			'src/lib/features/shell/components/ShellPanelResizer.svelte',
+			'src/lib/features/usage/components/UsageStackedArea.svelte'
+		],
+		rules: {
+			// svelte-check warns a11y_no_static_element_interactions here.
+			// eslint-plugin-svelte reports the other a11y code and treats that
+			// ignore as unused. The compiler warning is the one CI fails on.
+			'svelte/no-unused-svelte-ignore': 'off'
+		}
+	},
+	{
 		languageOptions: {
 			globals: {
 				...globals.browser,

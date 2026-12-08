@@ -161,6 +161,7 @@
 >
 	<Sidebar bind:this={sidebarRef} collapsed={!shellStore.sidebarOpen} />
 	<div class="content-row" bind:this={contentRowRef}>
+		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<main
 			class="main content-panel-surface max-[900px]:shadow-none"
 			class:utility-page={isUtilityPage}
