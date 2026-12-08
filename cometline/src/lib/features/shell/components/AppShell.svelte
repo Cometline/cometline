@@ -213,7 +213,7 @@
 		title="Are you sure you want to close Cometline?"
 		description={currentRuntimePlatform() === 'mac'
 			? 'The window will hide to the menu bar. You can reopen it anytime.'
-			: 'Cometline will quit.'}
+			: 'If your desktop shows a Cometline tray icon, the window hides there. Otherwise Cometline quits.'}
 		confirmLabel="Close"
 		secondaryLabel="Always close"
 		onSecondary={() => void shortcuts.alwaysCloseWithoutConfirm()}

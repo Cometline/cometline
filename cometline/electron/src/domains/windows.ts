@@ -76,6 +76,11 @@ interface WindowsDependencies {
 	shell: Pick<Shell, 'openExternal'>;
 	shouldKeepWindowsAlive(): boolean;
 	/**
+	 * Off macOS: whether a visible tray icon can bring a hidden main window
+	 * back. Without one, closing the main window quits instead of hiding.
+	 */
+	canHideToTray?(): boolean;
+	/**
 	 * Quits the app. Called on non-macOS platforms when the main window is
 	 * closed, because hidden mini/settings windows would otherwise keep the
 	 * process alive with no visible window and no tray icon.
@@ -105,6 +110,7 @@ export function createWindows(dependencies: WindowsDependencies) {
 		screen,
 		shell,
 		shouldKeepWindowsAlive,
+		canHideToTray = () => false,
 		quitApp,
 		shortcuts,
 		windowChrome,
@@ -206,9 +212,10 @@ export function createWindows(dependencies: WindowsDependencies) {
 		const window = mainWindow;
 		if (!windowCanShow(window)) return;
 		if (platform !== 'darwin') {
-			// No tray/dock to bring a hidden window back on Linux/Windows, so the
-			// confirmed close really closes; the 'closed' handler then quits.
-			window.close();
+			// Hide only when a tray icon can bring the window back; otherwise the
+			// confirmed close really closes and the 'closed' handler quits.
+			if (canHideToTray()) window.hide();
+			else window.close();
 			return;
 		}
 		if (window.isFullScreen()) {
@@ -290,7 +297,7 @@ export function createWindows(dependencies: WindowsDependencies) {
 		window.on('enter-full-screen', windowChrome.sendFullScreenState);
 		window.on('leave-full-screen', windowChrome.sendFullScreenState);
 		window.on('close', (event) => {
-			if (platform === 'darwin' && shouldKeepWindowsAlive()) {
+			if (shouldKeepWindowsAlive() && (platform === 'darwin' || canHideToTray())) {
 				event.preventDefault();
 				hideMainWindow();
 			}
@@ -298,8 +305,8 @@ export function createWindows(dependencies: WindowsDependencies) {
 		window.on('closed', () => {
 			windowChrome.clearWindowButtonAnimation();
 			if (mainWindow === window) mainWindow = null;
-			// Without a tray on Linux/Windows, closing the main window must quit;
-			// the hidden prewarmed mini window would otherwise keep us running.
+			// Off macOS a main window only closes when no tray can restore it, so
+			// quit; the hidden prewarmed mini window would otherwise keep us running.
 			if (platform !== 'darwin' && shouldKeepWindowsAlive()) quitApp?.();
 		});
 	}

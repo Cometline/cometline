@@ -132,7 +132,7 @@
 				label="Confirm before closing"
 				description={isMac
 					? 'Ask for confirmation when closing the main window with ⌘W. The window hides to the menu bar instead of quitting.'
-					: 'Ask for confirmation when closing the main window with Ctrl+W. Closing quits Cometline.'}
+					: 'Ask for confirmation when closing the main window with Ctrl+W. The window hides to the tray when your desktop has one; otherwise Cometline quits.'}
 				bind:checked={confirmCloseOnCmdW}
 				onchange={onConfirmCloseOnCmdWChange}
 			/>

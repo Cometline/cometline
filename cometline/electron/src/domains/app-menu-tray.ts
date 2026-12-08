@@ -47,7 +47,8 @@ export function createApplicationMenuTray(dependencies: ApplicationMenuTrayDepen
 	}
 
 	function ensureTray() {
-		if (process.platform !== 'darwin') return false;
+		// Linux shows it through StatusNotifier when the desktop has a tray host.
+		if (process.platform !== 'darwin' && process.platform !== 'linux') return false;
 		if (context.getTray()) return true;
 
 		const trayIconPath = resolveTrayResourcePath('trayIcon.png');
@@ -70,7 +71,9 @@ export function createApplicationMenuTray(dependencies: ApplicationMenuTrayDepen
 				{ label: 'Quit Cometline', click: () => app.quit() }
 			])
 		);
-		tray.on('click', () => context.getTray()?.popUpContextMenu());
+		// Linux trays send "Activate" on click and cannot pop the menu up from code.
+		if (process.platform === 'linux') tray.on('click', () => showMainWindow());
+		else tray.on('click', () => context.getTray()?.popUpContextMenu());
 
 		if (!app.isPackaged) {
 			console.log('[tray] Menu bar icon ready', trayImageSource);
@@ -106,9 +109,8 @@ export function createApplicationMenuTray(dependencies: ApplicationMenuTrayDepen
 			{ type: 'separator' },
 			{ role: 'quit' }
 		];
-		// Off macOS, closing the main window quits the app (there is no tray), so
-		// File offers Quit (Ctrl+Q) instead of a Ctrl+W "Close" accelerator that
-		// would end the app on a stray keystroke.
+		// Off macOS, File offers Quit (Ctrl+Q); Ctrl+W is handled by the renderer
+		// so a focused terminal can keep it.
 		const fileSubmenu: MenuItemConstructorOptions[] =
 			process.platform === 'darwin'
 				? [{ role: 'close' }]

@@ -29,6 +29,7 @@ import { APP_SCHEME, registerAppProtocol } from './app-protocol.js';
 import { createAutoUpdater } from './auto-updater.js';
 import { createBrowserSearchBridge } from './browser-search.js';
 import { createCometMindLifecycle } from './cometmind-lifecycle.js';
+import { createLinuxTrayHostProbe } from './linux-tray-host.js';
 import { createMediaClipboard } from './media-clipboard.js';
 import { createPersonas } from './personas.js';
 import {
@@ -359,6 +360,7 @@ export function initializeRuntime() {
 		hideSettingsWindow: () => windows?.hideSettingsWindow()
 	});
 	deliverCommandEnter = shortcuts.deliverCommandEnter;
+	const trayHost = createLinuxTrayHostProbe();
 	windows = createWindows({
 		app,
 		BrowserWindow,
@@ -373,6 +375,7 @@ export function initializeRuntime() {
 		screen: electronScreen,
 		shell,
 		shouldKeepWindowsAlive: () => !stoppingForQuit && !stoppedForQuit,
+		canHideToTray: () => tray !== null && trayHost.available,
 		quitApp: () => app.quit(),
 		shortcuts,
 		windowChrome,
@@ -437,6 +440,13 @@ export function initializeRuntime() {
 		}
 		settingsDomain.pruneWorkspaceStore();
 		if (process.platform === 'darwin') applicationMenuTray.ensureTray();
+		if (process.platform === 'linux') {
+			applicationMenuTray.ensureTray();
+			// A tray host can appear or vanish (panel restart, extension toggled);
+			// re-check whenever a window gains focus, i.e. before the user can close it.
+			void trayHost.refresh();
+			app.on('browser-window-focus', () => void trayHost.refresh());
+		}
 		settingsDomain.writeProviderSettings(settingsDomain.readProviderSettings());
 		cometMind.installCliShim();
 		const startupSettings = settingsDomain.readProviderSettings();

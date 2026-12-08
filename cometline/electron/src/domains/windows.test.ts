@@ -76,7 +76,12 @@ class FakeWindow {
 }
 
 function createController(
-	options: { packaged?: boolean; platform?: NodeJS.Platform; quitApp?: () => void } = {}
+	options: {
+		packaged?: boolean;
+		platform?: NodeJS.Platform;
+		quitApp?: () => void;
+		canHideToTray?: () => boolean;
+	} = {}
 ) {
 	FakeWindow.instances = [];
 	FakeWindow.loadURLImplementation = async () => undefined;
@@ -112,6 +117,7 @@ function createController(
 		shell: { openExternal } as Pick<Shell, 'openExternal'>,
 		shouldKeepWindowsAlive: () => true,
 		quitApp: options.quitApp,
+		canHideToTray: options.canHideToTray,
 		shortcuts: {
 			attachMainWindowShortcuts: vi.fn(),
 			attachMiniWindowShortcuts: vi.fn(),
@@ -161,6 +167,27 @@ describe('window lifecycle factory', () => {
 		expect(main.close).toHaveBeenCalled();
 		expect(main.hide).not.toHaveBeenCalled();
 		expect(main.minimize).not.toHaveBeenCalled();
+	});
+
+	it('hides to the tray on Linux when a tray host can restore the window', async () => {
+		const quitApp = vi.fn();
+		const { controller } = createController({
+			platform: 'linux',
+			quitApp,
+			canHideToTray: () => true
+		});
+
+		await controller.createMainWindow();
+		const [main] = FakeWindow.instances;
+		const closeEvent = { preventDefault: vi.fn() };
+		main.handlers.get('close')?.(closeEvent);
+		expect(closeEvent.preventDefault).toHaveBeenCalledOnce();
+		expect(main.hide).toHaveBeenCalled();
+		expect(main.close).not.toHaveBeenCalled();
+		expect(quitApp).not.toHaveBeenCalled();
+
+		controller.hideMainWindow();
+		expect(main.close).not.toHaveBeenCalled();
 	});
 
 	it('keeps macOS hide-on-close behavior and never quits from the closed handler', async () => {
