@@ -106,11 +106,13 @@ export function createApplicationMenuTray(dependencies: ApplicationMenuTrayDepen
 			{ type: 'separator' },
 			{ role: 'quit' }
 		];
-		const nonMacFileItems: MenuItemConstructorOptions[] = [settingsItem, { type: 'separator' }];
-		const fileSubmenu: MenuItemConstructorOptions[] = [
-			...(process.platform === 'darwin' ? [] : nonMacFileItems),
-			{ role: 'close' }
-		];
+		// Off macOS, closing the main window quits the app (there is no tray), so
+		// File offers Quit (Ctrl+Q) instead of a Ctrl+W "Close" accelerator that
+		// would end the app on a stray keystroke.
+		const fileSubmenu: MenuItemConstructorOptions[] =
+			process.platform === 'darwin'
+				? [{ role: 'close' }]
+				: [settingsItem, { type: 'separator' }, { role: 'quit' }];
 		const editSubmenu: MenuItemConstructorOptions[] = [
 			{ role: 'undo' },
 			{ role: 'redo' },

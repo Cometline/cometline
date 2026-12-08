@@ -10,7 +10,12 @@ import {
 } from '#lib/actions/navigate-session-history.js';
 import { openSettings } from '#lib/actions/open-settings.js';
 import { shouldUseWorkspacePanelHistory } from '#lib/features/shell/focus-nav.js';
-import { isReloadShortcut, matchesShortcut, type ShortcutAction } from '#lib/keyboard-shortcuts.js';
+import {
+	isReloadShortcut,
+	isTerminalPassthroughKey,
+	matchesShortcut,
+	type ShortcutAction
+} from '#lib/keyboard-shortcuts.js';
 import { inboxStore } from '#lib/stores/inbox.svelte.js';
 import { skillUpdatesStore } from '#lib/stores/skill-updates.svelte.js';
 import { sessionStore } from '#lib/stores/session.svelte.js';
@@ -278,6 +283,7 @@ export function createAppShellShortcuts(deps: {
 			cancelReload();
 			return;
 		}
+		if (isTerminalPassthroughKey(event)) return;
 		if (isCmdW(event)) {
 			event.preventDefault();
 			handleRequestCloseWindow();

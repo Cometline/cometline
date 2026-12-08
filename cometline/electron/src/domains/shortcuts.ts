@@ -115,7 +115,9 @@ export function shortcutBindingToAccelerator(binding: ShortcutBinding | undefine
 	if (binding.meta) modifiers.push('Meta');
 	if (binding.alt) modifiers.push('Alt');
 	if (binding.shift) modifiers.push('Shift');
-	const normalized = String(binding.key).trim();
+	const rawKey = String(binding.key);
+	// A bare space must survive trim() so it maps to the Space accelerator.
+	const normalized = rawKey === ' ' ? ' ' : rawKey.trim();
 	const named: Record<string, string> = {
 		ArrowUp: 'Up',
 		ArrowDown: 'Down',
@@ -251,7 +253,13 @@ export function createShortcutCoordinator(dependencies: ShortcutCoordinatorDepen
 				return;
 			}
 
-			if (options.includeReloadShortcut && handleReloadShortcut(event, input)) {
+			// Off macOS the renderer owns Ctrl+R so a focused terminal can keep
+			// readline's reverse-search; macOS must own ⌘R here (see app menu).
+			if (
+				options.includeReloadShortcut &&
+				platform === 'darwin' &&
+				handleReloadShortcut(event, input)
+			) {
 				return;
 			}
 

@@ -12,7 +12,7 @@ vi.mock('electron', () => ({
 
 import { normalizeKeyboardShortcuts } from '../../../src/lib/keyboard-shortcuts.js';
 import type { ShellWindowContext } from './runtime-context.js';
-import { createShortcutCoordinator } from './shortcuts.js';
+import { createShortcutCoordinator, shortcutBindingToAccelerator } from './shortcuts.js';
 
 function createSettingsShortcutHandler(
 	shortcutCaptureActive = false,
@@ -140,5 +140,19 @@ describe('settings window shortcuts', () => {
 
 		expect(event.preventDefault).not.toHaveBeenCalled();
 		expect(send).not.toHaveBeenCalled();
+	});
+});
+
+describe('shortcutBindingToAccelerator', () => {
+	it('maps a bare space key to the Space accelerator', () => {
+		expect(shortcutBindingToAccelerator({ command: true, alt: true, key: ' ' })).toBe(
+			'CommandOrControl+Alt+Space'
+		);
+	});
+
+	it('keeps letter keys upper-cased', () => {
+		expect(shortcutBindingToAccelerator({ command: true, shift: true, key: 'l' })).toBe(
+			'CommandOrControl+Shift+L'
+		);
 	});
 });

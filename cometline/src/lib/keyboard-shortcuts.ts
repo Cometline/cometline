@@ -95,7 +95,10 @@ export const SHORTCUT_DEFINITIONS: KeyboardShortcutDefinition[] = [
 		id: 'toggleMiniWindow',
 		label: 'Toggle mini window',
 		category: 'chats',
-		defaultBinding: { command: true, shift: true, key: 'l' }
+		defaultBinding: { command: true, shift: true, key: 'l' },
+		// Registered as a global shortcut; Ctrl+Shift+L is taken by editors
+		// (VS Code multi-cursor) and Ctrl+Alt+L locks the screen on many desktops.
+		nonMacDefaultBinding: { command: true, alt: true, key: ' ' }
 	},
 	{
 		id: 'previousSession',
@@ -331,6 +334,23 @@ function shortcutEventKey(event: KeyboardEvent): string {
 }
 
 export type ShortcutPlatform = RuntimePlatform;
+
+/**
+ * On Linux/Windows, app shortcuts use plain Ctrl+<key>, which readline and
+ * terminal programs also rely on (Ctrl+R history search, Ctrl+L clear,
+ * Ctrl+W delete word, Ctrl+[ escape, Ctrl+P/K/B/F/T/O/J...). While the
+ * integrated terminal has focus, plain Ctrl chords go to the shell instead of
+ * the app. Chords with Shift or Alt still reach the app.
+ */
+export function isTerminalPassthroughKey(
+	event: Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey' | 'target'>,
+	platform: ShortcutPlatform = currentRuntimePlatform()
+): boolean {
+	if (platform === 'mac') return false;
+	if (!event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
+	const target = event.target as { closest?: (selector: string) => unknown } | null;
+	return Boolean(target && typeof target.closest === 'function' && target.closest('.xterm'));
+}
 
 export function defaultBindingFor(
 	def: KeyboardShortcutDefinition,

@@ -7,6 +7,7 @@ import {
 	SHORTCUT_DEFINITIONS,
 	matchesCommandEnter,
 	isReloadShortcut,
+	isTerminalPassthroughKey,
 	matchesShortcut,
 	normalizeKeyboardShortcuts
 } from './keyboard-shortcuts';
@@ -296,5 +297,50 @@ describe('platform default shortcuts', () => {
 		expect(defaultBindingFor(def, 'other')).toEqual(def.nonMacDefaultBinding);
 		const newChat = SHORTCUT_DEFINITIONS.find((entry) => entry.id === 'newChat')!;
 		expect(defaultBindingFor(newChat, 'other')).toEqual(newChat.defaultBinding);
+	});
+});
+
+describe('isTerminalPassthroughKey', () => {
+	const inTerminal = { closest: (selector: string) => (selector === '.xterm' ? {} : null) };
+	const outside = { closest: () => null };
+	const key = (init: Partial<KeyboardEvent>) =>
+		({
+			ctrlKey: false,
+			metaKey: false,
+			altKey: false,
+			shiftKey: false,
+			target: inTerminal,
+			...init
+		}) as unknown as KeyboardEvent;
+
+	it('lets plain Ctrl chords reach a focused terminal off macOS', () => {
+		expect(isTerminalPassthroughKey(key({ ctrlKey: true }), 'other')).toBe(true);
+	});
+
+	it('keeps Shift/Alt chords, non-terminal targets, and macOS on the app', () => {
+		expect(isTerminalPassthroughKey(key({ ctrlKey: true, shiftKey: true }), 'other')).toBe(
+			false
+		);
+		expect(isTerminalPassthroughKey(key({ ctrlKey: true, altKey: true }), 'other')).toBe(false);
+		expect(
+			isTerminalPassthroughKey(key({ ctrlKey: true, target: outside } as never), 'other')
+		).toBe(false);
+		expect(isTerminalPassthroughKey(key({ ctrlKey: true }), 'mac')).toBe(false);
+	});
+});
+
+describe('non-mac shortcut table has no collisions', () => {
+	it('resolves to unique chords and avoids reserved Linux/terminal keys', () => {
+		const other = defaultKeyboardShortcuts('other');
+		const chord = (b: NonNullable<(typeof other)[keyof typeof other]>) => {
+			const ctrl = Boolean(b.command || b.ctrl);
+			return `${ctrl ? 'C' : ''}${b.meta ? 'M' : ''}${b.alt ? 'A' : ''}${b.shift ? 'S' : ''}+${b.key.toLowerCase()}`;
+		};
+		const chords = Object.values(other).map((b) => chord(b!));
+		expect(new Set(chords).size).toBe(chords.length);
+		for (const reserved of ['C+c', 'C+v', 'C+x', 'C+w', 'C+q', 'C+a', 'C+z', 'CS+z', 'C+r']) {
+			expect(chords).not.toContain(reserved);
+		}
+		expect(Object.values(other).some((b) => b?.meta)).toBe(false);
 	});
 });
