@@ -17,6 +17,21 @@ describe('ollama catalog', () => {
 		).toBe(true);
 	});
 
+	it('offers MLX Gemma builds on macOS only', () => {
+		const names = (platform: 'mac' | 'other') =>
+			featuredOllamaCatalog(platform).map((e) => e.pullName);
+		expect(names('mac')).toEqual(['qwen3-embedding:0.6b', 'gemma4:e2b-mlx', 'gemma4:e4b-mlx']);
+		expect(names('other')).toEqual(['qwen3-embedding:0.6b', 'gemma4:e2b', 'gemma4:e4b']);
+		expect(
+			featuredOllamaCatalog('other').some(
+				(e) => e.architectureNote || e.pullName.includes('mlx')
+			)
+		).toBe(false);
+		expect(getOllamaCatalogEntry('local-companion-efficient', 'other')?.id).toBe(
+			'local-companion-efficient'
+		);
+	});
+
 	it('validates model names for advanced pull', () => {
 		expect(isValidOllamaModelName('llama3.2:3b')).toBe(true);
 		expect(isValidOllamaModelName('qwen3-embedding:0.6b')).toBe(true);

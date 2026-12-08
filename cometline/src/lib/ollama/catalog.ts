@@ -1,3 +1,5 @@
+import { currentRuntimePlatform, type RuntimePlatform } from '#lib/platform.js';
+
 export type OllamaCatalogRole = 'chat' | 'title' | 'embedding';
 
 export interface OllamaCatalogCapabilities {
@@ -20,6 +22,11 @@ export interface OllamaCatalogEntry {
 	featured: boolean;
 	licenseURL?: string;
 	architectureNote?: string;
+	/** Replaces the fields below off macOS, where this entry's build does not run. */
+	otherPlatform?: Pick<
+		OllamaCatalogEntry,
+		'pullName' | 'sizeEstimateBytes' | 'sizeLabel' | 'description' | 'architectureNote'
+	>;
 }
 
 export const OLLAMA_DEFAULT_NATIVE_BASE = 'http://127.0.0.1:11434';
@@ -64,6 +71,13 @@ export const OLLAMA_CATALOG: OllamaCatalogEntry[] = [
 		},
 		featured: true,
 		architectureNote: 'Apple Silicon (MLX)',
+		otherPlatform: {
+			pullName: 'gemma4:e2b',
+			sizeEstimateBytes: Math.round(7.5 * 1024 * 1024 * 1024),
+			sizeLabel: '~7.5 GB',
+			description: 'gemma4:e2b',
+			architectureNote: undefined
+		},
 		licenseURL: 'https://ollama.com/library/gemma4'
 	},
 	{
@@ -83,6 +97,13 @@ export const OLLAMA_CATALOG: OllamaCatalogEntry[] = [
 		},
 		featured: true,
 		architectureNote: 'Apple Silicon (MLX)',
+		otherPlatform: {
+			pullName: 'gemma4:e4b',
+			sizeEstimateBytes: Math.round(9.5 * 1024 * 1024 * 1024),
+			sizeLabel: '~9.5 GB',
+			description: 'gemma4:e4b',
+			architectureNote: undefined
+		},
 		licenseURL: 'https://ollama.com/library/gemma4'
 	},
 	{
@@ -105,17 +126,30 @@ export const OLLAMA_CATALOG: OllamaCatalogEntry[] = [
 	}
 ];
 
-export function featuredOllamaCatalog(): OllamaCatalogEntry[] {
-	return OLLAMA_CATALOG.filter((entry) => entry.featured);
+function catalogFor(platform: RuntimePlatform): OllamaCatalogEntry[] {
+	if (platform === 'mac') return OLLAMA_CATALOG;
+	return OLLAMA_CATALOG.map(({ otherPlatform, ...entry }) => ({ ...entry, ...otherPlatform }));
 }
 
-export function getOllamaCatalogEntry(id: string): OllamaCatalogEntry | undefined {
-	return OLLAMA_CATALOG.find((entry) => entry.id === id);
+export function featuredOllamaCatalog(
+	platform: RuntimePlatform = currentRuntimePlatform()
+): OllamaCatalogEntry[] {
+	return catalogFor(platform).filter((entry) => entry.featured);
 }
 
-export function getOllamaCatalogByPullName(pullName: string): OllamaCatalogEntry | undefined {
+export function getOllamaCatalogEntry(
+	id: string,
+	platform: RuntimePlatform = currentRuntimePlatform()
+): OllamaCatalogEntry | undefined {
+	return catalogFor(platform).find((entry) => entry.id === id);
+}
+
+export function getOllamaCatalogByPullName(
+	pullName: string,
+	platform: RuntimePlatform = currentRuntimePlatform()
+): OllamaCatalogEntry | undefined {
 	const trimmed = pullName.trim();
-	return OLLAMA_CATALOG.find((entry) => entry.pullName === trimmed);
+	return catalogFor(platform).find((entry) => entry.pullName === trimmed);
 }
 
 export function isValidOllamaModelName(name: string): boolean {
