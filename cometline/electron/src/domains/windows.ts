@@ -79,7 +79,7 @@ interface WindowsDependencies {
 	 * Off macOS: whether a visible tray icon can bring a hidden main window
 	 * back. Without one, closing the main window quits instead of hiding.
 	 */
-	canHideToTray?(): boolean;
+	canHideToTray?(): Promise<boolean>;
 	/**
 	 * Quits the app. Called on non-macOS platforms when the main window is
 	 * closed, because hidden mini/settings windows would otherwise keep the
@@ -110,7 +110,7 @@ export function createWindows(dependencies: WindowsDependencies) {
 		screen,
 		shell,
 		shouldKeepWindowsAlive,
-		canHideToTray = () => false,
+		canHideToTray = async () => false,
 		quitApp,
 		shortcuts,
 		windowChrome,
@@ -208,14 +208,23 @@ export function createWindows(dependencies: WindowsDependencies) {
 		}
 	}
 
+	// Off macOS the app menu only carries accelerators. Hide its bar outright:
+	// autoHideMenuBar would pop it up on every bare Alt press (Alt+T and friends).
+	function hideMenuBar(window: BrowserWindow) {
+		if (platform !== 'darwin') window.setMenuBarVisibility(false);
+	}
+
 	function hideMainWindow() {
 		const window = mainWindow;
 		if (!windowCanShow(window)) return;
 		if (platform !== 'darwin') {
-			// Hide only when a tray icon can bring the window back; otherwise the
-			// confirmed close really closes and the 'closed' handler quits.
-			if (canHideToTray()) window.hide();
-			else window.close();
+			// Hide only when a tray icon can bring the window back; otherwise really
+			// close, and the 'closed' handler quits.
+			void canHideToTray().then((hide) => {
+				if (window.isDestroyed()) return;
+				if (hide) window.hide();
+				else window.destroy();
+			});
 			return;
 		}
 		if (window.isFullScreen()) {
@@ -266,7 +275,7 @@ export function createWindows(dependencies: WindowsDependencies) {
 						vibrancy: 'sidebar' as const,
 						visualEffectState: 'active' as const
 					}
-				: { autoHideMenuBar: true }),
+				: {}),
 			...(appIcon ? { icon: appIcon } : {}),
 			show: false,
 			webPreferences: {
@@ -280,6 +289,7 @@ export function createWindows(dependencies: WindowsDependencies) {
 			}
 		});
 		mainWindow = window;
+		hideMenuBar(window);
 		windowChrome.setWindowButtonPosition({ x: 16, y: 17 });
 		if (platform === 'darwin' && appIcon) app.dock?.setIcon(appIcon);
 
@@ -288,16 +298,18 @@ export function createWindows(dependencies: WindowsDependencies) {
 		window.webContents.on('did-attach-webview', (_event, webContents) => {
 			shortcuts.attachWebviewPanelShortcuts(webContents);
 		});
-		await loadAppRoute(window);
+		// Listen before loading: the first paint can land before loadURL settles
+		// (reliably so on Wayland), and a missed event leaves the window hidden.
 		window.once('ready-to-show', () => {
 			window.show();
 			windowChrome.setWindowButtonPosition({ x: 16, y: 17 });
 			windowChrome.sendFullScreenState();
 		});
+		await loadAppRoute(window);
 		window.on('enter-full-screen', windowChrome.sendFullScreenState);
 		window.on('leave-full-screen', windowChrome.sendFullScreenState);
 		window.on('close', (event) => {
-			if (shouldKeepWindowsAlive() && (platform === 'darwin' || canHideToTray())) {
+			if (shouldKeepWindowsAlive()) {
 				event.preventDefault();
 				hideMainWindow();
 			}
@@ -331,7 +343,7 @@ export function createWindows(dependencies: WindowsDependencies) {
 						backgroundColor: '#111111',
 						trafficLightPosition: { x: 14, y: 14 }
 					}
-				: { autoHideMenuBar: true }),
+				: {}),
 			...(appIcon ? { icon: appIcon } : {}),
 			show: false,
 			paintWhenInitiallyHidden: true,
@@ -349,6 +361,7 @@ export function createWindows(dependencies: WindowsDependencies) {
 			}
 		});
 		miniWindow = window;
+		hideMenuBar(window);
 		miniNeedsActivation = true;
 		applyMiniWindowPresentation(window);
 		attachExternalNavigationGuards(window);
@@ -396,7 +409,6 @@ export function createWindows(dependencies: WindowsDependencies) {
 			maxHeight: SETTINGS_WINDOW_MAX_HEIGHT,
 			title: 'Settings',
 			titleBarStyle: platform === 'darwin' ? 'hiddenInset' : 'default',
-			...(platform === 'darwin' ? {} : { autoHideMenuBar: true }),
 			...(appIcon ? { icon: appIcon } : {}),
 			show: false,
 			backgroundColor: '#f5f7fb',
@@ -411,13 +423,14 @@ export function createWindows(dependencies: WindowsDependencies) {
 			}
 		});
 		settingsWindow = window;
+		hideMenuBar(window);
 		attachExternalNavigationGuards(window);
 		shortcuts.attachSettingsWindowShortcuts(window.webContents);
-		await loadAppRoute(window, '/settings');
 		window.once('ready-to-show', () => {
 			settingsWindow?.show();
 			settingsWindow?.focus();
 		});
+		await loadAppRoute(window, '/settings');
 		window.on('close', (event) => {
 			if (shouldKeepWindowsAlive()) {
 				event.preventDefault();

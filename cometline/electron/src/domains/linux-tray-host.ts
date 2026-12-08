@@ -47,12 +47,9 @@ const PROBES: Array<[string, string[]]> = [
  * invisible, so the main window must not hide into it.
  */
 export function createLinuxTrayHostProbe(exec: ExecFile = execFile as unknown as ExecFile) {
-	let available = false;
-
 	function run(index: number, resolve: (value: boolean) => void) {
 		const probe = PROBES[index];
 		if (!probe) {
-			available = false;
 			resolve(false);
 			return;
 		}
@@ -61,15 +58,10 @@ export function createLinuxTrayHostProbe(exec: ExecFile = execFile as unknown as
 				run(index + 1, resolve);
 				return;
 			}
-			available = !error && /\btrue\b/.test(String(stdout));
-			resolve(available);
+			resolve(!error && /\btrue\b/.test(String(stdout)));
 		});
 	}
 
-	return {
-		refresh: () => new Promise<boolean>((resolve) => run(0, resolve)),
-		get available() {
-			return available;
-		}
-	};
+	// Asked fresh on every close: a panel can restart or drop its tray at any time.
+	return { isAvailable: () => new Promise<boolean>((resolve) => run(0, resolve)) };
 }

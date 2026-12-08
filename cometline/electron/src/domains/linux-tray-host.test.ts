@@ -23,16 +23,14 @@ function fakeExec(replies: Record<string, Reply>) {
 describe('createLinuxTrayHostProbe', () => {
 	it('reports a registered StatusNotifier host via gdbus', async () => {
 		const { exec } = fakeExec({ gdbus: { stdout: '(<true>,)\n' } });
-		const probe = createLinuxTrayHostProbe(exec);
-		expect(await probe.refresh()).toBe(true);
-		expect(probe.available).toBe(true);
+		expect(await createLinuxTrayHostProbe(exec).isAvailable()).toBe(true);
 	});
 
 	it('falls back to dbus-send when gdbus is not installed', async () => {
 		const { exec, calls } = fakeExec({
 			'dbus-send': { stdout: 'method return\n   variant       boolean true\n' }
 		});
-		expect(await createLinuxTrayHostProbe(exec).refresh()).toBe(true);
+		expect(await createLinuxTrayHostProbe(exec).isAvailable()).toBe(true);
 		expect(calls).toEqual(['gdbus', 'dbus-send']);
 	});
 
@@ -40,12 +38,12 @@ describe('createLinuxTrayHostProbe', () => {
 		const noWatcher = fakeExec({
 			gdbus: { error: Object.assign(new Error('ServiceUnknown'), { code: 1 } as never) }
 		});
-		expect(await createLinuxTrayHostProbe(noWatcher.exec).refresh()).toBe(false);
+		expect(await createLinuxTrayHostProbe(noWatcher.exec).isAvailable()).toBe(false);
 		expect(
 			await createLinuxTrayHostProbe(
 				fakeExec({ gdbus: { stdout: '(<false>,)' } }).exec
-			).refresh()
+			).isAvailable()
 		).toBe(false);
-		expect(await createLinuxTrayHostProbe(fakeExec({}).exec).refresh()).toBe(false);
+		expect(await createLinuxTrayHostProbe(fakeExec({}).exec).isAvailable()).toBe(false);
 	});
 });

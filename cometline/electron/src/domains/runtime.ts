@@ -375,7 +375,7 @@ export function initializeRuntime() {
 		screen: electronScreen,
 		shell,
 		shouldKeepWindowsAlive: () => !stoppingForQuit && !stoppedForQuit,
-		canHideToTray: () => tray !== null && trayHost.available,
+		canHideToTray: async () => tray !== null && (await trayHost.isAvailable()),
 		quitApp: () => app.quit(),
 		shortcuts,
 		windowChrome,
@@ -439,13 +439,8 @@ export function initializeRuntime() {
 			});
 		}
 		settingsDomain.pruneWorkspaceStore();
-		if (process.platform === 'darwin') applicationMenuTray.ensureTray();
-		if (process.platform === 'linux') {
+		if (process.platform === 'darwin' || process.platform === 'linux') {
 			applicationMenuTray.ensureTray();
-			// A tray host can appear or vanish (panel restart, extension toggled);
-			// re-check whenever a window gains focus, i.e. before the user can close it.
-			void trayHost.refresh();
-			app.on('browser-window-focus', () => void trayHost.refresh());
 		}
 		settingsDomain.writeProviderSettings(settingsDomain.readProviderSettings());
 		cometMind.installCliShim();
