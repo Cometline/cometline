@@ -30,6 +30,7 @@ jobs:
       cometmind: ${{ steps.filter.outputs.cometmind }}
       frontend: ${{ steps.filter.outputs.frontend }}
       codegen: ${{ steps.filter.outputs.codegen }}
+      packaging: ${{ steps.filter.outputs.packaging }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,6 +64,13 @@ jobs:
               - cometline/package.json
               - cometline/pnpm-lock.yaml
               - cometline/src/lib/generated/**
+            packaging:
+              - *shared
+              - .github/workflows/**
+              - comet-sdk/**
+              - cometmind/**
+              - cometline/**
+              - scripts/linux-smoke.sh
 
   codegen:
     name: Generated code
@@ -220,8 +228,15 @@ jobs:
 
   electron-smoke:
     name: Electron packaging smoke (macOS)
-    needs: [cometmind, frontend]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [changes, cometmind, frontend]
+    # Every push to main, and PRs that touch what gets packaged. On a PR either
+    # build job may be skipped by its own filter, so only failures block.
+    if: >-
+      !cancelled() &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.packaging == 'true'))
     runs-on: macos-latest
     steps:
       - name: Checkout repository
@@ -261,8 +276,15 @@ jobs:
 
   electron-smoke-linux:
     name: Electron packaging smoke (Linux ${{ matrix.arch }})
-    needs: [cometmind, frontend]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [changes, cometmind, frontend]
+    # Every push to main, and PRs that touch what gets packaged. On a PR either
+    # build job may be skipped by its own filter, so only failures block.
+    if: >-
+      !cancelled() &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.packaging == 'true'))
     strategy:
       fail-fast: false
       matrix:
