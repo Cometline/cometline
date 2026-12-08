@@ -7,6 +7,7 @@
 		formatShortcut,
 		captureShortcut,
 		commandEnterBinding,
+		defaultBindingFor,
 		isDefaultBinding
 	} from '#lib/keyboard-shortcuts.js';
 
@@ -90,7 +91,7 @@
 	function reset(action: ShortcutAction) {
 		const def = SHORTCUT_DEFINITIONS.find((entry) => entry.id === action);
 		if (!def) return;
-		onChange(action, { ...def.defaultBinding });
+		onChange(action, defaultBindingFor(def));
 	}
 </script>
 

@@ -142,6 +142,38 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 		return dirs;
 	}
 
+	function copyBinaryForAppImage(binary: string): string | null {
+		if (globalThis.process.platform !== 'linux' || !globalThis.process.env.APPIMAGE)
+			return null;
+		const target = path.join(os.homedir(), '.cometmind', 'bin', 'cometmind');
+		try {
+			fs.mkdirSync(path.dirname(target), { recursive: true });
+			const source = fs.statSync(binary);
+			try {
+				const current = fs.lstatSync(target);
+				if (
+					current.isFile() &&
+					current.size === source.size &&
+					Math.trunc(current.mtimeMs) === Math.trunc(source.mtimeMs)
+				) {
+					return target;
+				}
+			} catch (error) {
+				if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+			}
+			const temp = `${target}.tmp-${globalThis.process.pid}`;
+			fs.copyFileSync(binary, temp);
+			fs.chmodSync(temp, 0o755);
+			fs.utimesSync(temp, source.atime, source.mtime);
+			fs.rmSync(target, { force: true });
+			fs.renameSync(temp, target);
+			return target;
+		} catch (error) {
+			console.warn('Unable to copy CometMind CLI out of the AppImage:', error);
+			return null;
+		}
+	}
+
 	function pathWithCliBins(envPath = '') {
 		const entries = [
 			...cliBinDirs(),
@@ -367,9 +399,15 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 	return {
 		installCliShim() {
 			if (globalThis.process.platform === 'win32') return;
-			const binary = deps.resolveBinary();
+			let binary = deps.resolveBinary();
 			if (!fs.existsSync(binary)) return;
+			// An AppImage is mounted at a random /tmp/.mount_* path that vanishes
+			// when the app exits, so a symlink into it would dangle. Copy the
+			// binary to a stable location and point the shims at the copy.
+			const appImageCopy = copyBinaryForAppImage(binary);
+			if (appImageCopy) binary = appImageCopy;
 			for (const dir of cliBinDirs()) {
+				if (appImageCopy && path.join(dir, 'cometmind') === appImageCopy) continue;
 				try {
 					fs.mkdirSync(dir, { recursive: true });
 					const shim = path.join(dir, 'cometmind');

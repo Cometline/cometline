@@ -44,7 +44,9 @@
 		</button>
 		{#if showGuide}
 			<ol class="guide settings-field-hint">
-				<li>Open the official Ollama download page and install for macOS.</li>
+				<li>
+					Open the official Ollama download page and install it for your operating system.
+				</li>
 				<li>Launch Ollama once so the local daemon listens on port 11434.</li>
 				<li>Return here and click Check again — no API key is required.</li>
 			</ol>

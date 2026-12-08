@@ -373,6 +373,7 @@ export function initializeRuntime() {
 		screen: electronScreen,
 		shell,
 		shouldKeepWindowsAlive: () => !stoppingForQuit && !stoppedForQuit,
+		quitApp: () => app.quit(),
 		shortcuts,
 		windowChrome,
 		touchMiniWindowActivity: settingsDomain.touchMiniWindowActivity

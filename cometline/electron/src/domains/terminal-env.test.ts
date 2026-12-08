@@ -75,7 +75,7 @@ describe('terminal-env', () => {
 		const rc = writeBashRc(envDir, script);
 		expect(rc).toBe(bashRcPath(envDir));
 		expect(fs.readFileSync(rc, 'utf8')).toContain(`. '${script}'`);
-		expect(spawnArgs('bash', rc)).toEqual(['-i', '--rcfile', rc]);
+		expect(spawnArgs('bash', rc)).toEqual(['--rcfile', rc, '-i']);
 		expect(spawnArgs('zsh', null)).toEqual(['-l']);
 	});
 

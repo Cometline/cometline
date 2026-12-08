@@ -1,3 +1,5 @@
+import { currentRuntimePlatform, type RuntimePlatform } from './platform.js';
+
 export type ShortcutAction =
 	| 'toggleSidebar'
 	| 'openSettings'
@@ -50,6 +52,11 @@ export interface KeyboardShortcutDefinition {
 	label: string;
 	category: ShortcutCategory;
 	defaultBinding: ShortcutBinding;
+	/**
+	 * Default used on Linux/Windows when the macOS default would collide once
+	 * ⌘ becomes Ctrl (e.g. ⌘T new chat vs ⌃T reasoning effort, ⌃C stop vs copy).
+	 */
+	nonMacDefaultBinding?: ShortcutBinding;
 }
 
 export type KeyboardShortcuts = Partial<Record<ShortcutAction, ShortcutBinding>>;
@@ -94,13 +101,15 @@ export const SHORTCUT_DEFINITIONS: KeyboardShortcutDefinition[] = [
 		id: 'previousSession',
 		label: 'Previous chat',
 		category: 'chats',
-		defaultBinding: { ctrl: true, meta: true, key: 'ArrowUp' }
+		defaultBinding: { ctrl: true, meta: true, key: 'ArrowUp' },
+		nonMacDefaultBinding: { ctrl: true, meta: false, key: 'PageUp' }
 	},
 	{
 		id: 'nextSession',
 		label: 'Next chat',
 		category: 'chats',
-		defaultBinding: { ctrl: true, meta: true, key: 'ArrowDown' }
+		defaultBinding: { ctrl: true, meta: true, key: 'ArrowDown' },
+		nonMacDefaultBinding: { ctrl: true, meta: false, key: 'PageDown' }
 	},
 	{
 		id: 'recentSession',
@@ -136,13 +145,15 @@ export const SHORTCUT_DEFINITIONS: KeyboardShortcutDefinition[] = [
 		id: 'stopResponse',
 		label: 'Stop response',
 		category: 'composer',
-		defaultBinding: { ctrl: true, meta: false, key: 'c' }
+		defaultBinding: { ctrl: true, meta: false, key: 'c' },
+		nonMacDefaultBinding: { ctrl: true, meta: false, shift: true, key: 's' }
 	},
 	{
 		id: 'cycleReasoningEffort',
 		label: 'Cycle reasoning effort',
 		category: 'composer',
-		defaultBinding: { ctrl: true, meta: false, key: 't' }
+		defaultBinding: { ctrl: true, meta: false, key: 't' },
+		nonMacDefaultBinding: { ctrl: true, meta: false, shift: true, key: 'e' }
 	},
 	{
 		id: 'toggleSidebar',
@@ -319,9 +330,24 @@ function shortcutEventKey(event: KeyboardEvent): string {
 	return event.key;
 }
 
-export function defaultKeyboardShortcuts(): KeyboardShortcuts {
+export type ShortcutPlatform = RuntimePlatform;
+
+export function defaultBindingFor(
+	def: KeyboardShortcutDefinition,
+	platform: ShortcutPlatform = currentRuntimePlatform()
+): ShortcutBinding {
+	return {
+		...(platform === 'other' && def.nonMacDefaultBinding
+			? def.nonMacDefaultBinding
+			: def.defaultBinding)
+	};
+}
+
+export function defaultKeyboardShortcuts(
+	platform: ShortcutPlatform = currentRuntimePlatform()
+): KeyboardShortcuts {
 	return Object.fromEntries(
-		SHORTCUT_DEFINITIONS.map((def) => [def.id, { ...def.defaultBinding }])
+		SHORTCUT_DEFINITIONS.map((def) => [def.id, defaultBindingFor(def, platform)])
 	) as KeyboardShortcuts;
 }
 
@@ -466,13 +492,14 @@ export function isDefaultBinding(
 	if (!binding) return false;
 	const def = SHORTCUT_DEFINITIONS.find((d) => d.id === action);
 	if (!def) return false;
+	const defaultBinding = defaultBindingFor(def);
 	return (
-		binding.key === def.defaultBinding.key &&
-		binding.command === def.defaultBinding.command &&
-		binding.ctrl === def.defaultBinding.ctrl &&
-		binding.meta === def.defaultBinding.meta &&
-		binding.alt === def.defaultBinding.alt &&
-		binding.shift === def.defaultBinding.shift
+		binding.key === defaultBinding.key &&
+		binding.command === defaultBinding.command &&
+		binding.ctrl === defaultBinding.ctrl &&
+		binding.meta === defaultBinding.meta &&
+		binding.alt === defaultBinding.alt &&
+		binding.shift === defaultBinding.shift
 	);
 }
 

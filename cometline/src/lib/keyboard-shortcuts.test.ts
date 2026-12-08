@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
 	captureShortcut,
 	commandEnterBinding,
+	defaultBindingFor,
+	defaultKeyboardShortcuts,
+	SHORTCUT_DEFINITIONS,
 	matchesCommandEnter,
 	isReloadShortcut,
 	matchesShortcut,
@@ -258,5 +261,40 @@ describe('isReloadShortcut', () => {
 		expect(isReloadShortcut({ key: 'r', code: 'KeyR', meta: true, isComposing: true })).toBe(
 			false
 		);
+	});
+});
+
+describe('platform default shortcuts', () => {
+	it('keeps the historical macOS defaults', () => {
+		const mac = defaultKeyboardShortcuts('mac');
+		expect(mac.cycleReasoningEffort).toEqual({ ctrl: true, meta: false, key: 't' });
+		expect(mac.stopResponse).toEqual({ ctrl: true, meta: false, key: 'c' });
+		expect(mac.previousSession).toEqual({ ctrl: true, meta: true, key: 'ArrowUp' });
+	});
+
+	it('uses non-colliding defaults on Linux/Windows where Cmd maps to Ctrl', () => {
+		const other = defaultKeyboardShortcuts('other');
+		const ctrlT = keyEvent({ key: 't', code: 'KeyT', ctrlKey: true });
+		const ctrlC = keyEvent({ key: 'c', code: 'KeyC', ctrlKey: true });
+
+		expect(matchesShortcut(ctrlT, other.newChat)).toBe(true);
+		expect(matchesShortcut(ctrlT, other.cycleReasoningEffort)).toBe(false);
+		expect(matchesShortcut(ctrlC, other.stopResponse)).toBe(false);
+		expect(
+			matchesShortcut(
+				keyEvent({ key: 'E', code: 'KeyE', ctrlKey: true, shiftKey: true }),
+				other.cycleReasoningEffort
+			)
+		).toBe(true);
+		expect(other.previousSession).toEqual({ ctrl: true, meta: false, key: 'PageUp' });
+		expect(other.nextSession).toEqual({ ctrl: true, meta: false, key: 'PageDown' });
+	});
+
+	it('resolves each definition to its platform default', () => {
+		const def = SHORTCUT_DEFINITIONS.find((entry) => entry.id === 'stopResponse')!;
+		expect(defaultBindingFor(def, 'mac')).toEqual(def.defaultBinding);
+		expect(defaultBindingFor(def, 'other')).toEqual(def.nonMacDefaultBinding);
+		const newChat = SHORTCUT_DEFINITIONS.find((entry) => entry.id === 'newChat')!;
+		expect(defaultBindingFor(newChat, 'other')).toEqual(newChat.defaultBinding);
 	});
 });

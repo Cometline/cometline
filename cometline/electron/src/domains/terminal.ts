@@ -98,7 +98,12 @@ export function createTerminalManager(getMainWindow: () => BrowserWindow | null)
 		) {
 			return shellPath;
 		}
-		return '/bin/zsh';
+		// Many Linux distros do not ship zsh; prefer whatever exists.
+		const fallbacks =
+			process.platform === 'darwin'
+				? ['/bin/zsh', '/bin/bash', '/bin/sh']
+				: ['/bin/bash', '/usr/bin/bash', '/bin/zsh', '/usr/bin/zsh', '/bin/sh'];
+		return fallbacks.find((candidate) => fs.existsSync(candidate)) ?? '/bin/sh';
 	};
 
 	const integrationRoot = () =>

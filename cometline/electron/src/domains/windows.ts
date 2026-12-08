@@ -75,6 +75,12 @@ interface WindowsDependencies {
 	screen: Pick<Screen, 'getCursorScreenPoint' | 'getDisplayNearestPoint'>;
 	shell: Pick<Shell, 'openExternal'>;
 	shouldKeepWindowsAlive(): boolean;
+	/**
+	 * Quits the app. Called on non-macOS platforms when the main window is
+	 * closed, because hidden mini/settings windows would otherwise keep the
+	 * process alive with no visible window and no tray icon.
+	 */
+	quitApp?(): void;
 	shortcuts: Shortcuts;
 	windowChrome: WindowChrome;
 	touchMiniWindowActivity(): void;
@@ -99,6 +105,7 @@ export function createWindows(dependencies: WindowsDependencies) {
 		screen,
 		shell,
 		shouldKeepWindowsAlive,
+		quitApp,
 		shortcuts,
 		windowChrome,
 		touchMiniWindowActivity
@@ -198,6 +205,11 @@ export function createWindows(dependencies: WindowsDependencies) {
 	function hideMainWindow() {
 		const window = mainWindow;
 		if (!windowCanShow(window)) return;
+		if (platform !== 'darwin') {
+			// No tray/dock to bring a hidden window back on Linux/Windows.
+			window.minimize();
+			return;
+		}
 		if (window.isFullScreen()) {
 			window.once('leave-full-screen', () => {
 				window.hide();
@@ -236,7 +248,9 @@ export function createWindows(dependencies: WindowsDependencies) {
 			height: 800,
 			minWidth: resolveMainWindowMinWidth(),
 			minHeight: MIN_WINDOW_HEIGHT,
-			titleBarStyle: 'hidden',
+			// macOS draws its own traffic lights over a hidden title bar. Other
+			// platforms keep the native frame so minimize/maximize/close exist.
+			titleBarStyle: platform === 'darwin' ? 'hidden' : 'default',
 			...(platform === 'darwin'
 				? {
 						backgroundColor: '#00000000',
@@ -244,7 +258,7 @@ export function createWindows(dependencies: WindowsDependencies) {
 						vibrancy: 'sidebar' as const,
 						visualEffectState: 'active' as const
 					}
-				: {}),
+				: { autoHideMenuBar: true }),
 			...(appIcon ? { icon: appIcon } : {}),
 			show: false,
 			webPreferences: {
@@ -283,6 +297,9 @@ export function createWindows(dependencies: WindowsDependencies) {
 		window.on('closed', () => {
 			windowChrome.clearWindowButtonAnimation();
 			if (mainWindow === window) mainWindow = null;
+			// Without a tray on Linux/Windows, closing the main window must quit;
+			// the hidden prewarmed mini window would otherwise keep us running.
+			if (platform !== 'darwin' && shouldKeepWindowsAlive()) quitApp?.();
 		});
 	}
 
@@ -306,7 +323,7 @@ export function createWindows(dependencies: WindowsDependencies) {
 						backgroundColor: '#111111',
 						trafficLightPosition: { x: 14, y: 14 }
 					}
-				: {}),
+				: { autoHideMenuBar: true }),
 			...(appIcon ? { icon: appIcon } : {}),
 			show: false,
 			paintWhenInitiallyHidden: true,
@@ -371,6 +388,7 @@ export function createWindows(dependencies: WindowsDependencies) {
 			maxHeight: SETTINGS_WINDOW_MAX_HEIGHT,
 			title: 'Settings',
 			titleBarStyle: platform === 'darwin' ? 'hiddenInset' : 'default',
+			...(platform === 'darwin' ? {} : { autoHideMenuBar: true }),
 			...(appIcon ? { icon: appIcon } : {}),
 			show: false,
 			backgroundColor: '#f5f7fb',

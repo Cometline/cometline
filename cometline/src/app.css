@@ -133,6 +133,11 @@
 	);
 }
 
+/* Linux/Windows use the native window frame, so there are no traffic lights to clear. */
+:root[data-platform='other'] {
+	--traffic-light-gutter: 0px;
+}
+
 @theme inline {
 	--color-app-bg: var(--app-bg);
 	--color-sidebar-bg: var(--sidebar-bg);

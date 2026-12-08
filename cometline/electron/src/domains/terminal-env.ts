@@ -163,6 +163,8 @@ export function clearAllTerminalEnv(env: NodeJS.ProcessEnv = process.env, home =
 }
 
 export function spawnArgs(kind: ShellKind, bashRc: string | null): string[] {
-	if (kind === 'bash' && bashRc) return ['-i', '--rcfile', bashRc];
+	// bash only accepts GNU long options before single-letter ones; `-i --rcfile`
+	// fails with "--: invalid option" and the terminal exits immediately.
+	if (kind === 'bash' && bashRc) return ['--rcfile', bashRc, '-i'];
 	return ['-l'];
 }

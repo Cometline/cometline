@@ -42,6 +42,7 @@ class FakeWindow {
 	readonly isFullScreen = vi.fn(() => false);
 	readonly isMinimized = vi.fn(() => false);
 	readonly isVisible = vi.fn(() => this.visible);
+	readonly minimize = vi.fn();
 	readonly show = vi.fn(() => {
 		this.visible = true;
 	});
@@ -73,7 +74,9 @@ class FakeWindow {
 	}
 }
 
-function createController(options: { packaged?: boolean; platform?: NodeJS.Platform } = {}) {
+function createController(
+	options: { packaged?: boolean; platform?: NodeJS.Platform; quitApp?: () => void } = {}
+) {
 	FakeWindow.instances = [];
 	FakeWindow.loadURLImplementation = async () => undefined;
 	const openExternal = vi.fn(async () => undefined);
@@ -107,6 +110,7 @@ function createController(options: { packaged?: boolean; platform?: NodeJS.Platf
 		} as unknown as Pick<Screen, 'getCursorScreenPoint' | 'getDisplayNearestPoint'>,
 		shell: { openExternal } as Pick<Shell, 'openExternal'>,
 		shouldKeepWindowsAlive: () => true,
+		quitApp: options.quitApp,
 		shortcuts: {
 			attachMainWindowShortcuts: vi.fn(),
 			attachMiniWindowShortcuts: vi.fn(),
@@ -130,6 +134,47 @@ function createController(options: { packaged?: boolean; platform?: NodeJS.Platf
 }
 
 describe('window lifecycle factory', () => {
+	it('keeps the native frame on Linux and quits when the main window closes', async () => {
+		const quitApp = vi.fn();
+		const { controller } = createController({ platform: 'linux', quitApp });
+
+		await controller.createMainWindow();
+		const [main] = FakeWindow.instances;
+		expect(main.options.titleBarStyle).toBe('default');
+		expect(main.options.autoHideMenuBar).toBe(true);
+		expect(main.options.transparent).toBeUndefined();
+
+		const closeEvent = { preventDefault: vi.fn() };
+		main.handlers.get('close')?.(closeEvent);
+		expect(closeEvent.preventDefault).not.toHaveBeenCalled();
+		main.handlers.get('closed')?.();
+		expect(quitApp).toHaveBeenCalledTimes(1);
+	});
+
+	it('minimizes instead of hiding the main window on Linux (no tray to restore it)', async () => {
+		const { controller } = createController({ platform: 'linux' });
+
+		await controller.createMainWindow();
+		const [main] = FakeWindow.instances;
+		controller.hideMainWindow();
+		expect(main.minimize).toHaveBeenCalled();
+		expect(main.hide).not.toHaveBeenCalled();
+	});
+
+	it('keeps macOS hide-on-close behavior and never quits from the closed handler', async () => {
+		const quitApp = vi.fn();
+		const { controller } = createController({ platform: 'darwin', quitApp });
+
+		await controller.createMainWindow();
+		const [main] = FakeWindow.instances;
+		expect(main.options.titleBarStyle).toBe('hidden');
+		const closeEvent = { preventDefault: vi.fn() };
+		main.handlers.get('close')?.(closeEvent);
+		expect(closeEvent.preventDefault).toHaveBeenCalled();
+		main.handlers.get('closed')?.();
+		expect(quitApp).not.toHaveBeenCalled();
+	});
+
 	it('prewarms the mini renderer without showing it, then activates the same window', async () => {
 		const { controller, touchMiniWindowActivity } = createController();
 
