@@ -84,10 +84,14 @@
 				{/if}
 				<FilePreviewExternal {panel} mode="notice" />
 				{#if panel.effectiveViewMode === 'preview'}
-					<!-- svelte-ignore a11y_no_static_element_interactions -->
 					<div
 						bind:this={panel.s.markdownScrollEl}
 						class="file-preview-markdown scrollbar-none"
+						role="textbox"
+						aria-readonly="true"
+						aria-multiline="true"
+						aria-label="File preview"
+						tabindex="0"
 						onmouseup={panel.onPreviewMouseUp}
 					>
 						<AssistantMarkdown
@@ -110,8 +114,15 @@
 						{/if}
 					</div>
 				{:else}
-					<!-- svelte-ignore a11y_no_static_element_interactions -->
-					<div class="file-preview-source-wrap" onmouseup={panel.onSourceMouseUp}>
+					<div
+						class="file-preview-source-wrap"
+						role="textbox"
+						aria-readonly="true"
+						aria-multiline="true"
+						aria-label="File source"
+						tabindex="0"
+						onmouseup={panel.onSourceMouseUp}
+					>
 						<div data-file-path={filePath}>
 							<FileEditor
 								bind:this={panel.s.fileEditor}

@@ -14,12 +14,13 @@
 	} = $props();
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
 	class="panel-resizer"
 	class:resizing
-	role="separator"
+	role="slider"
+	aria-valuemin={0}
+	aria-valuemax={100}
+	aria-valuenow={50}
 	aria-orientation="vertical"
 	aria-label="Resize workspace panel"
 	tabindex="0"
