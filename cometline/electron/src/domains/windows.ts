@@ -206,8 +206,9 @@ export function createWindows(dependencies: WindowsDependencies) {
 		const window = mainWindow;
 		if (!windowCanShow(window)) return;
 		if (platform !== 'darwin') {
-			// No tray/dock to bring a hidden window back on Linux/Windows.
-			window.minimize();
+			// No tray/dock to bring a hidden window back on Linux/Windows, so the
+			// confirmed close really closes; the 'closed' handler then quits.
+			window.close();
 			return;
 		}
 		if (window.isFullScreen()) {

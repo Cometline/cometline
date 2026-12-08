@@ -55,6 +55,8 @@ export interface KeyboardShortcutDefinition {
 	/**
 	 * Default used on Linux/Windows when the macOS default would collide once
 	 * ⌘ becomes Ctrl (e.g. ⌘T new chat vs ⌃T reasoning effort, ⌃C stop vs copy).
+	 * Stop response is Escape there; it only applies while a response is running
+	 * and yields to dialogs, menus, settings, and the terminal (see stop-shortcut.ts).
 	 */
 	nonMacDefaultBinding?: ShortcutBinding;
 }
@@ -149,14 +151,14 @@ export const SHORTCUT_DEFINITIONS: KeyboardShortcutDefinition[] = [
 		label: 'Stop response',
 		category: 'composer',
 		defaultBinding: { ctrl: true, meta: false, key: 'c' },
-		nonMacDefaultBinding: { ctrl: true, meta: false, shift: true, key: 's' }
+		nonMacDefaultBinding: { key: 'Escape' }
 	},
 	{
 		id: 'cycleReasoningEffort',
 		label: 'Cycle reasoning effort',
 		category: 'composer',
 		defaultBinding: { ctrl: true, meta: false, key: 't' },
-		nonMacDefaultBinding: { ctrl: true, meta: false, shift: true, key: 'e' }
+		nonMacDefaultBinding: { ctrl: false, meta: false, alt: true, key: 't' }
 	},
 	{
 		id: 'toggleSidebar',
@@ -336,18 +338,27 @@ function shortcutEventKey(event: KeyboardEvent): string {
 export type ShortcutPlatform = RuntimePlatform;
 
 /**
- * On Linux/Windows, app shortcuts use plain Ctrl+<key>, which readline and
- * terminal programs also rely on (Ctrl+R history search, Ctrl+L clear,
- * Ctrl+W delete word, Ctrl+[ escape, Ctrl+P/K/B/F/T/O/J...). While the
- * integrated terminal has focus, plain Ctrl chords go to the shell instead of
- * the app. Chords with Shift or Alt still reach the app.
+ * Plain Ctrl chords that a focused terminal keeps for the shell (readline and
+ * job control). Any other Ctrl chord is an app shortcut even inside the
+ * terminal, so Ctrl+W deletes a word there and closes the window elsewhere.
+ */
+export const TERMINAL_CTRL_KEYS: readonly string[] = [
+	...'c d z w r l u k a e'.split(' '), // signals, word/line editing, search, clear
+	...'b f p n h y x g'.split(' ') // cursor/history movement, backspace, yank, prefix, cancel
+];
+
+/**
+ * Off macOS, a plain Ctrl+<key> from the whitelist typed into the integrated
+ * terminal goes to the shell instead of the app. Chords with Shift, Alt, or
+ * Meta, and Ctrl chords outside the whitelist, still reach the app.
  */
 export function isTerminalPassthroughKey(
-	event: Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey' | 'target'>,
+	event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey' | 'target'>,
 	platform: ShortcutPlatform = currentRuntimePlatform()
 ): boolean {
 	if (platform === 'mac') return false;
 	if (!event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
+	if (!TERMINAL_CTRL_KEYS.includes(String(event.key).toLowerCase())) return false;
 	const target = event.target as { closest?: (selector: string) => unknown } | null;
 	return Boolean(target && typeof target.closest === 'function' && target.closest('.xterm'));
 }

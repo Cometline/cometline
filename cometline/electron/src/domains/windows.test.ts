@@ -43,6 +43,7 @@ class FakeWindow {
 	readonly isMinimized = vi.fn(() => false);
 	readonly isVisible = vi.fn(() => this.visible);
 	readonly minimize = vi.fn();
+	readonly close = vi.fn();
 	readonly show = vi.fn(() => {
 		this.visible = true;
 	});
@@ -151,14 +152,15 @@ describe('window lifecycle factory', () => {
 		expect(quitApp).toHaveBeenCalledTimes(1);
 	});
 
-	it('minimizes instead of hiding the main window on Linux (no tray to restore it)', async () => {
+	it('closes the main window instead of hiding it on Linux (no tray to restore it)', async () => {
 		const { controller } = createController({ platform: 'linux' });
 
 		await controller.createMainWindow();
 		const [main] = FakeWindow.instances;
 		controller.hideMainWindow();
-		expect(main.minimize).toHaveBeenCalled();
+		expect(main.close).toHaveBeenCalled();
 		expect(main.hide).not.toHaveBeenCalled();
+		expect(main.minimize).not.toHaveBeenCalled();
 	});
 
 	it('keeps macOS hide-on-close behavior and never quits from the closed handler', async () => {

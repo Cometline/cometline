@@ -49,8 +49,9 @@
 	} = $props();
 
 	const screenStatusLabel = $derived(screenCaptureStatusLabel(screenCaptureStatus));
-	// Login items, the ⌘W hide-to-menu-bar flow, and System Settings deep links
-	// are macOS-only; Linux/Windows builds hide those controls.
+	// Login items and System Settings deep links are macOS-only; Linux/Windows
+	// builds hide those controls. The close-window confirmation applies everywhere
+	// (⌘W on macOS, Ctrl+W elsewhere), but only macOS hides instead of quitting.
 	const isMac = currentRuntimePlatform() === 'mac';
 	const commandKeyLabel = isMac ? '⌘' : 'Ctrl+';
 
@@ -122,20 +123,20 @@
 			{/if}
 		</div>
 
-		{#if isMac}
-			<div class="settings-section">
-				<div class="settings-section-heading">
-					<h3>Window</h3>
-					<p>Control what happens when you close the main window with ⌘W.</p>
-				</div>
-				<SettingsToggle
-					label="Confirm before closing"
-					description="Ask for confirmation when closing the main window with ⌘W. The window hides to the menu bar instead of quitting."
-					bind:checked={confirmCloseOnCmdW}
-					onchange={onConfirmCloseOnCmdWChange}
-				/>
+		<div class="settings-section">
+			<div class="settings-section-heading">
+				<h3>Window</h3>
+				<p>Control what happens when you close the main window with {commandKeyLabel}W.</p>
 			</div>
-		{/if}
+			<SettingsToggle
+				label="Confirm before closing"
+				description={isMac
+					? 'Ask for confirmation when closing the main window with ⌘W. The window hides to the menu bar instead of quitting.'
+					: 'Ask for confirmation when closing the main window with Ctrl+W. Closing quits Cometline.'}
+				bind:checked={confirmCloseOnCmdW}
+				onchange={onConfirmCloseOnCmdWChange}
+			/>
+		</div>
 
 		<div class="settings-section">
 			<div class="settings-section-heading">

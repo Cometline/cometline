@@ -1,5 +1,6 @@
 import { matchesShortcut, type KeyboardShortcuts } from '#lib/keyboard-shortcuts.js';
 import type { ImageAttachment } from '#lib/types.js';
+import { matchesStopShortcut } from '#lib/features/composer/stop-shortcut.js';
 import { nextAttachmentRemoval } from '#lib/features/composer/composer-attachment-keydown.js';
 
 export type ComposerKeydownDeps = {
@@ -69,7 +70,7 @@ export function handleComposerKeydown(e: KeyboardEvent, deps: ComposerKeydownDep
 			return;
 		}
 	}
-	if (matchesShortcut(e, deps.getShortcuts().stopResponse) && deps.isStreaming()) {
+	if (matchesStopShortcut(e, deps.getShortcuts().stopResponse) && deps.isStreaming()) {
 		const sel = window.getSelection();
 		if (!sel || sel.isCollapsed) {
 			e.preventDefault();

@@ -17,10 +17,14 @@ import { createShortcutCoordinator, shortcutBindingToAccelerator } from './short
 function createSettingsShortcutHandler(
 	shortcutCaptureActive = false,
 	platform?: string,
-	shortcuts = normalizeKeyboardShortcuts(undefined)
+	shortcuts = normalizeKeyboardShortcuts(undefined),
+	window: 'settings' | 'main' | 'mini' = 'settings'
 ) {
 	let handler: ((event: Event, input: Input) => void) | undefined;
 	const hideSettingsWindow = vi.fn();
+	const hideMainWindow = vi.fn();
+	const hideMiniWindow = vi.fn();
+	const requestCloseWindow = vi.fn();
 	const send = vi.fn();
 	const webContents = {
 		isDestroyed: () => false,
@@ -31,27 +35,38 @@ function createSettingsShortcutHandler(
 	} as unknown as WebContents;
 	const coordinator = createShortcutCoordinator({
 		context: {
-			getShortcutCaptureActive: () => shortcutCaptureActive
+			getShortcutCaptureActive: () => shortcutCaptureActive,
+			getSessionNavigationSuspended: () => false,
+			getInboxOpen: () => false,
+			getWorkspacePanelOpen: () => false
 		} as unknown as ShellWindowContext,
 		getShortcuts: () => shortcuts,
 		routeSignals: {
 			closeInbox: vi.fn(),
 			closeWorkspacePanel: vi.fn(),
-			requestCloseWindow: vi.fn(),
+			requestCloseWindow,
 			requestReload: vi.fn(),
 			sendNavigateSession: vi.fn(),
 			sendShortcutAction: vi.fn()
 		},
 		showSettingsWindow: vi.fn(async () => undefined),
 		toggleMiniWindow: vi.fn(async () => undefined),
-		hideMainWindow: vi.fn(),
-		hideMiniWindow: vi.fn(),
+		hideMainWindow,
+		hideMiniWindow,
 		hideSettingsWindow,
 		platform
 	});
 
-	coordinator.attachSettingsWindowShortcuts(webContents);
-	return { getHandler: () => handler, hideSettingsWindow, send };
+	if (window === 'main') coordinator.attachMainWindowShortcuts(webContents);
+	else if (window === 'mini') coordinator.attachMiniWindowShortcuts(webContents);
+	else coordinator.attachSettingsWindowShortcuts(webContents);
+	return {
+		getHandler: () => handler,
+		hideSettingsWindow,
+		hideMiniWindow,
+		requestCloseWindow,
+		send
+	};
 }
 
 function escapeInput(): Input {
@@ -140,6 +155,62 @@ describe('settings window shortcuts', () => {
 
 		expect(event.preventDefault).not.toHaveBeenCalled();
 		expect(send).not.toHaveBeenCalled();
+	});
+});
+
+describe('close window shortcut (Ctrl+W / ⌘W)', () => {
+	const keyW = (mods: Partial<Input>): Input => ({
+		...escapeInput(),
+		key: 'w',
+		code: 'KeyW',
+		...mods
+	});
+	const press = (h: ReturnType<typeof createSettingsShortcutHandler>, input: Input) => {
+		const event = { preventDefault: vi.fn() } as unknown as Event;
+		h.getHandler()?.(event, input);
+		return event;
+	};
+
+	it('closes the settings and mini windows with Ctrl+W on Linux', () => {
+		const settings = createSettingsShortcutHandler(false, 'linux');
+		expect(press(settings, keyW({ control: true })).preventDefault).toHaveBeenCalledOnce();
+		expect(settings.hideSettingsWindow).toHaveBeenCalledOnce();
+
+		const mini = createSettingsShortcutHandler(false, 'linux', undefined, 'mini');
+		press(mini, keyW({ control: true }));
+		expect(mini.hideMiniWindow).toHaveBeenCalledOnce();
+	});
+
+	it('leaves Ctrl+W in the main window to its renderer on Linux (terminal keeps it)', () => {
+		const main = createSettingsShortcutHandler(false, 'linux', undefined, 'main');
+		const event = press(main, keyW({ control: true }));
+		expect(event.preventDefault).not.toHaveBeenCalled();
+		expect(main.requestCloseWindow).not.toHaveBeenCalled();
+	});
+
+	it('does not treat Ctrl+Shift+W, Alt+W, or Cmd+W as close on Linux', () => {
+		for (const mods of [
+			{ control: true, shift: true },
+			{ control: true, alt: true },
+			{ meta: true }
+		]) {
+			const settings = createSettingsShortcutHandler(false, 'linux');
+			expect(press(settings, keyW(mods)).preventDefault).not.toHaveBeenCalled();
+			expect(settings.hideSettingsWindow).not.toHaveBeenCalled();
+		}
+	});
+
+	it('keeps macOS: Cmd+W closes, Ctrl+W does not, and the main window handles it', () => {
+		const settings = createSettingsShortcutHandler(false, 'darwin');
+		press(settings, keyW({ meta: true }));
+		expect(settings.hideSettingsWindow).toHaveBeenCalledOnce();
+
+		const ctrl = createSettingsShortcutHandler(false, 'darwin');
+		expect(press(ctrl, keyW({ control: true })).preventDefault).not.toHaveBeenCalled();
+
+		const main = createSettingsShortcutHandler(false, 'darwin', undefined, 'main');
+		press(main, keyW({ meta: true }));
+		expect(main.requestCloseWindow).toHaveBeenCalledOnce();
 	});
 });
 
