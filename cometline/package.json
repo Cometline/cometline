@@ -2,6 +2,17 @@
 	"name": "cometline",
 	"private": true,
 	"version": "0.1.0",
+	"description": "Cometline desktop app: a local-first AI agent workspace.",
+	"homepage": "https://github.com/Cometline/cometline",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/Cometline/cometline.git"
+	},
+	"author": {
+		"name": "Cometline",
+		"email": "79390871+Tomlord1122@users.noreply.github.com"
+	},
+	"desktopName": "cometline.desktop",
 	"packageManager": "pnpm@11.3.0",
 	"type": "module",
 	"main": "electron/dist/main.js",
@@ -22,6 +33,7 @@
 		"build:electron": "pnpm run build:sidecar && pnpm run build && electron-builder",
 		"build:mac": "pnpm run build:sidecar && pnpm run build && electron-builder --mac --publish never",
 		"release:mac": "pnpm run build:sidecar && pnpm run build && electron-builder --mac --publish always",
+		"build:linux": "CGO_ENABLED=0 pnpm run build:sidecar && pnpm run build && electron-builder --linux --x64 --publish never",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc --noEmit -p tsconfig.electron.json",
@@ -128,6 +140,40 @@
 				"dmg",
 				"zip"
 			]
+		},
+		"linux": {
+			"icon": "buildResources/icon.png",
+			"category": "Development",
+			"executableName": "cometline",
+			"artifactName": "${productName}-${version}-linux-${arch}.${ext}",
+			"maintainer": "Cometline <79390871+Tomlord1122@users.noreply.github.com>",
+			"vendor": "Cometline",
+			"synopsis": "Local-first AI agent workspace",
+			"description": "Cometline desktop app: a local-first AI agent workspace.",
+			"desktop": {
+				"entry": {
+					"Name": "Cometline",
+					"Terminal": "false"
+				}
+			},
+			"target": [
+				{
+					"target": "AppImage",
+					"arch": [
+						"x64"
+					]
+				},
+				{
+					"target": "deb",
+					"arch": [
+						"x64"
+					]
+				}
+			],
+			"syncDesktopName": true
+		},
+		"deb": {
+			"packageName": "cometline"
 		},
 		"publish": [
 			{
