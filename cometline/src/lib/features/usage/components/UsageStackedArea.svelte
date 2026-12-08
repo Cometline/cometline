@@ -91,8 +91,12 @@
 	class="usage-chart"
 	{@attach observeSize}
 	tabindex="0"
-	role="application"
+	role="slider"
 	aria-label={summaryLabel}
+	aria-valuemin={0}
+	aria-valuemax={Math.max(0, points.length - 1)}
+	aria-valuenow={Math.max(0, hoverIndex)}
+	aria-valuetext={summaryLabel}
 	onmousemove={onMove}
 	onmouseleave={() => (hoverIndex = -1)}
 	onkeydown={onKey}

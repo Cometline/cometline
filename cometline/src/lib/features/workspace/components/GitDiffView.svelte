@@ -71,7 +71,15 @@
 	{:else if !diff.diffText.trim()}
 		<div class="git-diff-state">{diff.message || 'No diff available.'}</div>
 	{:else}
-		<div class="git-diff-body-wrap" onmouseup={diff.onDiffMouseUp}>
+		<div
+			class="git-diff-body-wrap"
+			role="textbox"
+			aria-readonly="true"
+			aria-multiline="true"
+			aria-label="Git diff"
+			tabindex="0"
+			onmouseup={diff.onDiffMouseUp}
+		>
 			<GitDiffLines lines={diff.highlightedLines} language={diff.language} />
 			{#if diff.truncated}
 				<p class="git-diff-truncated">{diff.message || 'Diff truncated.'}</p>

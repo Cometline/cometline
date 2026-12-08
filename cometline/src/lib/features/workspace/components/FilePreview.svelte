@@ -87,6 +87,11 @@
 					<div
 						bind:this={panel.s.markdownScrollEl}
 						class="file-preview-markdown scrollbar-none"
+						role="textbox"
+						aria-readonly="true"
+						aria-multiline="true"
+						aria-label="File preview"
+						tabindex="0"
 						onmouseup={panel.onPreviewMouseUp}
 					>
 						<AssistantMarkdown
@@ -109,7 +114,15 @@
 						{/if}
 					</div>
 				{:else}
-					<div class="file-preview-source-wrap" onmouseup={panel.onSourceMouseUp}>
+					<div
+						class="file-preview-source-wrap"
+						role="textbox"
+						aria-readonly="true"
+						aria-multiline="true"
+						aria-label="File source"
+						tabindex="0"
+						onmouseup={panel.onSourceMouseUp}
+					>
 						<div data-file-path={filePath}>
 							<FileEditor
 								bind:this={panel.s.fileEditor}

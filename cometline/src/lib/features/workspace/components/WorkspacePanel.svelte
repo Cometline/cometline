@@ -81,7 +81,13 @@
 		tabindex="-1"
 	>
 		<WorkspacePanelToolbar {view} {panel} />
-		<div class="workspace-panel-content" onmousedown={panel.handlePanelMouseDown}>
+		<div
+			class="workspace-panel-content"
+			role="toolbar"
+			tabindex="0"
+			aria-label="Workspace panel content"
+			onmousedown={panel.handlePanelMouseDown}
+		>
 			<WorkspacePanelSurfaces {view} {panel} />
 			{#if view.showWebSearchField}
 				<WorkspacePanelWebSearch {view} {panel} />

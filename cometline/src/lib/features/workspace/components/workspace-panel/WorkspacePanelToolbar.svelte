@@ -22,7 +22,13 @@
 	let { view, panel }: { view: WorkspacePanelView; panel: WorkspacePanelController } = $props();
 </script>
 
-<header class="workspace-panel-toolbar" onmousedown={panel.handlePanelMouseDown}>
+<header
+	class="workspace-panel-toolbar"
+	role="toolbar"
+	tabindex="0"
+	aria-label="Workspace panel"
+	onmousedown={panel.handlePanelMouseDown}
+>
 	<div class="nav-actions">
 		<Tooltip
 			label={view.terminalAvailable ? 'Terminal' : 'Start a chat to use Terminal'}

@@ -96,15 +96,6 @@
 		margin-bottom: 16px;
 	}
 
-	.jobs-header > p {
-		flex: 1;
-		min-width: 0;
-		margin: 0;
-		padding-left: 14px;
-		font-size: 12px;
-		color: var(--text-muted);
-	}
-
 	.jobs-header-actions {
 		display: flex;
 		align-items: center;

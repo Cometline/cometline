@@ -69,7 +69,6 @@
 	}
 
 	.usage-stack,
-	.usage-desc,
 	.usage-error,
 	.usage-empty {
 		width: 100%;
@@ -77,16 +76,11 @@
 		box-sizing: border-box;
 	}
 
-	.usage-desc,
 	.usage-error {
 		margin: 0;
 		padding-left: 14px;
 		font-size: 12px;
 		line-height: 1.5;
-	}
-
-	.usage-desc {
-		color: var(--text-muted);
 	}
 
 	.usage-error {

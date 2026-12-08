@@ -193,6 +193,7 @@
 		overflow: hidden;
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
+		line-clamp: 2;
 		white-space: normal;
 		overflow-wrap: break-word;
 	}
@@ -205,6 +206,7 @@
 
 	.toast-detail {
 		-webkit-line-clamp: 3;
+		line-clamp: 3;
 		font-size: 0.75rem;
 		color: var(--text-muted);
 	}
@@ -214,6 +216,7 @@
 		display: block;
 		overflow: visible;
 		-webkit-line-clamp: unset;
+		line-clamp: unset;
 	}
 
 	.toast-dismiss {

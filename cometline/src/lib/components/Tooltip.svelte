@@ -129,6 +129,7 @@
 <span
 	class="tooltip-wrap"
 	bind:this={wrapEl}
+	role="presentation"
 	onmouseenter={show}
 	onmouseleave={hide}
 	onfocusin={show}

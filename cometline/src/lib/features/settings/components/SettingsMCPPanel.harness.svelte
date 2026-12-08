@@ -13,7 +13,11 @@
 		onPersistBeforeRuntimeAction?: (overrides?: { mcp: CometMindMCPSettings }) => Promise<void>;
 	} = $props();
 
-	let mcp = $state<CometMindMCPSettings>(initialMcp ?? defaultCometMindMCPSettings());
+	let mcp = $state<CometMindMCPSettings>(defaultCometMindMCPSettings());
+
+	$effect.pre(() => {
+		if (initialMcp) mcp = initialMcp;
+	});
 </script>
 
 <SettingsMCPPanel bind:mcp {onPersistBeforeRuntimeAction} />

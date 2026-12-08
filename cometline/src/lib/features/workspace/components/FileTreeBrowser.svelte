@@ -117,8 +117,8 @@
 <div
 	class="file-tree-browser"
 	bind:this={panel.s.browserEl}
-	tabindex="-1"
-	role="region"
+	role="tree"
+	tabindex="0"
 	aria-label={source === 'wiki' ? 'Wiki file tree' : 'Workspace file tree'}
 	onkeydown={(event) => panel.handleTreeKey(event)}
 >

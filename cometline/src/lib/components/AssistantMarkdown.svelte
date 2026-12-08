@@ -34,6 +34,7 @@
 <div
 	class="markdown"
 	class:user-text={mode === 'user'}
+	role="presentation"
 	onclick={view.onClick}
 	onkeydown={view.onKeydown}
 >

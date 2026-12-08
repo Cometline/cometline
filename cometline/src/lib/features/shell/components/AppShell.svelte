@@ -160,13 +160,19 @@
 	class:utility-page={isUtilityPage}
 >
 	<Sidebar bind:this={sidebarRef} collapsed={!shellStore.sidebarOpen} />
-	<div class="content-row" bind:this={contentRowRef}>
+	<div
+		class="content-row"
+		bind:this={contentRowRef}
+		role="toolbar"
+		tabindex="0"
+		aria-label="Chat pane"
+		onmousedown={handleMainMouseDown}
+	>
 		<main
 			class="main content-panel-surface max-[900px]:shadow-none"
 			class:utility-page={isUtilityPage}
 			class:pane-focus-active={shellStore.focusedPane === 'chat' &&
 				shellStore.workspacePanelOpen}
-			onmousedown={handleMainMouseDown}
 		>
 			{#if showShellTitlebar}
 				<ShellTitlebar

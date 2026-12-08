@@ -125,7 +125,15 @@
 				{review.message || (review.binary ? 'Binary file.' : 'No diff in this scope.')}
 			</p>
 		{:else}
-			<div class="review-diff" onmouseup={review.onDiffMouseUp}>
+			<div
+				class="review-diff"
+				role="textbox"
+				aria-readonly="true"
+				aria-multiline="true"
+				aria-label="File diff"
+				tabindex="0"
+				onmouseup={review.onDiffMouseUp}
+			>
 				<GitDiffLines lines={review.lines} language={review.language} />
 				{#if review.truncated}
 					<p class="review-note">{review.message || 'Diff truncated.'}</p>
