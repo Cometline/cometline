@@ -263,7 +263,7 @@
 
 	.catalog-error {
 		margin: 0;
-		color: var(--danger, #b42318);
+		color: var(--status-error);
 		font-size: 13px;
 	}
 
@@ -295,7 +295,7 @@
 		width: 8px;
 		height: 8px;
 		border-radius: 999px;
-		background: #16a34a;
+		background: var(--status-success);
 		box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
 	}
 
