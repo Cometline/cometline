@@ -260,10 +260,21 @@ jobs:
             -c.mac.identity=null -c.mac.notarize=false
 
   electron-smoke-linux:
-    name: Electron packaging smoke (Linux)
+    name: Electron packaging smoke (Linux ${{ matrix.arch }})
     needs: [cometmind, frontend]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-22.04
+            unpacked: linux-unpacked
+          # Native arm64 runner, so node-pty is compiled for arm64 there.
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            unpacked: linux-arm64-unpacked
+    runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -302,7 +313,7 @@ jobs:
         run: |
           pnpm --dir cometline run build:sidecar
           pnpm --dir cometline run build
-          pnpm --dir cometline exec electron-builder --linux dir --x64 --publish never
+          pnpm --dir cometline exec electron-builder --linux dir --publish never
 
       - name: Smoke-launch under xvfb
-        run: ./scripts/linux-smoke.sh cometline/dist/linux-unpacked
+        run: ./scripts/linux-smoke.sh cometline/dist/${{ matrix.unpacked }}

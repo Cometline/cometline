@@ -238,10 +238,27 @@ jobs:
             cometline/dist/latest-mac.yml
 
   build-linux:
+    name: build-linux (${{ matrix.arch }})
     needs: prepare
     if: needs.prepare.outputs.skip != 'true'
-    # 22.04 keeps the glibc baseline low enough for most current distros.
-    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 22.04 keeps the glibc baseline low enough for most current distros.
+          - arch: x64
+            runner: ubuntu-22.04
+            goarch: amd64
+            unpacked: linux-unpacked
+            update_file: latest-linux.yml
+          # Native arm64 runner: node-pty is compiled for arm64 there, not
+          # cross-compiled. 24.04 is the oldest hosted arm64 image we use.
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            goarch: arm64
+            unpacked: linux-arm64-unpacked
+            update_file: latest-linux-arm64.yml
+    runs-on: ${{ matrix.runner }}
     environment: cometline-release
     steps:
       - name: Checkout
@@ -317,33 +334,48 @@ jobs:
           COMETLINE_GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.COMETLINE_GOOGLE_OAUTH_CLIENT_SECRET }}
           CGO_ENABLED: '0'
           GOOS: linux
-          GOARCH: amd64
+          GOARCH: ${{ matrix.goarch }}
         run: pnpm --dir cometline run build:linux
 
       - name: Verify build artifacts
+        env:
+          ARCH: ${{ matrix.arch }}
+          UNPACKED: cometline/dist/${{ matrix.unpacked }}
+          UPDATE_FILE: ${{ matrix.update_file }}
         run: |
           set -euo pipefail
-          test -s cometline/dist/latest-linux.yml
+          test -s "cometline/dist/$UPDATE_FILE"
           ls -lh cometline/dist/*.AppImage cometline/dist/*.deb
           for f in cometline/dist/*.AppImage cometline/dist/*.deb; do
             test -s "$f"
           done
-          test -s cometline/dist/linux-unpacked/resources/app.asar.unpacked/node_modules/node-pty/build/Release/pty.node
-          file cometline/dist/linux-unpacked/resources/cometmind | grep -q 'statically linked'
+          # Names carry the arch so x64 and arm64 uploads never collide.
+          case "$ARCH" in
+            x64) APPIMAGE_SUFFIX=x86_64; DEB_SUFFIX=amd64; ELF='x86-64' ;;
+            arm64) APPIMAGE_SUFFIX=arm64; DEB_SUFFIX=arm64; ELF='ARM aarch64' ;;
+          esac
+          ls cometline/dist/*-linux-"$APPIMAGE_SUFFIX".AppImage cometline/dist/*-linux-"$DEB_SUFFIX".deb
+          PTY="$UNPACKED/resources/app.asar.unpacked/node_modules/node-pty/build/Release/pty.node"
+          test -s "$PTY"
+          file "$PTY" | grep -q "$ELF"
+          SIDECAR="$(file "$UNPACKED/resources/cometmind")"
+          echo "$SIDECAR"
+          echo "$SIDECAR" | grep -q "$ELF"
+          echo "$SIDECAR" | grep -q 'statically linked'
 
       - name: Smoke-launch packaged app
-        run: ./scripts/linux-smoke.sh cometline/dist/linux-unpacked
+        run: ./scripts/linux-smoke.sh cometline/dist/${{ matrix.unpacked }}
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-linux
+          name: release-linux-${{ matrix.arch }}
           if-no-files-found: error
           retention-days: 7
           path: |
             cometline/dist/*.AppImage
             cometline/dist/*.deb
-            cometline/dist/latest-linux.yml
+            cometline/dist/${{ matrix.update_file }}
 
   publish:
     needs: [prepare, build-mac, build-linux]
@@ -409,7 +441,8 @@ jobs:
             release-assets/latest-mac.yml \
             release-assets/*.AppImage \
             release-assets/*.deb \
-            release-assets/latest-linux.yml
+            release-assets/latest-linux.yml \
+            release-assets/latest-linux-arm64.yml
 
       - name: Verify release assets uploaded
         env:
@@ -420,13 +453,14 @@ jobs:
           ASSETS="$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name')"
           echo "Uploaded assets:"
           echo "$ASSETS"
-          for required in latest-mac.yml latest-linux.yml; do
+          for required in latest-mac.yml latest-linux.yml latest-linux-arm64.yml; do
             echo "$ASSETS" | grep -qx "$required" || { echo "Missing $required"; exit 1; }
           done
           echo "$ASSETS" | grep -q '\.dmg$' || { echo "Missing .dmg"; exit 1; }
           echo "$ASSETS" | grep -q '\-mac\.zip$' || { echo "Missing -mac.zip"; exit 1; }
-          echo "$ASSETS" | grep -q '\.AppImage$' || { echo "Missing .AppImage"; exit 1; }
-          echo "$ASSETS" | grep -q '\.deb$' || { echo "Missing .deb"; exit 1; }
+          for suffix in linux-x86_64.AppImage linux-arm64.AppImage linux-amd64.deb linux-arm64.deb; do
+            echo "$ASSETS" | grep -q -- "-$suffix\$" || { echo "Missing *-$suffix"; exit 1; }
+          done
 
       - name: Publish Homebrew tap
         # macOS only: the cask points at the -mac.zip asset.

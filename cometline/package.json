@@ -10,7 +10,7 @@
 	},
 	"author": {
 		"name": "Cometline",
-		"email": "79390871+Tomlord1122@users.noreply.github.com"
+		"email": "0xtomlord1122@gmail.com"
 	},
 	"desktopName": "cometline.desktop",
 	"packageManager": "pnpm@11.3.0",
@@ -33,7 +33,7 @@
 		"build:electron": "pnpm run build:sidecar && pnpm run build && electron-builder",
 		"build:mac": "pnpm run build:sidecar && pnpm run build && electron-builder --mac --publish never",
 		"release:mac": "pnpm run build:sidecar && pnpm run build && electron-builder --mac --publish always",
-		"build:linux": "CGO_ENABLED=0 pnpm run build:sidecar && pnpm run build && electron-builder --linux --x64 --publish never",
+		"build:linux": "CGO_ENABLED=0 pnpm run build:sidecar && pnpm run build && electron-builder --linux --publish never",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc --noEmit -p tsconfig.electron.json",
@@ -146,7 +146,7 @@
 			"category": "Development",
 			"executableName": "cometline",
 			"artifactName": "${productName}-${version}-linux-${arch}.${ext}",
-			"maintainer": "Cometline <79390871+Tomlord1122@users.noreply.github.com>",
+			"maintainer": "Cometline <0xtomlord1122@gmail.com>",
 			"vendor": "Cometline",
 			"synopsis": "Local-first AI agent workspace",
 			"description": "Cometline desktop app: a local-first AI agent workspace.",
@@ -157,18 +157,8 @@
 				}
 			},
 			"target": [
-				{
-					"target": "AppImage",
-					"arch": [
-						"x64"
-					]
-				},
-				{
-					"target": "deb",
-					"arch": [
-						"x64"
-					]
-				}
+				"AppImage",
+				"deb"
 			],
 			"syncDesktopName": true
 		},
