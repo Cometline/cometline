@@ -252,9 +252,9 @@ jobs:
             unpacked: linux-unpacked
             update_file: latest-linux.yml
           # Native arm64 runner: node-pty is compiled for arm64 there, not
-          # cross-compiled. 24.04 is the oldest hosted arm64 image we use.
+          # cross-compiled. 22.04 keeps the same glibc 2.35 baseline as x64.
           - arch: arm64
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-22.04-arm
             goarch: arm64
             unpacked: linux-arm64-unpacked
             update_file: latest-linux-arm64.yml

@@ -272,7 +272,7 @@ jobs:
             unpacked: linux-unpacked
           # Native arm64 runner, so node-pty is compiled for arm64 there.
           - arch: arm64
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-22.04-arm
             unpacked: linux-arm64-unpacked
     runs-on: ${{ matrix.runner }}
     steps:
