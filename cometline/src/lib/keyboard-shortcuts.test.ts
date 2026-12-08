@@ -416,3 +416,34 @@ describe('non-mac shortcut table has no collisions', () => {
 		]);
 	});
 });
+
+describe('settings copied from a Mac', () => {
+	it('moves untouched macOS bindings to the Linux defaults and keeps customized ones', () => {
+		const fromMac = {
+			...defaultKeyboardShortcuts('mac'),
+			// The user changed these on the Mac; they must survive the move.
+			newChat: { command: true, shift: true, key: 'n' },
+			nextSession: { ctrl: true, meta: false, key: 'Tab' }
+		};
+		const linux = normalizeKeyboardShortcuts(fromMac, 'other');
+		const linuxDefaults = defaultKeyboardShortcuts('other');
+
+		expect(linux.stopResponse).toEqual(linuxDefaults.stopResponse);
+		expect(linux.cycleReasoningEffort).toEqual(linuxDefaults.cycleReasoningEffort);
+		expect(linux.previousSession).toEqual(linuxDefaults.previousSession);
+		expect(linux.toggleMiniWindow).toEqual(linuxDefaults.toggleMiniWindow);
+		expect(linux.newChat).toEqual({ command: true, shift: true, key: 'n' });
+		expect(linux.nextSession).toEqual({ ctrl: true, meta: false, key: 'Tab' });
+	});
+
+	it('leaves macOS settings untouched on macOS', () => {
+		const mac = defaultKeyboardShortcuts('mac');
+		expect(normalizeKeyboardShortcuts(mac, 'mac')).toEqual(mac);
+		expect(normalizeKeyboardShortcuts(undefined, 'mac')).toEqual(mac);
+	});
+
+	it('keeps Linux settings stable across reloads', () => {
+		const linux = defaultKeyboardShortcuts('other');
+		expect(normalizeKeyboardShortcuts(linux, 'other')).toEqual(linux);
+	});
+});

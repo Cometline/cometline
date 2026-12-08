@@ -382,17 +382,34 @@ export function defaultKeyboardShortcuts(
 	) as KeyboardShortcuts;
 }
 
+function sameBinding(a: ShortcutBinding, b: ShortcutBinding): boolean {
+	return (
+		a.key === b.key &&
+		a.command === b.command &&
+		a.ctrl === b.ctrl &&
+		a.meta === b.meta &&
+		a.alt === b.alt &&
+		a.shift === b.shift
+	);
+}
+
+/**
+ * Settings files store the full shortcut map, so one copied from a Mac carries
+ * the macOS defaults. Off macOS, a binding still equal to the macOS default is
+ * replaced by this platform's default; bindings the user changed are kept.
+ */
 export function normalizeKeyboardShortcuts(
-	saved: KeyboardShortcuts | undefined
+	saved: KeyboardShortcuts | undefined,
+	platform: ShortcutPlatform = currentRuntimePlatform()
 ): KeyboardShortcuts {
-	const defaults = defaultKeyboardShortcuts();
+	const defaults = defaultKeyboardShortcuts(platform);
 	if (!saved || typeof saved !== 'object') return defaults;
 
 	const next: KeyboardShortcuts = { ...defaults };
 	for (const def of SHORTCUT_DEFINITIONS) {
 		const binding = saved[def.id];
 		if (binding && typeof binding === 'object' && typeof binding.key === 'string') {
-			next[def.id] = {
+			const restored: ShortcutBinding = {
 				key: binding.key,
 				...(typeof binding.command === 'boolean' && { command: binding.command }),
 				...(typeof binding.ctrl === 'boolean' && { ctrl: binding.ctrl }),
@@ -400,6 +417,8 @@ export function normalizeKeyboardShortcuts(
 				...(typeof binding.alt === 'boolean' && { alt: binding.alt }),
 				...(typeof binding.shift === 'boolean' && { shift: binding.shift })
 			};
+			const macDefault = platform === 'other' && sameBinding(restored, def.defaultBinding);
+			if (!macDefault) next[def.id] = restored;
 		}
 	}
 	return next;
@@ -523,15 +542,7 @@ export function isDefaultBinding(
 	if (!binding) return false;
 	const def = SHORTCUT_DEFINITIONS.find((d) => d.id === action);
 	if (!def) return false;
-	const defaultBinding = defaultBindingFor(def);
-	return (
-		binding.key === defaultBinding.key &&
-		binding.command === defaultBinding.command &&
-		binding.ctrl === defaultBinding.ctrl &&
-		binding.meta === defaultBinding.meta &&
-		binding.alt === defaultBinding.alt &&
-		binding.shift === defaultBinding.shift
-	);
+	return sameBinding(binding, defaultBindingFor(def));
 }
 
 export type CommandEnterModifiers = {
