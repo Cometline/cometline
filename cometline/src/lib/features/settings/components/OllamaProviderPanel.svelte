@@ -8,6 +8,9 @@
 	import OllamaCatalogItem from './providers/OllamaCatalogItem.svelte';
 	import OllamaInstalledModels from './providers/OllamaInstalledModels.svelte';
 	import OllamaRuntimeStatus from './providers/OllamaRuntimeStatus.svelte';
+	import { currentRuntimePlatform } from '#lib/platform.js';
+
+	const isMac = currentRuntimePlatform() === 'mac';
 
 	let {
 		provider,
@@ -47,7 +50,11 @@
 				<li>
 					Open the official Ollama download page and install it for your operating system.
 				</li>
-				<li>Launch Ollama once so the local daemon listens on port 11434.</li>
+				<li>
+					{isMac
+						? 'Launch Ollama once so the local daemon listens on port 11434.'
+						: 'Start the daemon with `ollama serve` (or `systemctl start ollama` for the packaged service) so it listens on 127.0.0.1:11434.'}
+				</li>
 				<li>Return here and click Check again — no API key is required.</li>
 			</ol>
 		{/if}
