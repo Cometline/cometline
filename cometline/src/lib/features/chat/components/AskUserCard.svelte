@@ -150,7 +150,7 @@
 <div class="ask-card settings-ui" tabindex="-1" bind:this={cardRef}>
 	{#each request.questions as question, index (question.header)}
 		<section class="question" class:current={index === step}>
-			<p class="card-eyebrow">{question.header}</p>
+			<p class="card-eyebrow">{question.header} · {index + 1}/{request.questions.length}</p>
 			<p class="prompt">{question.question}</p>
 			<div class="options" role="listbox" aria-label={question.header}>
 				{#each question.options as option, optionIndex (option.label)}
@@ -206,8 +206,8 @@
 	{:else}
 		<div class="footer">
 			<p class="keys"><kbd>←</kbd><kbd>→</kbd> switch question</p>
-			<button type="button" class="primary" disabled={locked} onclick={() => void submit()}>
-				{phase === 'sending' ? 'Sending…' : 'Send'}
+			<button type="button" class="primary" disabled={locked} onclick={advance}>
+				{phase === 'sending' ? 'Sending…' : step < request.questions.length - 1 ? 'Next' : 'Send'}
 				<kbd>Enter</kbd>
 			</button>
 		</div>
