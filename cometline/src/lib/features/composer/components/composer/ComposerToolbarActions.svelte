@@ -105,17 +105,17 @@
 	.mode-chip {
 		display: inline-flex;
 		align-items: center;
-		padding: 3px 8px;
+		padding: 5px 8px;
 		border: 1px solid var(--hero-composer-glow-ring);
-		border-radius: 999px;
+		border-radius: 7px;
 		background: var(--hero-composer-glow-soft);
 		color: var(--hero-composer-glow-color);
 		box-shadow: 0 0 10px var(--hero-composer-glow-ring);
-		font-size: 10px;
-		font-weight: 700;
-		letter-spacing: 0.06em;
+		font-size: 13px;
+		font-weight: 500;
+		letter-spacing: 0;
 		line-height: 1;
-		text-transform: uppercase;
+		text-transform: none;
 		cursor: pointer;
 		transition:
 			background 140ms ease,
