@@ -43,7 +43,7 @@ func (a *App) handleAnswerQuestion(c *gin.Context) {
 		return
 	}
 	pending, ok := a.questions.Pending(c.Param("id"))
-	if !ok || pending.ID != c.Param("questionId") {
+	if !ok {
 		writeError(c, http.StatusNotFound, "not_found", "no pending question")
 		return
 	}

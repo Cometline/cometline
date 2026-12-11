@@ -40,7 +40,7 @@ export function isPinnedJobProposalTool(item: ToolChatItem): boolean {
 }
 
 export function isPinnedAskUserTool(item: ToolChatItem): boolean {
-	return item.toolName === 'ask_user';
+	return item.toolName === 'ask_user' && Boolean(item.pending) && !item.error;
 }
 
 function stopsPinnedJobScan(item: ChatItem): boolean {
