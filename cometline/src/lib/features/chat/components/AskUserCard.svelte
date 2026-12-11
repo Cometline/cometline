@@ -226,7 +226,12 @@
 
 	.option:hover,
 	.option.selected {
-		background: rgba(15, 23, 42, 0.04);
+		background: var(--hero-composer-glow-soft);
+		color: var(--text-main);
+	}
+
+	.option.selected .key {
+		color: var(--hero-composer-glow-color);
 	}
 
 	.key {
