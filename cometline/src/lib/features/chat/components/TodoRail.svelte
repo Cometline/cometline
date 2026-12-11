@@ -1,12 +1,12 @@
 <script lang="ts">
+	import { ChevronDown } from '@lucide/svelte';
 	import { parseTodos, type TodoItem } from '#lib/features/chat/parse-ask-user.js';
-	import type { ChatItem } from '#lib/stores/chat.svelte.js';
+	import { chatStore } from '#lib/stores/chat.svelte.js';
 
-	let { items }: { items: readonly ChatItem[] } = $props();
 	let open = $state(false);
 
 	let todos = $derived.by(() => {
-		const latest = [...items].reverse().find(
+		const latest = [...chatStore.items].reverse().find(
 			(item) =>
 				item.type === 'tool' &&
 				item.toolName === 'update_todos' &&
@@ -18,72 +18,119 @@
 	});
 
 	let done = $derived(todos.filter((todo) => todo.status === 'completed').length);
-	let current = $derived(todos.find((todo) => todo.status === 'in_progress'));
+	let current = $derived(todos.find((todo) => todo.status === 'in_progress') ?? todos.find((todo) => todo.status === 'pending'));
 </script>
 
 {#if todos.length > 0}
 	<div class="todo-rail">
-		<button type="button" class="todo-toggle" aria-expanded={open} onclick={() => (open = !open)}>
-			<span>{done}/{todos.length}</span>
+		<button
+			type="button"
+			class="todo-toggle"
+			aria-expanded={open}
+			title={current?.content ?? 'Todo'}
+			onclick={() => (open = !open)}
+		>
+			<span class="count">{done}/{todos.length}</span>
 			<span class="current">{current?.content ?? 'Todo'}</span>
+			<ChevronDown size={13} class={open ? 'open' : ''} />
 		</button>
 		{#if open}
-			<ol>
+			<ul>
 				{#each todos as todo (todo.id)}
 					<li class:done={todo.status === 'completed'} class:active={todo.status === 'in_progress'}>
-						{todo.content}
+						<span class="mark">{todo.status === 'completed' ? '✓' : todo.status === 'in_progress' ? '–' : '○'}</span>
+						<span>{todo.content}</span>
 					</li>
 				{/each}
-			</ol>
+			</ul>
 		{/if}
 	</div>
 {/if}
 
 <style>
 	.todo-rail {
-		position: absolute;
-		top: 8px;
-		left: 12px;
-		z-index: 4;
-		width: min(280px, 40%);
-		border: 1px solid var(--border-soft);
-		border-radius: 10px;
-		background: var(--panel-bg);
-		box-shadow: var(--shadow-card);
+		position: relative;
+		min-width: 0;
+		max-width: 220px;
+		margin-left: 4px;
+		-webkit-app-region: no-drag;
 	}
 
 	.todo-toggle {
 		display: flex;
-		gap: 8px;
-		width: 100%;
-		padding: 7px 10px;
-		border: 0;
+		align-items: center;
+		gap: 6px;
+		height: 26px;
+		max-width: 220px;
+		padding: 0 8px;
+		border: none;
+		border-radius: 6px;
 		background: transparent;
-		color: var(--text-main);
-		text-align: left;
+		color: var(--text-muted);
+		font: inherit;
+		font-size: 12px;
 		cursor: pointer;
+	}
+
+	.todo-toggle:hover {
+		background: rgba(0, 0, 0, 0.04);
+		color: var(--text-main);
+	}
+
+	.count {
+		flex: 0 0 auto;
+		font-variant-numeric: tabular-nums;
+		font-weight: 600;
 	}
 
 	.current {
 		min-width: 0;
 		overflow: hidden;
-		color: var(--text-muted);
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
-	ol {
+	ul {
+		position: absolute;
+		top: calc(100% + 6px);
+		left: 0;
+		z-index: 8;
+		width: 240px;
 		margin: 0;
-		padding: 0 10px 8px 28px;
-		color: var(--text-main);
-		font-size: 12px;
+		padding: 6px;
+		list-style: none;
+		border: 1px solid var(--border-soft);
+		border-radius: 8px;
+		background: var(--panel-bg);
+		box-shadow: var(--shadow-card);
 	}
 
-	li.done {
+	li {
+		display: flex;
+		gap: 8px;
+		padding: 5px 6px;
+		border-radius: 6px;
 		color: var(--text-muted);
+		font-size: 12px;
+		line-height: 1.35;
 	}
 
 	li.active {
+		background: rgba(15, 23, 42, 0.03);
 		color: var(--text-main);
+	}
+
+	li.done {
+		color: var(--text-soft);
+	}
+
+	.mark {
+		flex: 0 0 auto;
+		width: 0.8rem;
+		color: var(--text-soft);
+	}
+
+	:global(.todo-toggle .open) {
+		transform: rotate(180deg);
 	}
 </style>

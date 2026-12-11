@@ -30,12 +30,12 @@
 
 <style>
 	.ask-dock {
-		margin: 0 auto 10px;
+		margin: 0 auto 8px;
 		width: min(720px, 100%);
-		padding: 12px 14px;
+		padding: 8px;
 		border: 1px solid var(--border-soft);
-		border-radius: var(--radius-card);
-		background: var(--panel-bg);
+		border-radius: 12px;
+		background: rgba(255, 255, 255, 0.92);
 		box-shadow: var(--shadow-card);
 	}
 </style>

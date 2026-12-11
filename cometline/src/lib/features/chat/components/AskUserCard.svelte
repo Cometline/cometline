@@ -158,61 +158,62 @@
 	.ask-card {
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
-		padding: 2px 0;
+		gap: 10px;
 	}
 
 	.question {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: 6px;
 	}
 
 	.card-eyebrow {
 		margin: 0;
-		font-size: 11px;
+		font-size: 10px;
 		font-weight: 700;
-		letter-spacing: 0.04em;
+		letter-spacing: 0.05em;
 		text-transform: uppercase;
-		color: var(--text-muted);
+		color: var(--text-soft);
 	}
 
 	.prompt {
 		margin: 0;
 		color: var(--text-main);
-		font-size: 14px;
-		line-height: 1.45;
+		font-size: 13px;
+		line-height: 1.4;
 	}
 
 	.options {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: 4px;
 	}
 
 	.option {
 		display: flex;
-		gap: 10px;
+		gap: 8px;
 		align-items: flex-start;
-		padding: 8px 10px;
-		border: 1px solid var(--border-soft);
+		padding: 6px 8px;
+		border: none;
 		border-radius: 8px;
-		background: var(--panel-bg);
+		background: transparent;
 		color: var(--text-main);
 		text-align: left;
 		cursor: pointer;
 	}
 
+	.option:hover,
 	.option.selected {
-		border-color: var(--text-soft);
-		background: var(--intro-bg);
+		background: rgba(15, 23, 42, 0.04);
 	}
 
 	.key {
 		flex: 0 0 auto;
-		min-width: 1.1rem;
+		min-width: 1rem;
+		padding-top: 1px;
 		color: var(--text-soft);
-		font-size: 12px;
+		font-size: 10px;
+		font-weight: 700;
 		font-variant-numeric: tabular-nums;
 	}
 
@@ -221,26 +222,33 @@
 		display: block;
 	}
 
-	.desc {
-		margin-top: 2px;
-		color: var(--text-muted);
+	.label {
 		font-size: 12px;
+		line-height: 1.35;
+	}
+
+	.desc {
+		margin-top: 1px;
+		color: var(--text-muted);
+		font-size: 11px;
+		line-height: 1.35;
 	}
 
 	.other-input {
 		width: 100%;
-		padding: 8px 10px;
+		padding: 6px 8px;
 		border: 1px solid var(--border-soft);
 		border-radius: 8px;
-		background: var(--intro-bg);
+		background: transparent;
 		color: var(--text-main);
 		font: inherit;
+		font-size: 12px;
 	}
 
 	.card-error,
 	.card-muted {
 		margin: 0;
-		font-size: 12px;
+		font-size: 11px;
 	}
 
 	.card-error {
@@ -252,12 +260,19 @@
 	}
 
 	.primary {
-		align-self: flex-start;
-		padding: 6px 12px;
-		border: 1px solid var(--border-soft);
-		border-radius: 8px;
-		background: var(--intro-bg);
+		align-self: flex-end;
+		height: 26px;
+		padding: 0 10px;
+		border: none;
+		border-radius: 6px;
+		background: rgba(15, 23, 42, 0.04);
 		color: var(--text-main);
+		font: inherit;
+		font-size: 12px;
 		cursor: pointer;
+	}
+
+	.primary:hover:not(:disabled) {
+		background: rgba(15, 23, 42, 0.07);
 	}
 </style>

@@ -28,7 +28,6 @@
 	import MiniTitlebar from '#lib/features/chat/components/chat-view/MiniTitlebar.svelte';
 	import ChatEmptyRegion from '#lib/features/chat/components/chat-view/ChatEmptyRegion.svelte';
 	import AskUserDock from '#lib/features/chat/components/AskUserDock.svelte';
-	import TodoRail from '#lib/features/chat/components/TodoRail.svelte';
 
 	const THREAD_IN = { duration: 140 };
 
@@ -168,8 +167,6 @@
 	{#if compact}
 		<MiniTitlebar {sessionId} />
 	{/if}
-	<TodoRail items={chatStore.items} />
-
 	{#if !compact && !hasVisibleConversation && !firstTurnActive}
 		<ChatEmptyRegion {bootMessage} />
 	{:else}
