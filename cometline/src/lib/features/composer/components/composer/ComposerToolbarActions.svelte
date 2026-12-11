@@ -106,10 +106,11 @@
 		display: inline-flex;
 		align-items: center;
 		padding: 3px 8px;
-		border: 1px solid var(--border-soft);
+		border: 1px solid var(--hero-composer-glow-ring);
 		border-radius: 999px;
-		background: var(--intro-bg);
-		color: var(--text-muted);
+		background: var(--hero-composer-glow-soft);
+		color: var(--hero-composer-glow-color);
+		box-shadow: 0 0 10px var(--hero-composer-glow-ring);
 		font-size: 10px;
 		font-weight: 700;
 		letter-spacing: 0.06em;
@@ -122,8 +123,9 @@
 	}
 
 	.mode-chip:hover:not(:disabled) {
-		background: var(--intro-bg-deep);
+		background: var(--hero-composer-glow-soft);
 		color: var(--text-main);
+		box-shadow: 0 0 14px var(--hero-composer-glow-ring);
 	}
 
 	.send-button {

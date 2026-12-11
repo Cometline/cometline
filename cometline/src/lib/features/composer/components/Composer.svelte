@@ -384,12 +384,17 @@
 	}
 
 	.composer.cstack {
-		border-color: var(--border-soft);
-		box-shadow: var(--shadow-card);
+		border-color: var(--hero-composer-glow-color);
+		box-shadow:
+			var(--shadow-card),
+			0 0 0 3px var(--hero-composer-glow-ring);
 	}
 
 	.composer.cstack.hero {
-		box-shadow: 0 18px 60px rgba(15, 23, 42, 0.08);
+		box-shadow:
+			0 18px 60px rgba(15, 23, 42, 0.08),
+			0 0 0 3px var(--hero-composer-glow-ring),
+			0 0 28px var(--hero-composer-glow-soft);
 	}
 
 	.composer.cstack.dragging {

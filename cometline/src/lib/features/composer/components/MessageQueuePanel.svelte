@@ -183,10 +183,10 @@
 	.queue-mode {
 		flex: 0 0 auto;
 		padding: 2px 6px;
-		border: 1px solid var(--border-soft);
+		border: 1px solid var(--hero-composer-glow-ring);
 		border-radius: 999px;
-		background: var(--intro-bg);
-		color: var(--text-muted);
+		background: var(--hero-composer-glow-soft);
+		color: var(--hero-composer-glow-color);
 		font-size: 9px;
 		font-weight: 700;
 		letter-spacing: 0.05em;
