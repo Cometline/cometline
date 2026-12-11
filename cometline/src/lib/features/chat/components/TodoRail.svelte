@@ -101,7 +101,6 @@
 		margin: 0;
 		padding: 6px;
 		list-style: none;
-		overflow-x: auto;
 		border: 1px solid var(--border-soft);
 		border-radius: 8px;
 		background: var(--panel-bg);
@@ -111,12 +110,18 @@
 	li {
 		display: flex;
 		gap: 8px;
-		min-width: max-content;
+		min-width: 0;
 		padding: 5px 6px;
 		border-radius: 6px;
 		color: var(--text-muted);
 		font-size: 12px;
 		line-height: 1.35;
+	}
+
+	li span:last-child {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
