@@ -127,6 +127,7 @@ func (r *Runner) runToolCall(
 		logging.L().Warn("tool.call.schema_circuit_open", zap.String("session", turn.ID), zap.String("tool", tc.Name), zap.String("tool_call_id", tc.ID), zap.Int("streak", s.invalidToolInputStreak))
 	} else {
 		toolCtx := tools.WithToolSession(ctx, turn.ID)
+		toolCtx = tools.WithToolCall(toolCtx, tc.ID)
 		toolCtx = tools.WithProgress(toolCtx, backgroundProgressEmitter(s.ch))
 		res, execErr = r.Registry.Execute(toolCtx, tc.Name, tc.Input)
 	}

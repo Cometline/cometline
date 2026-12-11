@@ -24,6 +24,11 @@ func WithToolSession(ctx context.Context, sessionID string) context.Context {
 	return toolkit.WithToolSession(ctx, sessionID)
 }
 
+// WithToolCall attaches the current tool-call id to the tool context.
+func WithToolCall(ctx context.Context, id string) context.Context {
+	return toolkit.WithToolCall(ctx, id)
+}
+
 // WithProgress attaches a callback for streaming tool progress to the parent turn.
 func WithProgress(ctx context.Context, fn ProgressFn) context.Context {
 	return toolkit.WithProgress(ctx, fn)

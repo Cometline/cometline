@@ -22,7 +22,7 @@ export function createInitialAgentModeState(sessionId = ''): AgentModeSwitchStat
 }
 
 export function nextAgentMode(current: AgentMode): AgentMode {
-	return current === 'plan' ? 'auto' : 'plan';
+	return current === 'cstack' ? 'auto' : 'cstack';
 }
 
 export function sameAgentModeSwitchState(
@@ -134,5 +134,5 @@ export function completeAgentModeRequest(
 }
 
 export function agentModeAnnouncement(mode: AgentMode): string {
-	return mode === 'plan' ? 'Plan mode enabled' : 'Auto mode enabled';
+	return mode === 'cstack' ? 'Cstack mode enabled' : 'Auto mode enabled';
 }

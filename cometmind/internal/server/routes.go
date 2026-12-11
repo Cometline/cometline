@@ -27,6 +27,9 @@ func registerSpecRoutes(r *gin.Engine, app *App) {
 // Routes the strict generator cannot express stay hand-registered: SSE streams
 // and byte or attachment downloads.
 func registerExcludedRoutes(r *gin.Engine, app *App) {
+	r.GET("/api/v1/sessions/:id/todos", app.handleGetSessionTodos)
+	r.GET("/api/v1/sessions/:id/questions/pending", app.handleGetPendingQuestion)
+	r.POST("/api/v1/sessions/:id/questions/:questionId/answer", app.handleAnswerQuestion)
 	r.POST("/api/v1/sessions/:id/messages", func(c *gin.Context) {
 		useOriginalBody(c)
 		app.handlePostMessage(c)

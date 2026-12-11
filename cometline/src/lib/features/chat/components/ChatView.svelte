@@ -166,7 +166,6 @@
 	{#if compact}
 		<MiniTitlebar {sessionId} />
 	{/if}
-
 	{#if !compact && !hasVisibleConversation && !firstTurnActive}
 		<ChatEmptyRegion {bootMessage} />
 	{:else}

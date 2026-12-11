@@ -12,8 +12,8 @@ import (
 
 // Defines values for AgentMode.
 const (
-	Auto AgentMode = "auto"
-	Plan AgentMode = "plan"
+	Auto   AgentMode = "auto"
+	Cstack AgentMode = "cstack"
 )
 
 // Valid indicates whether the value is a known member of the AgentMode enum.
@@ -21,7 +21,7 @@ func (e AgentMode) Valid() bool {
 	switch e {
 	case Auto:
 		return true
-	case Plan:
+	case Cstack:
 		return true
 	default:
 		return false
@@ -1195,10 +1195,11 @@ func (e GetWorkspaceGitStatusParamsScope) Valid() bool {
 	}
 }
 
-// AgentMode Agent capability surface for a session or turn. `auto` preserves the full
-// agent toolset; `plan` is a read-only planning mode that removes command,
-// file-write, and mutation tools while keeping host-wide reads, network
-// access, and read-only research delegation.
+// AgentMode How the parent agent works for a session or turn. `auto` is the default
+// full toolset. `cstack` keeps that same toolset and asks the agent to
+// follow an empty-until-filled workflow of playbooks, principles, and a
+// turn todo list. The retired `plan` value is accepted on input and stored
+// as `cstack`.
 type AgentMode string
 
 // AssistantImageEvent defines model for AssistantImageEvent.
@@ -2157,6 +2158,9 @@ type Skill struct {
 
 	// Tags Optional tags from the skill frontmatter, used by the skills page filter.
 	Tags *[]string `json:"tags,omitempty"`
+
+	// UserInvoked Hidden from the normal skill prompt. Cstack mode lists it, and load_skill can still open it.
+	UserInvoked *bool `json:"user_invoked,omitempty"`
 }
 
 // SkillStatus Curator status for a self-improvement skill. Empty for every other skill.

@@ -1,7 +1,7 @@
 import type { AgentMode, Session } from '#lib/types.js';
 
-export function normalizeAgentMode(value: Session['agent_mode'] | undefined): AgentMode {
-	return value === 'plan' ? 'plan' : 'auto';
+export function normalizeAgentMode(value: string | undefined): AgentMode {
+	return value === 'cstack' || value === 'plan' ? 'cstack' : 'auto';
 }
 
 /** Fields a metadata refresh may write. Agent mode is never among them. */

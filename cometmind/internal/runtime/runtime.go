@@ -17,10 +17,12 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/acp"
 	"github.com/Cometline/cometline/cometmind/internal/autonomy"
 	"github.com/Cometline/cometline/cometmind/internal/config"
+	"github.com/Cometline/cometline/cometmind/internal/cstack"
 	"github.com/Cometline/cometline/cometmind/internal/db"
 	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/inbox"
 	"github.com/Cometline/cometline/cometmind/internal/inboxworker"
+	"github.com/Cometline/cometline/cometmind/internal/interact"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
 	"github.com/Cometline/cometline/cometmind/internal/logging"
 	mcppkg "github.com/Cometline/cometline/cometmind/internal/mcp"
@@ -64,6 +66,8 @@ type Runtime struct {
 	acpMgr           *acp.SessionManager
 	mcpMgr           *mcppkg.Manager
 	subagentOrch     *subagent.Orchestrator
+	todos            *interact.TodoStore
+	questions        *interact.Gate
 	memorySem        chan struct{} // bounds concurrent memory-extraction goroutines
 	isRunning        func(sessionID string) bool
 	retentionMu      sync.Mutex
@@ -115,6 +119,11 @@ func New(ctx context.Context) (*Runtime, error) {
 		backupChanged:    make(chan struct{}, 1),
 		Compatibility:    modelcompat.New(db.New(sqlDB)),
 		workers:          newSupervisor(),
+		todos:            interact.NewTodoStore(),
+		questions:        interact.NewGate(),
+	}
+	if _, err := cstack.Root(); err != nil {
+		return nil, fmt.Errorf("cstack workflow dir: %w", err)
 	}
 	notifier := jobs.NewNotifier(r.jobSettingsSnapshot)
 	r.Jobs = jobs.NewService(sqlDB, r.jobSettingsSnapshot, notifier)
@@ -359,6 +368,22 @@ func (r *Runtime) ACPManager() *acp.SessionManager {
 // MCPManager returns the shared MCP client manager.
 func (r *Runtime) MCPManager() *mcppkg.Manager {
 	return r.mcpMgr
+}
+
+// Questions returns the process-wide ask_user gate.
+func (r *Runtime) Questions() *interact.Gate {
+	if r == nil {
+		return nil
+	}
+	return r.questions
+}
+
+// Todos returns the process-wide turn checklist store.
+func (r *Runtime) Todos() *interact.TodoStore {
+	if r == nil {
+		return nil
+	}
+	return r.todos
 }
 
 // SubagentOrchestrator returns the shared subagent orchestrator.

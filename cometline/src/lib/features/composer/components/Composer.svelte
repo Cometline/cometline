@@ -8,6 +8,7 @@
 	import RichComposerInput from '#lib/features/composer/components/RichComposerInput.svelte';
 	import ImageAttachments from '#lib/features/composer/components/ImageAttachments.svelte';
 	import MessageQueuePanel from '#lib/features/composer/components/MessageQueuePanel.svelte';
+	import AskUserDock from '#lib/features/chat/components/AskUserDock.svelte';
 	import ComposerSlashMenus from '#lib/features/composer/components/ComposerSlashMenus.svelte';
 	import ComposerMentionMenu from '#lib/features/composer/components/ComposerMentionMenu.svelte';
 	import ComposerToolbar from '#lib/features/composer/components/ComposerToolbar.svelte';
@@ -261,98 +262,109 @@
 	}
 </script>
 
-<div
-	bind:this={composerEl}
-	class="composer"
-	class:hero={variant === 'hero'}
-	class:has-activity={activityLabel !== ''}
-	class:plan={agentMode === 'plan'}
-	class:dragging={attachments.dragActive}
-	role="group"
-	aria-label="Message composer"
-	ondragenter={attachments.onDragEnter}
-	ondragover={attachments.onDragOver}
-	ondragleave={attachments.onDragLeave}
-	ondrop={attachments.onDrop}
->
-	<div class="sr-only" role="status" aria-live="polite">{agentModes.modeAnnouncement}</div>
-	<ComposerDropFeedback
-		dragActive={attachments.dragActive}
-		dropProcessing={attachments.dropProcessing}
-		dropMessage={attachments.dropMessage}
-	/>
-
-	<ComposerSlashMenus {slash} bind:menuRef={skillMenu} />
-	<ComposerMentionMenu {mentions} bind:menuRef={mentionMenu} />
-
-	{#if activityLabel}
-		<div class="composer-activity">
-			<AssistantThinkingWait
-				label={activityLabel}
-				detail={activityLabel}
-				phase="running_tools"
-			/>
-		</div>
-	{/if}
-
-	<MessageQueuePanel {queuedCount} {queuedMessages} onRemove={removeQueued} />
-
-	{#if pendingContextRefs.length > 0}
-		<MessageContextChips
-			contexts={pendingContextRefs}
-			removable
-			onRemove={(index) => shellStore.removeWebContextAt(index)}
-			onClearAll={() => shellStore.clearWebContextForActive()}
+<div class="composer-stack">
+	<AskUserDock {sessionId} />
+	<div
+		bind:this={composerEl}
+		class="composer"
+		class:hero={variant === 'hero'}
+		class:has-activity={activityLabel !== ''}
+		class:cstack={agentMode === 'cstack'}
+		class:dragging={attachments.dragActive}
+		role="group"
+		aria-label="Message composer"
+		ondragenter={attachments.onDragEnter}
+		ondragover={attachments.onDragOver}
+		ondragleave={attachments.onDragLeave}
+		ondrop={attachments.onDrop}
+	>
+		<div class="sr-only" role="status" aria-live="polite">{agentModes.modeAnnouncement}</div>
+		<ComposerDropFeedback
+			dragActive={attachments.dragActive}
+			dropProcessing={attachments.dropProcessing}
+			dropMessage={attachments.dropMessage}
 		/>
-	{/if}
 
-	<ImageAttachments {images} onRemove={attachments.removeImage} />
+		<ComposerSlashMenus {slash} bind:menuRef={skillMenu} />
+		<ComposerMentionMenu {mentions} bind:menuRef={mentionMenu} />
 
-	<RichComposerInput
-		bind:this={input}
-		bind:value
-		skillNames={slash.skillNames}
-		mentionsEnabled={mentions.mentionsEnabled}
-		caretTrail={settingsStore.settings.appearance.caretTrail}
-		caretColor={settingsStore.settings.appearance.heroComposer.glowColor}
-		onkeydown={turn.onKeydown}
-		placeholder={streaming
-			? 'Add a follow-up…'
-			: variant === 'hero'
-				? heroPlaceholders[heroPlaceholderIndex]
-				: 'Type something…'}
-		onfiles={(files) => void attachments.addImageFiles(files)}
-		onmentionquery={mentions.onMentionQuery}
-	/>
+		{#if activityLabel}
+			<div class="composer-activity">
+				<AssistantThinkingWait
+					label={activityLabel}
+					detail={activityLabel}
+					phase="running_tools"
+				/>
+			</div>
+		{/if}
 
-	{#if images.length > 0 && modelStore.selected?.visionKnown && modelStore.selected?.vision === false}
-		<p class="vision-capability-hint" role="status">
-			This model can't view images — they'll be sent as metadata only.
-		</p>
-	{/if}
+		<MessageQueuePanel {queuedCount} {queuedMessages} onRemove={removeQueued} />
 
-	<ComposerToolbar
-		hasWorkspace={mentions.hasWorkspace}
-		{currentWorkspaceLabel}
-		workspaceMenuOpen={slash.workspaceMenuOpen}
-		{contextWindowUsage}
-		{streaming}
-		{canSubmit}
-		{disabled}
-		onModelChange={(option) => turn.changeModel(option)}
-		reasoningEffort={turn.currentReasoningEffort()}
-		reasoningEffortOptions={modelStore.selected?.reasoningEffortOptions ?? []}
-		onCycleReasoningEffort={turn.cycleReasoningEffort}
-		{agentMode}
-		agentModeKnown={agentModes.agentModeKnown}
-		onSwitchToAuto={() => agentModes.setAgentMode('auto')}
-		onOpenChangeWorkspace={slash.openChangeWorkspace}
-		{onStop}
-		onSubmit={() => void turn.submit()}
-	/>
+		{#if pendingContextRefs.length > 0}
+			<MessageContextChips
+				contexts={pendingContextRefs}
+				removable
+				onRemove={(index) => shellStore.removeWebContextAt(index)}
+				onClearAll={() => shellStore.clearWebContextForActive()}
+			/>
+		{/if}
+
+		<ImageAttachments {images} onRemove={attachments.removeImage} />
+
+		<RichComposerInput
+			bind:this={input}
+			bind:value
+			skillNames={slash.skillNames}
+			mentionsEnabled={mentions.mentionsEnabled}
+			caretTrail={settingsStore.settings.appearance.caretTrail}
+			caretColor={settingsStore.settings.appearance.heroComposer.glowColor}
+			onkeydown={turn.onKeydown}
+			placeholder={streaming
+				? 'Add a follow-up…'
+				: variant === 'hero'
+					? heroPlaceholders[heroPlaceholderIndex]
+					: 'Type something…'}
+			onfiles={(files) => void attachments.addImageFiles(files)}
+			onmentionquery={mentions.onMentionQuery}
+		/>
+
+		{#if images.length > 0 && modelStore.selected?.visionKnown && modelStore.selected?.vision === false}
+			<p class="vision-capability-hint" role="status">
+				This model can't view images — they'll be sent as metadata only.
+			</p>
+		{/if}
+
+		<ComposerToolbar
+			hasWorkspace={mentions.hasWorkspace}
+			{currentWorkspaceLabel}
+			workspaceMenuOpen={slash.workspaceMenuOpen}
+			{contextWindowUsage}
+			{streaming}
+			{canSubmit}
+			{disabled}
+			onModelChange={(option) => turn.changeModel(option)}
+			reasoningEffort={turn.currentReasoningEffort()}
+			reasoningEffortOptions={modelStore.selected?.reasoningEffortOptions ?? []}
+			onCycleReasoningEffort={turn.cycleReasoningEffort}
+			{agentMode}
+			agentModeKnown={agentModes.agentModeKnown}
+			onSwitchToAuto={() => agentModes.setAgentMode('auto')}
+			onOpenChangeWorkspace={slash.openChangeWorkspace}
+			{onStop}
+			onSubmit={() => void turn.submit()}
+		/>
+	</div>
 </div>
 
 <style>
+	.composer-stack {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		width: 100%;
+		min-width: 0;
+	}
+
 	.composer {
 		position: relative;
 		background: var(--panel-bg);
@@ -383,20 +395,21 @@
 			0 0 0 4px rgba(37, 99, 235, 0.08);
 	}
 
-	.composer.plan {
-		border-color: var(--plan-border);
+	.composer.cstack {
+		border-color: var(--hero-composer-glow-color);
 		box-shadow:
 			var(--shadow-card),
-			0 0 0 3px var(--plan-ring);
+			0 0 0 3px var(--hero-composer-glow-ring);
 	}
 
-	.composer.plan.hero {
+	.composer.cstack.hero {
 		box-shadow:
-			0 18px 60px rgba(15, 23, 42, 0.12),
-			0 0 0 3px var(--plan-ring);
+			0 18px 60px rgba(15, 23, 42, 0.08),
+			0 0 0 3px var(--hero-composer-glow-ring),
+			0 0 28px var(--hero-composer-glow-soft);
 	}
 
-	.composer.plan.dragging {
+	.composer.cstack.dragging {
 		border-color: rgba(37, 99, 235, 0.26);
 		box-shadow:
 			var(--shadow-card),

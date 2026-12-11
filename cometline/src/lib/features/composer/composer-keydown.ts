@@ -59,6 +59,7 @@ export function handleComposerKeydown(e: KeyboardEvent, deps: ComposerKeydownDep
 			}
 		}
 	}
+	if (typeof document !== 'undefined' && document.querySelector('.ask-dock')) return;
 	if (isPlainKey(e) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
 		const inHistory = deps.isBrowsingHistory();
 		const canStepUp = e.key === 'ArrowUp' && deps.isCaretAtStart();

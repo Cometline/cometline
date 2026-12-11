@@ -1,6 +1,9 @@
 package tools
 
-import "github.com/Cometline/cometline/cometmind/internal/generation"
+import (
+	"github.com/Cometline/cometline/cometmind/internal/generation"
+	interacttool "github.com/Cometline/cometline/cometmind/internal/tools/interact"
+)
 
 // addFileTools registers file tools in the stable CometSDK spec order:
 // read, then edit/write, then list/glob/grep, then run.
@@ -110,6 +113,7 @@ func (r *Registry) addServiceTools(workspaceRoot string, surface ToolSurface, op
 		AddSettingsTools(r.Add, opt.SettingsRuntime)
 	}
 	r.addGenerateTools(surface, opt)
+	interacttool.Register(r.Add, opt.Todos, opt.Questions)
 	if surface.Inbox && opt.Inbox != nil {
 		RegisterInboxLeaveTool(r, InboxDeps{
 			Inbox:     opt.Inbox,

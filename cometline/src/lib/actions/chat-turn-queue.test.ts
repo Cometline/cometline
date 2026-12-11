@@ -260,13 +260,13 @@ describe('createChatTurnQueue', () => {
 		void queue.enqueue({ text: 'first', agentMode: 'auto' });
 		await vi.waitFor(() => expect(queue.processing).toBe(true));
 
-		void queue.enqueue({ text: 'second', agentMode: 'plan' });
-		expect(queue.pendingMessages[0].agentMode).toBe('plan');
+		void queue.enqueue({ text: 'second', agentMode: 'cstack' });
+		expect(queue.pendingMessages[0].agentMode).toBe('cstack');
 
 		releaseFirst!();
 		await vi.waitFor(() => expect(queue.processing).toBe(false));
 		expect(runTurn).toHaveBeenCalledTimes(2);
-		expect(runTurn).toHaveBeenLastCalledWith({ text: 'second', agentMode: 'plan' });
+		expect(runTurn).toHaveBeenLastCalledWith({ text: 'second', agentMode: 'cstack' });
 	});
 
 	it('deduplicates identical payloads but distinguishes different agent modes', async () => {
@@ -274,9 +274,9 @@ describe('createChatTurnQueue', () => {
 		const queue = createChatTurnQueue(runTurn);
 
 		await queue.enqueue({ text: 'same' });
-		await expect(queue.enqueue({ text: 'same', agentMode: 'plan' })).resolves.toBe(true);
+		await expect(queue.enqueue({ text: 'same', agentMode: 'cstack' })).resolves.toBe(true);
 		expect(runTurn).toHaveBeenCalledTimes(2);
 		expect(runTurn).toHaveBeenNthCalledWith(1, { text: 'same' });
-		expect(runTurn).toHaveBeenNthCalledWith(2, { text: 'same', agentMode: 'plan' });
+		expect(runTurn).toHaveBeenNthCalledWith(2, { text: 'same', agentMode: 'cstack' });
 	});
 });

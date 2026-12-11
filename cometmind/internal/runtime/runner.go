@@ -60,6 +60,11 @@ func (r *Runtime) RunnerForGateway(sess session.Session, workspacePath, platform
 	return r.runnerFor(sess, workspacePath, RunnerOptions{Platform: platform, SourceChannelID: sourceChannelID})
 }
 
+// RunnerForGatewayMode is RunnerForGateway with an explicit turn mode.
+func (r *Runtime) RunnerForGatewayMode(sess session.Session, workspacePath, platform, sourceChannelID string, mode session.AgentMode) (*agent.Runner, error) {
+	return r.runnerFor(sess, workspacePath, RunnerOptions{Platform: platform, SourceChannelID: sourceChannelID, AgentMode: mode})
+}
+
 func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts RunnerOptions) (*agent.Runner, error) {
 	p, err := r.ProviderForSession(sess)
 	if err != nil {
@@ -106,7 +111,7 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 		MaxSteps:             maxSteps,
 		SystemPrompt:         r.SystemPrompt,
 		AgentMode:            agentMode,
-		SkillIndex:           skillRegistry.PromptIndex(),
+		SkillIndex:           skillIndexForMode(skillRegistry, agentMode),
 		SubagentOrchestrator: r.subagentOrchestratorForRunner(opts.Subagent),
 		MemorySem:            r.memorySem,
 		Compatibility:        r.Compatibility,
@@ -138,6 +143,14 @@ func (r *Runtime) subagentOrchestratorForRunner(isSubagent bool) *subagent.Orche
 		return nil
 	}
 	return r.SubagentOrchestrator()
+}
+
+func skillIndexForMode(reg skills.Registry, mode session.AgentMode) string {
+	index := reg.PromptIndex()
+	if mode != session.AgentModeCstack {
+		return index
+	}
+	return index + reg.UserInvokedIndex()
 }
 
 func (r *Runtime) toolRegistryWithJobMeta(workspacePath string, skillRegistry skills.Registry, sessionID, platform, sourceChannelID string, mode session.AgentMode) *tools.Registry {
@@ -189,6 +202,8 @@ func (r *Runtime) toolRegistryOptions(skillRegistry skills.Registry, sessionID, 
 		SubagentConfig: tools.SubagentToolConfig{
 			GeneralMaxSteps: sub.GeneralMaxSteps,
 		},
+		Todos:     r.todos,
+		Questions: r.questions,
 	}
 }
 

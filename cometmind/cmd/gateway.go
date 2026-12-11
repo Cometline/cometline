@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Cometline/cometline/cometmind/internal/cstack"
 	"github.com/Cometline/cometline/cometmind/internal/gateway"
 	discordgw "github.com/Cometline/cometline/cometmind/internal/gateway/discord"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
@@ -104,11 +105,15 @@ func newGatewayRouter(rt *runtime.Runtime, turns *gateway.TurnRunTracker) *gatew
 		JobProposals: gateway.NewJobProposalStore(),
 		Runner: gateway.AgentRunner{
 			NewRunner: func(sess session.Session, workspacePath string, msg gateway.InboundMessage) (gateway.TurnRunner, error) {
+				mode, _ := session.ParseAgentMode(sess.AgentMode)
+				if _, ok := cstack.ParseSlash(msg.Text); ok {
+					mode = session.AgentModeCstack
+				}
 				channelID := msg.ChannelID
 				if msg.ThreadID != "" {
 					channelID = msg.ThreadID
 				}
-				return rt.RunnerForGateway(sess, workspacePath, jobs.PlatformDiscord, channelID)
+				return rt.RunnerForGatewayMode(sess, workspacePath, jobs.PlatformDiscord, channelID, mode)
 			},
 		},
 	}

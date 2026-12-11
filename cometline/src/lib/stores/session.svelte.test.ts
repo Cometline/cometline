@@ -34,7 +34,7 @@ describe('sessionStore metadata patches', () => {
 
 	it('refreshes title without rolling back agent mode', async () => {
 		const { sessionStore } = await import('./session.svelte');
-		sessionStore.setSessions([session({ agent_mode: 'plan', title: '', updated_at: 300 })]);
+		sessionStore.setSessions([session({ agent_mode: 'cstack', title: '', updated_at: 300 })]);
 		sessionStore.patchSessionMetadata('sess-1', {
 			title: 'Named',
 			token_usage: { input_tokens: 4, output_tokens: 0, cache_read: 0, cache_write: 0 },
@@ -43,7 +43,7 @@ describe('sessionStore metadata patches', () => {
 
 		expect(sessionStore.sessions[0]).toMatchObject({
 			title: 'Named',
-			agent_mode: 'plan',
+			agent_mode: 'cstack',
 			token_usage: { input_tokens: 4, output_tokens: 0, cache_read: 0, cache_write: 0 },
 			updated_at: 100
 		});
@@ -84,7 +84,7 @@ describe('sessionStore metadata patches', () => {
 
 	it('lets an explicit session write replace agent mode', async () => {
 		const { sessionStore } = await import('./session.svelte');
-		sessionStore.setSessions([session({ agent_mode: 'plan' })]);
+		sessionStore.setSessions([session({ agent_mode: 'cstack' })]);
 		sessionStore.updateSession(
 			session({ agent_mode: 'auto', title: 'Named', updated_at: 200 })
 		);

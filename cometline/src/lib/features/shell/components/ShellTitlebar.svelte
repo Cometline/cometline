@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from '@lucide/svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
+	import TodoRail from '#lib/features/chat/components/TodoRail.svelte';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
 
 	let {
@@ -38,6 +39,7 @@
 				{/if}
 			</button>
 		</Tooltip>
+		<TodoRail />
 	</div>
 	{#if label}
 		{#if renamable}

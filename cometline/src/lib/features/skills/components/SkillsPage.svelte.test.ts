@@ -37,6 +37,7 @@ type Skill = {
 	path: string;
 	source: string;
 	internal: boolean;
+	user_invoked?: boolean;
 	is_symlink: boolean;
 	can_delete: boolean;
 	can_export: boolean;

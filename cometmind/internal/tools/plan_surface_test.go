@@ -34,40 +34,21 @@ func fullPlanOptions(mode session.AgentMode) RegistryOptions {
 
 func planRegistry(t *testing.T) *Registry {
 	t.Helper()
-	return NewRegistry(t.TempDir(), fullPlanOptions(session.AgentModePlan))
+	return NewRegistry(t.TempDir(), fullPlanOptions(session.AgentModeCstack))
 }
 
-func TestNewRegistryPlanSurfaceIsReadOnlyAllowlist(t *testing.T) {
+func TestNewRegistryCstackKeepsFullSurface(t *testing.T) {
 	r := planRegistry(t)
-
-	included := []string{
-		"read_file", "list_dir", "glob", "grep",
+	for _, name := range []string{
+		"read_file", "edit_file", "write_file", "run_command",
+		"list_dir", "glob", "grep",
 		"web_fetch", "web_search",
-		"present_image", "present_image_url",
-		"load_skill", "read_skill_file",
+		"load_skill", "write_skill_draft",
 		"spawn_general_agent", "wait_subagents",
-	}
-	for _, name := range included {
+		"list_settings", "generate_image",
+	} {
 		if !r.Has(name) {
-			t.Errorf("plan registry missing %q", name)
-		}
-	}
-
-	excluded := []string{
-		"edit_file", "write_file",
-		"run_command",
-		"delegate_coding_task",
-		"write_skill", "write_skill_draft", "promote_skill_draft",
-		"list_settings", "get_settings", "patch_settings",
-		"list_jobs", "create_job", "complete_job", "claim_job",
-		"recall_task_outcome", "list_memories", "create_memory", "update_memory", "delete_memory",
-		"leave_inbox_message",
-		"list_mcp_servers", "reconnect_mcp_server",
-		"generate_image", "generate_video",
-	}
-	for _, name := range excluded {
-		if r.Has(name) {
-			t.Errorf("plan registry should not include %q", name)
+			t.Errorf("cstack registry missing %q", name)
 		}
 	}
 }

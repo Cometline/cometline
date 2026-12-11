@@ -136,6 +136,8 @@ func newServeEngine(ctx context.Context, rt *runtime.Runtime, runs *server.RunMa
 		MCPMgr:        rt.MCPManager(),
 		SubagentOrch:  rt.SubagentOrchestrator(),
 		Curator:       rt.Curator,
+		Questions:     rt.Questions(),
+		Todos:         rt.Todos(),
 		NewRunner: func(sess session.Session, workspacePath string, mode session.AgentMode) (server.Runner, error) {
 			return rt.RunnerForMode(sess, workspacePath, mode)
 		},

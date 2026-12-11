@@ -31,15 +31,15 @@
 </script>
 
 <div class="composer-actions">
-	{#if agentMode === 'plan' && agentModeKnown}
-		<Tooltip label="Plan mode: read-only. Press Tab to switch to Auto.">
+	{#if agentMode === 'cstack' && agentModeKnown}
+		<Tooltip label="Cstack mode. Press Tab to switch to Auto.">
 			<button
 				type="button"
-				class="plan-chip"
+				class="mode-chip"
 				onclick={() => void onSwitchToAuto()}
-				aria-label="Plan mode: read-only. Click to switch to Auto."
+				aria-label="Cstack mode. Click to switch to Auto."
 			>
-				plan
+				cstack
 			</button>
 		</Tooltip>
 	{/if}
@@ -102,28 +102,30 @@
 		cursor: not-allowed;
 	}
 
-	.plan-chip {
+	.mode-chip {
 		display: inline-flex;
 		align-items: center;
-		padding: 3px 8px;
-		border: 1px solid var(--plan-chip-border, var(--plan-border));
-		border-radius: 999px;
-		background: var(--plan-chip-bg);
-		color: var(--plan-chip-text);
-		font-size: 10px;
-		font-weight: 700;
-		letter-spacing: 0.06em;
+		padding: 5px 8px;
+		border: 1px solid var(--hero-composer-glow-ring);
+		border-radius: 7px;
+		background: var(--hero-composer-glow-soft);
+		color: var(--hero-composer-glow-color);
+		box-shadow: 0 0 10px var(--hero-composer-glow-ring);
+		font-size: 13px;
+		font-weight: 500;
+		letter-spacing: 0;
 		line-height: 1;
-		text-transform: uppercase;
+		text-transform: none;
 		cursor: pointer;
 		transition:
 			background 140ms ease,
 			color 140ms ease;
 	}
 
-	.plan-chip:hover:not(:disabled) {
-		background: var(--plan-chip-bg-strong, var(--plan-chip-bg));
-		color: var(--plan-chip-text-strong, var(--plan-chip-text));
+	.mode-chip:hover:not(:disabled) {
+		background: var(--hero-composer-glow-soft);
+		color: var(--text-main);
+		box-shadow: 0 0 14px var(--hero-composer-glow-ring);
 	}
 
 	.send-button {

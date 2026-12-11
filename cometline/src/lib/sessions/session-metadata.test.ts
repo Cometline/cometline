@@ -23,8 +23,9 @@ function session(overrides: Partial<Session> = {}): Session {
 }
 
 describe('normalizeAgentMode', () => {
-	it('treats only plan as plan', () => {
-		expect(normalizeAgentMode('plan')).toBe('plan');
+	it('treats cstack and retired plan as cstack', () => {
+		expect(normalizeAgentMode('plan')).toBe('cstack');
+		expect(normalizeAgentMode('cstack')).toBe('cstack');
 		expect(normalizeAgentMode('auto')).toBe('auto');
 		expect(normalizeAgentMode(undefined)).toBe('auto');
 	});
@@ -32,7 +33,7 @@ describe('normalizeAgentMode', () => {
 
 describe('applySessionMetadata', () => {
 	it('updates title and usage without touching agent mode', () => {
-		const existing = session({ agent_mode: 'plan', title: '', updated_at: 300 });
+		const existing = session({ agent_mode: 'cstack', title: '', updated_at: 300 });
 		expect(
 			applySessionMetadata(existing, {
 				title: 'Named',

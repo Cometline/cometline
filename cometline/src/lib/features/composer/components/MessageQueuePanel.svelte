@@ -57,10 +57,10 @@
 					{#each queuedMessages as message, index (message.id)}
 						<li class="queue-preview-item">
 							<span class="queue-preview-index">{index + 1}</span>
-							{#if message.agentMode === 'plan'}
+							{#if message.agentMode === 'cstack'}
 								<span
 									class="queue-mode"
-									title="This queued message runs in Plan mode">plan</span
+									title="This queued message runs in Cstack mode">cstack</span
 								>
 							{/if}
 							<p class="queue-preview-text">{message.text}</p>
@@ -183,10 +183,10 @@
 	.queue-mode {
 		flex: 0 0 auto;
 		padding: 2px 6px;
-		border: 1px solid var(--plan-chip-border, var(--plan-border));
+		border: 1px solid var(--hero-composer-glow-ring);
 		border-radius: 999px;
-		background: var(--plan-chip-bg);
-		color: var(--plan-chip-text);
+		background: var(--hero-composer-glow-soft);
+		color: var(--hero-composer-glow-color);
 		font-size: 9px;
 		font-weight: 700;
 		letter-spacing: 0.05em;
