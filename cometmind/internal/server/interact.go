@@ -38,8 +38,8 @@ func (a *App) handleAnswerQuestion(c *gin.Context) {
 		return
 	}
 	var body answerQuestionRequest
-	if err := c.ShouldBindJSON(&body); err != nil {
-		writeError(c, http.StatusBadRequest, "bad_request", "invalid JSON body")
+	if err := c.ShouldBindJSON(&body); err != nil || body.Answers == nil {
+		writeError(c, http.StatusBadRequest, "bad_request", "answers are required")
 		return
 	}
 	pending, ok := a.questions.Pending(c.Param("id"))

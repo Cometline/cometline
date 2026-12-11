@@ -114,18 +114,20 @@
 
 	async function submit() {
 		if (locked || !sessionId) return;
+		const answers = request.questions.map((_, index) => {
+			const pick = saved.get(index) ?? picks[index] ?? { selected: [], other: '', useOther: false };
+			return pick.useOther ? { other: pick.other.trim() } : { selected: [...pick.selected] };
+		});
 		phase = 'sending';
 		error = '';
 		try {
 			await answerQuestion(
 				sessionId,
 				request.id,
-				request.questions.map((_, index) => {
-					const pick = saved.get(index) ?? { selected: [], other: '', useOther: false };
-					return pick.useOther ? { other: pick.other.trim() } : { selected: pick.selected };
-				})
+				answers
 			);
 			phase = 'sent';
+			error = JSON.stringify(answers);
 		} catch (err) {
 			phase = 'error';
 			error = err instanceof Error ? err.message : 'Could not send the answer';
