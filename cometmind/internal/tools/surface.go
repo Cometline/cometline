@@ -1,7 +1,6 @@
 package tools
 
 import (
-	"github.com/Cometline/cometline/cometmind/internal/session"
 	childagent "github.com/Cometline/cometline/cometmind/internal/tools/subagent"
 )
 
@@ -67,22 +66,6 @@ func WikiReviewSurface() ToolSurface {
 // spawn, drafts, or promote.
 func SkillReviewSurface() ToolSurface {
 	return ToolSurface{Read: true, Skills: true, SkillMut: true}
-}
-
-// PlanSurface is the read-only parent surface for Plan mode: host/workspace
-// reads, network reads, skill reads, and research-only subagent spawning.
-// It must never include command, file-write, or mutation tool groups.
-func PlanSurface() ToolSurface {
-	return ToolSurface{
-		Read:   true,
-		Skills: true,
-		Spawn:  true,
-	}
-}
-
-// SurfaceForPlan reports whether the mode is Plan (empty/auto is not).
-func SurfaceForPlan(mode session.AgentMode) bool {
-	return mode == session.AgentModePlan
 }
 
 // SurfaceForMode maps SubagentMode to a ToolSurface.

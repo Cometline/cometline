@@ -31,15 +31,15 @@
 </script>
 
 <div class="composer-actions">
-	{#if agentMode === 'plan' && agentModeKnown}
-		<Tooltip label="Plan mode: read-only. Press Tab to switch to Auto.">
+	{#if agentMode === 'cstack' && agentModeKnown}
+		<Tooltip label="Cstack mode. Press Tab to switch to Auto.">
 			<button
 				type="button"
-				class="plan-chip"
+				class="mode-chip"
 				onclick={() => void onSwitchToAuto()}
-				aria-label="Plan mode: read-only. Click to switch to Auto."
+				aria-label="Cstack mode. Click to switch to Auto."
 			>
-				plan
+				cstack
 			</button>
 		</Tooltip>
 	{/if}
@@ -102,14 +102,14 @@
 		cursor: not-allowed;
 	}
 
-	.plan-chip {
+	.mode-chip {
 		display: inline-flex;
 		align-items: center;
 		padding: 3px 8px;
-		border: 1px solid var(--plan-chip-border, var(--plan-border));
+		border: 1px solid var(--border-soft);
 		border-radius: 999px;
-		background: var(--plan-chip-bg);
-		color: var(--plan-chip-text);
+		background: var(--intro-bg);
+		color: var(--text-muted);
 		font-size: 10px;
 		font-weight: 700;
 		letter-spacing: 0.06em;
@@ -121,9 +121,9 @@
 			color 140ms ease;
 	}
 
-	.plan-chip:hover:not(:disabled) {
-		background: var(--plan-chip-bg-strong, var(--plan-chip-bg));
-		color: var(--plan-chip-text-strong, var(--plan-chip-text));
+	.mode-chip:hover:not(:disabled) {
+		background: var(--intro-bg-deep);
+		color: var(--text-main);
 	}
 
 	.send-button {

@@ -266,7 +266,7 @@
 	class="composer"
 	class:hero={variant === 'hero'}
 	class:has-activity={activityLabel !== ''}
-	class:plan={agentMode === 'plan'}
+	class:cstack={agentMode === 'cstack'}
 	class:dragging={attachments.dragActive}
 	role="group"
 	aria-label="Message composer"
@@ -383,20 +383,16 @@
 			0 0 0 4px rgba(37, 99, 235, 0.08);
 	}
 
-	.composer.plan {
-		border-color: var(--plan-border);
-		box-shadow:
-			var(--shadow-card),
-			0 0 0 3px var(--plan-ring);
+	.composer.cstack {
+		border-color: var(--border-soft);
+		box-shadow: var(--shadow-card);
 	}
 
-	.composer.plan.hero {
-		box-shadow:
-			0 18px 60px rgba(15, 23, 42, 0.12),
-			0 0 0 3px var(--plan-ring);
+	.composer.cstack.hero {
+		box-shadow: 0 18px 60px rgba(15, 23, 42, 0.08);
 	}
 
-	.composer.plan.dragging {
+	.composer.cstack.dragging {
 		border-color: rgba(37, 99, 235, 0.26);
 		box-shadow:
 			var(--shadow-card),

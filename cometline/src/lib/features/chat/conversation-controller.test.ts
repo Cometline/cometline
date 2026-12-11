@@ -807,7 +807,7 @@ describe('createConversationController', () => {
 				}
 			],
 			reasoningEffort: 'high',
-			agentMode: 'plan' as const
+			agentMode: 'cstack' as const
 		};
 		const onUserMessageFlight = vi.fn().mockImplementation((_payload, ctx: FlightContext) => {
 			ctx.stageUser(payload.displayText, payload.images);

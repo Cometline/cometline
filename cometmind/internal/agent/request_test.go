@@ -129,10 +129,9 @@ func TestFormatAgentModePrompt(t *testing.T) {
 			notWant: []string{"Research and design only"},
 		},
 		{
-			name:    "plan",
-			mode:    session.AgentModePlan,
-			want:    []string{"Plan mode is active", "Research and design only", "Do not claim that changes were made"},
-			notWant: []string{"write_file", "make the necessary changes"},
+			name: "cstack",
+			mode: session.AgentModeCstack,
+			want: []string{"Cstack mode is active", "update_todos", "ask_user", "~/.cometmind/cstack/"},
 		},
 	}
 	for _, tt := range tests {
@@ -180,9 +179,9 @@ func TestSystemPrompt_AppendsContextSourcesToCustomPersona(t *testing.T) {
 
 func TestBuildSystemPrompt_AppendsAgentModeLast(t *testing.T) {
 	t.Parallel()
-	r := &Runner{SystemPrompt: "base", AgentMode: session.AgentModePlan}
+	r := &Runner{SystemPrompt: "base", AgentMode: session.AgentModeCstack}
 	got := r.buildSystemPrompt(&turnState{}, "summary", 4096)
-	mode := FormatAgentModePrompt(session.AgentModePlan)
+	mode := FormatAgentModePrompt(session.AgentModeCstack)
 	if !strings.HasSuffix(got, mode) {
 		t.Fatalf("mode prompt is not last:\n%s", got)
 	}

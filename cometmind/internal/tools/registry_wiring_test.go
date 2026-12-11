@@ -110,19 +110,19 @@ func TestNewInboxProcessRegistryUsesParentSurface(t *testing.T) {
 	}
 }
 
-func TestNewInboxProcessRegistryHonorsPlanMode(t *testing.T) {
+func TestNewInboxProcessRegistryKeepsToolsInCstack(t *testing.T) {
 	root := t.TempDir()
 	skillReg := skills.Discover(root, skills.Config{Enabled: true})
 	r := NewInboxProcessRegistry(root, RegistryOptions{
 		Skills:    &skillReg,
-		AgentMode: session.AgentModePlan,
+		AgentMode: session.AgentModeCstack,
 	})
-	if !r.Has("read_file") || !r.Has("load_skill") {
-		t.Fatal("plan inbox registry missing read tools")
-	}
-	for _, name := range []string{"edit_file", "write_file", "run_command", "write_skill", "write_skill_draft"} {
-		if r.Has(name) {
-			t.Errorf("plan inbox registry must not include %q", name)
+	for _, name := range []string{"read_file", "load_skill", "edit_file", "write_file", "run_command", "write_skill_draft"} {
+		if !r.Has(name) {
+			t.Errorf("cstack inbox registry missing %q", name)
 		}
+	}
+	if r.Has("write_skill") || r.Has("spawn_general_agent") {
+		t.Fatal("cstack must not widen the inbox surface")
 	}
 }

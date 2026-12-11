@@ -62,7 +62,7 @@ func TestPatchSessionAgentModeRoundTrip(t *testing.T) {
 	decodeJSON(t, rec.Body.Bytes(), &created)
 
 	rec = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPatch, "/api/v1/sessions/"+created.ID, bytes.NewBufferString(`{"agent_mode":"plan"}`))
+	req = httptest.NewRequest(http.MethodPatch, "/api/v1/sessions/"+created.ID, bytes.NewBufferString(`{"agent_mode":"cstack"}`))
 	req.Header.Set("Content-Type", "application/json")
 	engine.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -70,8 +70,8 @@ func TestPatchSessionAgentModeRoundTrip(t *testing.T) {
 	}
 	var patched sessionResource
 	decodeJSON(t, rec.Body.Bytes(), &patched)
-	if patched.AgentMode != string(session.AgentModePlan) {
-		t.Fatalf("patched agent_mode = %q, want %q", patched.AgentMode, session.AgentModePlan)
+	if patched.AgentMode != string(session.AgentModeCstack) {
+		t.Fatalf("patched agent_mode = %q, want %q", patched.AgentMode, session.AgentModeCstack)
 	}
 
 	rec = httptest.NewRecorder()
@@ -79,8 +79,8 @@ func TestPatchSessionAgentModeRoundTrip(t *testing.T) {
 	engine.ServeHTTP(rec, req)
 	var fetched sessionResource
 	decodeJSON(t, rec.Body.Bytes(), &fetched)
-	if fetched.AgentMode != string(session.AgentModePlan) {
-		t.Fatalf("fetched agent_mode = %q, want %q", fetched.AgentMode, session.AgentModePlan)
+	if fetched.AgentMode != string(session.AgentModeCstack) {
+		t.Fatalf("fetched agent_mode = %q, want %q", fetched.AgentMode, session.AgentModeCstack)
 	}
 }
 
@@ -131,25 +131,25 @@ func TestPostMessageForwardsAgentModeToRunner(t *testing.T) {
 		return rec
 	}
 
-	// Explicit per-turn plan mode reaches the runner.
-	rec := post(`{"text":"plan turn","agent_mode":"plan"}`)
+	// Retired "plan" is accepted and reaches the runner as cstack.
+	rec := post(`{"text":"cstack turn","agent_mode":"plan"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d body=%s", rec.Code, http.StatusOK, rec.Body.String())
 	}
-	if len(modes) != 1 || modes[0] != session.AgentModePlan {
-		t.Fatalf("runner modes = %v, want [plan]", modes)
+	if len(modes) != 1 || modes[0] != session.AgentModeCstack {
+		t.Fatalf("runner modes = %v, want [cstack]", modes)
 	}
 
 	// Persisted session mode applies when the request omits agent_mode.
-	if _, err := svc.UpdateSessionAgentMode(context.Background(), sess.ID, session.AgentModePlan); err != nil {
+	if _, err := svc.UpdateSessionAgentMode(context.Background(), sess.ID, session.AgentModeCstack); err != nil {
 		t.Fatalf("UpdateSessionAgentMode() error = %v", err)
 	}
 	rec = post(`{"text":"second turn"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d body=%s", rec.Code, http.StatusOK, rec.Body.String())
 	}
-	if len(modes) != 2 || modes[1] != session.AgentModePlan {
-		t.Fatalf("runner modes = %v, want [plan plan]", modes)
+	if len(modes) != 2 || modes[1] != session.AgentModeCstack {
+		t.Fatalf("runner modes = %v, want [cstack cstack]", modes)
 	}
 }
 
