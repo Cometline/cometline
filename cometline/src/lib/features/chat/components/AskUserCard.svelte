@@ -248,7 +248,7 @@
 		gap: 8px;
 		align-items: flex-start;
 		padding: 6px 8px;
-		border: none;
+		border: 1px solid transparent;
 		border-radius: 8px;
 		background: transparent;
 		color: var(--text-main);
@@ -266,7 +266,7 @@
 	}
 
 	.option.cursor {
-		box-shadow: inset 2px 0 0 var(--hero-composer-glow-color);
+		border-color: var(--hero-composer-glow-ring);
 	}
 
 	.option.selected .key {
