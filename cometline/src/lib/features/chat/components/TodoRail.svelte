@@ -88,7 +88,7 @@
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
-		overflow-wrap: anywhere;
+		white-space: nowrap;
 	}
 
 	ul {
