@@ -62,9 +62,9 @@ describe('createComposerInputController', () => {
 		expect(controller.buildSubmitPayload([])).toEqual({ text: 'hello', agentMode: 'auto' });
 	});
 
-	it('buildSubmitPayload attaches plan mode when active', () => {
-		const controller = createComposerInputController(deps({ getAgentMode: () => 'plan' }));
-		expect(controller.buildSubmitPayload([])).toEqual({ text: 'hello', agentMode: 'plan' });
+	it('buildSubmitPayload attaches cstack mode when active', () => {
+		const controller = createComposerInputController(deps({ getAgentMode: () => 'cstack' }));
+		expect(controller.buildSubmitPayload([])).toEqual({ text: 'hello', agentMode: 'cstack' });
 	});
 
 	it('submitDraft sends payload and clears draft', () => {
@@ -81,10 +81,10 @@ describe('createComposerInputController', () => {
 	it('sendTurn attaches the active agent mode to string payloads', () => {
 		const onSend = vi.fn();
 		const controller = createComposerInputController(
-			deps({ onSend, getAgentMode: () => 'plan' })
+			deps({ onSend, getAgentMode: () => 'cstack' })
 		);
 		controller.sendTurn('go');
-		expect(onSend).toHaveBeenCalledWith({ text: 'go', agentMode: 'plan' });
+		expect(onSend).toHaveBeenCalledWith({ text: 'go', agentMode: 'cstack' });
 	});
 
 	it('sendTurn keeps an explicit payload agent mode over the composer state', () => {
@@ -92,8 +92,8 @@ describe('createComposerInputController', () => {
 		const controller = createComposerInputController(
 			deps({ onSend, getAgentMode: () => 'auto' })
 		);
-		controller.sendTurn({ text: 'go', agentMode: 'plan' });
-		expect(onSend).toHaveBeenCalledWith({ text: 'go', agentMode: 'plan' });
+		controller.sendTurn({ text: 'go', agentMode: 'cstack' });
+		expect(onSend).toHaveBeenCalledWith({ text: 'go', agentMode: 'cstack' });
 	});
 
 	it('restores a rejected turn into an empty draft', () => {

@@ -27,13 +27,14 @@ export type CreateSessionRequest = {
 };
 
 /**
- * Agent capability surface for a session or turn. `auto` preserves the full
- * agent toolset; `plan` is a read-only planning mode that removes command,
- * file-write, and mutation tools while keeping host-wide reads, network
- * access, and read-only research delegation.
+ * How the parent agent works for a session or turn. `auto` is the default
+ * full toolset. `cstack` keeps that same toolset and asks the agent to
+ * follow an empty-until-filled workflow of playbooks, principles, and a
+ * turn todo list. The retired `plan` value is accepted on input and stored
+ * as `cstack`.
  *
  */
-export type AgentMode = 'auto' | 'plan';
+export type AgentMode = 'auto' | 'cstack';
 
 export type UpdateSessionRequest = {
     model_id?: string;
@@ -773,6 +774,10 @@ export type Skill = {
     path: string;
     source: string;
     internal: boolean;
+    /**
+     * Hidden from the normal skill prompt. Cstack mode lists it, and load_skill can still open it.
+     */
+    user_invoked?: boolean;
     is_symlink: boolean;
     can_delete: boolean;
     can_export: boolean;

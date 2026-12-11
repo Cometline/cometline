@@ -42,6 +42,7 @@ func TestDefaultRegistryCoversFamilySpecs(t *testing.T) {
 		"list_memories": {}, "search_memories": {}, "create_memory": {},
 		"update_memory": {}, "delete_memory": {}, "recall_task_outcome": {},
 		"spawn_general_agent": {}, "wait_subagents": {}, "delegate_coding_task": {},
+		"update_todos": {}, "ask_user": {},
 	}
 
 	for name := range specNames {

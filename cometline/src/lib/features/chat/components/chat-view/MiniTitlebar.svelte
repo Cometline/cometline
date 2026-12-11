@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { PanelLeftClose, PanelLeftOpen } from '@lucide/svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
+	import TodoRail from '#lib/features/chat/components/TodoRail.svelte';
 	import { miniShellStore } from '#lib/stores/mini-shell.svelte.js';
 
 	let { sessionId }: { sessionId: string } = $props();
@@ -13,6 +14,7 @@
 
 <div class="mini-titlebar" aria-label="Mini window drag area">
 	<span>Mini Chat</span>
+	<TodoRail compact />
 	<Tooltip
 		label={miniShellStore.sidebarOpen ? 'Hide chats' : 'Show chats'}
 		action="toggleSidebar"
@@ -67,6 +69,7 @@
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		user-select: none;
+		overflow: visible;
 		-webkit-app-region: drag;
 	}
 
@@ -86,6 +89,42 @@
 		color: var(--text-main);
 		cursor: pointer;
 		-webkit-app-region: no-drag;
+	}
+
+	.mini-titlebar :global(.todo-rail) {
+		position: absolute;
+		left: 48px;
+		top: 50%;
+		z-index: 2;
+		width: 64px;
+		max-width: none;
+		margin: 0;
+		transform: translateY(-50%);
+		overflow: visible;
+	}
+
+	.mini-titlebar :global(.todo-rail ul),
+	.mini-titlebar :global(.todo-rail li) {
+		font-size: 12px;
+		font-weight: 400;
+		letter-spacing: 0;
+		text-transform: none;
+	}
+
+	.mini-titlebar :global(.todo-rail ul) {
+		left: 0;
+		right: auto;
+		width: 220px;
+		max-width: none;
+	}
+
+	.mini-titlebar :global(.todo-toggle) {
+		width: auto;
+		height: 24px;
+		padding: 0 6px;
+		font-size: 11px;
+		letter-spacing: 0;
+		text-transform: none;
 	}
 
 	.mini-titlebar :global(.tooltip-wrap) {

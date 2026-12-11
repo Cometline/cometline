@@ -52,20 +52,20 @@ func TestUpdateSessionAgentModePersists(t *testing.T) {
 		t.Fatalf("NewSession() error = %v", err)
 	}
 
-	updated, err := svc.UpdateSessionAgentMode(context.Background(), sess.ID, AgentModePlan)
+	updated, err := svc.UpdateSessionAgentMode(context.Background(), sess.ID, AgentModeCstack)
 	if err != nil {
 		t.Fatalf("UpdateSessionAgentMode() error = %v", err)
 	}
-	if updated.AgentMode != string(AgentModePlan) {
-		t.Fatalf("updated agent mode = %q, want %q", updated.AgentMode, AgentModePlan)
+	if updated.AgentMode != string(AgentModeCstack) {
+		t.Fatalf("updated agent mode = %q, want %q", updated.AgentMode, AgentModeCstack)
 	}
 
 	reloaded, err := svc.GetSession(context.Background(), sess.ID)
 	if err != nil {
 		t.Fatalf("GetSession() error = %v", err)
 	}
-	if reloaded.AgentMode != string(AgentModePlan) {
-		t.Fatalf("reloaded agent mode = %q, want %q", reloaded.AgentMode, AgentModePlan)
+	if reloaded.AgentMode != string(AgentModeCstack) {
+		t.Fatalf("reloaded agent mode = %q, want %q", reloaded.AgentMode, AgentModeCstack)
 	}
 }
 
@@ -81,7 +81,7 @@ func TestNewChildSessionInheritsParentAgentMode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewSession() error = %v", err)
 	}
-	parent, err = svc.UpdateSessionAgentMode(context.Background(), parent.ID, AgentModePlan)
+	parent, err = svc.UpdateSessionAgentMode(context.Background(), parent.ID, AgentModeCstack)
 	if err != nil {
 		t.Fatalf("UpdateSessionAgentMode() error = %v", err)
 	}
@@ -90,8 +90,8 @@ func TestNewChildSessionInheritsParentAgentMode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewChildSession() error = %v", err)
 	}
-	if child.AgentMode != string(AgentModePlan) {
-		t.Fatalf("child agent mode = %q, want %q (inherited from plan parent)", child.AgentMode, AgentModePlan)
+	if child.AgentMode != string(AgentModeCstack) {
+		t.Fatalf("child agent mode = %q, want %q (inherited from cstack parent)", child.AgentMode, AgentModeCstack)
 	}
 }
 
@@ -107,7 +107,7 @@ func TestForkSessionStartsInAuto(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewSession() error = %v", err)
 	}
-	src, err = svc.UpdateSessionAgentMode(context.Background(), src.ID, AgentModePlan)
+	src, err = svc.UpdateSessionAgentMode(context.Background(), src.ID, AgentModeCstack)
 	if err != nil {
 		t.Fatalf("UpdateSessionAgentMode() error = %v", err)
 	}

@@ -5,6 +5,7 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/generation"
 	"github.com/Cometline/cometline/cometmind/internal/inbox"
+	"github.com/Cometline/cometline/cometmind/internal/interact"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
 	mcppkg "github.com/Cometline/cometline/cometmind/internal/mcp"
 	"github.com/Cometline/cometline/cometmind/internal/memory"
@@ -50,9 +51,8 @@ type RegistryOptions struct {
 	SessionID          string
 	JobPlatform        string
 	JobSourceChannelID string
-	// AgentMode selects the tool surface for parent-agent registries.
-	// Empty or auto keeps the full ParentSurface; plan applies the read-only
-	// PlanSurface with research-only subagent spawning.
+	// AgentMode is the parent workflow mode. Empty, auto, and cstack keep the
+	// caller-provided tool surface. Cstack does not remove tools.
 	AgentMode          session.AgentMode
 	BrowserSearchURL   string
 	BrowserSearchToken string
@@ -62,4 +62,6 @@ type RegistryOptions struct {
 	AssistantMedia     session.AssistantMediaAppender
 	ReadyMedia         session.ReadyMediaReader
 	GenerationResolver func(kind string) generation.Binding
+	Todos              *interact.TodoStore
+	Questions          *interact.Gate
 }

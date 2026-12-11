@@ -10,6 +10,7 @@ import (
 
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/event"
+	"github.com/Cometline/cometline/cometmind/internal/interact"
 	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
@@ -36,6 +37,11 @@ func (r *flushObserverRecorder) Flush() {
 
 func newTestEngine(t *testing.T, newRunner RunnerFactory) (*gin.Engine, *session.Service, func()) {
 	t.Helper()
+	return newTestEngineWithQuestions(t, newRunner, nil)
+}
+
+func newTestEngineWithQuestions(t *testing.T, newRunner RunnerFactory, questions *interact.Gate) (*gin.Engine, *session.Service, func()) {
+	t.Helper()
 
 	gin.SetMode(gin.TestMode)
 
@@ -60,6 +66,7 @@ func newTestEngine(t *testing.T, newRunner RunnerFactory) (*gin.Engine, *session
 		Sessions:  svc,
 		NewRunner: newRunner,
 		Runs:      NewRunManager(runstate.New(sqlDB)),
+		Questions: questions,
 	})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)

@@ -58,7 +58,7 @@ func TestPruneUnusedUserSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.UpdateSessionAgentMode(ctx, configuredMode.ID, AgentModePlan); err != nil {
+	if _, err := svc.UpdateSessionAgentMode(ctx, configuredMode.ID, AgentModeCstack); err != nil {
 		t.Fatal(err)
 	}
 	configuredPinned, err := svc.NewSession(ctx, ws.ID, "model", "provider")

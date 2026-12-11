@@ -1,0 +1,43 @@
+<script lang="ts">
+	import AskUserCard from '#lib/features/chat/components/AskUserCard.svelte';
+	import { parseAskUser, type AskUserRequest } from '#lib/features/chat/parse-ask-user.js';
+	import { chatStore } from '#lib/stores/chat.svelte.js';
+
+	let { sessionId = '' }: { sessionId?: string } = $props();
+
+	let request = $state<AskUserRequest | null>(null);
+
+	$effect(() => {
+		const pending = [...chatStore.items]
+			.reverse()
+			.find(
+				(item) =>
+					item.type === 'tool' &&
+					item.toolName === 'ask_user' &&
+					item.pending &&
+					!item.error
+			);
+		request =
+			pending && pending.type === 'tool' ? parseAskUser(pending.input, pending.id) : null;
+	});
+</script>
+
+{#if request}
+	<div class="ask-dock">
+		<AskUserCard {request} {sessionId} />
+	</div>
+{/if}
+
+<style>
+	.ask-dock {
+		display: flex;
+		width: 100%;
+		max-height: min(52vh, 420px);
+		padding: 10px 12px;
+		border: 1px solid var(--border-soft);
+		border-radius: var(--radius-card);
+		background: var(--panel-bg);
+		box-shadow: var(--shadow-card);
+		box-sizing: border-box;
+	}
+</style>

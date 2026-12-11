@@ -8,6 +8,7 @@
 	import RichComposerInput from '#lib/features/composer/components/RichComposerInput.svelte';
 	import ImageAttachments from '#lib/features/composer/components/ImageAttachments.svelte';
 	import MessageQueuePanel from '#lib/features/composer/components/MessageQueuePanel.svelte';
+	import AskUserDock from '#lib/features/chat/components/AskUserDock.svelte';
 	import ComposerSlashMenus from '#lib/features/composer/components/ComposerSlashMenus.svelte';
 	import ComposerMentionMenu from '#lib/features/composer/components/ComposerMentionMenu.svelte';
 	import ComposerToolbar from '#lib/features/composer/components/ComposerToolbar.svelte';
@@ -261,12 +262,14 @@
 	}
 </script>
 
+<div class="composer-stack">
+<AskUserDock {sessionId} />
 <div
 	bind:this={composerEl}
 	class="composer"
 	class:hero={variant === 'hero'}
 	class:has-activity={activityLabel !== ''}
-	class:plan={agentMode === 'plan'}
+	class:cstack={agentMode === 'cstack'}
 	class:dragging={attachments.dragActive}
 	role="group"
 	aria-label="Message composer"
@@ -351,8 +354,17 @@
 		onSubmit={() => void turn.submit()}
 	/>
 </div>
+</div>
 
 <style>
+	.composer-stack {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		width: 100%;
+		min-width: 0;
+	}
+
 	.composer {
 		position: relative;
 		background: var(--panel-bg);
@@ -383,20 +395,21 @@
 			0 0 0 4px rgba(37, 99, 235, 0.08);
 	}
 
-	.composer.plan {
-		border-color: var(--plan-border);
+	.composer.cstack {
+		border-color: var(--hero-composer-glow-color);
 		box-shadow:
 			var(--shadow-card),
-			0 0 0 3px var(--plan-ring);
+			0 0 0 3px var(--hero-composer-glow-ring);
 	}
 
-	.composer.plan.hero {
+	.composer.cstack.hero {
 		box-shadow:
-			0 18px 60px rgba(15, 23, 42, 0.12),
-			0 0 0 3px var(--plan-ring);
+			0 18px 60px rgba(15, 23, 42, 0.08),
+			0 0 0 3px var(--hero-composer-glow-ring),
+			0 0 28px var(--hero-composer-glow-soft);
 	}
 
-	.composer.plan.dragging {
+	.composer.cstack.dragging {
 		border-color: rgba(37, 99, 235, 0.26);
 		box-shadow:
 			var(--shadow-card),

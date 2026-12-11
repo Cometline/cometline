@@ -20,6 +20,8 @@
 	import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
 	import type { JobResource } from '#lib/client/cometmind.js';
 	import EditDiffBlock from '#lib/features/chat/components/EditDiffBlock.svelte';
+	import TodoCard from '#lib/features/chat/components/TodoCard.svelte';
+	import { parseTodos } from '#lib/features/chat/parse-ask-user.js';
 	import {
 		looksLikeDiffArtifact,
 		parseEditDiff,
@@ -53,6 +55,11 @@
 	} = $props();
 
 	const isProposeJob = $derived(item.toolName === 'propose_job');
+	const todos = $derived(
+		item.toolName === 'update_todos' && !item.pending && !item.error
+			? parseTodos(typeof item.output === 'string' ? item.output : '')
+			: []
+	);
 	const jobProposal = $derived(
 		isProposeJob && !item.pending && !item.error
 			? parseJobProposal(item.input, item.output)
@@ -140,9 +147,11 @@
 			<ChevronDown size={13} class={expanded && !toggleDisabled ? 'expanded' : ''} />
 		</button>
 	{/if}
-	{#if expanded && !toggleDisabled}
+	{#if contentOnly || (expanded && !toggleDisabled)}
 		<div class="fold-body tool-output-body" transition:slide={FOLD_IN}>
-			{#if jobProposal && sessionId && !proposalDismissed}
+			{#if todos.length > 0}
+				<TodoCard {todos} />
+			{:else if jobProposal && sessionId && !proposalDismissed}
 				<JobProposeCard
 					proposal={jobProposal}
 					{sessionId}

@@ -29,35 +29,35 @@ function session(agent_mode: Session['agent_mode'], id = 'sess-1'): Session {
 
 describe('nextAgentMode', () => {
 	it('toggles plan and auto', () => {
-		expect(nextAgentMode('auto')).toBe('plan');
-		expect(nextAgentMode('plan')).toBe('auto');
+		expect(nextAgentMode('auto')).toBe('cstack');
+		expect(nextAgentMode('cstack')).toBe('auto');
 	});
 });
 
 describe('bindAgentModeForSession', () => {
 	it('resets when the composer has no session', () => {
-		expect(bindAgentModeForSession(session('plan'), '')).toEqual(createInitialAgentModeState());
+		expect(bindAgentModeForSession(session('cstack'), '')).toEqual(createInitialAgentModeState());
 	});
 
 	it('copies the persisted mode when entering a session', () => {
-		expect(bindAgentModeForSession(session('plan'), 'sess-1')).toEqual({
+		expect(bindAgentModeForSession(session('cstack'), 'sess-1')).toEqual({
 			sessionId: 'sess-1',
-			mode: 'plan',
+			mode: 'cstack',
 			known: true,
 			pending: false,
 			queued: null,
-			baseline: 'plan'
+			baseline: 'cstack'
 		});
 	});
 });
 
 describe('beginAgentModeRequest', () => {
 	it('starts a persist when idle and the mode changed', () => {
-		const started = beginAgentModeRequest(createInitialAgentModeState('sess-1'), 'plan');
+		const started = beginAgentModeRequest(createInitialAgentModeState('sess-1'), 'cstack');
 		expect(started.shouldPersist).toBe(true);
 		expect(started.state).toEqual({
 			sessionId: 'sess-1',
-			mode: 'plan',
+			mode: 'cstack',
 			known: true,
 			pending: true,
 			queued: null,
@@ -66,7 +66,7 @@ describe('beginAgentModeRequest', () => {
 	});
 
 	it('queues the latest Tab while a PATCH is in flight', () => {
-		const inFlight = beginAgentModeRequest(createInitialAgentModeState('sess-1'), 'plan').state;
+		const inFlight = beginAgentModeRequest(createInitialAgentModeState('sess-1'), 'cstack').state;
 		const queued = beginAgentModeRequest(inFlight, 'auto');
 		expect(queued.shouldPersist).toBe(false);
 		expect(queued.state.mode).toBe('auto');
@@ -84,41 +84,41 @@ describe('beginAgentModeRequest', () => {
 
 describe('completeAgentModeRequest', () => {
 	it('settles on the persisted mode when nothing else was queued', () => {
-		const inFlight = beginAgentModeRequest(createInitialAgentModeState('sess-1'), 'plan').state;
-		const done = completeAgentModeRequest(inFlight, 'plan', { ok: true, mode: 'plan' });
+		const inFlight = beginAgentModeRequest(createInitialAgentModeState('sess-1'), 'cstack').state;
+		const done = completeAgentModeRequest(inFlight, 'cstack', { ok: true, mode: 'cstack' });
 		expect(done.shouldPersist).toBeNull();
 		expect(done.state).toEqual({
 			sessionId: 'sess-1',
-			mode: 'plan',
+			mode: 'cstack',
 			known: true,
 			pending: false,
 			queued: null,
-			baseline: 'plan'
+			baseline: 'cstack'
 		});
 	});
 
 	it('persists the queued opposite mode after the first PATCH returns', () => {
-		const inFlight = beginAgentModeRequest(createInitialAgentModeState('sess-1'), 'plan').state;
+		const inFlight = beginAgentModeRequest(createInitialAgentModeState('sess-1'), 'cstack').state;
 		const queued = beginAgentModeRequest(inFlight, 'auto').state;
-		const done = completeAgentModeRequest(queued, 'plan', { ok: true, mode: 'plan' });
+		const done = completeAgentModeRequest(queued, 'cstack', { ok: true, mode: 'cstack' });
 		expect(done.shouldPersist).toBe('auto');
 		expect(done.state.pending).toBe(true);
 		expect(done.state.mode).toBe('auto');
-		expect(done.state.baseline).toBe('plan');
+		expect(done.state.baseline).toBe('cstack');
 	});
 
 	it('reverts to the last acked mode when the PATCH fails and nothing is queued', () => {
-		const inFlight = beginAgentModeRequest(createInitialAgentModeState('sess-1'), 'plan').state;
-		const done = completeAgentModeRequest(inFlight, 'plan', { ok: false });
+		const inFlight = beginAgentModeRequest(createInitialAgentModeState('sess-1'), 'cstack').state;
+		const done = completeAgentModeRequest(inFlight, 'cstack', { ok: false });
 		expect(done.shouldPersist).toBeNull();
 		expect(done.state.mode).toBe('auto');
 		expect(done.state.pending).toBe(false);
 	});
 
 	it('still persists a later Tab when the in-flight PATCH fails', () => {
-		const inFlight = beginAgentModeRequest(createInitialAgentModeState('sess-1'), 'plan').state;
+		const inFlight = beginAgentModeRequest(createInitialAgentModeState('sess-1'), 'cstack').state;
 		const queued = beginAgentModeRequest(inFlight, 'auto').state;
-		const done = completeAgentModeRequest(queued, 'plan', { ok: false });
+		const done = completeAgentModeRequest(queued, 'cstack', { ok: false });
 		expect(done.shouldPersist).toBe('auto');
 		expect(done.state.mode).toBe('auto');
 		expect(done.state.pending).toBe(true);

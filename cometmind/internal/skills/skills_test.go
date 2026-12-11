@@ -102,6 +102,29 @@ func TestDiscoverIncludesBundledSetupSkill(t *testing.T) {
 	}
 }
 
+func TestUserInvokedSkillStaysOutOfNormalIndex(t *testing.T) {
+	root := t.TempDir()
+	writeSkill(t, root, "visible", "shown")
+	dir := filepath.Join(root, "hidden")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	body := "---\nname: hidden\ndescription: cstack only\ndisable-model-invocation: true\n---\n\n# Hidden\n"
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reg := Discover("", Config{Enabled: true, Roots: []string{root}})
+	if strings.Contains(reg.PromptIndex(), "hidden") {
+		t.Fatal("hidden skill leaked into the normal index")
+	}
+	if !strings.Contains(reg.UserInvokedIndex(), "hidden") {
+		t.Fatal("hidden skill missing from the cstack index")
+	}
+	if strings.Contains(reg.UserInvokedIndex(), "visible") {
+		t.Fatal("visible skill leaked into the cstack index")
+	}
+}
+
 func TestPromptIndexEmptyWhenNoSkills(t *testing.T) {
 	if got := (Registry{}).PromptIndex(); got != "" {
 		t.Fatalf("PromptIndex() = %q, want empty", got)

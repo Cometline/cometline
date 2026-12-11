@@ -19,6 +19,7 @@ type skillResource struct {
 	Path        string   `json:"path"`
 	Source      string   `json:"source"`
 	Internal    bool     `json:"internal"`
+	UserInvoked bool     `json:"user_invoked,omitempty"`
 	IsSymlink   bool     `json:"is_symlink"`
 	CanDelete   bool     `json:"can_delete"`
 	CanExport   bool     `json:"can_export"`
@@ -192,6 +193,7 @@ func (a *App) skillResourceFromModel(skill skillpkg.Skill) skillResource {
 		Path:        skill.Path,
 		Source:      skill.Source,
 		Internal:    skill.Internal,
+		UserInvoked: skill.UserInvoked,
 		IsSymlink:   caps.IsSymlink,
 		CanDelete:   caps.CanDelete,
 		CanExport:   caps.CanExport,

@@ -29,6 +29,7 @@ type Skill struct {
 	Path        string   `json:"path"`
 	Source      string   `json:"source"`
 	Internal    bool     `json:"internal"`
+	UserInvoked bool     `json:"user_invoked"`
 	Origin      string   `json:"origin,omitempty"`
 	Tags        []string `json:"tags,omitempty"`
 }
@@ -46,10 +47,11 @@ type Registry struct {
 }
 
 type frontmatter struct {
-	Name        string   `yaml:"name"`
-	Description string   `yaml:"description"`
-	Tags        []string `yaml:"tags"`
-	Metadata    struct {
+	Name                   string   `yaml:"name"`
+	Description            string   `yaml:"description"`
+	Tags                   []string `yaml:"tags"`
+	DisableModelInvocation bool     `yaml:"disable-model-invocation"`
+	Metadata               struct {
 		Internal  bool `yaml:"internal"`
 		Cometline struct {
 			Origin string `yaml:"origin"`
@@ -166,6 +168,7 @@ func ReadSkill(dir string) (Skill, error) {
 		Path:        resolved,
 		Source:      resolved,
 		Internal:    fm.Metadata.Internal,
+		UserInvoked: fm.DisableModelInvocation,
 		Origin:      strings.TrimSpace(fm.Metadata.Cometline.Origin),
 		Tags:        normalizeTags(fm.Tags),
 	}, nil
@@ -242,19 +245,34 @@ func (r Registry) ReadSkillFile(name, rel string) (Skill, string, error) {
 	return skill, string(raw), nil
 }
 
-// PromptIndex returns compact system-prompt text for discovered skills.
+// PromptIndex returns skills the model may choose on its own.
+// User-invoked skills stay out of this list. Cstack mode lists those separately.
 func (r Registry) PromptIndex() string {
+	return r.promptIndex(false)
+}
+
+// UserInvokedIndex returns skills that stay hidden until the user or cstack calls them.
+func (r Registry) UserInvokedIndex() string {
+	return r.promptIndex(true)
+}
+
+func (r Registry) promptIndex(userInvoked bool) string {
 	if len(r.Skills) == 0 {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("\n\n## Available Skills\n")
-	b.WriteString("Use `load_skill` when the user's task matches one of these skills. Load the full skill before following it; do not assume details from the summary alone.\n")
-	b.WriteString("If a request is vague or ambiguous but plausibly falls within a skill's domain, proactively mention the relevant skill and offer to use it before asking for more detail or guessing — for example: \"I have a skill called `setup-cometline` that handles this; want me to use it?\"\n")
-	b.WriteString("When a conversation produces a clear, reusable, already-validated multi-step workflow, offer to save it as an Agent Skill draft. If the user agrees or asks to remember a workflow as a skill, use `write_skill_draft` (never `write_skill`) so it stays pending human review. Skip one-off fixes and unverified advice.\n")
-	b.WriteString("Before creating a draft, the runtime compares against managed skills and pending drafts; near-duplicates are blocked. When blocked, tell the user about the overlaps and ask before re-calling with `force=true`, or update an existing same-name draft with `overwrite=true`.\n")
+	if userInvoked {
+		b.WriteString("\n\n## Cstack skills\n")
+		b.WriteString("These skills stay out of the normal skill list. Load one with `load_skill` only when the user names it or a cstack playbook step names it. Do not offer them unprompted.\n")
+	} else {
+		b.WriteString("\n\n## Available Skills\n")
+		b.WriteString("Use `load_skill` when the user's task matches one of these skills. Load the full skill before following it; do not assume details from the summary alone.\n")
+		b.WriteString("If a request is vague or ambiguous but plausibly falls within a skill's domain, proactively mention the relevant skill and offer to use it before asking for more detail or guessing — for example: \"I have a skill called `setup-cometline` that handles this; want me to use it?\"\n")
+		b.WriteString("When a conversation produces a clear, reusable, already-validated multi-step workflow, offer to save it as an Agent Skill draft. If the user agrees or asks to remember a workflow as a skill, use `write_skill_draft` (never `write_skill`) so it stays pending human review. Skip one-off fixes and unverified advice.\n")
+		b.WriteString("Before creating a draft, the runtime compares against managed skills and pending drafts; near-duplicates are blocked. When blocked, tell the user about the overlaps and ask before re-calling with `force=true`, or update an existing same-name draft with `overwrite=true`.\n")
+	}
 	for _, skill := range r.Skills {
-		if skill.Internal || strings.Contains(filepath.ToSlash(skill.Path), "/.archive/") {
+		if skill.Internal || skill.UserInvoked != userInvoked || strings.Contains(filepath.ToSlash(skill.Path), "/.archive/") {
 			continue
 		}
 		b.WriteString("- ")

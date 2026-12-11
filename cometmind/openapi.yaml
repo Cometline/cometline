@@ -3384,12 +3384,13 @@ components:
 
     AgentMode:
       type: string
-      enum: [auto, plan]
+      enum: [auto, cstack]
       description: |
-        Agent capability surface for a session or turn. `auto` preserves the full
-        agent toolset; `plan` is a read-only planning mode that removes command,
-        file-write, and mutation tools while keeping host-wide reads, network
-        access, and read-only research delegation.
+        How the parent agent works for a session or turn. `auto` is the default
+        full toolset. `cstack` keeps that same toolset and asks the agent to
+        follow an empty-until-filled workflow of playbooks, principles, and a
+        turn todo list. The retired `plan` value is accepted on input and stored
+        as `cstack`.
 
     UpdateSessionRequest:
       type: object
@@ -4415,6 +4416,9 @@ components:
           type: string
         internal:
           type: boolean
+        user_invoked:
+          type: boolean
+          description: Hidden from the normal skill prompt. Cstack mode lists it, and load_skill can still open it.
         is_symlink:
           type: boolean
         can_delete:

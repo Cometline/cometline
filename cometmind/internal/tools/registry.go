@@ -30,7 +30,7 @@ func NewRegistry(workspaceRoot string, opts ...RegistryOptions) *Registry {
 
 // NewInboxProcessRegistry builds the unattended tool surface for inbox reply
 // internalization. It can read, edit, run, and draft skills, but it cannot
-// spawn children or write/promote live skills. Plan mode still wins.
+// spawn children or write/promote live skills.
 func NewInboxProcessRegistry(workspaceRoot string, opt RegistryOptions) *Registry {
 	return newRegistryWithSurface(workspaceRoot, InboxProcessSurface(), opt)
 }
@@ -95,11 +95,6 @@ func NewCuratorMergeRegistry(workspaceRoot string, skillReg *skills.Registry) *R
 }
 
 func newRegistryWithSurface(workspaceRoot string, surface ToolSurface, opt RegistryOptions) *Registry {
-	// Plan mode overrides the default parent surface with the read-only
-	// allowlist. Auto (and empty) registries keep the caller-provided surface.
-	if SurfaceForPlan(opt.AgentMode) {
-		surface = PlanSurface()
-	}
 	ws := Workspace{Root: workspaceRoot}
 	r := &Registry{workspace: ws, byName: make(map[string]Tool), mcp: opt.MCP}
 	r.addFileTools(ws, surface)
