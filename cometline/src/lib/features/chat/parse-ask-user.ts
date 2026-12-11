@@ -94,7 +94,8 @@ export function parseTodos(output: string | undefined): TodoItem[] {
 			const content = readString(record.content);
 			const status = readString(record.status);
 			if (!id || !content) return [];
-			if (status !== 'pending' && status !== 'in_progress' && status !== 'completed') return [];
+			if (status !== 'pending' && status !== 'in_progress' && status !== 'completed')
+				return [];
 			return [{ id, content, status }];
 		});
 	} catch {

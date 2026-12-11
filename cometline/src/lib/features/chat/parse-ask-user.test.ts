@@ -24,13 +24,19 @@ describe('askUserAnswers', () => {
 		{
 			header: 'Style',
 			question: 'How?',
-			options: [{ label: 'deslop', description: '' }, { label: 'tdd', description: '' }],
+			options: [
+				{ label: 'deslop', description: '' },
+				{ label: 'tdd', description: '' }
+			],
 			multiple: true
 		},
 		{
 			header: 'Other',
 			question: 'Anything else?',
-			options: [{ label: 'yes', description: '' }, { label: 'no', description: '' }],
+			options: [
+				{ label: 'yes', description: '' },
+				{ label: 'no', description: '' }
+			],
 			multiple: false
 		}
 	];
@@ -41,10 +47,7 @@ describe('askUserAnswers', () => {
 				{ selected: ['deslop', 'tdd'], other: '', useOther: false },
 				{ selected: [], other: '  show the work  ', useOther: true }
 			])
-		).toEqual([
-			{ selected: ['deslop', 'tdd'] },
-			{ selected: [], other: 'show the work' }
-		]);
+		).toEqual([{ selected: ['deslop', 'tdd'] }, { selected: [], other: 'show the work' }]);
 	});
 
 	it('returns null when a question has no pick', () => {
@@ -59,8 +62,8 @@ describe('askUserAnswers', () => {
 
 describe('parseTodos', () => {
 	it('reads the tool output list', () => {
-		expect(
-			parseTodos('{"todos":[{"id":"a","content":"Read","status":"completed"}]}')
-		).toEqual([{ id: 'a', content: 'Read', status: 'completed' }]);
+		expect(parseTodos('{"todos":[{"id":"a","content":"Read","status":"completed"}]}')).toEqual([
+			{ id: 'a', content: 'Read', status: 'completed' }
+		]);
 	});
 });

@@ -6,7 +6,11 @@
 
 <ol class="todo-card">
 	{#each todos as todo (todo.id)}
-		<li class="todo" class:done={todo.status === 'completed'} class:active={todo.status === 'in_progress'}>
+		<li
+			class="todo"
+			class:done={todo.status === 'completed'}
+			class:active={todo.status === 'in_progress'}
+		>
 			<span class="mark" aria-hidden="true">
 				{todo.status === 'completed' ? '✓' : todo.status === 'in_progress' ? '–' : '○'}
 			</span>
