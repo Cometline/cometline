@@ -88,14 +88,14 @@
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 	}
 
 	ul {
 		position: absolute;
 		top: calc(100% + 6px);
 		left: 0;
-		z-index: 8;
+		z-index: 50;
 		width: 240px;
 		margin: 0;
 		padding: 6px;

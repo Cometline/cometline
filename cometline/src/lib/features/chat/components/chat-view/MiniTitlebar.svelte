@@ -69,6 +69,7 @@
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		user-select: none;
+		overflow: visible;
 		-webkit-app-region: drag;
 	}
 
@@ -99,6 +100,12 @@
 		max-width: 72px;
 		margin: 0;
 		transform: translateY(-50%);
+	}
+
+	.mini-titlebar :global(.todo-rail ul) {
+		left: auto;
+		right: 0;
+		width: min(240px, 70vw);
 	}
 
 	.mini-titlebar :global(.todo-toggle) {
