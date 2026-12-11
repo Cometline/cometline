@@ -997,6 +997,23 @@ export async function deleteSession(id: string): Promise<void> {
 	});
 }
 
+export function answerQuestion(
+	sessionId: string,
+	questionId: string,
+	answers: { selected?: string[]; other?: string }[]
+): Promise<void> {
+	return fetch(
+		`${BASE_URL}/api/v1/sessions/${encodeURIComponent(sessionId)}/questions/${encodeURIComponent(questionId)}/answer`,
+		{
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ answers })
+		}
+	).then(async (res) => {
+		if (!res.ok) throw new Error(await res.text());
+	});
+}
+
 export function abortSession(id: string): Promise<{ status: string }> {
 	return abortSessionApi({
 		path: { id },

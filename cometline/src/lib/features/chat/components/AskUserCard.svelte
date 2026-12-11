@@ -1,0 +1,263 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { answerQuestion } from '#lib/client/cometmind.js';
+	import type { AskUserRequest } from '#lib/features/chat/parse-ask-user.js';
+
+	let {
+		request,
+		sessionId,
+		answered = false
+	}: {
+		request: AskUserRequest;
+		sessionId: string;
+		answered?: boolean;
+	} = $props();
+
+	type Pick = { selected: string[]; other: string; useOther: boolean };
+	let picks = $state<Pick[]>([]);
+	let phase = $state<'idle' | 'sending' | 'sent' | 'error'>('idle');
+	let error = $state('');
+	let otherRef = $state<HTMLInputElement | null>(null);
+
+	$effect(() => {
+		picks = request.questions.map(() => ({ selected: [], other: '', useOther: false }));
+	});
+
+	const locked = $derived(answered || phase === 'sent' || phase === 'sending');
+
+	function toggle(index: number, label: string) {
+		if (locked) return;
+		const question = request.questions[index];
+		const pick = picks[index];
+		pick.useOther = false;
+		if (question.multiple) {
+			pick.selected = pick.selected.includes(label)
+				? pick.selected.filter((item) => item !== label)
+				: [...pick.selected, label];
+			return;
+		}
+		pick.selected = [label];
+	}
+
+	function chooseOther(index: number) {
+		if (locked) return;
+		picks[index].useOther = true;
+		picks[index].selected = [];
+		queueMicrotask(() => otherRef?.focus());
+	}
+
+	function onKeydown(event: KeyboardEvent) {
+		if (locked || event.metaKey || event.ctrlKey || event.altKey) return;
+		const target = event.target;
+		if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+			if (event.key === 'Enter' && !event.shiftKey) {
+				event.preventDefault();
+				void submit();
+			}
+			return;
+		}
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			void submit();
+			return;
+		}
+		const digit = Number(event.key);
+		if (!Number.isInteger(digit) || digit < 1 || digit > 9) return;
+		const question = request.questions[0];
+		if (!question) return;
+		event.preventDefault();
+		if (digit === question.options.length + 1) {
+			chooseOther(0);
+			return;
+		}
+		const option = question.options[digit - 1];
+		if (option) toggle(0, option.label);
+	}
+
+	async function submit() {
+		if (locked || !sessionId) return;
+		phase = 'sending';
+		error = '';
+		try {
+			await answerQuestion(
+				sessionId,
+				request.id,
+				picks.map((pick) =>
+					pick.useOther ? { other: pick.other.trim() } : { selected: pick.selected }
+				)
+			);
+			phase = 'sent';
+		} catch (err) {
+			phase = 'error';
+			error = err instanceof Error ? err.message : 'Could not send the answer';
+		}
+	}
+
+	onMount(() => {
+		window.addEventListener('keydown', onKeydown);
+		return () => window.removeEventListener('keydown', onKeydown);
+	});
+</script>
+
+<div class="ask-card settings-ui">
+	{#each request.questions as question, index (question.header + index)}
+		<section class="question">
+			<p class="card-eyebrow">{question.header}</p>
+			<p class="prompt">{question.question}</p>
+			<div class="options" role="listbox" aria-label={question.header}>
+				{#each question.options as option, optionIndex (option.label)}
+					<button
+						type="button"
+						class="option"
+						class:selected={picks[index]?.selected.includes(option.label)}
+						disabled={locked}
+						onclick={() => toggle(index, option.label)}
+					>
+						<span class="key">{optionIndex + 1}</span>
+						<span>
+							<span class="label">{option.label}</span>
+							{#if option.description}
+								<span class="desc">{option.description}</span>
+							{/if}
+						</span>
+					</button>
+				{/each}
+				<button
+					type="button"
+					class="option"
+					class:selected={picks[index]?.useOther}
+					disabled={locked}
+					onclick={() => chooseOther(index)}
+				>
+					<span class="key">{question.options.length + 1}</span>
+					<span class="label">Other</span>
+				</button>
+				{#if picks[index]?.useOther}
+					<input
+						bind:this={otherRef}
+						class="other-input"
+						bind:value={picks[index].other}
+						placeholder="Type your own answer"
+						disabled={locked}
+					/>
+				{/if}
+			</div>
+		</section>
+	{/each}
+	{#if error}<p class="card-error">{error}</p>{/if}
+	{#if phase === 'sent' || answered}
+		<p class="card-muted">Answered.</p>
+	{:else}
+		<button type="button" class="primary" disabled={locked} onclick={() => void submit()}>
+			{phase === 'sending' ? 'Sending…' : 'Send'}
+		</button>
+	{/if}
+</div>
+
+<style>
+	.ask-card {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		padding: 2px 0;
+	}
+
+	.question {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.card-eyebrow {
+		margin: 0;
+		font-size: 11px;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--text-muted);
+	}
+
+	.prompt {
+		margin: 0;
+		color: var(--text-main);
+		font-size: 14px;
+		line-height: 1.45;
+	}
+
+	.options {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	.option {
+		display: flex;
+		gap: 10px;
+		align-items: flex-start;
+		padding: 8px 10px;
+		border: 1px solid var(--border-soft);
+		border-radius: 8px;
+		background: var(--panel-bg);
+		color: var(--text-main);
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.option.selected {
+		border-color: var(--text-soft);
+		background: var(--intro-bg);
+	}
+
+	.key {
+		flex: 0 0 auto;
+		min-width: 1.1rem;
+		color: var(--text-soft);
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.label,
+	.desc {
+		display: block;
+	}
+
+	.desc {
+		margin-top: 2px;
+		color: var(--text-muted);
+		font-size: 12px;
+	}
+
+	.other-input {
+		width: 100%;
+		padding: 8px 10px;
+		border: 1px solid var(--border-soft);
+		border-radius: 8px;
+		background: var(--intro-bg);
+		color: var(--text-main);
+		font: inherit;
+	}
+
+	.card-error,
+	.card-muted {
+		margin: 0;
+		font-size: 12px;
+	}
+
+	.card-error {
+		color: var(--status-error);
+	}
+
+	.card-muted {
+		color: var(--text-muted);
+	}
+
+	.primary {
+		align-self: flex-start;
+		padding: 6px 12px;
+		border: 1px solid var(--border-soft);
+		border-radius: 8px;
+		background: var(--intro-bg);
+		color: var(--text-main);
+		cursor: pointer;
+	}
+</style>
