@@ -78,7 +78,7 @@
 		}
 		if (event.key === 'Enter' && !event.shiftKey) {
 			event.preventDefault();
-			void submit();
+			advance();
 			return;
 		}
 		if (typing) return;
