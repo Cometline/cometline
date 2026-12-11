@@ -65,6 +65,7 @@ func DefaultRoots(workspaceRoot string, cfg Config) []string {
 	roots := make([]string, 0, 6+len(cfg.Roots))
 	roots = append(roots, cfg.Roots...)
 	roots = append(roots, "~/.cometmind/skills")
+	roots = append(roots, "~/.cometmind/cstack/skills")
 	if workspaceRoot != "" {
 		roots = append(roots, filepath.Join(workspaceRoot, ".agents", "skills"))
 		roots = append(roots, filepath.Join(workspaceRoot, ".claude", "skills"))

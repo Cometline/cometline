@@ -102,6 +102,16 @@ func TestDiscoverIncludesBundledSetupSkill(t *testing.T) {
 	}
 }
 
+func TestDiscoverIncludesCstackPackSkills(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	writeSkill(t, filepath.Join(home, ".cometmind", "cstack", "skills"), "deslop", "cut the tells")
+	reg := Discover("", Config{Enabled: true})
+	if _, ok := reg.byName["deslop"]; !ok {
+		t.Fatal("cstack pack skill was not discovered")
+	}
+}
+
 func TestUserInvokedSkillStaysOutOfNormalIndex(t *testing.T) {
 	root := t.TempDir()
 	writeSkill(t, root, "visible", "shown")
