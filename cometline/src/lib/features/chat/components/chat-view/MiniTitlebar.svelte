@@ -93,7 +93,7 @@
 
 	.mini-titlebar :global(.todo-rail) {
 		position: absolute;
-		right: 48px;
+		left: 48px;
 		top: 50%;
 		z-index: 2;
 		width: 64px;
@@ -112,8 +112,8 @@
 	}
 
 	.mini-titlebar :global(.todo-rail ul) {
-		left: auto;
-		right: 0;
+		left: 0;
+		right: auto;
 		width: 220px;
 		max-width: none;
 	}
