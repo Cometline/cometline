@@ -13,6 +13,7 @@ const (
 	execKeySession execCtxKey = iota
 	execKeyProgress
 	execKeySessions
+	execKeyToolCall
 )
 
 // ProgressFn emits runtime events during long-running tool execution.
@@ -27,6 +28,17 @@ func WithToolSession(ctx context.Context, sessionID string) context.Context {
 // ToolSessionFrom returns the active session id when present.
 func ToolSessionFrom(ctx context.Context) string {
 	v, _ := ctx.Value(execKeySession).(string)
+	return v
+}
+
+// WithToolCall attaches the current tool-call id so a waiting tool can be answered.
+func WithToolCall(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, execKeyToolCall, id)
+}
+
+// ToolCallFrom returns the current tool-call id when present.
+func ToolCallFrom(ctx context.Context) string {
+	v, _ := ctx.Value(execKeyToolCall).(string)
 	return v
 }
 

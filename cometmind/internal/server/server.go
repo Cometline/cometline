@@ -13,6 +13,7 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/inbox"
+	"github.com/Cometline/cometline/cometmind/internal/interact"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
 	mcppkg "github.com/Cometline/cometline/cometmind/internal/mcp"
 	"github.com/Cometline/cometline/cometmind/internal/memory"
@@ -57,6 +58,8 @@ type Deps struct {
 	MCPMgr       *mcppkg.Manager
 	SubagentOrch *subagent.Orchestrator
 	Curator      *skillcurator.Service
+	Questions    *interact.Gate
+	Todos        *interact.TodoStore
 }
 
 type App struct {
@@ -79,6 +82,8 @@ type App struct {
 	mcpMgr         *mcppkg.Manager
 	subagentOrch   *subagent.Orchestrator
 	curator        *skillcurator.Service
+	questions      *interact.Gate
+	todos          *interact.TodoStore
 }
 
 func New(deps Deps) (*gin.Engine, error) {
@@ -128,6 +133,8 @@ func New(deps Deps) (*gin.Engine, error) {
 		mcpMgr:         deps.MCPMgr,
 		subagentOrch:   deps.SubagentOrch,
 		curator:        deps.Curator,
+		questions:      deps.Questions,
+		todos:          deps.Todos,
 	}
 	if deps.Memory != nil && deps.Events != nil {
 		deps.Memory.SetCompactionCompletedNotifier(func(result memory.CompactionResult) {

@@ -189,6 +189,8 @@ func (r *Runtime) toolRegistryOptions(skillRegistry skills.Registry, sessionID, 
 		SubagentConfig: tools.SubagentToolConfig{
 			GeneralMaxSteps: sub.GeneralMaxSteps,
 		},
+		Todos:     r.todos,
+		Questions: r.questions,
 	}
 }
 
