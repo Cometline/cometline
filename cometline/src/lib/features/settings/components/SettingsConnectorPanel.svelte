@@ -201,7 +201,11 @@
 					<p>Workflow pack for playbooks, principles, and the skills they name.</p>
 					<p class="connector-meta">{cstackVersionLabel(cstackPack)}</p>
 				</div>
-				<SettingsButton variant="secondary" disabled={updatingCstack || !cstackPack} onclick={updateCstack}>
+				<SettingsButton
+					variant="secondary"
+					disabled={updatingCstack || !cstackPack}
+					onclick={updateCstack}
+				>
 					{updatingCstack ? 'Updating…' : 'Update'}
 				</SettingsButton>
 			</article>
