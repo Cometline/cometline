@@ -127,7 +127,6 @@
 				answers
 			);
 			phase = 'sent';
-			error = JSON.stringify(answers);
 		} catch (err) {
 			phase = 'error';
 			error = err instanceof Error ? err.message : 'Could not send the answer';
