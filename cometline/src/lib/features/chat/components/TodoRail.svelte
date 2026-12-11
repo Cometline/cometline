@@ -22,7 +22,7 @@
 	let current = $derived(todos.find((todo) => todo.status === 'in_progress') ?? todos.find((todo) => todo.status === 'pending'));
 </script>
 
-{#if todos.length > 0}
+{#if todos.length > 0 && !finished}
 	<div class="todo-rail">
 		<button
 			type="button"
