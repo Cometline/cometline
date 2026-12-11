@@ -27,7 +27,6 @@
 	import { TURN_STATUS_LABELS } from '#lib/features/chat/turn-status.js';
 	import MiniTitlebar from '#lib/features/chat/components/chat-view/MiniTitlebar.svelte';
 	import ChatEmptyRegion from '#lib/features/chat/components/chat-view/ChatEmptyRegion.svelte';
-	import AskUserDock from '#lib/features/chat/components/AskUserDock.svelte';
 
 	const THREAD_IN = { duration: 140 };
 
@@ -216,7 +215,6 @@
 		class:centered={!compact && shellStore.composerPhase === 'centered'}
 		class:snap={composerSnap}
 	>
-		<AskUserDock items={chatStore.items} {sessionId} />
 		<HeroComposerFrame active={composerVariant === 'hero'}>
 			<Composer
 				bind:this={composerRef}

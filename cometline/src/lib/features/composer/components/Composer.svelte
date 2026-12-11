@@ -8,6 +8,7 @@
 	import RichComposerInput from '#lib/features/composer/components/RichComposerInput.svelte';
 	import ImageAttachments from '#lib/features/composer/components/ImageAttachments.svelte';
 	import MessageQueuePanel from '#lib/features/composer/components/MessageQueuePanel.svelte';
+	import AskUserDock from '#lib/features/chat/components/AskUserDock.svelte';
 	import ComposerSlashMenus from '#lib/features/composer/components/ComposerSlashMenus.svelte';
 	import ComposerMentionMenu from '#lib/features/composer/components/ComposerMentionMenu.svelte';
 	import ComposerToolbar from '#lib/features/composer/components/ComposerToolbar.svelte';
@@ -261,6 +262,8 @@
 	}
 </script>
 
+<div class="composer-stack">
+<AskUserDock {sessionId} />
 <div
 	bind:this={composerEl}
 	class="composer"
@@ -351,8 +354,17 @@
 		onSubmit={() => void turn.submit()}
 	/>
 </div>
+</div>
 
 <style>
+	.composer-stack {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		width: 100%;
+		min-width: 0;
+	}
+
 	.composer {
 		position: relative;
 		background: var(--panel-bg);

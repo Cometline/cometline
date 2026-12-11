@@ -15,12 +15,15 @@
 
 	type Pick = { selected: string[]; other: string; useOther: boolean };
 	let picks = $state<Pick[]>([]);
+	let step = $state(0);
 	let phase = $state<'idle' | 'sending' | 'sent' | 'error'>('idle');
 	let error = $state('');
 	let otherRef = $state<HTMLInputElement | null>(null);
 
 	$effect(() => {
+		void request.id;
 		picks = request.questions.map(() => ({ selected: [], other: '', useOther: false }));
+		step = 0;
 	});
 
 	const locked = $derived(answered || phase === 'sent' || phase === 'sending');
@@ -52,26 +55,34 @@
 		if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
 			if (event.key === 'Enter' && !event.shiftKey) {
 				event.preventDefault();
-				void submit();
+				advance();
 			}
 			return;
 		}
 		if (event.key === 'Enter') {
 			event.preventDefault();
-			void submit();
+			advance();
 			return;
 		}
 		const digit = Number(event.key);
 		if (!Number.isInteger(digit) || digit < 1 || digit > 9) return;
-		const question = request.questions[0];
+		const question = request.questions[step];
 		if (!question) return;
 		event.preventDefault();
 		if (digit === question.options.length + 1) {
-			chooseOther(0);
+			chooseOther(step);
 			return;
 		}
 		const option = question.options[digit - 1];
-		if (option) toggle(0, option.label);
+		if (option) toggle(step, option.label);
+	}
+
+	function advance() {
+		if (step < request.questions.length - 1) {
+			step += 1;
+			return;
+		}
+		void submit();
 	}
 
 	async function submit() {
@@ -100,18 +111,19 @@
 </script>
 
 <div class="ask-card settings-ui">
-	{#each request.questions as question, index (question.header + index)}
+	{@const question = request.questions[step]}
+	{#if question}
 		<section class="question">
-			<p class="card-eyebrow">{question.header}</p>
+			<p class="card-eyebrow">{question.header} · {step + 1}/{request.questions.length}</p>
 			<p class="prompt">{question.question}</p>
 			<div class="options" role="listbox" aria-label={question.header}>
 				{#each question.options as option, optionIndex (option.label)}
 					<button
 						type="button"
 						class="option"
-						class:selected={picks[index]?.selected.includes(option.label)}
+						class:selected={picks[step]?.selected.includes(option.label)}
 						disabled={locked}
-						onclick={() => toggle(index, option.label)}
+						onclick={() => toggle(step, option.label)}
 					>
 						<span class="key">{optionIndex + 1}</span>
 						<span>
@@ -125,31 +137,31 @@
 				<button
 					type="button"
 					class="option"
-					class:selected={picks[index]?.useOther}
+					class:selected={picks[step]?.useOther}
 					disabled={locked}
-					onclick={() => chooseOther(index)}
+					onclick={() => chooseOther(step)}
 				>
 					<span class="key">{question.options.length + 1}</span>
 					<span class="label">Other</span>
 				</button>
-				{#if picks[index]?.useOther}
+				{#if picks[step]?.useOther}
 					<input
 						bind:this={otherRef}
 						class="other-input"
-						bind:value={picks[index].other}
+						bind:value={picks[step].other}
 						placeholder="Type your own answer"
 						disabled={locked}
 					/>
 				{/if}
 			</div>
 		</section>
-	{/each}
+	{/if}
 	{#if error}<p class="card-error">{error}</p>{/if}
 	{#if phase === 'sent' || answered}
 		<p class="card-muted">Answered.</p>
 	{:else}
-		<button type="button" class="primary" disabled={locked} onclick={() => void submit()}>
-			{phase === 'sending' ? 'Sending…' : 'Send'}
+		<button type="button" class="primary" disabled={locked} onclick={advance}>
+			{phase === 'sending' ? 'Sending…' : step < request.questions.length - 1 ? 'Next' : 'Send'}
 		</button>
 	{/if}
 </div>
