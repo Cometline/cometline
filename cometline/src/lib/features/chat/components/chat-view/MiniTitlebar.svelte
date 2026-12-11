@@ -103,6 +103,14 @@
 		overflow: visible;
 	}
 
+	.mini-titlebar :global(.todo-rail ul),
+	.mini-titlebar :global(.todo-rail li) {
+		font-size: 12px;
+		font-weight: 400;
+		letter-spacing: 0;
+		text-transform: none;
+	}
+
 	.mini-titlebar :global(.todo-rail ul) {
 		left: auto;
 		right: 0;
