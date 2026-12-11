@@ -17,6 +17,7 @@
 	const saved = new Map<number, Pick>();
 	let picks = $state<Pick[]>([]);
 	let step = $state(0);
+	let cursor = $state(0);
 	let phase = $state<'idle' | 'sending' | 'sent' | 'error'>('idle');
 	let error = $state('');
 	let otherRef = $state<HTMLInputElement | null>(null);
@@ -25,6 +26,7 @@
 		void request.id;
 		picks = request.questions.map(() => ({ selected: [], other: '', useOther: false }));
 		step = 0;
+		cursor = 0;
 	});
 
 	const locked = $derived(answered || phase === 'sent' || phase === 'sending');
@@ -57,30 +59,48 @@
 	}
 
 	function onKeydown(event: KeyboardEvent) {
-		if (locked || event.metaKey || event.ctrlKey || event.altKey) return;
-		const target = event.target;
-		if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
-			if (event.key === 'Enter' && !event.shiftKey) {
-				event.preventDefault();
-				advance();
+		if (locked || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+		const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+		if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+			if (typing) return;
+			event.preventDefault();
+			const next = step + (event.key === 'ArrowRight' ? 1 : -1);
+			if (next >= 0 && next < request.questions.length) {
+				step = next;
+				cursor = 0;
 			}
 			return;
 		}
-		if (event.key === 'Enter') {
+		if (event.key === 'Enter' && !event.shiftKey) {
 			event.preventDefault();
-			advance();
+			void submit();
+			return;
+		}
+		if (typing) return;
+		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+			event.preventDefault();
+			const count = (question?.options.length ?? 0) + 1;
+			cursor = event.key === 'ArrowDown' ? Math.min(cursor + 1, count - 1) : Math.max(cursor - 1, 0);
+			return;
+		}
+		if (event.key === ' ') {
+			event.preventDefault();
+			activate(cursor);
 			return;
 		}
 		const digit = Number(event.key);
 		if (!Number.isInteger(digit) || digit < 1 || digit > 9) return;
-		const question = request.questions[step];
-		if (!question) return;
 		event.preventDefault();
-		if (digit === question.options.length + 1) {
+		activate(digit - 1);
+	}
+
+	function activate(index: number) {
+		if (!question) return;
+		if (index === question.options.length) {
 			chooseOther(step);
 			return;
 		}
-		const option = question.options[digit - 1];
+		const option = question.options[index];
 		if (option) toggle(step, option.label);
 	}
 
@@ -129,6 +149,7 @@
 						type="button"
 						class="option"
 						class:selected={picks[step]?.selected.includes(option.label)}
+						class:cursor={cursor === optionIndex}
 						disabled={locked}
 						onclick={() => toggle(step, option.label)}
 					>
@@ -145,6 +166,7 @@
 					type="button"
 					class="option"
 					class:selected={picks[step]?.useOther}
+					class:cursor={cursor === question.options.length}
 					disabled={locked}
 					onclick={() => chooseOther(step)}
 				>
@@ -174,7 +196,7 @@
 		<p class="card-muted">Answered.</p>
 	{:else}
 		<button type="button" class="primary" disabled={locked} onclick={advance}>
-			{phase === 'sending' ? 'Sending…' : step < request.questions.length - 1 ? 'Next' : 'Send'}
+			{phase === 'sending' ? 'Sending…' : 'Send'}
 		</button>
 	{/if}
 </div>
@@ -234,6 +256,10 @@
 	.option.selected {
 		background: var(--hero-composer-glow-soft);
 		color: var(--text-main);
+	}
+
+	.option.cursor {
+		box-shadow: inset 2px 0 0 var(--hero-composer-glow-color);
 	}
 
 	.option.selected .key {
