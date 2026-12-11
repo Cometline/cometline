@@ -129,7 +129,7 @@
 						disabled={locked}
 						onclick={() => toggle(step, option.label)}
 					>
-						<span class="key">{optionIndex + 1}</span>
+						<span class="key">{picks[step]?.selected.includes(option.label) ? '✓' : optionIndex + 1}</span>
 						<span>
 							<span class="label">{option.label}</span>
 							{#if option.description}
@@ -145,7 +145,7 @@
 					disabled={locked}
 					onclick={() => chooseOther(step)}
 				>
-					<span class="key">{question.options.length + 1}</span>
+					<span class="key">{picks[step]?.useOther ? '✓' : question.options.length + 1}</span>
 					<span class="label">Other</span>
 				</button>
 				{#if picks[step]?.useOther}
@@ -224,7 +224,10 @@
 		cursor: pointer;
 	}
 
-	.option:hover,
+	.option:hover {
+		background: rgba(15, 23, 42, 0.04);
+	}
+
 	.option.selected {
 		background: var(--hero-composer-glow-soft);
 		color: var(--text-main);
