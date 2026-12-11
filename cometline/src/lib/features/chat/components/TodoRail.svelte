@@ -19,6 +19,7 @@
 	});
 
 	let done = $derived(todos.filter((todo) => todo.status === 'completed').length);
+	let finished = $derived(todos.length > 0 && done === todos.length);
 	let current = $derived(todos.find((todo) => todo.status === 'in_progress') ?? todos.find((todo) => todo.status === 'pending'));
 </script>
 
