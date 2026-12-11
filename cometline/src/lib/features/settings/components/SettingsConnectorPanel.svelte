@@ -85,8 +85,9 @@
 
 	function cstackVersionLabel(status: CstackPackStatus | null): string {
 		if (!status) return 'Checking…';
-		if (status.installed_version) return `Installed ${status.installed_version}`;
-		return 'Installed with the app';
+		if (status.update_available) return 'New version is available.';
+		if (!status.installed_version) return 'Using the copy shipped with the app';
+		return 'Up to date.';
 	}
 
 	$effect(() => {
@@ -185,22 +186,24 @@
 <section class="connector-panel settings-panel-frame">
 	<div class="settings-panel-body">
 		<div class="settings-section">
+			<div class="settings-section-heading">
+				<h3>Official Skill Plugin</h3>
+			</div>
 			<article class="connector-card cstack-card">
 				<img class="cstack-icon" src="/app_icon.png" alt="" width="28" height="28" />
 				<div class="connector-copy">
-					<h4>Cstack</h4>
+					<h4>
+						cstack
+						{#if cstackPack?.installed_version}
+							<span class="connector-live" aria-label="Installed"></span>
+						{/if}
+					</h4>
 					<p>Workflow pack for playbooks, principles, and the skills they name.</p>
 					<p class="connector-meta">{cstackVersionLabel(cstackPack)}</p>
 				</div>
-				{#if cstackPack?.update_available}
-					<SettingsButton
-						variant="secondary"
-						disabled={updatingCstack}
-						onclick={updateCstack}
-					>
-						{updatingCstack ? 'Updating…' : 'Update'}
-					</SettingsButton>
-				{/if}
+				<SettingsButton variant="secondary" disabled={updatingCstack || !cstackPack} onclick={updateCstack}>
+					{updatingCstack ? 'Updating…' : 'Update'}
+				</SettingsButton>
 			</article>
 			{#if cstackError}
 				<p class="catalog-error">{cstackError}</p>
