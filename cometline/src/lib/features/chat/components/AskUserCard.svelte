@@ -21,12 +21,14 @@
 	let phase = $state<'idle' | 'sending' | 'sent' | 'error'>('idle');
 	let error = $state('');
 	let otherRef = $state<HTMLInputElement | null>(null);
+	let cardRef = $state<HTMLDivElement | null>(null);
 
 	$effect(() => {
 		void request.id;
 		picks = request.questions.map(() => ({ selected: [], other: '', useOther: false }));
 		step = 0;
 		cursor = 0;
+		queueMicrotask(() => cardRef?.focus());
 	});
 
 	const locked = $derived(answered || phase === 'sent' || phase === 'sending');
@@ -81,6 +83,9 @@
 			event.preventDefault();
 			const count = (question?.options.length ?? 0) + 1;
 			cursor = event.key === 'ArrowDown' ? Math.min(cursor + 1, count - 1) : Math.max(cursor - 1, 0);
+			queueMicrotask(() =>
+				cardRef?.querySelector('.option.cursor')?.scrollIntoView({ block: 'nearest' })
+			);
 			return;
 		}
 		if (event.key === ' ') {
@@ -139,7 +144,7 @@
 	});
 </script>
 
-<div class="ask-card settings-ui">
+<div class="ask-card settings-ui" tabindex="-1" bind:this={cardRef}>
 	{#if question}
 		<section class="question">
 			<p class="card-eyebrow">{question.header} · {step + 1}/{request.questions.length}</p>
@@ -207,6 +212,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
+		outline: none;
 	}
 
 	.question {
