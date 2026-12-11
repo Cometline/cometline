@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { answerQuestion } from '#lib/client/cometmind.js';
 	import { askUserAnswers, type AskUserRequest } from '#lib/features/chat/parse-ask-user.js';
 
@@ -14,7 +15,7 @@
 	} = $props();
 
 	type Pick = { selected: string[]; other: string; useOther: boolean };
-	const saved = new Map<number, Pick>();
+	const saved = new SvelteMap<number, Pick>();
 	let picks = $state<Pick[]>([]);
 	let step = $state(0);
 	let cursor = $state(0);
