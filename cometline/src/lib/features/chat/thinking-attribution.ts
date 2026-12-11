@@ -39,6 +39,10 @@ export function isPinnedJobProposalTool(item: ToolChatItem): boolean {
 	return item.toolName === 'propose_job' && !item.pending && !item.error;
 }
 
+export function isPinnedAskUserTool(item: ToolChatItem): boolean {
+	return item.toolName === 'ask_user';
+}
+
 function stopsPinnedJobScan(item: ChatItem): boolean {
 	return (
 		item.type === 'user' ||
@@ -62,7 +66,7 @@ export function pinnedJobProposalsForAssistant(
 		const item = items[i];
 		if (stopsPinnedJobScan(item)) break;
 		if (item.type === 'memory') continue;
-		if (item.type === 'tool' && isPinnedJobProposalTool(item)) {
+		if (item.type === 'tool' && (isPinnedJobProposalTool(item) || isPinnedAskUserTool(item))) {
 			pinned.push(item);
 			continue;
 		}
@@ -146,7 +150,7 @@ export function buildThinkingAttribution(items: readonly ChatItem[]): ThinkingAt
 			pendingMemories = [];
 			pendingMemoryId = null;
 		} else if (item.type === 'tool' && currentAssistantId) {
-			if (isPinnedJobProposalTool(item)) {
+			if (isPinnedJobProposalTool(item) || isPinnedAskUserTool(item)) {
 				continue;
 			}
 			const block = map.get(currentAssistantId);

@@ -50,7 +50,7 @@
 		buildAssistantTimeline(item.id, context.threadItems, context.thinkingForAssistant)
 	);
 	const grouped = $derived(shouldGroupAssistantTimeline(item, timeline));
-	const pinnedJobTools = $derived(pinnedJobProposalsForAssistant(item.id, context.threadItems));
+	const pinnedTools = $derived(pinnedJobProposalsForAssistant(item.id, context.threadItems));
 	const maxVisible = $derived(
 		item.id === context.streamingAssistantId && context.sessionStreaming ? 3 : 0
 	);
@@ -113,7 +113,7 @@
 			/>
 		</div>
 	{/if}
-	{#each pinnedJobTools as jobTool (jobTool.id)}
+	{#each pinnedTools as jobTool (jobTool.id)}
 		<ToolFoldPanel
 			item={jobTool}
 			label={context.toolFoldLabel(jobTool)}
