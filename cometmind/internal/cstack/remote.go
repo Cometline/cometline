@@ -62,25 +62,14 @@ func Status(check bool) (PackStatus, error) {
 }
 
 // EnsurePack fetches the remote pack on startup. A failed fetch leaves the
-// last installed files in place. A local edit of a pack file is replaced on
-// the next successful fetch, so the installed pack matches the remote one.
+// last installed files in place. A later pack can add a skill without an app
+// release. A local edit of a listed file is replaced.
 func EnsurePack() (PackStatus, error) {
-	root, err := Root()
+	status, err := Update()
 	if err != nil {
-		return PackStatus{}, err
+		return Status(false)
 	}
-	if installedVersion(root) == "" {
-		status, err := Update()
-		if err != nil {
-			return Status(false)
-		}
-		return status, nil
-	}
-	status, err := Status(true)
-	if err != nil || !status.UpdateAvailable {
-		return status, err
-	}
-	return Update()
+	return status, nil
 }
 
 // Update fetches the remote pack and replaces installed pack files. A file
@@ -158,11 +147,8 @@ func installManifest(root string, client *http.Client, manifest packManifest, pr
 
 func shouldReplace(target, previous string) bool {
 	_, err := os.Stat(target)
-	if os.IsNotExist(err) {
-		return true
-	}
 	if err != nil {
-		return false
+		return os.IsNotExist(err)
 	}
 	return previous != ""
 }
