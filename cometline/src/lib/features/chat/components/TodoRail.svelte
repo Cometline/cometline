@@ -3,6 +3,7 @@
 	import { parseTodos, type TodoItem } from '#lib/features/chat/parse-ask-user.js';
 	import { chatStore } from '#lib/stores/chat.svelte.js';
 
+	let { compact = false }: { compact?: boolean } = $props();
 	let open = $state(false);
 
 	let todos = $derived.by(() => {
@@ -31,7 +32,7 @@
 			onclick={() => (open = !open)}
 		>
 			<span class="count">{done}/{todos.length}</span>
-			<span class="current">{current?.content ?? 'Todo'}</span>
+			{#if !compact}<span class="current">{current?.content ?? 'Todo'}</span>{/if}
 			<ChevronDown size={13} class={open ? 'open' : ''} />
 		</button>
 		{#if open}

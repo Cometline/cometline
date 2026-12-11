@@ -14,7 +14,7 @@
 
 <div class="mini-titlebar" aria-label="Mini window drag area">
 	<span>Mini Chat</span>
-	<TodoRail />
+	<TodoRail compact />
 	<Tooltip
 		label={miniShellStore.sidebarOpen ? 'Hide chats' : 'Show chats'}
 		action="toggleSidebar"
@@ -88,6 +88,26 @@
 		color: var(--text-main);
 		cursor: pointer;
 		-webkit-app-region: no-drag;
+	}
+
+	.mini-titlebar :global(.todo-rail) {
+		position: absolute;
+		right: 48px;
+		top: 50%;
+		z-index: 2;
+		width: auto;
+		max-width: 72px;
+		margin: 0;
+		transform: translateY(-50%);
+	}
+
+	.mini-titlebar :global(.todo-toggle) {
+		width: auto;
+		height: 24px;
+		padding: 0 6px;
+		font-size: 11px;
+		letter-spacing: 0;
+		text-transform: none;
 	}
 
 	.mini-titlebar :global(.tooltip-wrap) {
