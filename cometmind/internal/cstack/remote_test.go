@@ -50,7 +50,20 @@ func TestUpdateInstallsMissingAndKeepsUserEdits(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(got) != "# user edit\n" {
-		t.Fatalf("user edit overwritten: %q", got)
+		t.Fatalf("edit overwritten before a pack version exists: %q", got)
+	}
+	if err := os.WriteFile(filepath.Join(root, versionFile), []byte("1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := installManifest(root, srv.Client(), manifest, "1"); err != nil {
+		t.Fatal(err)
+	}
+	replaced, err := os.ReadFile(edited)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(replaced) != "# remote bug\n" {
+		t.Fatalf("installed pack file kept a local edit: %q", replaced)
 	}
 	feature, err := os.ReadFile(filepath.Join(root, "playbooks", "new-playbook.md"))
 	if err != nil {
@@ -66,4 +79,3 @@ func TestUpdateInstallsMissingAndKeepsUserEdits(t *testing.T) {
 		t.Fatalf("hits = %d, want manifest and feature", hits)
 	}
 }
-

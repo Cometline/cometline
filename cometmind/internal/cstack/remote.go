@@ -61,26 +61,31 @@ func Status(check bool) (PackStatus, error) {
 	return status, nil
 }
 
-// EnsurePack fetches the remote pack once, when no pack version is recorded.
-// A failed fetch leaves the bundled files in place.
+// EnsurePack fetches the remote pack on startup. A failed fetch leaves the
+// last installed files in place. A local edit of a pack file is replaced on
+// the next successful fetch, so the installed pack matches the remote one.
 func EnsurePack() (PackStatus, error) {
 	root, err := Root()
 	if err != nil {
 		return PackStatus{}, err
 	}
-	if installedVersion(root) != "" {
-		return Status(false)
+	if installedVersion(root) == "" {
+		status, err := Update()
+		if err != nil {
+			return Status(false)
+		}
+		return status, nil
 	}
-	status, err := Update()
-	if err != nil {
-		return Status(false)
+	status, err := Status(true)
+	if err != nil || !status.UpdateAvailable {
+		return status, err
 	}
-	return status, nil
+	return Update()
 }
 
-// Update fetches the remote pack and writes files the user has not changed.
-// A missing local file is installed. A file that still matches the previous
-// pack is replaced. A file the user edited is left alone.
+// Update fetches the remote pack and replaces installed pack files. A file
+// that is not in the manifest is left alone. A local edit of a listed file
+// is replaced.
 func Update() (PackStatus, error) {
 	root, err := Root()
 	if err != nil {
@@ -152,15 +157,14 @@ func installManifest(root string, client *http.Client, manifest packManifest, pr
 }
 
 func shouldReplace(target, previous string) bool {
-	raw, err := os.ReadFile(target)
+	_, err := os.Stat(target)
 	if os.IsNotExist(err) {
 		return true
 	}
 	if err != nil {
 		return false
 	}
-	marker := "cstack-pack-version: " + previous
-	return previous != "" && strings.Contains(string(raw), marker)
+	return previous != ""
 }
 
 func cleanPackPath(path string) (string, error) {

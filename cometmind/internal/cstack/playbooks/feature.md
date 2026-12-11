@@ -4,3 +4,4 @@
 2. Name the existing shape that should have included it. Read `redesign-from-first-principles`. Do not add a parallel path. If the change crosses two layers, load `architect`.
 3. Implement the smallest change that meets the sentence. Read `laziness-protocol` and `subtract-before-you-add`.
 4. Load `show-me-your-work` and run the check that covers the new behavior. Paste the result. Load `deslop` on prose you will ship with the change.
+5. Run `open-a-pr`. The body names the requirement, the shape you kept, and the check.
