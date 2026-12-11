@@ -37,8 +37,13 @@ func (a *App) handleAnswerQuestion(c *gin.Context) {
 		writeError(c, http.StatusServiceUnavailable, "unavailable", "questions are not configured")
 		return
 	}
+	useOriginalBody(c)
 	var body answerQuestionRequest
-	if err := c.ShouldBindJSON(&body); err != nil || body.Answers == nil {
+	if err := c.ShouldBindJSON(&body); err != nil {
+		writeError(c, http.StatusBadRequest, "bad_request", "answers are required")
+		return
+	}
+	if len(body.Answers) == 0 {
 		writeError(c, http.StatusBadRequest, "bad_request", "answers are required")
 		return
 	}

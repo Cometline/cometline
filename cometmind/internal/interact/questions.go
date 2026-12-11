@@ -27,7 +27,7 @@ type Question struct {
 
 // Answer is the user's pick for one question.
 type Answer struct {
-	Selected []string `json:"selected,omitempty"`
+	Selected []string `json:"selected"`
 	Other    string   `json:"other,omitempty"`
 }
 

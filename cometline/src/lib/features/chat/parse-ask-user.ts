@@ -30,6 +30,26 @@ function readOptions(value: unknown): AskOption[] {
 	});
 }
 
+export type AskUserAnswer = { selected: string[]; other?: string };
+
+export function askUserAnswers(
+	questions: AskQuestion[],
+	picks: { selected: string[]; other: string; useOther: boolean }[]
+): AskUserAnswer[] | null {
+	const answers = questions.map((_, index) => {
+		const pick = picks[index] ?? { selected: [], other: '', useOther: false };
+		if (pick.useOther) {
+			const other = pick.other.trim();
+			if (!other) return null;
+			return { selected: [], other };
+		}
+		if (pick.selected.length === 0) return null;
+		return { selected: [...pick.selected] };
+	});
+	if (answers.some((answer) => answer == null)) return null;
+	return answers as AskUserAnswer[];
+}
+
 export function parseAskUser(input: unknown, toolCallId: string): AskUserRequest | null {
 	if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
 	const raw = (input as Record<string, unknown>).questions;

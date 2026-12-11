@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { answerQuestion } from '#lib/client/cometmind.js';
-	import type { AskUserRequest } from '#lib/features/chat/parse-ask-user.js';
+	import { askUserAnswers, type AskUserRequest } from '#lib/features/chat/parse-ask-user.js';
 
 	let {
 		request,
@@ -122,22 +122,22 @@
 
 	async function submit() {
 		if (locked || !sessionId) return;
-		const answers = request.questions.map((_, index) => {
-			const pick = saved.get(index) ?? picks[index] ?? { selected: [], other: '', useOther: false };
-			return pick.useOther ? { other: pick.other.trim() } : { selected: [...pick.selected] };
-		});
+		const answers = askUserAnswers(
+			request.questions,
+			request.questions.map((_, index) => saved.get(index) ?? picks[index] ?? { selected: [], other: '', useOther: false })
+		);
+		if (!answers) {
+			error = 'Pick an option before sending.';
+			return;
+		}
 		phase = 'sending';
 		error = '';
 		try {
-			await answerQuestion(
-				sessionId,
-				request.id,
-				answers
-			);
+			await answerQuestion(sessionId, request.id, answers);
 			phase = 'sent';
-		} catch (err) {
+		} catch {
 			phase = 'error';
-			error = err instanceof Error ? err.message : 'Could not send the answer';
+			error = 'Could not send the answer.';
 		}
 	}
 
