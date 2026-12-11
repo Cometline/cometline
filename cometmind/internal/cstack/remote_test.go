@@ -9,6 +9,36 @@ import (
 	"testing"
 )
 
+func TestInstalledPackInstallsNewSkill(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	root, err := Root()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, versionFile), []byte("1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("# new skill\n"))
+	}))
+	defer srv.Close()
+	manifest := packManifest{Version: "1", Files: []packFile{{
+		Path: "skills/new-skill/SKILL.md",
+		URL:  srv.URL + "/SKILL.md",
+	}}}
+	if err := installManifest(root, srv.Client(), manifest, installedVersion(root)); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(root, "skills", "new-skill", "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != "# new skill\n" {
+		t.Fatalf("new skill = %q", raw)
+	}
+}
+
 func TestUpdateInstallsMissingAndKeepsUserEdits(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
