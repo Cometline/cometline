@@ -8,12 +8,18 @@
 	let request = $state<AskUserRequest | null>(null);
 
 	$effect(() => {
-		const pending = [...chatStore.items].reverse().find(
-			(item) => item.type === 'tool' && item.toolName === 'ask_user' && item.pending && !item.error
-		);
-		request = pending && pending.type === 'tool' ? parseAskUser(pending.input, pending.id) : null;
+		const pending = [...chatStore.items]
+			.reverse()
+			.find(
+				(item) =>
+					item.type === 'tool' &&
+					item.toolName === 'ask_user' &&
+					item.pending &&
+					!item.error
+			);
+		request =
+			pending && pending.type === 'tool' ? parseAskUser(pending.input, pending.id) : null;
 	});
-
 </script>
 
 {#if request}

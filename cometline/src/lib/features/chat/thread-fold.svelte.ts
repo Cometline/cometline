@@ -109,12 +109,7 @@ export function createFoldController(deps: FoldControllerDeps) {
 		for (const item of items) {
 			if (item.type !== 'tool') continue;
 			const interactive = item.toolName === 'propose_job' || item.toolName === 'update_todos';
-			if (
-				!interactive ||
-				item.error ||
-				proposeJobAutoExpanded.has(item.id) ||
-				item.pending
-			) {
+			if (!interactive || item.error || proposeJobAutoExpanded.has(item.id) || item.pending) {
 				continue;
 			}
 			nextAutoExpanded ??= new Set(proposeJobAutoExpanded);

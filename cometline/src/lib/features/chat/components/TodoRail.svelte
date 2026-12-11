@@ -7,20 +7,25 @@
 	let open = $state(false);
 
 	let todos = $derived.by(() => {
-		const latest = [...chatStore.items].reverse().find(
-			(item) =>
-				item.type === 'tool' &&
-				item.toolName === 'update_todos' &&
-				!item.pending &&
-				!item.error
-		);
+		const latest = [...chatStore.items]
+			.reverse()
+			.find(
+				(item) =>
+					item.type === 'tool' &&
+					item.toolName === 'update_todos' &&
+					!item.pending &&
+					!item.error
+			);
 		if (!latest || latest.type !== 'tool') return [] as TodoItem[];
 		return parseTodos(typeof latest.output === 'string' ? latest.output : '');
 	});
 
 	let done = $derived(todos.filter((todo) => todo.status === 'completed').length);
 	let finished = $derived(todos.length > 0 && done === todos.length);
-	let current = $derived(todos.find((todo) => todo.status === 'in_progress') ?? todos.find((todo) => todo.status === 'pending'));
+	let current = $derived(
+		todos.find((todo) => todo.status === 'in_progress') ??
+			todos.find((todo) => todo.status === 'pending')
+	);
 </script>
 
 {#if todos.length > 0 && !finished}
@@ -39,8 +44,17 @@
 		{#if open}
 			<ul>
 				{#each todos as todo (todo.id)}
-					<li class:done={todo.status === 'completed'} class:active={todo.status === 'in_progress'}>
-						<span class="mark">{todo.status === 'completed' ? '✓' : todo.status === 'in_progress' ? '–' : '○'}</span>
+					<li
+						class:done={todo.status === 'completed'}
+						class:active={todo.status === 'in_progress'}
+					>
+						<span class="mark"
+							>{todo.status === 'completed'
+								? '✓'
+								: todo.status === 'in_progress'
+									? '–'
+									: '○'}</span
+						>
 						<span>{todo.content}</span>
 					</li>
 				{/each}

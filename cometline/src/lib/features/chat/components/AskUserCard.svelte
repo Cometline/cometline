@@ -62,7 +62,8 @@
 
 	function onKeydown(event: KeyboardEvent) {
 		if (locked || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-		const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
+		const typing =
+			event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
 		if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
 			if (typing) return;
 			event.preventDefault();
@@ -71,7 +72,9 @@
 				step = next;
 				cursor = 0;
 				queueMicrotask(() =>
-					cardRef?.querySelector('.question.current')?.scrollIntoView({ block: 'nearest' })
+					cardRef
+						?.querySelector('.question.current')
+						?.scrollIntoView({ block: 'nearest' })
 				);
 			}
 			return;
@@ -85,7 +88,10 @@
 		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 			event.preventDefault();
 			const count = (question?.options.length ?? 0) + 1;
-			cursor = event.key === 'ArrowDown' ? Math.min(cursor + 1, count - 1) : Math.max(cursor - 1, 0);
+			cursor =
+				event.key === 'ArrowDown'
+					? Math.min(cursor + 1, count - 1)
+					: Math.max(cursor - 1, 0);
 			queueMicrotask(() =>
 				cardRef?.querySelector('.option.cursor')?.scrollIntoView({ block: 'nearest' })
 			);
@@ -124,7 +130,10 @@
 		if (locked || !sessionId) return;
 		const answers = askUserAnswers(
 			request.questions,
-			request.questions.map((_, index) => saved.get(index) ?? picks[index] ?? { selected: [], other: '', useOther: false })
+			request.questions.map(
+				(_, index) =>
+					saved.get(index) ?? picks[index] ?? { selected: [], other: '', useOther: false }
+			)
 		);
 		if (!answers) {
 			error = 'Pick an option before sending.';
@@ -162,7 +171,11 @@
 						disabled={locked}
 						onclick={() => toggle(index, option.label)}
 					>
-						<span class="key">{picks[index]?.selected.includes(option.label) ? '✓' : optionIndex + 1}</span>
+						<span class="key"
+							>{picks[index]?.selected.includes(option.label)
+								? '✓'
+								: optionIndex + 1}</span
+						>
 						<span>
 							<span class="label">{option.label}</span>
 							{#if option.description}
@@ -179,7 +192,9 @@
 					disabled={locked}
 					onclick={() => chooseOther(index)}
 				>
-					<span class="key">{picks[index]?.useOther ? '✓' : question.options.length + 1}</span>
+					<span class="key"
+						>{picks[index]?.useOther ? '✓' : question.options.length + 1}</span
+					>
 					<span class="label">Other</span>
 				</button>
 				{#if picks[index]?.useOther}
@@ -207,7 +222,11 @@
 		<div class="footer">
 			<p class="keys"><kbd>←</kbd><kbd>→</kbd> switch question</p>
 			<button type="button" class="primary" disabled={locked} onclick={advance}>
-				{phase === 'sending' ? 'Sending…' : step < request.questions.length - 1 ? 'Next' : 'Send'}
+				{phase === 'sending'
+					? 'Sending…'
+					: step < request.questions.length - 1
+						? 'Next'
+						: 'Send'}
 				<kbd>Enter</kbd>
 			</button>
 		</div>
