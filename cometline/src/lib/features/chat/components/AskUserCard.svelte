@@ -14,6 +14,7 @@
 	} = $props();
 
 	type Pick = { selected: string[]; other: string; useOther: boolean };
+	const saved = new Map<number, Pick>();
 	let picks = $state<Pick[]>([]);
 	let step = $state(0);
 	let phase = $state<'idle' | 'sending' | 'sent' | 'error'>('idle');
@@ -30,6 +31,7 @@
 	const question = $derived(request.questions[step]);
 
 	function setPick(index: number, next: Pick) {
+		saved.set(index, next);
 		picks = picks.map((pick, i) => (i === index ? next : pick));
 	}
 
@@ -98,9 +100,10 @@
 			await answerQuestion(
 				sessionId,
 				request.id,
-				picks.map((pick) =>
-					pick.useOther ? { other: pick.other.trim() } : { selected: pick.selected }
-				)
+				request.questions.map((_, index) => {
+					const pick = saved.get(index) ?? { selected: [], other: '', useOther: false };
+					return pick.useOther ? { other: pick.other.trim() } : { selected: pick.selected };
+				})
 			);
 			phase = 'sent';
 		} catch (err) {
