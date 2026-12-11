@@ -105,7 +105,7 @@
 	.mini-titlebar :global(.todo-rail ul) {
 		left: auto;
 		right: 0;
-		width: min(220px, 62vw);
+		width: min(220px, calc(100vw - 28px));
 	}
 
 	.mini-titlebar :global(.todo-toggle) {
