@@ -1,0 +1,69 @@
+package cstack
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestUpdateInstallsMissingAndKeepsUserEdits(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	root, err := Root()
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := filepath.Join(root, "playbooks", "bug-fix.md")
+	if err := os.WriteFile(edited, []byte("# user edit\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var hits int
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		switch r.URL.Path {
+		case "/manifest.json":
+			_, _ = w.Write([]byte(`{"version":"2","files":[{"path":"playbooks/bug-fix.md","url":"` + srv.URL + `/bug.md"},{"path":"playbooks/new-playbook.md","url":"` + srv.URL + `/feature.md"},{"path":"../secret.md","url":"` + srv.URL + `/secret.md"}]}`))
+		case "/bug.md":
+			_, _ = w.Write([]byte("# remote bug\n"))
+		case "/feature.md":
+			_, _ = w.Write([]byte("# remote feature\n"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	manifest, err := fetchManifest(srv.Client(), srv.URL+"/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := installManifest(root, srv.Client(), manifest, ""); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(edited)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "# user edit\n" {
+		t.Fatalf("user edit overwritten: %q", got)
+	}
+	feature, err := os.ReadFile(filepath.Join(root, "playbooks", "new-playbook.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(feature), "remote feature") {
+		t.Fatalf("missing file not installed: %q", feature)
+	}
+	if _, err := os.Stat(filepath.Join(root, "secret.md")); !os.IsNotExist(err) {
+		t.Fatal("pack path escaped the workflow dir")
+	}
+	if hits < 2 {
+		t.Fatalf("hits = %d, want manifest and feature", hits)
+	}
+}
+

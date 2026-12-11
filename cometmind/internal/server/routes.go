@@ -44,4 +44,6 @@ func registerExcludedRoutes(r *gin.Engine, app *App) {
 	r.POST("/api/v1/skills/:name/pin", app.handlePinSkill)
 	r.DELETE("/api/v1/skills/:name/pin", app.handleUnpinSkill)
 	r.POST("/api/v1/skills/:name/restore", app.handleRestoreSkill)
+	r.GET("/api/v1/cstack/pack", app.handleGetCstackPack)
+	r.POST("/api/v1/cstack/pack", app.handleUpdateCstackPack)
 }

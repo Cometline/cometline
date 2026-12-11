@@ -29,8 +29,9 @@ export type CreateSessionRequest = {
 /**
  * How the parent agent works for a session or turn. `auto` is the default
  * full toolset. `cstack` keeps that same toolset and asks the agent to
- * follow an empty-until-filled workflow of playbooks, principles, and a
- * turn todo list. The retired `plan` value is accepted on input and stored
+ * follow bundled playbooks and principles, plus a turn todo list. Startup
+ * copies a bundled file into the user workflow dir only when that name is
+ * missing. The retired `plan` value is accepted on input and stored
  * as `cstack`.
  *
  */

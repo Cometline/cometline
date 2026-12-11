@@ -125,6 +125,7 @@ func New(ctx context.Context) (*Runtime, error) {
 	if _, err := cstack.Root(); err != nil {
 		return nil, fmt.Errorf("cstack workflow dir: %w", err)
 	}
+	go func() { _, _ = cstack.EnsurePack() }()
 	notifier := jobs.NewNotifier(r.jobSettingsSnapshot)
 	r.Jobs = jobs.NewService(sqlDB, r.jobSettingsSnapshot, notifier)
 	r.Inbox = inbox.NewService(sqlDB)

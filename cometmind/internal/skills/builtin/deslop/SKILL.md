@@ -1,6 +1,6 @@
 ---
 name: deslop
-description: Cut AI tells from writing the user asked to clean, or from a diff before it ships. Use when the user says deslop, unslop, or asks to remove AI-sounding prose.
+description: Cut AI tells from writing the user asked to clean, or from a diff before it ships. Use when the user says deslop, unslop, /deslop, or asks to remove AI-sounding prose. Also use when a cstack playbook names deslop.
 disable-model-invocation: true
 ---
 

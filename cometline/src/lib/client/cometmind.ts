@@ -745,6 +745,28 @@ export function compactSessionContext(sessionId: string): Promise<ContextCompact
 	);
 }
 
+export interface CstackPackStatus {
+	installed_version: string;
+	remote_version: string;
+	update_available: boolean;
+	source: string;
+}
+
+export function getCstackPack(check = false): Promise<CstackPackStatus> {
+	const query = check ? '?check=1' : '';
+	return fetch(`${BASE_URL}/api/v1/cstack/pack${query}`).then(async (response) => {
+		if (!response.ok) throw new Error('Failed to load cstack pack status');
+		return (await response.json()) as CstackPackStatus;
+	});
+}
+
+export function updateCstackPack(): Promise<CstackPackStatus> {
+	return fetch(`${BASE_URL}/api/v1/cstack/pack`, { method: 'POST' }).then(async (response) => {
+		if (!response.ok) throw new Error('Failed to update cstack pack');
+		return (await response.json()) as CstackPackStatus;
+	});
+}
+
 export function listArchivedSkills(): Promise<Skill[]> {
 	return fetch(`${BASE_URL}/api/v1/skill-archive`).then(async (response) => {
 		if (!response.ok) throw new Error('Failed to list archived skills');
