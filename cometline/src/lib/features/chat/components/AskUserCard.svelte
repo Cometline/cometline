@@ -217,15 +217,19 @@
 <style>
 	.ask-card {
 		display: flex;
+		flex: 1;
 		flex-direction: column;
 		gap: 10px;
+		min-height: 0;
 		outline: none;
 	}
 
 	.question {
 		display: flex;
+		flex: 1;
 		flex-direction: column;
 		gap: 6px;
+		min-height: 0;
 	}
 
 	.question:not(.current) {
@@ -250,8 +254,11 @@
 
 	.options {
 		display: flex;
+		flex: 1;
 		flex-direction: column;
 		gap: 4px;
+		min-height: 0;
+		overflow: auto;
 	}
 
 	.option {
@@ -338,6 +345,7 @@
 
 	.footer {
 		display: flex;
+		flex: 0 0 auto;
 		align-items: center;
 		justify-content: space-between;
 		gap: 8px;

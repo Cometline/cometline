@@ -24,9 +24,9 @@
 
 <style>
 	.ask-dock {
+		display: flex;
 		width: 100%;
 		max-height: min(52vh, 420px);
-		overflow: auto;
 		padding: 10px 12px;
 		border: 1px solid var(--border-soft);
 		border-radius: var(--radius-card);
