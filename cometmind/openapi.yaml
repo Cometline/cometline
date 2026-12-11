@@ -4416,6 +4416,9 @@ components:
           type: string
         internal:
           type: boolean
+        user_invoked:
+          type: boolean
+          description: Hidden from the normal skill prompt. Cstack mode lists it, and load_skill can still open it.
         is_symlink:
           type: boolean
         can_delete:

@@ -26,6 +26,7 @@
 
 	function badgesFor(skill: SkillResource): string[] {
 		const badges: string[] = [];
+		if (skill.user_invoked) badges.push('cstack');
 		if (skill.origin === 'self-improvement') badges.push('self-improvement');
 		if (skillUpdatesStore.recent.includes(skill.name)) badges.push('recent');
 		const expiry = skillExpiryLabel(skill.expires_at, skill.status, Date.now(), skill.pinned);

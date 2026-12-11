@@ -774,6 +774,10 @@ export type Skill = {
     path: string;
     source: string;
     internal: boolean;
+    /**
+     * Hidden from the normal skill prompt. Cstack mode lists it, and load_skill can still open it.
+     */
+    user_invoked?: boolean;
     is_symlink: boolean;
     can_delete: boolean;
     can_export: boolean;
