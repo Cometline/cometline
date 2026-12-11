@@ -27,6 +27,7 @@
 	});
 
 	const locked = $derived(answered || phase === 'sent' || phase === 'sending');
+	const question = $derived(request.questions[step]);
 
 	function toggle(index: number, label: string) {
 		if (locked) return;
@@ -111,7 +112,6 @@
 </script>
 
 <div class="ask-card settings-ui">
-	{@const question = request.questions[step]}
 	{#if question}
 		<section class="question">
 			<p class="card-eyebrow">{question.header} · {step + 1}/{request.questions.length}</p>
