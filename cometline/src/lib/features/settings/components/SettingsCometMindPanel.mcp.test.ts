@@ -9,7 +9,15 @@ vi.mock('#lib/client/cometmind.js', () => ({
 	listMcpTools: () => Promise.resolve([]),
 	reconnectMcpServer: vi.fn(),
 	startMcpOAuth: vi.fn(),
-	testMcpServer: vi.fn()
+	testMcpServer: vi.fn(),
+	getCstackPack: () =>
+		Promise.resolve({
+			installed_version: '',
+			remote_version: '',
+			update_available: false,
+			source: 'bundled'
+		}),
+	updateCstackPack: vi.fn()
 }));
 
 vi.mock('#lib/stores/shell.svelte.js', () => ({

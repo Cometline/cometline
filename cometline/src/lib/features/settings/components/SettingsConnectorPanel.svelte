@@ -11,6 +11,11 @@
 		loadConnectorCatalog,
 		type DefaultConnector
 	} from '#lib/features/settings/default-connectors.js';
+	import {
+		getCstackPack,
+		updateCstackPack,
+		type CstackPackStatus
+	} from '#lib/client/cometmind.js';
 
 	let {
 		mcp = $bindable(),
@@ -26,6 +31,9 @@
 	let connectError = $state('');
 	let connectingId = $state('');
 	let serverStatuses = $state<McpServerStatus[]>([]);
+	let cstackPack = $state<CstackPackStatus | null>(null);
+	let cstackError = $state('');
+	let updatingCstack = $state(false);
 
 	$effect(() => {
 		let active = true;
@@ -45,6 +53,41 @@
 			active = false;
 		};
 	});
+
+	$effect(() => {
+		let active = true;
+		getCstackPack(true)
+			.then((status) => {
+				if (active) {
+					cstackPack = status;
+					cstackError = '';
+				}
+			})
+			.catch(() => {
+				if (active) cstackError = 'Cstack status could not be loaded.';
+			});
+		return () => {
+			active = false;
+		};
+	});
+
+	async function updateCstack() {
+		updatingCstack = true;
+		cstackError = '';
+		try {
+			cstackPack = await updateCstackPack();
+		} catch {
+			cstackError = 'Cstack could not be updated.';
+		} finally {
+			updatingCstack = false;
+		}
+	}
+
+	function cstackVersionLabel(status: CstackPackStatus | null): string {
+		if (!status) return 'Checking…';
+		if (status.installed_version) return `Installed ${status.installed_version}`;
+		return 'Installed with the app';
+	}
 
 	$effect(() => {
 		let active = true;
@@ -142,6 +185,26 @@
 <section class="connector-panel settings-panel-frame">
 	<div class="settings-panel-body">
 		<div class="settings-section">
+			<article class="connector-card cstack-card">
+				<img class="cstack-icon" src="/app_icon.png" alt="" width="28" height="28" />
+				<div class="connector-copy">
+					<h4>Cstack</h4>
+					<p>Workflow pack for playbooks, principles, and the skills they name.</p>
+					<p class="connector-meta">{cstackVersionLabel(cstackPack)}</p>
+				</div>
+				{#if cstackPack?.update_available}
+					<SettingsButton
+						variant="secondary"
+						disabled={updatingCstack}
+						onclick={updateCstack}
+					>
+						{updatingCstack ? 'Updating…' : 'Update'}
+					</SettingsButton>
+				{/if}
+			</article>
+			{#if cstackError}
+				<p class="catalog-error">{cstackError}</p>
+			{/if}
 			<div class="settings-section-heading">
 				<h3>Default connectors</h3>
 				<p>
@@ -246,6 +309,18 @@
 
 	.connector-card.is-unavailable {
 		opacity: 0.55;
+	}
+
+	.cstack-card {
+		grid-column: 1 / -1;
+		height: auto;
+	}
+
+	.cstack-icon {
+		width: 28px;
+		height: 28px;
+		flex: 0 0 auto;
+		border-radius: 6px;
 	}
 
 	.connector-icon {

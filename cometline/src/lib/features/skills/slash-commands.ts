@@ -25,6 +25,10 @@ export const BUILTIN_SLASH_COMMANDS: BuiltinSlashCommand[] = [
 		description: 'Draft a new Agent Skill for review on the Skills page'
 	},
 	{
+		name: 'deslop',
+		description: 'Cut AI tells from the text that follows, or from the current reply'
+	},
+	{
 		name: 'model',
 		description: 'Switch the model for this session'
 	},
@@ -75,6 +79,16 @@ export function expandBuiltinSlashCommand(
 	if (name === 'create-skill') {
 		const displayText = rest ? `/create-skill ${rest}` : '/create-skill';
 		return { text: expandCreateSkillCommand(rest), displayText };
+	}
+	if (name === 'deslop') {
+		const displayText = rest ? `/deslop ${rest}` : '/deslop';
+		const target = rest || 'the last assistant reply in this session';
+		return {
+			text:
+				'Load the `deslop` skill with load_skill before any other tool. Follow it for this turn only.\n\nText:\n' +
+				target,
+			displayText
+		};
 	}
 	return null;
 }

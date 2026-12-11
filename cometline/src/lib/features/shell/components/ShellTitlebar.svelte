@@ -87,7 +87,8 @@
 		flex-shrink: 0;
 		height: var(--panel-header-height);
 		z-index: 40;
-		display: flex;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 		align-items: center;
 		box-sizing: border-box;
 		padding: 0 10px;
@@ -106,16 +107,12 @@
 	}
 
 	.shell-titlebar-end {
-		margin-left: auto;
+		justify-self: end;
 	}
 
 	.shell-titlebar-title {
-		position: absolute;
-		left: 50%;
-		top: 50%;
-		transform: translate(-50%, -50%);
 		min-width: 0;
-		max-width: min(calc(100% - 88px), 14rem);
+		max-width: 100%;
 		margin: 0;
 		padding: 0;
 		border: none;
@@ -133,18 +130,6 @@
 		text-align: center;
 		cursor: default;
 		-webkit-app-region: no-drag;
-	}
-
-	@media (min-width: 900px) {
-		.shell-titlebar-title {
-			max-width: min(calc(100% - 88px), 22rem);
-		}
-	}
-
-	@media (min-width: 1280px) {
-		.shell-titlebar-title {
-			max-width: min(calc(100% - 88px), 32rem);
-		}
 	}
 
 	.shell-titlebar-btn {

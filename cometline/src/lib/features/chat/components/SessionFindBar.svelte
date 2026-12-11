@@ -78,7 +78,7 @@
 <style>
 	.session-find-bar {
 		position: absolute;
-		top: 10px;
+		top: calc(var(--panel-header-height) + 8px);
 		right: max(10px, var(--chat-gutter));
 		z-index: 12;
 		display: flex;

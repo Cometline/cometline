@@ -1,6 +1,8 @@
 package cstack
 
 import (
+	"embed"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -8,10 +10,14 @@ import (
 
 const rootAlias = "~/.cometmind/cstack"
 
-// Dirs are the workflow folders the router reads. They start empty.
+//go:embed playbooks/*.md principles/*.md
+var seedFS embed.FS
+
+// Dirs are the workflow folders the router reads.
 var Dirs = []string{"playbooks", "principles", "skills", "agents"}
 
-// Root returns the workflow directory, creating the empty folders when missing.
+// Root returns the workflow directory. It creates missing folders and copies
+// bundled playbooks and principles that the user does not already have.
 func Root() (string, error) {
 	root, err := expand(rootAlias)
 	if err != nil {
@@ -22,7 +28,40 @@ func Root() (string, error) {
 			return "", err
 		}
 	}
+	if err := installSeed(root); err != nil {
+		return "", err
+	}
 	return root, nil
+}
+
+// installSeed copies bundled markdown into the runtime dir. A file the user
+// already has is left alone, including a later edit of a shipped playbook.
+func installSeed(root string) error {
+	return fs.WalkDir(seedFS, ".", func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if d.IsDir() || !strings.EqualFold(filepath.Ext(path), ".md") {
+			return nil
+		}
+		if strings.EqualFold(filepath.Base(path), "README.md") {
+			return nil
+		}
+		target := filepath.Join(root, filepath.FromSlash(path))
+		if _, err := os.Stat(target); err == nil {
+			return nil
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+		raw, err := seedFS.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+			return err
+		}
+		return os.WriteFile(target, raw, 0o644)
+	})
 }
 
 // List returns markdown basenames in one workflow folder, without reading bodies.

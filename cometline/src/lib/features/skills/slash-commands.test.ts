@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	expandBuiltinSlashCommand,
 	expandCreateSkillCommand,
 	filterJobOptions,
 	filterSlashMenuOptions,
@@ -77,6 +78,17 @@ describe('parseChangeCommand', () => {
 		expect(parseChangeCommand('/change ~/code')).toEqual({ query: '~/code' });
 		expect(isChangeWorkspaceCommand('/change')).toBe(true);
 		expect(isChangeWorkspaceCommand('/change ')).toBe(true);
+	});
+});
+
+describe('expandBuiltinSlashCommand', () => {
+	it('loads deslop without treating the command as composer-local', () => {
+		const expanded = expandBuiltinSlashCommand('/deslop cut the intro');
+		expect(expanded?.text).toContain('load_skill');
+		expect(expanded?.text).toContain('deslop');
+		expect(expanded?.text).toContain('cut the intro');
+		expect(expanded?.displayText).toBe('/deslop cut the intro');
+		expect(isLocalSlashCommand('/deslop cut the intro')).toBe(false);
 	});
 });
 

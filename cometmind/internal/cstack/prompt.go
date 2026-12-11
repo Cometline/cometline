@@ -5,8 +5,8 @@ import (
 	"strings"
 )
 
-// Prompt is the cstack mode block. It names the empty workflow folders and
-// the two tools that make a step visible. It does not invent playbooks.
+// Prompt is the cstack mode block. It names the workflow files already in the
+// runtime dir and the two tools that make a step visible. It does not invent playbooks.
 func Prompt() string {
 	root, err := Root()
 	if err != nil {
