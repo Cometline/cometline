@@ -70,6 +70,9 @@
 			if (next >= 0 && next < request.questions.length) {
 				step = next;
 				cursor = 0;
+				queueMicrotask(() =>
+					cardRef?.querySelector('.question.current')?.scrollIntoView({ block: 'nearest' })
+				);
 			}
 			return;
 		}
@@ -145,21 +148,21 @@
 </script>
 
 <div class="ask-card settings-ui" tabindex="-1" bind:this={cardRef}>
-	{#if question}
-		<section class="question">
-			<p class="card-eyebrow">{question.header} · {step + 1}/{request.questions.length}</p>
+	{#each request.questions as question, index (question.header)}
+		<section class="question" class:current={index === step}>
+			<p class="card-eyebrow">{question.header}</p>
 			<p class="prompt">{question.question}</p>
 			<div class="options" role="listbox" aria-label={question.header}>
 				{#each question.options as option, optionIndex (option.label)}
 					<button
 						type="button"
 						class="option"
-						class:selected={picks[step]?.selected.includes(option.label)}
-						class:cursor={cursor === optionIndex}
+						class:selected={picks[index]?.selected.includes(option.label)}
+						class:cursor={index === step && cursor === optionIndex}
 						disabled={locked}
-						onclick={() => toggle(step, option.label)}
+						onclick={() => toggle(index, option.label)}
 					>
-						<span class="key">{picks[step]?.selected.includes(option.label) ? '✓' : optionIndex + 1}</span>
+						<span class="key">{picks[index]?.selected.includes(option.label) ? '✓' : optionIndex + 1}</span>
 						<span>
 							<span class="label">{option.label}</span>
 							{#if option.description}
@@ -171,22 +174,22 @@
 				<button
 					type="button"
 					class="option"
-					class:selected={picks[step]?.useOther}
-					class:cursor={cursor === question.options.length}
+					class:selected={picks[index]?.useOther}
+					class:cursor={index === step && cursor === question.options.length}
 					disabled={locked}
-					onclick={() => chooseOther(step)}
+					onclick={() => chooseOther(index)}
 				>
-					<span class="key">{picks[step]?.useOther ? '✓' : question.options.length + 1}</span>
+					<span class="key">{picks[index]?.useOther ? '✓' : question.options.length + 1}</span>
 					<span class="label">Other</span>
 				</button>
-				{#if picks[step]?.useOther}
+				{#if picks[index]?.useOther}
 					<input
 						bind:this={otherRef}
 						class="other-input"
-						value={picks[step]?.other ?? ''}
+						value={picks[index]?.other ?? ''}
 						oninput={(event) =>
-							setPick(step, {
-								...(picks[step] ?? { selected: [], other: '', useOther: true }),
+							setPick(index, {
+								...(picks[index] ?? { selected: [], other: '', useOther: true }),
 								other: event.currentTarget.value,
 								useOther: true
 							})}
@@ -196,14 +199,18 @@
 				{/if}
 			</div>
 		</section>
-	{/if}
+	{/each}
 	{#if error}<p class="card-error">{error}</p>{/if}
 	{#if phase === 'sent' || answered}
 		<p class="card-muted">Answered.</p>
 	{:else}
-		<button type="button" class="primary" disabled={locked} onclick={advance}>
-			{phase === 'sending' ? 'Sending…' : 'Send'}
-		</button>
+		<div class="footer">
+			<p class="keys"><kbd>←</kbd><kbd>→</kbd> switch question</p>
+			<button type="button" class="primary" disabled={locked} onclick={() => void submit()}>
+				{phase === 'sending' ? 'Sending…' : 'Send'}
+				<kbd>Enter</kbd>
+			</button>
+		</div>
 	{/if}
 </div>
 
@@ -219,6 +226,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
+	}
+
+	.question:not(.current) {
+		display: none;
 	}
 
 	.card-eyebrow {
@@ -325,7 +336,40 @@
 		color: var(--text-muted);
 	}
 
+	.footer {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.keys {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		margin: 0;
+		color: var(--text-muted);
+		font-size: 11px;
+	}
+
+	kbd {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 1.1rem;
+		padding: 1px 5px;
+		border: 1px solid var(--border-soft);
+		border-radius: 5px;
+		color: var(--text-muted);
+		font: inherit;
+		font-size: 11px;
+		line-height: 1.3;
+	}
+
 	.primary {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
 		align-self: flex-end;
 		height: 26px;
 		padding: 0 10px;
