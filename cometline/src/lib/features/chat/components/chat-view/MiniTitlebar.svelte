@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { PanelLeftClose, PanelLeftOpen } from '@lucide/svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
+	import TodoRail from '#lib/features/chat/components/TodoRail.svelte';
 	import { miniShellStore } from '#lib/stores/mini-shell.svelte.js';
 
 	let { sessionId }: { sessionId: string } = $props();
@@ -13,6 +14,7 @@
 
 <div class="mini-titlebar" aria-label="Mini window drag area">
 	<span>Mini Chat</span>
+	<TodoRail />
 	<Tooltip
 		label={miniShellStore.sidebarOpen ? 'Hide chats' : 'Show chats'}
 		action="toggleSidebar"

@@ -51,7 +51,7 @@
 	.todo-rail {
 		position: relative;
 		min-width: 0;
-		max-width: 220px;
+		max-width: min(220px, 42vw);
 		margin-left: 4px;
 		-webkit-app-region: no-drag;
 	}
