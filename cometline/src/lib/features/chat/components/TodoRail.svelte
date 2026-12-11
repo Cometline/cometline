@@ -96,10 +96,12 @@
 		top: calc(100% + 6px);
 		left: 0;
 		z-index: 50;
-		width: 240px;
+		width: min(280px, 70vw);
+		max-width: 100%;
 		margin: 0;
 		padding: 6px;
 		list-style: none;
+		overflow-x: auto;
 		border: 1px solid var(--border-soft);
 		border-radius: 8px;
 		background: var(--panel-bg);
@@ -109,11 +111,13 @@
 	li {
 		display: flex;
 		gap: 8px;
+		min-width: max-content;
 		padding: 5px 6px;
 		border-radius: 6px;
 		color: var(--text-muted);
 		font-size: 12px;
 		line-height: 1.35;
+		white-space: nowrap;
 	}
 
 	li.active {
