@@ -16,7 +16,7 @@ func Prompt() string {
 	principles, _ := List("principles")
 	skills, _ := List("skills")
 	agents, _ := List("agents")
-	return fmt.Sprintf(`Cstack mode is active. You keep the full tool surface. Do the work, and make the workflow visible.
+	return fmt.Sprintf(`Cstack mode is active. Load the cstack skill with load_skill before other tools, then follow it. You keep the full tool surface.
 
 Workflow files live at %s. Read a file only when the task matches its name. Do not paste the catalog into the reply.
 - Playbooks: %s

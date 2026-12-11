@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Cometline/cometline/cometmind/internal/config"
+	"github.com/Cometline/cometline/cometmind/internal/cstack"
 	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
 	"github.com/Cometline/cometline/cometmind/internal/session"
@@ -119,8 +120,12 @@ func deliveryChannelID(msg InboundMessage) string {
 
 func contentBlocksFromInbound(msg InboundMessage) []session.ContentBlock {
 	blocks := make([]session.ContentBlock, 0, 1+len(msg.Images))
-	if msg.Text != "" {
-		blocks = append(blocks, session.ContentBlock{Type: "text", Text: msg.Text})
+	text := msg.Text
+	if expanded, ok := cstack.ExpandSlash(text); ok {
+		text = expanded
+	}
+	if text != "" {
+		blocks = append(blocks, session.ContentBlock{Type: "text", Text: text})
 	}
 	for _, img := range msg.Images {
 		blocks = append(blocks, session.ContentBlock{Type: "image", MediaType: img.MediaType, Data: img.Data})

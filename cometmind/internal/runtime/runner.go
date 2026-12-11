@@ -60,6 +60,11 @@ func (r *Runtime) RunnerForGateway(sess session.Session, workspacePath, platform
 	return r.runnerFor(sess, workspacePath, RunnerOptions{Platform: platform, SourceChannelID: sourceChannelID})
 }
 
+// RunnerForGatewayMode is RunnerForGateway with an explicit turn mode.
+func (r *Runtime) RunnerForGatewayMode(sess session.Session, workspacePath, platform, sourceChannelID string, mode session.AgentMode) (*agent.Runner, error) {
+	return r.runnerFor(sess, workspacePath, RunnerOptions{Platform: platform, SourceChannelID: sourceChannelID, AgentMode: mode})
+}
+
 func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts RunnerOptions) (*agent.Runner, error) {
 	p, err := r.ProviderForSession(sess)
 	if err != nil {

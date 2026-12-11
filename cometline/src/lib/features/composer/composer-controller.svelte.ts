@@ -1,5 +1,6 @@
 import type { AgentMode, ImageAttachment } from '#lib/types.js';
 import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+import { expandBuiltinSlashCommand } from '#lib/features/skills/slash-commands.js';
 import type { PendingUnsentDraft } from '#lib/features/composer/composer-history.js';
 
 export function createComposerInputController(deps: {
@@ -30,16 +31,17 @@ export function createComposerInputController(deps: {
 		const trimmed = deps.getValue().trim();
 		if (!canSubmit() || deps.getDisabled() || !deps.getHasSelectedModel()) return null;
 		const images = deps.getImages();
+		const expanded = expandBuiltinSlashCommand(trimmed);
 		const effort = deps.getReasoningEffort();
 		const supportedEffort = deps.getReasoningEffortOptions().includes(effort)
 			? effort
 			: undefined;
 		return {
-			text: trimmed,
+			text: expanded?.text ?? trimmed,
 			images: images.length > 0 ? images : undefined,
 			filePaths: filePaths.length > 0 ? filePaths : undefined,
 			reasoningEffort: supportedEffort || undefined,
-			agentMode: deps.getAgentMode()
+			agentMode: expanded?.agentMode ?? deps.getAgentMode()
 		};
 	}
 

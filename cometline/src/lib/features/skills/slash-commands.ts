@@ -17,6 +17,10 @@ export const BUILTIN_SLASH_COMMANDS: BuiltinSlashCommand[] = [
 		description: 'Summarize earlier messages and keep recent turns'
 	},
 	{
+		name: 'cstack-mode',
+		description: 'Run this message in cstack without changing the session mode'
+	},
+	{
 		name: 'create-skill',
 		description: 'Draft a new Agent Skill for review on the Skills page'
 	},
@@ -50,13 +54,24 @@ export function expandCreateSkillCommand(userText: string): string {
 
 export function expandBuiltinSlashCommand(
 	text: string
-): { text: string; displayText?: string } | null {
+): { text: string; displayText?: string; agentMode?: 'cstack' } | null {
 	const match = /^\s*\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(text);
 	if (!match) return null;
 	const name = match[1];
 	const builtin = BUILTIN_SLASH_COMMANDS.find((cmd) => cmd.name === name);
 	if (!builtin) return null;
 	const rest = match[2]?.trimStart() ?? '';
+	if (name === 'cstack-mode') {
+		const displayText = rest ? `/cstack-mode ${rest}` : '/cstack-mode';
+		const task = rest || 'Continue the current task in cstack.';
+		return {
+			text:
+				'Load the `cstack` skill with load_skill before any other tool. Follow it for this turn only.\n\nTask:\n' +
+				task,
+			displayText,
+			agentMode: 'cstack'
+		};
+	}
 	if (name === 'create-skill') {
 		const displayText = rest ? `/create-skill ${rest}` : '/create-skill';
 		return { text: expandCreateSkillCommand(rest), displayText };

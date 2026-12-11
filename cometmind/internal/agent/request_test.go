@@ -131,7 +131,7 @@ func TestFormatAgentModePrompt(t *testing.T) {
 		{
 			name: "cstack",
 			mode: session.AgentModeCstack,
-			want: []string{"Cstack mode is active", "update_todos", "ask_user", ".cometmind/cstack"},
+			want: []string{"Cstack mode is active", "load_skill", "update_todos", "ask_user", ".cometmind/cstack"},
 		},
 	}
 	for _, tt := range tests {
