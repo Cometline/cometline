@@ -29,24 +29,28 @@
 	const locked = $derived(answered || phase === 'sent' || phase === 'sending');
 	const question = $derived(request.questions[step]);
 
+	function setPick(index: number, next: Pick) {
+		picks = picks.map((pick, i) => (i === index ? next : pick));
+	}
+
 	function toggle(index: number, label: string) {
 		if (locked) return;
-		const question = request.questions[index];
-		const pick = picks[index];
-		pick.useOther = false;
-		if (question.multiple) {
-			pick.selected = pick.selected.includes(label)
-				? pick.selected.filter((item) => item !== label)
-				: [...pick.selected, label];
+		const current = picks[index] ?? { selected: [], other: '', useOther: false };
+		const multiple = request.questions[index]?.multiple;
+		if (multiple) {
+			const selected = current.selected.includes(label)
+				? current.selected.filter((item) => item !== label)
+				: [...current.selected, label];
+			setPick(index, { ...current, selected, useOther: false });
 			return;
 		}
-		pick.selected = [label];
+		setPick(index, { ...current, selected: [label], useOther: false });
 	}
 
 	function chooseOther(index: number) {
 		if (locked) return;
-		picks[index].useOther = true;
-		picks[index].selected = [];
+		const current = picks[index] ?? { selected: [], other: '', useOther: false };
+		setPick(index, { ...current, selected: [], useOther: true });
 		queueMicrotask(() => otherRef?.focus());
 	}
 
@@ -148,7 +152,13 @@
 					<input
 						bind:this={otherRef}
 						class="other-input"
-						bind:value={picks[step].other}
+						value={picks[step]?.other ?? ''}
+						oninput={(event) =>
+							setPick(step, {
+								...(picks[step] ?? { selected: [], other: '', useOther: true }),
+								other: event.currentTarget.value,
+								useOther: true
+							})}
 						placeholder="Type your own answer"
 						disabled={locked}
 					/>
