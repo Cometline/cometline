@@ -96,16 +96,18 @@
 		right: 48px;
 		top: 50%;
 		z-index: 2;
-		width: auto;
-		max-width: 72px;
+		width: 64px;
+		max-width: none;
 		margin: 0;
 		transform: translateY(-50%);
+		overflow: visible;
 	}
 
 	.mini-titlebar :global(.todo-rail ul) {
 		left: auto;
 		right: 0;
-		width: min(220px, calc(100vw - 28px));
+		width: 220px;
+		max-width: none;
 	}
 
 	.mini-titlebar :global(.todo-toggle) {
