@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { isHttpUrl, normalizeUserUrl } from './http-url';
+import { openLink, prefersExternalBrowser } from './open-link';
 
 describe('http-url', () => {
 	it('accepts http and https URLs', () => {
@@ -24,5 +25,38 @@ describe('http-url', () => {
 	it('rejects empty input', () => {
 		expect(normalizeUserUrl('')).toBeNull();
 		expect(normalizeUserUrl('   ')).toBeNull();
+	});
+});
+
+const { openWorkspacePanelUrlForActive } = vi.hoisted(() => ({
+	openWorkspacePanelUrlForActive: vi.fn()
+}));
+
+vi.mock('#lib/stores/shell.svelte.js', () => ({
+	shellStore: { openWorkspacePanelUrlForActive }
+}));
+
+describe('openLink', () => {
+	it('treats Cmd and Ctrl as the external-browser modifier', () => {
+		expect(prefersExternalBrowser({ metaKey: true, ctrlKey: false })).toBe(true);
+		expect(prefersExternalBrowser({ metaKey: false, ctrlKey: true })).toBe(true);
+		expect(prefersExternalBrowser({ metaKey: false, ctrlKey: false })).toBe(false);
+	});
+
+	it('opens http links in the workspace panel unless the click asks for the browser', () => {
+		const openExternal = vi.fn();
+		vi.stubGlobal('window', {
+			electronAPI: { setWorkspacePanelOpen: vi.fn(), openExternal }
+		});
+		openWorkspacePanelUrlForActive.mockClear();
+
+		openLink('https://example.com');
+		expect(openWorkspacePanelUrlForActive).toHaveBeenCalledWith('https://example.com');
+		expect(openExternal).not.toHaveBeenCalled();
+
+		openWorkspacePanelUrlForActive.mockClear();
+		openLink('https://example.com', { external: true });
+		expect(openWorkspacePanelUrlForActive).not.toHaveBeenCalled();
+		expect(openExternal).toHaveBeenCalledWith('https://example.com');
 	});
 });

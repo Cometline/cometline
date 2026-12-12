@@ -4,7 +4,7 @@ import {
 	scheduleCustomCaretMeasure,
 	type CustomCaretState
 } from '#lib/dom/custom-caret.js';
-import { openLink } from '#lib/open-link.js';
+import { openLink, prefersExternalBrowser } from '#lib/open-link.js';
 import { shellStore } from '#lib/stores/shell.svelte.js';
 import { openWorkspaceFilePreview } from '#lib/features/workspace/open-file-preview.js';
 import { isSelectionAtEditorEdge } from '#lib/features/composer/composer-caret.js';
@@ -228,7 +228,7 @@ export function createRichComposerInputController(deps: {
 		}
 		if (chip.dataset.url) {
 			e.preventDefault();
-			openLink(chip.dataset.url);
+			openLink(chip.dataset.url, { external: prefersExternalBrowser(e) });
 		}
 	}
 

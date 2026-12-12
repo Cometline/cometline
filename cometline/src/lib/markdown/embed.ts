@@ -46,7 +46,7 @@ export function buildEmbedChip(url: string, label?: string): string {
 	const hrefAttr = safe ? ` href="${escapedUrl}"` : '';
 
 	return (
-		`<a${hrefAttr} class="link-embed" data-embed-url="${escapedUrl}" title="${escapedUrl}">` +
+		`<a${hrefAttr} class="link-embed" data-embed-url="${escapedUrl}" title="${escapedUrl} (Cmd/Ctrl+click opens in your browser)">` +
 		`<img class="link-embed-icon" src="${icon}" alt="" width="14" height="14" loading="lazy" />` +
 		`<span class="link-embed-label">${escapedLabel}</span>` +
 		`</a>`

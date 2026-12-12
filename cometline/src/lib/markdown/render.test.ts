@@ -116,6 +116,7 @@ describe('renderMarkdown', () => {
 		expect(html).toContain('data-external-link="https://example.com"');
 		expect(html).toContain('target="_blank"');
 		expect(html).toContain('rel="noopener noreferrer"');
+		expect(html).toContain('Cmd/Ctrl+click opens in your browser');
 	});
 
 	it('drops javascript: link schemes', async () => {

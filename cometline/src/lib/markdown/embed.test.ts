@@ -65,6 +65,7 @@ describe('buildEmbedChip', () => {
 		expect(html).toContain('class="link-embed"');
 		expect(html).toContain('href="https://grok.com"');
 		expect(html).toContain('data-embed-url="https://grok.com"');
+		expect(html).toContain('Cmd/Ctrl+click opens in your browser');
 		expect(html).toContain('www.google.com/s2/favicons?domain=grok.com&amp;sz=32');
 		expect(html).toContain('>grok.com</span>');
 	});
