@@ -45,8 +45,3 @@ func EffectiveWeight(m Record, now time.Time, lc LifecycleSettings) float64 {
 	}
 	return m.BaseWeight * decay * usageBoost
 }
-
-// RetrievalScore combines semantic similarity with effective weight.
-func RetrievalScore(similarity, effectiveWeight float64) float64 {
-	return similarity * effectiveWeight
-}

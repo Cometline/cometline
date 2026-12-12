@@ -112,8 +112,3 @@ func FormatPromptMemories(mems PromptMemories) string {
 	}
 	return b.String()
 }
-
-// FormatForPrompt renders injected memories for the system prompt.
-func FormatForPrompt(mems []ScoredMemory) string {
-	return FormatPromptMemories(NewPromptMemories(nil, nil, mems))
-}

@@ -67,10 +67,6 @@ export function subagentProgressLabel(subagent: SubagentChatItem): string {
 	return prefix;
 }
 
-export function formatSubagentPhaseLabel(phase: string): string {
-	return phase.trim().replace(/_/g, ' ');
-}
-
 export function resolveInProcessAgentName(kind: string | undefined): string {
 	if (kind === 'coding' || kind === 'code') return AGENT_LABEL_CODING;
 	if (kind === 'research' || kind === 'general' || !kind) return AGENT_LABEL_RESEARCH;

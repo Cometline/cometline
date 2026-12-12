@@ -124,10 +124,6 @@ export function parseCompactCommand(text: string): boolean {
 	return /^\s*\/compact\s*$/i.test(text);
 }
 
-export function isClearCommand(text: string): boolean {
-	return parseClearCommand(text);
-}
-
 export function parseModelCommand(text: string): { query: string } | null {
 	const match = /^\s*\/model(\s+(.*))?$/i.exec(text);
 	if (!match || match[1] === undefined) return null;

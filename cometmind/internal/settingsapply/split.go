@@ -3,19 +3,6 @@ package settingsapply
 // Desktop top-level keys that belong in cometline-desktop.json, not the runtime settings file.
 var desktopTopLevelKeys = []string{"appearance", "shortcuts", "app"}
 
-// HasDesktopKeys reports whether doc still carries desktop-owned top-level keys.
-func HasDesktopKeys(doc map[string]any) bool {
-	if doc == nil {
-		return false
-	}
-	for _, key := range desktopTopLevelKeys {
-		if _, ok := doc[key]; ok {
-			return true
-		}
-	}
-	return false
-}
-
 // SplitDocument peels a merged ProviderSettings-shaped document into runtime settings
 // and desktop documents. systemPromptPath is copied into both: desktop is the UI
 // source of truth; settings keeps a stamp so CometMind Load can ignore the desktop file.

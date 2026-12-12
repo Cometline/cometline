@@ -111,7 +111,3 @@ export function hideAssistantAvatarForFirstTurn(
 ) {
 	return firstTurnHandoffPending && item.id === firstAssistantRowId;
 }
-
-export function hideFirstTurnDestination(firstTurnHandoffPending: boolean) {
-	return firstTurnHandoffPending;
-}

@@ -113,11 +113,6 @@ export function getOllamaCatalogEntry(id: string): OllamaCatalogEntry | undefine
 	return OLLAMA_CATALOG.find((entry) => entry.id === id);
 }
 
-export function getOllamaCatalogByPullName(pullName: string): OllamaCatalogEntry | undefined {
-	const trimmed = pullName.trim();
-	return OLLAMA_CATALOG.find((entry) => entry.pullName === trimmed);
-}
-
 export function isValidOllamaModelName(name: string): boolean {
 	const trimmed = name.trim();
 	if (!trimmed || trimmed.length > 200) return false;

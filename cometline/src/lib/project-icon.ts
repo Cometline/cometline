@@ -5,14 +5,8 @@ export const ICON_VARIANT_OPTIONS: { id: IconVariant; label: string }[] = [
 	{ id: 'man', label: 'Souma' }
 ];
 
-const VALID_ICON_VARIANTS = new Set<IconVariant>(ICON_VARIANT_OPTIONS.map((option) => option.id));
-
 export function normalizeIconVariant(value: unknown): IconVariant {
 	return value === 'man' ? 'man' : 'default';
-}
-
-export function isIconVariant(value: unknown): value is IconVariant {
-	return typeof value === 'string' && VALID_ICON_VARIANTS.has(value as IconVariant);
 }
 
 export function projectAvatarSrc(variant: IconVariant, size: 96 | 192 | 384 = 192): string {

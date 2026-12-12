@@ -365,13 +365,6 @@ func NormalizeBaseURL(u string) string {
 	return strings.TrimRight(u, "/")
 }
 
-// NormaliseBaseURL strips a trailing slash from a base URL.
-//
-// Deprecated: use NormalizeBaseURL.
-func NormaliseBaseURL(u string) string {
-	return NormalizeBaseURL(u)
-}
-
 // Option is a functional option for provider configuration.
 type Option func(*ProviderConfig)
 
