@@ -77,8 +77,6 @@ import {
 	deleteJob as deleteJobApi,
 	claimJob as claimJobApi,
 	listJobEvents as listJobEventsApi,
-	releaseJob as releaseJobApi,
-	completeJob as completeJobApi,
 	archiveJob as archiveJobApi,
 	unarchiveJob as unarchiveJobApi,
 	unblockJob as unblockJobApi,
@@ -92,7 +90,6 @@ import {
 	replyInboxMessage as replyInboxMessageApi,
 	dismissInboxMessage as dismissInboxMessageApi,
 	listMedia as listMediaApi,
-	importMedia as importMediaApi,
 	deleteMedia as deleteMediaApi,
 	getUsageSummary as getUsageSummaryApi,
 	getUsageSeries as getUsageSeriesApi,
@@ -300,11 +297,15 @@ function skillQuery(workspacePath: string) {
 	return workspacePath ? { workspace_path: workspacePath } : undefined;
 }
 
+function callApi<TInit extends object, TData>(
+	send: (init: TInit & { throwOnError: true }) => Promise<{ data: TData }>,
+	init: TInit
+): Promise<TData> {
+	return send({ ...init, throwOnError: true }).then(({ data }) => data);
+}
+
 export function ensureWorkspace(workspacePath: string): Promise<Workspace> {
-	return createWorkspaceApi({
-		body: { workspace_path: workspacePath },
-		throwOnError: true
-	}).then(({ data }) => data);
+	return callApi(createWorkspaceApi, { body: { workspace_path: workspacePath } });
 }
 
 export function listWorkspaces(): Promise<Workspace[]> {
@@ -479,25 +480,15 @@ export function getWorkspaceGitGraph(
 	}).then(({ data }) => data);
 }
 
-export async function checkoutWorkspaceGit(
+export function checkoutWorkspaceGit(
 	workspacePath: string,
 	ref: string
 ): Promise<WorkspaceGitMutationResult> {
-	const { data } = await checkoutWorkspaceGitApi({
-		body: { workspace_path: workspacePath, ref },
-		throwOnError: true
-	});
-	return data;
+	return callApi(checkoutWorkspaceGitApi, { body: { workspace_path: workspacePath, ref } });
 }
 
-export async function fetchWorkspaceGit(
-	workspacePath: string
-): Promise<WorkspaceGitMutationResult> {
-	const { data } = await fetchWorkspaceGitApi({
-		body: { workspace_path: workspacePath },
-		throwOnError: true
-	});
-	return data;
+export function fetchWorkspaceGit(workspacePath: string): Promise<WorkspaceGitMutationResult> {
+	return callApi(fetchWorkspaceGitApi, { body: { workspace_path: workspacePath } });
 }
 
 export async function listWorkspaceGitRemotes(workspacePath: string): Promise<string[]> {
@@ -508,105 +499,102 @@ export async function listWorkspaceGitRemotes(workspacePath: string): Promise<st
 	return data.remotes;
 }
 
-export async function pushWorkspaceGit(
+export function pushWorkspaceGit(
 	workspacePath: string,
 	options: { remote?: string; branch?: string } = {}
 ): Promise<WorkspaceGitMutationResult> {
-	const { data } = await pushWorkspaceGitApi({
+	return callApi(pushWorkspaceGitApi, {
 		body: {
 			workspace_path: workspacePath,
 			remote: options.remote,
 			branch: options.branch
-		},
-		throwOnError: true
+		}
 	});
-	return data;
 }
 
-export async function pushWorkspaceGitTags(
+export function pushWorkspaceGitTags(
 	workspacePath: string,
 	options: { remote?: string; tag?: string } = {}
 ): Promise<WorkspaceGitMutationResult> {
-	const { data } = await pushWorkspaceGitTagsApi({
+	return callApi(pushWorkspaceGitTagsApi, {
 		body: {
 			workspace_path: workspacePath,
 			remote: options.remote,
 			tag: options.tag
-		},
-		throwOnError: true
+		}
 	});
-	return data;
 }
 
-export async function createWorkspaceGitBranch(
+export function createWorkspaceGitBranch(
 	workspacePath: string,
 	name: string,
 	startPoint?: string
 ): Promise<WorkspaceGitMutationResult> {
-	const { data } = await createWorkspaceGitBranchApi({
-		body: { workspace_path: workspacePath, name, start_point: startPoint },
-		throwOnError: true
+	return callApi(createWorkspaceGitBranchApi, {
+		body: {
+			workspace_path: workspacePath,
+			name,
+			start_point: startPoint
+		}
 	});
-	return data;
 }
 
-export async function renameWorkspaceGitBranch(
+export function renameWorkspaceGitBranch(
 	workspacePath: string,
 	name: string,
 	newName: string
 ): Promise<WorkspaceGitMutationResult> {
-	const { data } = await renameWorkspaceGitBranchApi({
-		body: { workspace_path: workspacePath, name, new_name: newName },
-		throwOnError: true
+	return callApi(renameWorkspaceGitBranchApi, {
+		body: {
+			workspace_path: workspacePath,
+			name,
+			new_name: newName
+		}
 	});
-	return data;
 }
 
-export async function deleteWorkspaceGitBranch(
+export function deleteWorkspaceGitBranch(
 	workspacePath: string,
 	name: string
 ): Promise<WorkspaceGitMutationResult> {
-	const { data } = await deleteWorkspaceGitBranchApi({
-		body: { workspace_path: workspacePath, name },
-		throwOnError: true
-	});
-	return data;
+	return callApi(deleteWorkspaceGitBranchApi, { body: { workspace_path: workspacePath, name } });
 }
 
-export async function createWorkspaceGitTag(
+export function createWorkspaceGitTag(
 	workspacePath: string,
 	name: string,
 	sha?: string,
 	message?: string
 ): Promise<WorkspaceGitMutationResult> {
-	const { data } = await createWorkspaceGitTagApi({
-		body: { workspace_path: workspacePath, name, sha, message: message?.trim() || undefined },
-		throwOnError: true
+	return callApi(createWorkspaceGitTagApi, {
+		body: {
+			workspace_path: workspacePath,
+			name,
+			sha,
+			message: message?.trim() || undefined
+		}
 	});
-	return data;
 }
 
-export async function renameWorkspaceGitTag(
+export function renameWorkspaceGitTag(
 	workspacePath: string,
 	name: string,
 	newName: string
 ): Promise<WorkspaceGitMutationResult> {
-	const { data } = await renameWorkspaceGitTagApi({
-		body: { workspace_path: workspacePath, name, new_name: newName },
-		throwOnError: true
+	return callApi(renameWorkspaceGitTagApi, {
+		body: {
+			workspace_path: workspacePath,
+			name,
+			new_name: newName
+		}
 	});
-	return data;
 }
 
-export async function deleteWorkspaceGitTag(
+export function deleteWorkspaceGitTag(
 	workspacePath: string,
 	name: string
 ): Promise<WorkspaceGitMutationResult> {
-	const { data } = await deleteWorkspaceGitTagApi({
-		body: { workspace_path: workspacePath, name },
-		throwOnError: true
-	});
-	return data;
+	return callApi(deleteWorkspaceGitTagApi, { body: { workspace_path: workspacePath, name } });
 }
 
 export function getWorkspaceGitDiff(
@@ -621,48 +609,32 @@ export function getWorkspaceGitDiff(
 	}).then(({ data }) => data);
 }
 
-export async function stageWorkspaceGitPaths(
+export function stageWorkspaceGitPaths(
 	workspacePath: string,
 	paths: string[]
 ): Promise<WorkspaceGitMutationResult> {
-	const { data } = await stageWorkspaceGitPathsApi({
-		body: { workspace_path: workspacePath, paths },
-		throwOnError: true
-	});
-	return data;
+	return callApi(stageWorkspaceGitPathsApi, { body: { workspace_path: workspacePath, paths } });
 }
 
-export async function unstageWorkspaceGitPaths(
+export function unstageWorkspaceGitPaths(
 	workspacePath: string,
 	paths: string[]
 ): Promise<WorkspaceGitMutationResult> {
-	const { data } = await unstageWorkspaceGitPathsApi({
-		body: { workspace_path: workspacePath, paths },
-		throwOnError: true
-	});
-	return data;
+	return callApi(unstageWorkspaceGitPathsApi, { body: { workspace_path: workspacePath, paths } });
 }
 
-export async function discardWorkspaceGitPaths(
+export function discardWorkspaceGitPaths(
 	workspacePath: string,
 	paths: string[]
 ): Promise<WorkspaceGitMutationResult> {
-	const { data } = await discardWorkspaceGitPathsApi({
-		body: { workspace_path: workspacePath, paths },
-		throwOnError: true
-	});
-	return data;
+	return callApi(discardWorkspaceGitPathsApi, { body: { workspace_path: workspacePath, paths } });
 }
 
-export async function commitWorkspaceGit(
+export function commitWorkspaceGit(
 	workspacePath: string,
 	message: string
 ): Promise<WorkspaceGitCommitResult> {
-	const { data } = await commitWorkspaceGitApi({
-		body: { workspace_path: workspacePath, message },
-		throwOnError: true
-	});
-	return data;
+	return callApi(commitWorkspaceGitApi, { body: { workspace_path: workspacePath, message } });
 }
 
 export function readWorkspaceFileContent(
@@ -722,11 +694,10 @@ export async function writeWikiFileContent(path: string, content: string): Promi
 }
 
 export function forkSession(sessionId: string, workspacePath: string): Promise<Session> {
-	return forkSessionApi({
+	return callApi(forkSessionApi, {
 		path: { id: sessionId },
-		body: { workspace_path: workspacePath },
-		throwOnError: true
-	}).then(({ data }) => data);
+		body: { workspace_path: workspacePath }
+	});
 }
 
 export async function clearSession(sessionId: string): Promise<void> {
@@ -820,12 +791,11 @@ export function updateSkill(
 	content: string,
 	workspacePath = ''
 ): Promise<SkillDetailResponse> {
-	return updateSkillApi({
+	return callApi(updateSkillApi, {
 		path: { name },
 		query: skillQuery(workspacePath),
-		body: { content },
-		throwOnError: true
-	}).then(({ data }) => data);
+		body: { content }
+	});
 }
 
 export function listSkillDrafts(): Promise<SkillDraft[]> {
@@ -837,11 +807,7 @@ export function getSkillDraft(name: string): Promise<SkillDraftDetailResponse> {
 }
 
 export function updateSkillDraft(name: string, content: string): Promise<SkillDraftDetailResponse> {
-	return updateSkillDraftApi({
-		path: { name },
-		body: { content },
-		throwOnError: true
-	}).then(({ data }) => data);
+	return callApi(updateSkillDraftApi, { path: { name }, body: { content } });
 }
 
 export function promoteSkillDraft(name: string): Promise<void> {
@@ -912,25 +878,8 @@ export async function deleteSkill(name: string, workspacePath = ''): Promise<voi
 	});
 }
 
-export async function exportSkill(name: string, workspacePath = ''): Promise<Blob> {
-	const params = workspacePath
-		? `?${new URLSearchParams({ workspace_path: workspacePath })}`
-		: '';
-	const res = await fetch(
-		`${BASE_URL}/api/v1/skills/${encodeURIComponent(name)}/archive${params}`
-	);
-	if (!res.ok) {
-		const body = await res.text();
-		throw new Error(`${res.status}: ${body || res.statusText}`);
-	}
-	return res.blob();
-}
-
 export function createSession(req: CreateSessionRequest): Promise<Session> {
-	return createSessionApi({
-		body: req,
-		throwOnError: true
-	}).then(({ data }) => data);
+	return callApi(createSessionApi, { body: req });
 }
 
 export function listAllSessions(): Promise<SessionListResponse> {
@@ -975,11 +924,7 @@ export function getSession(id: string): Promise<Session> {
 }
 
 export function updateSession(id: string, req: UpdateSessionRequest): Promise<Session> {
-	return patchSessionApi({
-		path: { id },
-		body: req,
-		throwOnError: true
-	}).then(({ data }) => data);
+	return callApi(patchSessionApi, { path: { id }, body: req });
 }
 
 export function listChildSessions(id: string): Promise<SessionListResponse> {
@@ -1225,10 +1170,7 @@ export function listMemories(): Promise<ListMemoriesResponse> {
 }
 
 export function createMemory(body: CreateMemoryRequest): Promise<MemoryResource> {
-	return createMemoryApi({
-		body,
-		throwOnError: true
-	}).then(({ data }) => data);
+	return callApi(createMemoryApi, { body });
 }
 
 export function deleteMemory(id: string): Promise<void> {
@@ -1239,10 +1181,7 @@ export function deleteMemory(id: string): Promise<void> {
 }
 
 export function searchMemories(query: string, limit = 10): Promise<ListMemoriesResponse> {
-	return searchMemoriesApi({
-		body: { query, limit },
-		throwOnError: true
-	}).then(({ data }) => data);
+	return callApi(searchMemoriesApi, { body: { query, limit } });
 }
 
 export function defaultMemorySettings(): MemorySettings {
@@ -1407,7 +1346,7 @@ export function listJobs(query: JobListQuery = {}): Promise<ListJobsResponse> {
 }
 
 export function createJob(body: CreateJobRequest): Promise<JobResource> {
-	return createJobApi({ body, throwOnError: true }).then(({ data }) => data);
+	return callApi(createJobApi, { body });
 }
 
 export function getJob(id: string): Promise<JobResource> {
@@ -1415,7 +1354,7 @@ export function getJob(id: string): Promise<JobResource> {
 }
 
 export function updateJob(id: string, body: UpdateJobRequest): Promise<JobResource> {
-	return updateJobApi({ path: { id }, body, throwOnError: true }).then(({ data }) => data);
+	return callApi(updateJobApi, { path: { id }, body });
 }
 
 export function deleteJob(id: string): Promise<void> {
@@ -1435,39 +1374,18 @@ export function unblockJob(id: string): Promise<JobResource> {
 }
 
 export function claimJob(id: string, sessionId: string): Promise<JobResource> {
-	return claimJobApi({
-		path: { id },
-		body: { session_id: sessionId },
-		throwOnError: true
-	}).then(({ data }) => data);
-}
-
-export function releaseJob(id: string, sessionId: string, reason?: string): Promise<JobResource> {
-	return releaseJobApi({
-		path: { id },
-		body: { session_id: sessionId, reason },
-		throwOnError: true
-	}).then(({ data }) => data);
-}
-
-export function completeJob(
-	id: string,
-	sessionId: string,
-	progress?: string
-): Promise<JobResource> {
-	return completeJobApi({
-		path: { id },
-		body: { session_id: sessionId, progress },
-		throwOnError: true
-	}).then(({ data }) => data);
+	return callApi(claimJobApi, { path: { id }, body: { session_id: sessionId } });
 }
 
 export function listJobEvents(id: string): Promise<{ events: JobEventResource[] }> {
 	return listJobEventsApi({ path: { id }, throwOnError: true }).then(({ data }) => data);
 }
 
-export function buildJobExecutionPrompt(job: JobExecutionPromptInput): string {
-	return buildJobExecutionPromptImpl(job);
+export function buildJobExecutionPrompt(
+	job: JobExecutionPromptInput,
+	sessionWorkspace?: string
+): string {
+	return buildJobExecutionPromptImpl(job, sessionWorkspace);
 }
 
 export function listScheduledJobs(): Promise<ListScheduledJobsResponse> {
@@ -1475,16 +1393,14 @@ export function listScheduledJobs(): Promise<ListScheduledJobsResponse> {
 }
 
 export function createScheduledJob(body: CreateScheduledJobRequest): Promise<ScheduledJobResource> {
-	return createScheduledJobApi({ body, throwOnError: true }).then(({ data }) => data);
+	return callApi(createScheduledJobApi, { body });
 }
 
 export function updateScheduledJob(
 	id: string,
 	body: UpdateScheduledJobRequest
 ): Promise<ScheduledJobResource> {
-	return updateScheduledJobApi({ path: { id }, body, throwOnError: true }).then(
-		({ data }) => data
-	);
+	return callApi(updateScheduledJobApi, { path: { id }, body });
 }
 
 export function runScheduledJobNow(id: string): Promise<ScheduledJobResource> {
@@ -1506,11 +1422,7 @@ export function getInboxSummary(): Promise<InboxSummaryResponse> {
 }
 
 export function replyInboxMessage(id: string, content: string): Promise<InboxMessageResource> {
-	return replyInboxMessageApi({
-		path: { id },
-		body: { content },
-		throwOnError: true
-	}).then(({ data }) => data);
+	return callApi(replyInboxMessageApi, { path: { id }, body: { content } });
 }
 
 export function dismissInboxMessage(id: string): Promise<InboxMessageResource> {
@@ -1525,14 +1437,6 @@ export function listMedia(
 	} = {}
 ): Promise<MediaListResponse> {
 	return listMediaApi({ query, throwOnError: true }).then(({ data }) => data);
-}
-
-export function importMedia(id: string, sessionId: string): Promise<MediaResource> {
-	return importMediaApi({
-		path: { id },
-		body: { session_id: sessionId },
-		throwOnError: true
-	}).then(({ data }) => data);
 }
 
 export function deleteMedia(id: string): Promise<MediaResource> {
