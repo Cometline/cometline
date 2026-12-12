@@ -422,13 +422,13 @@ This is why background turns work with the retained route component. Retained me
 
 `src/lib/features/skills/slash-commands.ts` defines the built-in commands:
 
-- Built-in: `/change`, `/clear`, `/compact`, `/create-skill`, `/model`, `/job`
+- Built-in: `/change`, `/clear`, `/compact`, `/cstack-mode`, `/create-skill`, `/deslop`, `/model`, `/job`
 - The filter scores relevance. Relevance means how well a command matches the typed text. A name prefix match scores 3. A name substring match scores 2. A description match scores 1.
 - Workspace skills are discovered through the CometMind API.
 
-The commands do not all use one dispatch path. A dispatch path is the code that runs the command. `/change`, `/model`, and `/job` open picker flows. The client handles `/clear` locally. `/compact` shortens the current session. `/create-skill` expands into an agent prompt. A discovered skill uses the normal conversation path.
+The commands do not all use one dispatch path. A dispatch path is the code that runs the command. `/change`, `/model`, and `/job` open picker flows. The client handles `/clear` locally. `/compact` shortens the current session. `/create-skill` expands into an agent prompt. `/cstack-mode` also expands into a prompt, and it sets `agentMode` to `cstack` for that send only. It does not change the saved session mode. A discovered skill uses the normal conversation path.
 
-`/change`, `/clear`, `/compact`, `/model`, and `/job` are local slash commands. `isLocalSlashCommand` in `slash-commands.ts` marks them. After they run, the composer clears. Session restore must not bring that text back as an unsent draft. `/create-skill` and a discovered skill are not local commands. A normal unsent prompt is still restored.
+`/change`, `/clear`, `/compact`, `/model`, and `/job` are local slash commands. `isLocalSlashCommand` in `slash-commands.ts` marks them. After they run, the composer clears. Session restore must not bring that text back as an unsent draft. `/cstack-mode`, `/create-skill`, `/deslop`, and a discovered skill are not local commands. A normal unsent prompt is still restored.
 
 The Skills page is `/skills`. Search matches name, description, path, and tag. Tag chips filter the list. A skill written by the hidden review can show a recent badge until you open the page. Self-improvement skills can also show an expiry label, such as "archives in N days". A pinned skill does not expire.
 
@@ -444,7 +444,7 @@ There are three persistence modes. See [../SETTINGS_AND_PERSISTENCE.md](../SETTI
 
 1. **Pending-save.** The UI keeps a draft until you choose "Save changes".
 2. **Instant-save.** These save at once: shortcuts, `openAtLogin`, and the Discord toggle.
-3. **Action-based.** These run an action: fetch models, Codex or xAI sign-in, and memory compaction. They also include job operations, and connector tests, reconnect, OAuth, or import. A remote connector row can start OAuth, or re-auth, without opening the editor.
+3. **Action-based.** These run an action: fetch models, Codex or xAI sign-in, and memory compaction. They also include job operations, and connector tests, reconnect, OAuth, or import. A remote connector row can start OAuth, or re-auth, without opening the editor. The Official Skill Plugin row updates the cstack pack. That row is not an MCP server.
 
 The Connector section is not a second settings file. It edits `cometmind.mcp`. On open, it shows the last connector catalog from local storage. It then fetches the remote catalog and replaces that cache. Generation and embedding model choices live in the Models section. They are not in a separate provider form.
 
@@ -479,6 +479,9 @@ The queue stages the user row and starts the SSE request once each. Both guards 
 The renderer files no longer narrate what the next line does. A comment that only restates the code gets copied into the next file. These constraints used to live next to the code. They belong here because a reader, or an agent, cannot see them from the component alone.
 
 - The root layout also runs in the mini window and the settings window. Health polling and desktop notifications stay on the main window. A second window polling the same job would raise the same notification again.
+- Agent mode is saved on the session. After the composer binds that mode once, a later store refresh must not overwrite the chip. A refresh that only updates the title still carries `agent_mode`. Writing it back would snap a Tab press to the old mode.
+- `/cstack-mode` is one turn. It must not call the session patch that the mode chip uses. If it did, the next message would stay in cstack after the slash.
+- The question card and the todo list already have a dock outside the thread. Their tool rows stay folded. Opening both would show the same control twice.
 - `--workspace-panel-width` has one writer, `AppShell`. A second seed that uses `window.innerWidth` shrinks the panel and then grows it when the sidebar opens.
 - Transcript hydration hides the thread until the first page is anchored. The opacity failsafe is a wall-clock deadline. Resetting it when `threadItems` changes leaves the thread invisible. That was issue 157.
 - A mega assistant body skips full Shiki only while that first paint is running. After hydration, the same mounted instance renders full markdown. Do not add a second, scroll-gated plaintext mode.
@@ -553,6 +556,7 @@ Reducer tests are useful. They do not need Electron. They do not need CometMind 
 | First turn is invisible | Transcript load races navigation |
 | Tool call ID does not match after a fork | The fork does not remap IDs |
 | Memory settings save stays disabled | The dirty-state check is not a pure derivation |
+| Mode chip snaps back after Tab | A store refresh wrote `agent_mode` after the chip already owned it |
 
 A fork is a new session copied from another session. Dirty means the form has unsaved changes. A derivation computes a value from other values. Impure means that check is not a pure function.
 

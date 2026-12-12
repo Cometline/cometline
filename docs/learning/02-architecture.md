@@ -74,7 +74,7 @@ A **contract** is a shared description of an API or data shape. Both sides must 
 | Persistence          | SQLite (`modernc.org/sqlite`) + sqlc                       | Only behind the session service contract |
 | HTTP API             | Gin (`cometmind/internal/server`)                                   | Yes, if the OpenAPI contract stays the same |
 | Desktop shell        | Electron                                                   | Yes, if the sidecar and the same IPC remain |
-| Renderer             | SvelteKit 5 + TypeScript                                   | Yes, if REST and SSE contracts stay the same |
+| Renderer             | SvelteKit 3 + Svelte 5 + TypeScript                        | Yes, if REST and SSE contracts stay the same |
 | Jobs/scheduler       | `internal/jobs`, `internal/scheduler`, `internal/autonomy` | No, once jobs are saved. The system depends on this part. |
 | MCP client           | `internal/mcp` + MCP Go SDK                                | Yes, behind the tool registry surface    |
 
@@ -101,6 +101,7 @@ CometMind serves `/api/v1/*` on localhost. These are the core endpoints.
 | `GET`          | `/api/v1/mcp/servers`                 | MCP connection status                      |
 | `GET` / `POST` | `/api/v1/jobs`                        | Data for the jobs board                    |
 | `GET` / `POST` | `/api/v1/scheduled-jobs`              | Jobs that run later, or on a schedule      |
+| `GET` / `POST` | `/api/v1/cstack/pack`                 | Read or update the installed cstack workflow pack |
 | `GET`          | `/api/v1/events`                      | Runtime SSE (memory toasts, compaction, and other events) |
 | `POST`         | `/api/v1/memories/compaction-runs`    | Start memory compaction on request         |
 

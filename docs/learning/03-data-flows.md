@@ -427,6 +427,53 @@ The Git surface has two tabs: Changes and Graph. Changes still stages, unstages,
 
 ---
 
+## Flow 15: Cstack mode on one turn
+
+Cstack is a workflow mode. It is not a smaller tool list. The saved session mode is `auto` or `cstack`. The old value `plan` is accepted and stored as `cstack`.
+
+```text
+Composer chip (Tab)                         /cstack-mode in the composer
+        |                                            |
+        | persist agent_mode                         | this turn only
+        v                                            v
+PATCH /api/v1/sessions/{id}              expand slash, send agent_mode=cstack
+        |                                            |
+        +----------------------->--------------------+
+                                   |
+                                   v
+                    POST /api/v1/sessions/{id}/messages
+                                   |
+                                   v
+                    RunnerForMode adds cstack.Prompt
+                                   |
+                                   v
+                    agent loads the cstack skill
+                                   |
+                    +--------------+--------------+
+                    |                             |
+                    v                             v
+            update_todos                    ask_user
+            (turn checklist)                (blocks until a pick)
+                    |                             |
+                    +---- dock outside the thread, not a second runtime
+```
+
+| Piece | File | Constraint |
+|-------|------|------------|
+| Mode parse | `cometmind/internal/session/agent_mode.go` | Empty is `auto`. Unknown values fail. `plan` becomes `cstack`. |
+| Prompt | `cometmind/internal/cstack/prompt.go` | Names files already on disk. It must not invent a playbook. |
+| Slash | `cometmind/internal/cstack/slash.go` | `/cstack-mode` does not change the saved session mode. |
+| Pack | `cometmind/internal/cstack/remote.go` | A failed fetch keeps the last files. A listed local edit is replaced after a successful fetch. |
+| Routes | `cometmind/internal/server/routes.go` | `GET` and `POST /api/v1/cstack/pack` |
+| Composer | `cometline/src/lib/features/composer/composer-agent-mode.svelte.ts` | The chip owns the mode after the first bind. A later store snapshot must not snap it back. |
+| Slash UI | `cometline/src/lib/features/skills/slash-commands.ts` | `/cstack-mode` sets `agentMode: cstack` for that send only. |
+
+Discord uses the same slash rule in `cometmind/cmd/gateway.go`. If the text starts with `/cstack-mode`, that gateway turn runs in cstack even when the saved mode is `auto`.
+
+Startup calls `cstack.Root`, then `cstack.EnsurePack` in the background. `Runtime.Close` waits for that fetch before it stops workers. A slow pack check must not leave a write running after the database closes.
+
+---
+
 ## What's next
 
 You now know how data moves. Read each module next.

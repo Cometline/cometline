@@ -270,6 +270,7 @@ Scopes are `cometline`, `cometmind`, `comet-sdk`, or the cross-cutting scopes `d
 | `~/.cometmind/agent-tmp/`                 | Shared temp files (`@runtime/tmp` in file tools only) |
 | `~/.cometmind/wiki/`                      | Personal wiki (`@runtime/wiki` in file tools only) |
 | `~/.cometmind/skills/`                    | Global skills                           |
+| `~/.cometmind/cstack/`                    | Cstack workflow pack. Do not edit it by hand. Startup replaces listed files. |
 | `~/.cometmind/skill-drafts/`              | Draft skills                            |
 
 An MCP token is a saved login value for an MCP server. Spilled tool output is tool output saved in this folder. A draft skill is a skill that is not final yet.
@@ -301,6 +302,7 @@ A subscription session is stored on this machine. It is not one of these API key
 | The GitNexus index is old | `node .gitnexus/run.cjs analyze`                                          |
 | MCP OAuth is broken     | Check `~/.cometmind/mcp-oauth/` and Settings → Connector. Google hosts also need the stamped client or `COMETLINE_GOOGLE_OAUTH_CLIENT_ID`. |
 | Connector page is empty | Check the saved catalog in local storage, then the remote `cometline-connector` catalog URL |
+| Cstack pack will not update | `GET /api/v1/cstack/pack?check=1`, then Settings → Connector → Official Skill Plugin. A failed fetch keeps the last files. |
 | A job stays ongoing     | Check job lease expiry, `job_events`, and autonomous worker settings        |
 
 Immutability means the reducer must not edit the old array in place. Ongoing means the job is still marked as running. Autonomous means the worker can continue without a new user message.
