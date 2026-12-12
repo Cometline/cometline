@@ -146,16 +146,3 @@ func OAuthConnected(serverID string) bool {
 	tok, err := LoadOAuthToken(serverID)
 	return err == nil && tok != nil && strings.TrimSpace(tok.AccessToken) != ""
 }
-
-// TokenExpiry returns the token expiry time when a token file exists.
-func TokenExpiry(serverID string) *time.Time {
-	tok, err := LoadOAuthToken(serverID)
-	if err != nil || tok == nil {
-		return nil
-	}
-	if tok.Expiry.IsZero() {
-		return nil
-	}
-	exp := tok.Expiry
-	return &exp
-}

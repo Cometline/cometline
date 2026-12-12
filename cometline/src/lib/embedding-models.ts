@@ -99,13 +99,6 @@ export function mergeEmbeddingFields(
 	};
 }
 
-export function hasSavedEmbedding(ref: SavedEmbeddingRef | MemoryEmbeddingFields): boolean {
-	if ('provider_id' in ref) {
-		return trim(ref.model) !== '';
-	}
-	return trim(ref.model) !== '';
-}
-
 export function listEmbeddingModelOptions(providers: ProviderConfig[]): EmbeddingModelOption[] {
 	const out: EmbeddingModelOption[] = [];
 	for (const provider of providers) {

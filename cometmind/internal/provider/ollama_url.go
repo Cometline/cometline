@@ -1,9 +1,6 @@
 package provider
 
-import (
-	"net/url"
-	"strings"
-)
+import "strings"
 
 const defaultOllamaNativeBase = "http://127.0.0.1:11434"
 
@@ -25,14 +22,4 @@ func NormalizeOllamaNativeBase(raw string) string {
 // OllamaChatBaseURL returns the OpenAI-compatible chat base (…/v1).
 func OllamaChatBaseURL(raw string) string {
 	return NormalizeOllamaNativeBase(raw) + "/v1"
-}
-
-// IsLoopbackOllamaURL reports whether the URL targets a loopback host.
-func IsLoopbackOllamaURL(raw string) bool {
-	parsed, err := url.Parse(NormalizeOllamaNativeBase(raw))
-	if err != nil {
-		return false
-	}
-	host := strings.ToLower(parsed.Hostname())
-	return host == "127.0.0.1" || host == "localhost" || host == "::1"
 }
