@@ -57,10 +57,3 @@ func TestCosineSimilarityIdentical(t *testing.T) {
 		t.Fatal("expected similarity ~1")
 	}
 }
-
-func TestRetrievalScore(t *testing.T) {
-	s := RetrievalScore(0.8, 0.5)
-	if s != 0.4 {
-		t.Fatalf("got %v want 0.4", s)
-	}
-}

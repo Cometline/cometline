@@ -28,4 +28,18 @@ describe('buildJobExecutionPrompt', () => {
 		expect(prompt).toContain('call complete_job immediately');
 		expect(prompt).not.toContain('Continue from here.');
 	});
+
+	it('appends the workspace note only when the paths differ', () => {
+		const same = buildJobExecutionPrompt(
+			{ id: 'job-1', description: 'Fix auth', workspace_path: '/a' },
+			'/a'
+		);
+		expect(same).not.toContain('this job targets workspace');
+		const different = buildJobExecutionPrompt(
+			{ id: 'job-1', description: 'Fix auth', workspace_path: '/job' },
+			'/session'
+		);
+		expect(different).toContain('this job targets workspace `/job`');
+		expect(different).toContain('this session uses `/session`');
+	});
 });

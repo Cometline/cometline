@@ -1410,8 +1410,11 @@ export function listJobEvents(id: string): Promise<{ events: JobEventResource[] 
 	return listJobEventsApi({ path: { id }, throwOnError: true }).then(({ data }) => data);
 }
 
-export function buildJobExecutionPrompt(job: JobExecutionPromptInput): string {
-	return buildJobExecutionPromptImpl(job);
+export function buildJobExecutionPrompt(
+	job: JobExecutionPromptInput,
+	sessionWorkspace?: string
+): string {
+	return buildJobExecutionPromptImpl(job, sessionWorkspace);
 }
 
 export function listScheduledJobs(): Promise<ListScheduledJobsResponse> {

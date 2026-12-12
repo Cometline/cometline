@@ -66,12 +66,7 @@ export function createComposerJobCommands(deps: {
 		if (!sessionId) return;
 		try {
 			const claimed = await claimJob(job.id, sessionId);
-			let prompt = buildJobExecutionPrompt(claimed);
-			const jobPath = claimed.workspace_path?.trim();
-			const sessionPath = shellStore.workspacePath?.trim();
-			if (jobPath && sessionPath && jobPath !== sessionPath) {
-				prompt += `\n\nNote: this job targets workspace \`${jobPath}\` but this session uses \`${sessionPath}\`. Consider /change to fork into the correct workspace before editing files.`;
-			}
+			const prompt = buildJobExecutionPrompt(claimed, shellStore.workspacePath);
 			deps.getInput()?.clear();
 			deps.setValue('');
 			deps.sendTurn({ text: prompt, displayText: jobUserDisplayText(claimed) });
