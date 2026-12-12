@@ -15,13 +15,7 @@ import { gotoSession } from '#lib/routes/session-route.js';
 export type JobStartSender = (payload: ChatTurnPayload) => void | Promise<void>;
 
 function executionPromptForJob(claimed: JobResource): string {
-	let prompt = buildJobExecutionPrompt(claimed);
-	const jobPath = claimed.workspace_path?.trim();
-	const sessionPath = shellStore.workspacePath?.trim();
-	if (jobPath && sessionPath && jobPath !== sessionPath) {
-		prompt += `\n\nNote: this job targets workspace \`${jobPath}\` but this session uses \`${sessionPath}\`. Consider /change to fork into the correct workspace before editing files.`;
-	}
-	return prompt;
+	return buildJobExecutionPrompt(claimed, shellStore.workspacePath);
 }
 
 async function sendViaQueue(sessionId: string, payload: ChatTurnPayload): Promise<void> {
