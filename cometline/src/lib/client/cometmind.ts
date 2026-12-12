@@ -487,11 +487,11 @@ export function checkoutWorkspaceGit(
 	workspacePath: string,
 	ref: string
 ): Promise<WorkspaceGitMutationResult> {
-	return callApi(checkoutWorkspaceGitApi, { workspace_path: workspacePath, ref });
+	return callApi(checkoutWorkspaceGitApi, { body: { workspace_path: workspacePath, ref } });
 }
 
 export function fetchWorkspaceGit(workspacePath: string): Promise<WorkspaceGitMutationResult> {
-	return callApi(fetchWorkspaceGitApi, { workspace_path: workspacePath });
+	return callApi(fetchWorkspaceGitApi, { body: { workspace_path: workspacePath } });
 }
 
 export async function listWorkspaceGitRemotes(workspacePath: string): Promise<string[]> {
@@ -507,9 +507,11 @@ export function pushWorkspaceGit(
 	options: { remote?: string; branch?: string } = {}
 ): Promise<WorkspaceGitMutationResult> {
 	return callApi(pushWorkspaceGitApi, {
-		workspace_path: workspacePath,
-		remote: options.remote,
-		branch: options.branch
+		body: {
+			workspace_path: workspacePath,
+			remote: options.remote,
+			branch: options.branch
+		}
 	});
 }
 
@@ -518,9 +520,11 @@ export function pushWorkspaceGitTags(
 	options: { remote?: string; tag?: string } = {}
 ): Promise<WorkspaceGitMutationResult> {
 	return callApi(pushWorkspaceGitTagsApi, {
-		workspace_path: workspacePath,
-		remote: options.remote,
-		tag: options.tag
+		body: {
+			workspace_path: workspacePath,
+			remote: options.remote,
+			tag: options.tag
+		}
 	});
 }
 
@@ -530,9 +534,11 @@ export function createWorkspaceGitBranch(
 	startPoint?: string
 ): Promise<WorkspaceGitMutationResult> {
 	return callApi(createWorkspaceGitBranchApi, {
-		workspace_path: workspacePath,
-		name,
-		start_point: startPoint
+		body: {
+			workspace_path: workspacePath,
+			name,
+			start_point: startPoint
+		}
 	});
 }
 
@@ -542,9 +548,11 @@ export function renameWorkspaceGitBranch(
 	newName: string
 ): Promise<WorkspaceGitMutationResult> {
 	return callApi(renameWorkspaceGitBranchApi, {
-		workspace_path: workspacePath,
-		name,
-		new_name: newName
+		body: {
+			workspace_path: workspacePath,
+			name,
+			new_name: newName
+		}
 	});
 }
 
@@ -552,7 +560,7 @@ export function deleteWorkspaceGitBranch(
 	workspacePath: string,
 	name: string
 ): Promise<WorkspaceGitMutationResult> {
-	return callApi(deleteWorkspaceGitBranchApi, { workspace_path: workspacePath, name });
+	return callApi(deleteWorkspaceGitBranchApi, { body: { workspace_path: workspacePath, name } });
 }
 
 export function createWorkspaceGitTag(
@@ -562,10 +570,12 @@ export function createWorkspaceGitTag(
 	message?: string
 ): Promise<WorkspaceGitMutationResult> {
 	return callApi(createWorkspaceGitTagApi, {
-		workspace_path: workspacePath,
-		name,
-		sha,
-		message: message?.trim() || undefined
+		body: {
+			workspace_path: workspacePath,
+			name,
+			sha,
+			message: message?.trim() || undefined
+		}
 	});
 }
 
@@ -575,9 +585,11 @@ export function renameWorkspaceGitTag(
 	newName: string
 ): Promise<WorkspaceGitMutationResult> {
 	return callApi(renameWorkspaceGitTagApi, {
-		workspace_path: workspacePath,
-		name,
-		new_name: newName
+		body: {
+			workspace_path: workspacePath,
+			name,
+			new_name: newName
+		}
 	});
 }
 
@@ -585,7 +597,7 @@ export function deleteWorkspaceGitTag(
 	workspacePath: string,
 	name: string
 ): Promise<WorkspaceGitMutationResult> {
-	return callApi(deleteWorkspaceGitTagApi, { workspace_path: workspacePath, name });
+	return callApi(deleteWorkspaceGitTagApi, { body: { workspace_path: workspacePath, name } });
 }
 
 export function getWorkspaceGitDiff(
@@ -604,28 +616,28 @@ export function stageWorkspaceGitPaths(
 	workspacePath: string,
 	paths: string[]
 ): Promise<WorkspaceGitMutationResult> {
-	return callApi(stageWorkspaceGitPathsApi, { workspace_path: workspacePath, paths });
+	return callApi(stageWorkspaceGitPathsApi, { body: { workspace_path: workspacePath, paths } });
 }
 
 export function unstageWorkspaceGitPaths(
 	workspacePath: string,
 	paths: string[]
 ): Promise<WorkspaceGitMutationResult> {
-	return callApi(unstageWorkspaceGitPathsApi, { workspace_path: workspacePath, paths });
+	return callApi(unstageWorkspaceGitPathsApi, { body: { workspace_path: workspacePath, paths } });
 }
 
 export function discardWorkspaceGitPaths(
 	workspacePath: string,
 	paths: string[]
 ): Promise<WorkspaceGitMutationResult> {
-	return callApi(discardWorkspaceGitPathsApi, { workspace_path: workspacePath, paths });
+	return callApi(discardWorkspaceGitPathsApi, { body: { workspace_path: workspacePath, paths } });
 }
 
 export function commitWorkspaceGit(
 	workspacePath: string,
 	message: string
 ): Promise<WorkspaceGitCommitResult> {
-	return callApi(commitWorkspaceGitApi, { workspace_path: workspacePath, message });
+	return callApi(commitWorkspaceGitApi, { body: { workspace_path: workspacePath, message } });
 }
 
 export function readWorkspaceFileContent(
