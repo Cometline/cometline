@@ -3,7 +3,7 @@ import {
 	renderUserText,
 	type WorkspaceMarkdownResources
 } from '#lib/markdown/render.js';
-import { openLink } from '#lib/open-link.js';
+import { openLink, prefersExternalBrowser } from '#lib/open-link.js';
 import { openWorkspaceFilePreview } from '#lib/features/workspace/open-file-preview.js';
 import { getCachedWikiFiles, refreshWikiFileIndex } from '#lib/wiki/wiki-file-index.js';
 
@@ -160,12 +160,13 @@ export function createAssistantMarkdown(deps: {
 			return;
 		}
 
-		const anchor = target.closest('a[data-external-link]');
+		const anchor = target.closest('a[data-external-link], a[data-embed-url]');
 		if (!anchor) return;
-		const href = anchor.getAttribute('data-external-link');
+		const href =
+			anchor.getAttribute('data-external-link') ?? anchor.getAttribute('data-embed-url');
 		if (!href) return;
 		event.preventDefault();
-		openLink(href);
+		openLink(href, { external: prefersExternalBrowser(event) });
 	}
 
 	function onKeydown(event: KeyboardEvent) {

@@ -6,7 +6,7 @@ export function makeChip(url: string): HTMLElement {
 	chip.className = 'rce-chip';
 	chip.contentEditable = 'false';
 	chip.dataset.url = url;
-	chip.title = url;
+	chip.title = `${url} (Cmd/Ctrl+click opens in your browser)`;
 
 	const img = document.createElement('img');
 	img.className = 'rce-chip-icon';

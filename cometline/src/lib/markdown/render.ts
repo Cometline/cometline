@@ -441,6 +441,7 @@ function ensureDomPurifyHooks(): void {
 				node.setAttribute('target', '_blank');
 				node.setAttribute('rel', 'noopener noreferrer');
 				node.setAttribute('data-external-link', href);
+				node.setAttribute('title', `${href} (Cmd/Ctrl+click opens in your browser)`);
 			}
 		}
 	});
