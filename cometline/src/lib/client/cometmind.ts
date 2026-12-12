@@ -77,8 +77,6 @@ import {
 	deleteJob as deleteJobApi,
 	claimJob as claimJobApi,
 	listJobEvents as listJobEventsApi,
-	releaseJob as releaseJobApi,
-	completeJob as completeJobApi,
 	archiveJob as archiveJobApi,
 	unarchiveJob as unarchiveJobApi,
 	unblockJob as unblockJobApi,
@@ -92,7 +90,6 @@ import {
 	replyInboxMessage as replyInboxMessageApi,
 	dismissInboxMessage as dismissInboxMessageApi,
 	listMedia as listMediaApi,
-	importMedia as importMediaApi,
 	deleteMedia as deleteMediaApi,
 	getUsageSummary as getUsageSummaryApi,
 	getUsageSeries as getUsageSeriesApi,
@@ -912,20 +909,6 @@ export async function deleteSkill(name: string, workspacePath = ''): Promise<voi
 	});
 }
 
-export async function exportSkill(name: string, workspacePath = ''): Promise<Blob> {
-	const params = workspacePath
-		? `?${new URLSearchParams({ workspace_path: workspacePath })}`
-		: '';
-	const res = await fetch(
-		`${BASE_URL}/api/v1/skills/${encodeURIComponent(name)}/archive${params}`
-	);
-	if (!res.ok) {
-		const body = await res.text();
-		throw new Error(`${res.status}: ${body || res.statusText}`);
-	}
-	return res.blob();
-}
-
 export function createSession(req: CreateSessionRequest): Promise<Session> {
 	return createSessionApi({
 		body: req,
@@ -1442,26 +1425,6 @@ export function claimJob(id: string, sessionId: string): Promise<JobResource> {
 	}).then(({ data }) => data);
 }
 
-export function releaseJob(id: string, sessionId: string, reason?: string): Promise<JobResource> {
-	return releaseJobApi({
-		path: { id },
-		body: { session_id: sessionId, reason },
-		throwOnError: true
-	}).then(({ data }) => data);
-}
-
-export function completeJob(
-	id: string,
-	sessionId: string,
-	progress?: string
-): Promise<JobResource> {
-	return completeJobApi({
-		path: { id },
-		body: { session_id: sessionId, progress },
-		throwOnError: true
-	}).then(({ data }) => data);
-}
-
 export function listJobEvents(id: string): Promise<{ events: JobEventResource[] }> {
 	return listJobEventsApi({ path: { id }, throwOnError: true }).then(({ data }) => data);
 }
@@ -1525,14 +1488,6 @@ export function listMedia(
 	} = {}
 ): Promise<MediaListResponse> {
 	return listMediaApi({ query, throwOnError: true }).then(({ data }) => data);
-}
-
-export function importMedia(id: string, sessionId: string): Promise<MediaResource> {
-	return importMediaApi({
-		path: { id },
-		body: { session_id: sessionId },
-		throwOnError: true
-	}).then(({ data }) => data);
 }
 
 export function deleteMedia(id: string): Promise<MediaResource> {
