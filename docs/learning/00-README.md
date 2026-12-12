@@ -4,7 +4,7 @@ This is a reading path for the Cometline monorepo. A **monorepo** is one git rep
 
 These guides are built from the **GitNexus knowledge graph** for `cometline`. They also use the main architecture doc (`ARCHITECTURE_GUIDE.md`). A knowledge graph is a stored map of code names and the links between them. Use GitNexus status when you need current index counts. Do not copy counts that change over time into these docs.
 
-The series was last checked against `v1.9.17` (`main` at that release). Later commits can change a path or a setting name. When a detail matters, check the code named in that section.
+The series was last checked against `v1.9.24` (`1e8d9f76`, the `v1.9.24` release commit). Later commits can change a path or a setting name. When a detail matters, check the code named in that section.
 
 The tables below use a few technical words.
 
@@ -18,6 +18,7 @@ The tables below use a few technical words.
 - **MCP** means Model Context Protocol. It connects external tool servers.
 - **OAuth** is a sign-in flow for a protected remote server.
 - A **coding harness** is an external coding program. **Delegation** means sending a task to that program.
+- **Cstack** is a workflow mode. It keeps the same tools as auto mode and asks the agent to follow a playbook.
 
 ## Who this is for
 
@@ -63,6 +64,7 @@ The tables below use a few technical words.
 | Understand coding-harness delegation | [06-cometmind-features.md](./06-cometmind-features.md) → Coding task delegation |
 | Understand jobs and scheduled jobs | [06-cometmind-features.md](./06-cometmind-features.md) → Jobs section |
 | See why a closed laptop still runs a due schedule | [06-cometmind-features.md](./06-cometmind-features.md) → Scheduled jobs |
+| Understand cstack mode, `/cstack-mode`, and the workflow pack | [06-cometmind-features.md](./06-cometmind-features.md) → Cstack workflow mode, and [03-data-flows.md](./03-data-flows.md) → Flow 15 |
 | Understand settings persistence | [07-cometline-desktop.md](./07-cometline-desktop.md) → Settings persistence + [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md) |
 
 ## Companion docs (outside this series)

@@ -104,10 +104,10 @@ Skills are reusable prompt templates. Each skill is a `SKILL.md` file. The file 
   - `/change` forks this session into another workspace. A **fork** is a new session started from this one.
   - `/clear` clears the transcript and starts fresh. The session title stays. A **transcript** is the saved chat text.
   - `/compact` shortens the current session context. It does not compact semantic memory.
+  - `/cstack-mode` runs this message in cstack. It does not change the saved session mode.
   - `/create-skill` drafts a skill for review.
   - `/model` switches the model for the current session.
   - `/job` claims a ready job.
-  - `/list-jobs` lists ready jobs.
 - On Discord, the same slash syntax works when the bot is mentioned.
 
 ### Code map
@@ -135,6 +135,83 @@ A separate personal wiki lives at `~/.cometmind/wiki/`. In file tools, that path
 The Skills page can filter by tag. It also marks skills that the review just wrote. Self-improvement skills have a lifecycle in `internal/skillcurator`. An unused skill can be archived after 30 days. An archived skill can be deleted 10 days later. A pinned skill does not expire. Loading the skill again restarts the archive clock. The page shows an expiry label. The user does not have to archive the skill first. The clock starts on its own.
 
 The page tabs are drafts, skills, and archived. Archived skills stay readable until the delete clock ends. The desktop shortcut that opens Skills cycles those tabs on a later press.
+
+A skill with `disable-model-invocation: true` is user-invoked. It stays out of the normal skill list. Cstack mode lists those skills in a separate block. The agent may load one only when the user names it, or when a playbook step names it. Do not offer it on your own.
+
+---
+
+## Cstack workflow mode
+
+**Cstack** is a way of working, not a sandbox. Auto and cstack share the full tool list. Cstack adds a workflow prompt. It does not remove tools.
+
+The old `plan` value is retired. `ParseAgentMode` still accepts `plan` and stores `cstack`. A fork always starts in `auto`. A child session inherits the parent mode.
+
+### Two ways to enter
+
+| Entry | What it changes | Where |
+|-------|-----------------|-------|
+| Session mode | Every later turn, until you switch back | `sessions.agent_mode`. The composer chip calls `PATCH /api/v1/sessions/{id}` with `agent_mode`. |
+| One turn | That message only. The saved session mode stays | `/cstack-mode` in the composer, or the same slash text on Discord |
+
+`/cstack-mode` does not change the session default. The desktop composer expands it in `slash-commands.ts` and sends `agent_mode: cstack` for that turn. The gateway does the same in `cmd/gateway.go` when `cstack.ParseSlash` matches.
+
+### What the agent is asked to do
+
+The prompt comes from `cstack.Prompt` in `internal/cstack/prompt.go`. The root skill is `internal/skills/builtin/cstack/SKILL.md`.
+
+```text
+session mode is cstack, or this turn used /cstack-mode
+        |
+        v
+load the cstack skill first
+        |
+        v
+match one file name under ~/.cometmind/cstack/playbooks/
+        |
+        +-- no match --> do the task; do not invent a playbook
+        |
+        +-- match --> copy those steps into update_todos
+                         |
+                         v
+              read a principle only if the playbook names it
+                         |
+                         v
+              ask_user only when the user must pick
+```
+
+`update_todos` writes the turn checklist. `ask_user` waits for a real choice. The UI adds Other. The agent must not add that option itself.
+
+Todos live in memory in `internal/interact.TodoStore`. Questions wait in `internal/interact.Gate`. They are not SQLite rows. A question waits up to 30 minutes.
+
+The desktop docks the question card and the todo list outside the thread. A tool row that already has that dock stays folded in the transcript. The mini window shows the same chrome.
+
+### Where the files come from
+
+Startup creates `~/.cometmind/cstack/` and the folders `playbooks`, `principles`, `skills`, and `agents`.
+
+```text
+app start
+   |
+   +-- cstack.Root()
+   |      copy a bundled .md only if that file name is missing
+   |
+   +-- cstack.EnsurePack() in the background
+          |
+          +-- fetch fails --> keep the last files; Close waits for this fetch
+          |
+          +-- fetch works --> replace each listed .md
+                              a file not in the manifest stays
+```
+
+The remote list is `manifest.json` on `github.com/Cometline/cometline-cstack`. Only a `.md` file under those four folders is installed. A path with `..` is skipped.
+
+A local edit of a listed file is replaced on the next successful fetch. That is why the skill says not to edit `~/.cometmind/cstack/`.
+
+Settings → Connector → Official Skill Plugin shows the installed version and a live dot. Update calls `POST /api/v1/cstack/pack`. A check without writing calls `GET /api/v1/cstack/pack?check=1`.
+
+### Skill discovery
+
+`DefaultRoots` also scans `~/.cometmind/cstack/skills`. Those skills are part of the pack. A playbook can name one. The normal Available Skills list does not include user-invoked skills. Cstack mode lists them separately.
 
 ---
 
