@@ -100,6 +100,7 @@ export function createSettingsPanelController(deps: SettingsPanelControllerDeps)
 		setSelectedMethod: providers.setSelectedMethod,
 		toggleProvider: providers.toggleProvider,
 		toggleModel: providers.toggleModel,
+		addModel: providers.addModel,
 		fetchModels: providers.fetchModels,
 		refreshCodexAuthStatus: providers.refreshCodexAuthStatus,
 		startCodexLogin: providers.startCodexLogin,

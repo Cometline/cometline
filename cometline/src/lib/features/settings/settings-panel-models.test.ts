@@ -4,7 +4,8 @@ import {
 	countEnabledModels,
 	countEnabledProviders,
 	filterProviderModels,
-	modelsSectionWarningText
+	modelsSectionWarningText,
+	withManualModel
 } from './settings-panel-models';
 
 function provider(
@@ -68,5 +69,33 @@ describe('modelsSectionWarningText', () => {
 		expect(modelsSectionWarningText('models', false, 0)).toBe('');
 		expect(modelsSectionWarningText('models', true, 1)).toBe('');
 		expect(modelsSectionWarningText('app', true, 0)).toBe('');
+	});
+});
+
+describe('withManualModel', () => {
+	const base = provider({
+		id: 'custom',
+		enabled: false,
+		models: ['a'],
+		enabledModels: []
+	});
+
+	it('adds the trimmed name to the list, enables it, and enables the provider', () => {
+		expect(withManualModel(base, '  my-model ')).toEqual({
+			enabled: true,
+			models: ['a', 'my-model'],
+			enabledModels: ['my-model']
+		});
+	});
+
+	it('does not duplicate a model that is already listed', () => {
+		const patch = withManualModel({ ...base, enabledModels: ['a'] }, 'a');
+		expect(patch?.models).toEqual(['a']);
+		expect(patch?.enabledModels).toEqual(['a']);
+		expect(withManualModel(base, 'a')?.enabledModels).toEqual(['a']);
+	});
+
+	it('ignores blank input', () => {
+		expect(withManualModel(base, '   ')).toBeUndefined();
 	});
 });

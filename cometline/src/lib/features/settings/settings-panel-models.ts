@@ -31,3 +31,18 @@ export function modelsSectionWarningText(
 		? 'Enable at least one model to send messages.'
 		: '';
 }
+
+export function withManualModel(
+	provider: ProviderConfig,
+	rawModel: string
+): Pick<ProviderConfig, 'enabled' | 'models' | 'enabledModels'> | undefined {
+	const model = rawModel.trim();
+	if (!model) return undefined;
+	return {
+		enabled: true,
+		models: provider.models.includes(model) ? provider.models : [...provider.models, model],
+		enabledModels: provider.enabledModels.includes(model)
+			? provider.enabledModels
+			: [...provider.enabledModels, model]
+	};
+}

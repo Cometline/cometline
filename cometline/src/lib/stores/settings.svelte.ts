@@ -11,6 +11,10 @@ import type { FetchProviderModelsResult, ProviderConfig, ProviderSettings } from
 import type { InputModality } from '#lib/model-modalities.js';
 import { modelStore, type ModelLimitEntry } from './model.svelte';
 import { persistSettings } from '#lib/features/settings/persist.js';
+import {
+	fetchWithModelRetry,
+	ModelFetchFailure
+} from '#lib/features/settings/model-fetch-retry.js';
 
 const LOCAL_SETTINGS_KEY = 'cometline-settings';
 
@@ -109,6 +113,12 @@ function createSettingsStore() {
 	let isLoading = $state(false);
 	let isSaving = $state(false);
 	let isFetchingModels = $state(false);
+	let fetchModelsAttempt = $state(0);
+	let fetchModelsFailure = $state<{
+		providerId: string;
+		message: string;
+		attempts: number;
+	} | null>(null);
 	let error = $state('');
 
 	function apply(next: ProviderSettings) {
@@ -136,15 +146,22 @@ function createSettingsStore() {
 
 	async function fetchModelsFor(provider: ProviderConfig) {
 		isFetchingModels = true;
-		error = '';
+		fetchModelsFailure = null;
 		try {
-			const result =
-				(await window.electronAPI?.fetchProviderModels?.(cloneProvider(provider))) ??
-				({ models: [] } satisfies FetchProviderModelsResult);
-			const models = Array.isArray(result) ? result : result.models;
-			const enabledModels = provider.enabledModels.filter((model) => models.includes(model));
+			const result = await fetchWithModelRetry(
+				async () =>
+					(await window.electronAPI?.fetchProviderModels?.(cloneProvider(provider))) ??
+					({ models: [] } satisfies FetchProviderModelsResult),
+				{ onAttempt: (attempt) => (fetchModelsAttempt = attempt) }
+			);
+			const fetched = Array.isArray(result) ? result : result.models;
+			// Enabled models stay listed even when the provider's /models omits them (manual adds).
+			const models = [
+				...fetched,
+				...provider.enabledModels.filter((m) => !fetched.includes(m))
+			];
 			const selectedModel =
-				enabledModels[0] ??
+				provider.enabledModels[0] ??
 				(models.includes(provider.selectedModel) ? provider.selectedModel : '');
 			if (models.length > 0) {
 				try {
@@ -159,12 +176,19 @@ function createSettingsStore() {
 				}
 				/* ignore */
 			}
-			return { ...provider, models, enabledModels, selectedModel };
+			return { ...provider, models, selectedModel };
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to fetch models';
+			if (err instanceof ModelFetchFailure) {
+				fetchModelsFailure = {
+					providerId: provider.id,
+					message: err.message,
+					attempts: err.attempts
+				};
+			}
 			throw err;
 		} finally {
 			isFetchingModels = false;
+			fetchModelsAttempt = 0;
 		}
 	}
 
@@ -375,6 +399,12 @@ function createSettingsStore() {
 		},
 		get isFetchingModels() {
 			return isFetchingModels;
+		},
+		get fetchModelsAttempt() {
+			return fetchModelsAttempt;
+		},
+		get fetchModelsFailure() {
+			return fetchModelsFailure;
 		},
 		get error() {
 			return error;

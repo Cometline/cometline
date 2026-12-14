@@ -1,5 +1,6 @@
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { isFixedBuiltinProvider } from '#lib/features/settings/schema.js';
+import { withManualModel } from './settings-panel-models';
 import type { ProviderConfig, ProviderMethod } from '#lib/types.js';
 import type {
 	CodexAuthStatus,
@@ -114,17 +115,26 @@ export function createSettingsPanelProviders(
 		});
 	}
 
+	function addModel(model: string) {
+		const selectedProvider = deps.getSelectedProvider();
+		const patch = selectedProvider && withManualModel(selectedProvider, model);
+		if (patch) updateSelected(patch);
+	}
+
 	async function fetchModels() {
 		const selectedProvider = deps.getSelectedProvider();
 		if (!selectedProvider) return;
 		deps.settingsController.status = '';
-		const updated = await settingsStore.fetchModelsFor(selectedProvider);
-		updateSelected({
-			models: updated.models,
-			enabledModels: updated.enabledModels,
-			selectedModel: updated.selectedModel
-		});
-		deps.settingsController.status = `Fetched ${updated.models.length} model${updated.models.length === 1 ? '' : 's'} for ${selectedProvider.name}.`;
+		try {
+			const updated = await settingsStore.fetchModelsFor(selectedProvider);
+			updateProvider(selectedProvider.id, {
+				models: updated.models,
+				selectedModel: updated.selectedModel
+			});
+			deps.settingsController.status = `Fetched ${updated.models.length} model${updated.models.length === 1 ? '' : 's'} for ${selectedProvider.name}.`;
+		} catch {
+			// The model section shows the failure from settingsStore.fetchModelsFailure.
+		}
 	}
 
 	async function refreshCodexAuthStatus() {
@@ -252,6 +262,7 @@ export function createSettingsPanelProviders(
 		setSelectedMethod,
 		toggleProvider,
 		toggleModel,
+		addModel,
 		fetchModels,
 		refreshCodexAuthStatus,
 		startCodexLogin,

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProviderSettings } from '#lib/types.js';
 
 const mocks = vi.hoisted(() => ({
@@ -58,5 +58,70 @@ describe('settingsStore.refreshModelLimits', () => {
 
 		expect(mocks.lookupModelCatalog).toHaveBeenCalledTimes(2);
 		expect(modelStore.selected?.reasoningEffortOptions).toEqual(['low', 'medium', 'high']);
+	});
+});
+
+describe('settingsStore.fetchModelsFor', () => {
+	const provider = {
+		id: 'custom',
+		name: 'Custom',
+		method: 'openai-compatible' as const,
+		enabled: true,
+		baseURL: 'https://x.test/v1',
+		apiKey: 'k',
+		selectedModel: 'hand-added',
+		models: ['hand-added'],
+		enabledModels: ['hand-added']
+	};
+	const fetchProviderModels = vi.fn();
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		mocks.lookupModelCatalog.mockReset().mockResolvedValue([]);
+		fetchProviderModels.mockReset();
+		vi.stubGlobal('window', { electronAPI: { fetchProviderModels } });
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	});
+
+	it('keeps manually enabled models that the provider list omits', async () => {
+		fetchProviderModels.mockResolvedValue({ models: ['b', 'a'] });
+		const updated = await settingsStore.fetchModelsFor(provider);
+		expect(updated.models).toEqual(['b', 'a', 'hand-added']);
+		expect(updated.enabledModels).toEqual(['hand-added']);
+		expect(settingsStore.fetchModelsFailure).toBeNull();
+	});
+
+	it('retries network failures with backoff, then stops and records the failure', async () => {
+		fetchProviderModels.mockRejectedValue(new Error('Failed to reach https://x.test: down'));
+		const done = settingsStore.fetchModelsFor(provider).catch((e: unknown) => e);
+		await vi.advanceTimersByTimeAsync(1000 + 2000 + 4000);
+		const failure = await done;
+		expect(fetchProviderModels).toHaveBeenCalledTimes(4);
+		expect(failure).toMatchObject({ attempts: 4 });
+		expect(settingsStore.fetchModelsFailure).toEqual({
+			providerId: 'custom',
+			message: 'Failed to reach https://x.test: down',
+			attempts: 4
+		});
+		expect(settingsStore.isFetchingModels).toBe(false);
+		expect(settingsStore.fetchModelsAttempt).toBe(0);
+
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(fetchProviderModels).toHaveBeenCalledTimes(4);
+	});
+
+	it('does not retry a rejected key and clears the failure on the next success', async () => {
+		fetchProviderModels.mockRejectedValueOnce(new Error('401: bad key'));
+		await expect(settingsStore.fetchModelsFor(provider)).rejects.toThrow('401: bad key');
+		expect(fetchProviderModels).toHaveBeenCalledTimes(1);
+		expect(settingsStore.fetchModelsFailure?.attempts).toBe(1);
+
+		fetchProviderModels.mockResolvedValueOnce({ models: ['a'] });
+		await settingsStore.fetchModelsFor(provider);
+		expect(settingsStore.fetchModelsFailure).toBeNull();
 	});
 });

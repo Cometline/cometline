@@ -55,6 +55,7 @@
 		onToggleProvider,
 		onUpdateSelected,
 		onSetMethod,
+		onAddModel,
 		onFetchModels,
 		onToggleModel,
 		onStartCodexLogin,
@@ -79,6 +80,7 @@
 		onToggleProvider: (id: string) => void;
 		onUpdateSelected: (patch: Partial<ProviderConfig>) => void;
 		onSetMethod: (method: ProviderMethod) => void;
+		onAddModel: (model: string) => void;
 		onFetchModels: () => void;
 		onToggleModel: (model: string) => void;
 		onStartCodexLogin: () => void;
@@ -172,6 +174,7 @@
 				{filteredModels}
 				xaiAuthenticated={Boolean(xaiAuthStatus?.authenticated)}
 				onUpdate={onUpdateSelected}
+				{onAddModel}
 				{onFetchModels}
 				{onToggleModel}
 			/>

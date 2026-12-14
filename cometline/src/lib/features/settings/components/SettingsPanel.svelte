@@ -161,6 +161,7 @@
 							onToggleProvider={panelController.toggleProvider}
 							onUpdateSelected={panelController.updateSelected}
 							onSetMethod={panelController.setSelectedMethod}
+							onAddModel={panelController.addModel}
 							onFetchModels={panelController.fetchModels}
 							onToggleModel={panelController.toggleModel}
 							onStartCodexLogin={panelController.startCodexLogin}
