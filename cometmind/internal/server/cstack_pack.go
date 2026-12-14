@@ -8,7 +8,7 @@ import (
 )
 
 func (a *App) handleGetCstackPack(c *gin.Context) {
-	status, err := cstack.Status(c.Query("check") == "1")
+	status, err := cstack.Status(c.Request.Context(), c.Query("check") == "1")
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "cstack_pack_status_failed", err.Error())
 		return
@@ -17,7 +17,7 @@ func (a *App) handleGetCstackPack(c *gin.Context) {
 }
 
 func (a *App) handleUpdateCstackPack(c *gin.Context) {
-	status, err := cstack.Update()
+	status, err := cstack.Update(c.Request.Context())
 	if err != nil {
 		writeError(c, http.StatusBadGateway, "cstack_pack_update_failed", err.Error())
 		return

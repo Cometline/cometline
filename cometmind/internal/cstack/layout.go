@@ -19,6 +19,11 @@ func Root() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	stateMu.Lock()
+	defer stateMu.Unlock()
+	if err := recoverSwap(root); err != nil {
+		return "", err
+	}
 	for _, dir := range Dirs {
 		if err := os.MkdirAll(filepath.Join(root, dir), 0o700); err != nil {
 			return "", err

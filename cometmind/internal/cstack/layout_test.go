@@ -57,9 +57,6 @@ func TestBundledSnapshotIsTheWholePack(t *testing.T) {
 			if entry.IsDir() {
 				rel += "/SKILL.md"
 			}
-			if strings.EqualFold(entry.Name(), "README.md") {
-				continue
-			}
 			if _, ok := snap.files[rel]; !ok {
 				t.Fatalf("%s is in the snapshot but not in its manifest", rel)
 			}
@@ -123,38 +120,59 @@ func TestListNamesFilesAndSkillFolders(t *testing.T) {
 	}
 }
 
-func TestFirstInstallUpgradesOldShippedPlaybooks(t *testing.T) {
+func TestFirstInstallUpgradesFilesFromOlderPacks(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	root := filepath.Join(home, ".cometmind", "cstack")
 	if err := os.MkdirAll(filepath.Join(root, "playbooks"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	// An older app left a playbook body whose hash is in previousSeed, and the
-	// user edited another one.
-	old := filepath.Join(root, "playbooks", "feature.md")
+	// The previous app fetched remote pack v4 and wrote .pack-version. The user
+	// edited one other playbook.
+	v4, err := os.ReadFile(filepath.Join("testdata", "feature-v4.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	feature := filepath.Join(root, "playbooks", "feature.md")
 	edited := filepath.Join(root, "playbooks", "bug-fix.md")
-	if err := os.WriteFile(edited, []byte("# user edit\n"), 0o644); err != nil {
+	for path, body := range map[string][]byte{feature: v4, edited: []byte("# user edit\n")} {
+		if err := os.WriteFile(path, body, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, legacyVersionFile), []byte("4\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(old, []byte("# old body\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	saved := previousSeed["playbooks/feature.md"]
-	previousSeed["playbooks/feature.md"] = hash([]byte("# old body\n"))
-	t.Cleanup(func() { previousSeed["playbooks/feature.md"] = saved })
 
 	if _, err := Root(); err != nil {
 		t.Fatal(err)
 	}
 	snap, _ := bundled()
-	if got, _ := os.ReadFile(old); string(got) != string(snap.files["playbooks/feature.md"]) {
-		t.Fatalf("old shipped playbook was not upgraded: %q", got)
+	if got, _ := os.ReadFile(feature); string(got) != string(snap.files["playbooks/feature.md"]) {
+		t.Fatalf("v4 feature.md was not upgraded: %q", got)
 	}
 	if got, _ := os.ReadFile(edited); string(got) != "# user edit\n" {
 		t.Fatalf("user edit overwritten: %q", got)
 	}
 	if kept := readState(root).Kept; !slices.Equal(kept, []string{"playbooks/bug-fix.md"}) {
 		t.Fatalf("Kept = %v", kept)
+	}
+	if _, err := os.Stat(filepath.Join(root, legacyVersionFile)); !os.IsNotExist(err) {
+		t.Fatal(".pack-version was not removed")
+	}
+}
+
+func TestSnapshotHistoryCoversEveryPackFile(t *testing.T) {
+	snap, err := bundled()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rel, body := range snap.files {
+		if !slices.Contains(shipped()[rel], hash(body)) {
+			t.Fatalf("history.json has no entry for the current %s", rel)
+		}
+	}
+	if len(shipped()["playbooks/feature.md"]) < 3 {
+		t.Fatalf("history for feature.md = %v, want every past version", shipped()["playbooks/feature.md"])
 	}
 }

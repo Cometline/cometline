@@ -1,6 +1,7 @@
 package cstack
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -8,10 +9,13 @@ import (
 	"time"
 )
 
-// packManifestURL is a var so tests can point it at a local server.
-var packManifestURL = "https://raw.githubusercontent.com/Cometline/cometline-cstack/main/manifest.json"
-
-var packClient = &http.Client{Timeout: 15 * time.Second}
+// packManifestURL, packTimeout, and packDeadline are vars so tests can shrink them.
+var (
+	packManifestURL = "https://raw.githubusercontent.com/Cometline/cometline-cstack/main/manifest.json"
+	packTimeout     = 15 * time.Second // one request
+	packDeadline    = time.Minute      // one whole fetch: manifest and every file
+	packClient      = &http.Client{}
+)
 
 // PackStatus is what the settings row shows: where the installed files came
 // from, the bundled snapshot, and how the last remote fetch went.
@@ -40,7 +44,7 @@ type packFile struct {
 
 // Status reports the installed pack. When check is true it also reads the
 // remote manifest and records whether that read failed.
-func Status(check bool) (PackStatus, error) {
+func Status(ctx context.Context, check bool) (PackStatus, error) {
 	root, err := Root()
 	if err != nil {
 		return PackStatus{}, err
@@ -50,7 +54,9 @@ func Status(check bool) (PackStatus, error) {
 		defer stateMu.Unlock()
 		return statusFrom(readState(root), ""), nil
 	}
-	manifest, fetchErr := fetchManifest(packManifestURL)
+	ctx, cancel := context.WithTimeout(ctx, packDeadline)
+	defer cancel()
+	manifest, fetchErr := fetchManifest(ctx, packManifestURL)
 	stateMu.Lock()
 	defer stateMu.Unlock()
 	state := readState(root)
@@ -61,64 +67,67 @@ func Status(check bool) (PackStatus, error) {
 	return statusFrom(state, manifest.Version), nil
 }
 
-// EnsurePack runs once in the background at startup. Offline or on any fetch
-// error the installed files stay, which is at least the bundled snapshot, and
-// the error is recorded for Status. There is no retry; Update retries on demand.
-func EnsurePack() (PackStatus, error) {
-	status, err := Update()
+// EnsurePack runs once in the background at startup. Offline, on any fetch
+// error, or when ctx ends, the installed files stay, which is at least the
+// bundled snapshot, and the error is recorded for Status. There is no retry;
+// Update retries on demand.
+func EnsurePack(ctx context.Context) (PackStatus, error) {
+	status, err := Update(ctx)
 	if err != nil {
-		return Status(false)
+		return Status(ctx, false)
 	}
 	return status, nil
 }
 
-// Update fetches the remote pack and installs it. Every body is downloaded
-// before any file is written, so a failed fetch changes nothing but the
-// recorded fetch error. Files the user changed are kept.
-func Update() (PackStatus, error) {
+// Update fetches the remote pack and installs it only when its version is
+// newer than the installed one. Every body is downloaded before the install
+// starts, and the install swaps the whole dir, so a failure changes nothing
+// but the recorded error. Files the user changed are kept.
+func Update(ctx context.Context) (PackStatus, error) {
 	root, err := Root()
 	if err != nil {
 		return PackStatus{}, err
 	}
-	manifest, fetchErr := fetchManifest(packManifestURL)
+	ctx, cancel := context.WithTimeout(ctx, packDeadline)
+	defer cancel()
+	manifest, fetchErr := fetchManifest(ctx, packManifestURL)
+	stateMu.Lock()
+	installed := readState(root).Version
+	stateMu.Unlock()
 	var remote pack
-	if fetchErr == nil {
-		remote, fetchErr = downloadPack(root, manifest)
+	if fetchErr == nil && newerVersion(manifest.Version, installed) {
+		remote, fetchErr = downloadPack(ctx, manifest)
 	}
 	stateMu.Lock()
 	defer stateMu.Unlock()
 	state := readState(root)
 	recordFetch(&state, fetchErr)
-	if fetchErr == nil && remote.files != nil {
-		if err := installPack(root, remote, sourceRemote, &state); err != nil {
-			return PackStatus{}, err
+	if remote.files != nil && newerVersion(remote.version, state.Version) {
+		next, err := installPack(root, remote, sourceRemote, state)
+		if err != nil {
+			fetchErr = fmt.Errorf("cstack pack install: %w", err)
+			recordFetch(&state, fetchErr)
+		} else {
+			state = next
 		}
 	}
 	if err := writeState(root, state); err != nil {
 		return PackStatus{}, err
 	}
 	if fetchErr != nil {
-		return statusFrom(state, ""), fetchErr
+		return statusFrom(state, manifest.Version), fetchErr
 	}
 	return statusFrom(state, manifest.Version), nil
 }
 
-// downloadPack returns the remote bodies, or an empty pack when the installed
-// version already matches and nothing needs downloading.
-func downloadPack(root string, manifest packManifest) (pack, error) {
-	stateMu.Lock()
-	installed := readState(root).Version
-	stateMu.Unlock()
-	if manifest.Version == installed {
-		return pack{version: manifest.Version}, nil
-	}
+func downloadPack(ctx context.Context, manifest packManifest) (pack, error) {
 	p := pack{version: manifest.Version, files: map[string][]byte{}}
 	for _, file := range manifest.Files {
 		rel, ok := packPath(file.Path)
 		if !ok {
 			continue
 		}
-		body, err := get(file.URL)
+		body, err := get(ctx, file.URL)
 		if err != nil {
 			return pack{}, err
 		}
@@ -156,8 +165,8 @@ func statusFrom(state packState, remoteVersion string) PackStatus {
 	}
 }
 
-func fetchManifest(manifestURL string) (packManifest, error) {
-	body, err := get(manifestURL)
+func fetchManifest(ctx context.Context, manifestURL string) (packManifest, error) {
+	body, err := get(ctx, manifestURL)
 	if err != nil {
 		return packManifest{}, err
 	}
@@ -175,8 +184,14 @@ func parseManifest(raw []byte) (packManifest, error) {
 	return manifest, nil
 }
 
-func get(rawURL string) ([]byte, error) {
-	res, err := packClient.Get(rawURL)
+func get(ctx context.Context, rawURL string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, packTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	res, err := packClient.Do(req)
 	if err != nil {
 		return nil, err
 	}

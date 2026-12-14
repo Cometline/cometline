@@ -5,25 +5,33 @@ import (
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 )
 
-// snapshotFS is a copy of Cometline/cometline-cstack. Refresh it with
-// scripts/refresh-cstack-snapshot.sh; source.json records the commit.
+// snapshotFS is a copy of Cometline/cometline-cstack: manifest.json, the files
+// it lists, source.json (commit and date), and history.json (every body each
+// path has had). Refresh it with scripts/refresh-cstack-snapshot.sh.
 //
-//go:embed snapshot
+// seed-history.json holds the playbooks and principles this repo embedded
+// before the snapshot existed. It does not change.
+//
+//go:embed snapshot seed-history.json
 var snapshotFS embed.FS
 
 const (
 	stateFile         = ".pack-state.json"
 	legacyVersionFile = ".pack-version"
+	upstreamSuffix    = ".new"
 
 	sourceBundled = "bundled"
 	sourceRemote  = "remote"
@@ -52,8 +60,8 @@ type snapshotSource struct {
 	Date   string `json:"date"`
 }
 
-// stateMu serializes installs and state writes. Root runs on every prompt
-// while the startup fetch may still be installing.
+// stateMu serializes swap recovery, installs, and state writes. Root runs on
+// every prompt while the startup fetch may still be installing.
 var stateMu sync.Mutex
 
 var bundled = sync.OnceValues(func() (pack, error) {
@@ -82,72 +90,182 @@ var bundled = sync.OnceValues(func() (pack, error) {
 
 var bundledSource = sync.OnceValue(func() snapshotSource {
 	var src snapshotSource
-	raw, err := snapshotFS.ReadFile("snapshot/source.json")
-	if err == nil {
+	if raw, err := snapshotFS.ReadFile("snapshot/source.json"); err == nil {
 		_ = json.Unmarshal(raw, &src)
 	}
 	return src
 })
 
+// shipped maps each pack path to the hash of every body the app or the pack
+// repo has ever shipped for it. A file with one of these bodies is untouched,
+// whichever version put it there.
+var shipped = sync.OnceValue(func() map[string][]string {
+	all := map[string][]string{}
+	for _, name := range []string{"snapshot/history.json", "seed-history.json"} {
+		raw, err := snapshotFS.ReadFile(name)
+		if err != nil {
+			continue
+		}
+		var part map[string][]string
+		if json.Unmarshal(raw, &part) != nil {
+			continue
+		}
+		for rel, sums := range part {
+			all[rel] = append(all[rel], sums...)
+		}
+	}
+	return all
+})
+
 // installBundled installs the snapshot when no pack is recorded, or when the
 // snapshot is newer than the installed pack, such as after an app upgrade.
+// The caller holds stateMu.
 func installBundled(root string) error {
 	snap, err := bundled()
 	if err != nil {
 		return err
 	}
-	stateMu.Lock()
-	defer stateMu.Unlock()
 	state := readState(root)
 	if state.Version != "" && !newerVersion(snap.version, state.Version) {
 		return nil
 	}
-	if state.Version == "" {
-		state.Files = previousSeed
-	}
-	if err := installPack(root, snap, sourceBundled, &state); err != nil {
-		return err
-	}
-	if err := writeState(root, state); err != nil {
-		return err
-	}
-	_ = os.Remove(filepath.Join(root, legacyVersionFile))
-	return nil
+	_, err = installPack(root, snap, sourceBundled, state)
+	return err
 }
 
-// installPack writes each pack file the user has not changed, then records the
-// new version in state. The caller holds stateMu and writes state afterwards.
-// A file is replaced only when it is missing, already equal to the new body,
-// or still equal to the body the app last wrote.
-func installPack(root string, p pack, source string, state *packState) error {
-	files := make(map[string]string, len(p.files))
-	var kept []string
-	for rel, body := range p.files {
-		target := filepath.Join(root, filepath.FromSlash(rel))
+// installPack builds the next workflow dir in a staging copy and swaps it in,
+// so an error or crash leaves the old dir and state, never a mix. The caller
+// holds stateMu.
+//
+// A pack file is written when it is missing or untouched. A file the user
+// changed is kept, listed in Kept, and gets the pack body next to it as
+// <name>.new. Files that are not in the pack are left alone.
+func installPack(root string, p pack, source string, state packState) (packState, error) {
+	stage := root + ".staging"
+	if err := os.RemoveAll(stage); err != nil {
+		return state, err
+	}
+	defer os.RemoveAll(stage)
+	if err := copyTree(root, stage); err != nil {
+		return state, err
+	}
+	next := state
+	next.Version = p.version
+	next.Source = source
+	next.Files = make(map[string]string, len(p.files))
+	next.Kept = nil
+	for _, rel := range sortedKeys(p.files) {
+		body := p.files[rel]
+		target := filepath.Join(stage, filepath.FromSlash(rel))
+		upstream := target + upstreamSuffix
 		want := hash(body)
 		current, err := os.ReadFile(target)
 		switch {
-		case os.IsNotExist(err):
+		case errors.Is(err, fs.ErrNotExist):
 		case err != nil:
-			return err
+			return state, err
 		case hash(current) == want:
-			files[rel] = want
-			continue
-		case state.Files[rel] != hash(current):
-			kept = append(kept, rel)
+		case !untouched(state, rel, hash(current)):
+			next.Kept = append(next.Kept, rel)
+			if err := os.WriteFile(upstream, body, 0o644); err != nil {
+				return state, err
+			}
 			continue
 		}
-		if err := writeFileAtomic(target, body); err != nil {
+		if err := writeFile(target, body); err != nil {
+			return state, err
+		}
+		if err := os.Remove(upstream); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return state, err
+		}
+		next.Files[rel] = want
+	}
+	if err := os.Remove(filepath.Join(stage, legacyVersionFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return state, err
+	}
+	if err := writeState(stage, next); err != nil {
+		return state, err
+	}
+	if err := swapDir(root, stage); err != nil {
+		return state, err
+	}
+	return next, nil
+}
+
+func untouched(state packState, rel, sum string) bool {
+	return state.Files[rel] == sum || slices.Contains(shipped()[rel], sum)
+}
+
+// swapDir replaces root with stage. Between the two renames root is missing
+// and root.old holds it; recoverSwap puts it back after a crash there.
+func swapDir(root, stage string) error {
+	old := root + ".old"
+	if err := os.RemoveAll(old); err != nil {
+		return err
+	}
+	if err := renameDir(root, old); err != nil {
+		return err
+	}
+	if err := renameDir(stage, root); err != nil {
+		_ = os.Rename(old, root)
+		return err
+	}
+	_ = os.RemoveAll(old)
+	return nil
+}
+
+// renameDir is os.Rename; tests swap it to fail at a chosen step.
+var renameDir = os.Rename
+
+// recoverSwap finishes or undoes an install a crash interrupted. The caller
+// holds stateMu.
+func recoverSwap(root string) error {
+	old := root + ".old"
+	if _, err := os.Stat(root); errors.Is(err, fs.ErrNotExist) {
+		if _, err := os.Stat(old); err == nil {
+			if err := os.Rename(old, root); err != nil {
+				return err
+			}
+		}
+	}
+	if err := os.RemoveAll(old); err != nil {
+		return err
+	}
+	return os.RemoveAll(root + ".staging")
+}
+
+func copyTree(src, dst string) error {
+	return filepath.WalkDir(src, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		rel, err := filepath.Rel(src, p)
+		if err != nil {
 			return err
 		}
-		files[rel] = want
-	}
-	sort.Strings(kept)
-	state.Version = p.version
-	state.Source = source
-	state.Files = files
-	state.Kept = kept
-	return nil
+		target := filepath.Join(dst, rel)
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		switch {
+		case d.IsDir():
+			return os.MkdirAll(target, info.Mode().Perm()|0o700)
+		case info.Mode()&fs.ModeSymlink != 0:
+			link, err := os.Readlink(p)
+			if err != nil {
+				return err
+			}
+			return os.Symlink(link, target)
+		case info.Mode().IsRegular():
+			raw, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			return os.WriteFile(target, raw, info.Mode().Perm())
+		}
+		return nil
+	})
 }
 
 func readState(root string) packState {
@@ -162,36 +280,32 @@ func readState(root string) packState {
 	return state
 }
 
+// writeState writes the state file in one rename.
 func writeState(root string, state packState) error {
 	raw, err := json.MarshalIndent(state, "", "  ")
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic(filepath.Join(root, stateFile), append(raw, '\n'))
-}
-
-// writeFileAtomic replaces target in one rename, so a crash leaves either the
-// old body or the new one.
-func writeFileAtomic(target string, body []byte) error {
-	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(target), ".cstack-*")
+	tmp, err := os.CreateTemp(root, ".pack-state-*")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(body); err != nil {
+	if _, err := tmp.Write(append(raw, '\n')); err != nil {
 		_ = tmp.Close()
 		return err
 	}
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
+	return os.Rename(tmp.Name(), filepath.Join(root, stateFile))
+}
+
+func writeFile(target string, body []byte) error {
+	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), target)
+	return os.WriteFile(target, body, 0o644)
 }
 
 // packPath returns a clean slash path for a manifest entry, or false when the
@@ -218,20 +332,16 @@ func newerVersion(a, b string) bool {
 	return errA == nil && errB == nil && x > y
 }
 
+func sortedKeys(m map[string][]byte) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
 func hash(body []byte) string {
 	sum := sha256.Sum256(body)
 	return hex.EncodeToString(sum[:])
-}
-
-// previousSeed holds the hashes of the playbooks the app shipped before the
-// snapshot, where they differ from it. A first install treats a file with one
-// of these bodies as untouched, so it is upgraded instead of kept as an edit.
-var previousSeed = map[string]string{
-	"playbooks/author-a-skill.md": "4c98bcc9e43c3f3c03bc54b126cf9ac0f0117222f1f52c79189c542bc770ac99",
-	"playbooks/bug-fix.md":        "b4d51809b9c44c833c41b3b56cdc2d19f7415f4bdcdd19f354038b674069cb9f",
-	"playbooks/feature.md":        "617bb4196946dc49f019566926af7969896d8a3000457121ff36e2ab335621f3",
-	"playbooks/open-a-pr.md":      "0ef759f3ccfc8db260714b642fdf6bec001ddbfb34ffe6965b784158f545669c",
-	"playbooks/perf-issue.md":     "4ee4d06f1e0600259f0e53d1ca8513b0eef2a6673423a088d9a1a1b702ddc4bd",
-	"playbooks/refactor.md":       "2cd414df068d11c01e3ac09888a260c684244725d66c0f3c34779d2f51d548f5",
-	"playbooks/visual-check.md":   "ae287bf1cbc41eda354360655cf9ba05f1e20e95fba022316f164dfffd7c4b97",
 }
