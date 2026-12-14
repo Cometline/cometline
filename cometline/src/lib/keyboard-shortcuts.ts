@@ -335,8 +335,6 @@ function shortcutEventKey(event: KeyboardEvent): string {
 	return event.key;
 }
 
-export type ShortcutPlatform = RuntimePlatform;
-
 /**
  * Plain Ctrl chords that a focused terminal keeps for the shell (readline and
  * job control). Any other Ctrl chord is an app shortcut even inside the
@@ -354,7 +352,7 @@ export const TERMINAL_CTRL_KEYS: readonly string[] = [
  */
 export function isTerminalPassthroughKey(
 	event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey' | 'target'>,
-	platform: ShortcutPlatform = currentRuntimePlatform()
+	platform: RuntimePlatform = currentRuntimePlatform()
 ): boolean {
 	if (platform === 'mac') return false;
 	if (!event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
@@ -365,7 +363,7 @@ export function isTerminalPassthroughKey(
 
 export function defaultBindingFor(
 	def: KeyboardShortcutDefinition,
-	platform: ShortcutPlatform = currentRuntimePlatform()
+	platform: RuntimePlatform = currentRuntimePlatform()
 ): ShortcutBinding {
 	return {
 		...(platform === 'other' && def.nonMacDefaultBinding
@@ -375,7 +373,7 @@ export function defaultBindingFor(
 }
 
 export function defaultKeyboardShortcuts(
-	platform: ShortcutPlatform = currentRuntimePlatform()
+	platform: RuntimePlatform = currentRuntimePlatform()
 ): KeyboardShortcuts {
 	return Object.fromEntries(
 		SHORTCUT_DEFINITIONS.map((def) => [def.id, defaultBindingFor(def, platform)])
@@ -400,7 +398,7 @@ function sameBinding(a: ShortcutBinding, b: ShortcutBinding): boolean {
  */
 export function normalizeKeyboardShortcuts(
 	saved: KeyboardShortcuts | undefined,
-	platform: ShortcutPlatform = currentRuntimePlatform()
+	platform: RuntimePlatform = currentRuntimePlatform()
 ): KeyboardShortcuts {
 	const defaults = defaultKeyboardShortcuts(platform);
 	if (!saved || typeof saved !== 'object') return defaults;

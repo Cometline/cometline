@@ -143,7 +143,7 @@ export function createSettingsPanelProviders(
 			updateProvider(current.id, merged);
 			deps.settingsController.status = `Fetched ${fetched.length} model${fetched.length === 1 ? '' : 's'} for ${current.name}.`;
 		} catch {
-			// The model section shows the failure from settingsStore.fetchModelsFailure.
+			// The model section shows the failure from settingsStore.modelFetchStatus.
 		}
 	}
 

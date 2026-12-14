@@ -36,7 +36,7 @@ describe('createLinuxTrayHostProbe', () => {
 
 	it('reports no tray when the watcher is missing, has no host, or no CLI exists', async () => {
 		const noWatcher = fakeExec({
-			gdbus: { error: Object.assign(new Error('ServiceUnknown'), { code: 1 } as never) }
+			gdbus: { error: Object.assign(new Error('ServiceUnknown'), { code: '1' }) }
 		});
 		expect(await createLinuxTrayHostProbe(noWatcher.exec).isAvailable()).toBe(false);
 		expect(
