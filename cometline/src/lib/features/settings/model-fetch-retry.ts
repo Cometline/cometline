@@ -23,8 +23,8 @@ export function modelFetchEndpointKey(provider: Pick<ProviderConfig, 'baseURL' |
 }
 
 /** Delay before the retry that follows failed attempt `attempt` (1-based): 1s, 2s, 4s… */
-export function modelFetchRetryDelay(attempt: number, baseDelayMs = MODEL_FETCH_BASE_DELAY_MS) {
-	return baseDelayMs * 2 ** (attempt - 1);
+export function modelFetchRetryDelay(attempt: number) {
+	return MODEL_FETCH_BASE_DELAY_MS * 2 ** (attempt - 1);
 }
 
 /** Electron prefixes IPC rejections with `Error invoking remote method '…': Error: `. */
@@ -46,13 +46,10 @@ export function isTransientModelFetchError(err: unknown): boolean {
 export async function fetchWithModelRetry<T>(
 	run: () => Promise<T>,
 	options: {
-		maxAttempts?: number;
-		baseDelayMs?: number;
 		sleep?: (ms: number) => Promise<void>;
 		onAttempt?: (attempt: number) => void;
 	} = {}
 ): Promise<T> {
-	const maxAttempts = options.maxAttempts ?? MODEL_FETCH_MAX_ATTEMPTS;
 	const sleep =
 		options.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
 	for (let attempt = 1; ; attempt++) {
@@ -60,10 +57,10 @@ export async function fetchWithModelRetry<T>(
 		try {
 			return await run();
 		} catch (err) {
-			if (attempt >= maxAttempts || !isTransientModelFetchError(err)) {
+			if (attempt >= MODEL_FETCH_MAX_ATTEMPTS || !isTransientModelFetchError(err)) {
 				throw new ModelFetchFailure(modelFetchErrorMessage(err), attempt);
 			}
-			await sleep(modelFetchRetryDelay(attempt, options.baseDelayMs));
+			await sleep(modelFetchRetryDelay(attempt));
 		}
 	}
 }
