@@ -94,7 +94,8 @@
 	}
 
 	function cstackKeptLabel(count: number): string {
-		return `Kept your edits in ${count} ${count === 1 ? 'file' : 'files'}.`;
+		const files = count === 1 ? 'file' : 'files';
+		return `Kept your edits in ${count} ${files}. The latest version is saved next to each as .new.`;
 	}
 
 	function cstackFetchLabel(status: CstackPackStatus | null): string {
@@ -223,6 +224,11 @@
 						<p class="connector-meta">
 							{cstackKeptLabel(cstackPack.kept_edits.length)}
 						</p>
+						<ul class="connector-meta cstack-kept">
+							{#each cstackPack.kept_edits as path (path)}
+								<li>{path}</li>
+							{/each}
+						</ul>
 					{/if}
 				</div>
 				<SettingsButton
@@ -419,6 +425,11 @@
 
 	.connector-meta {
 		font-size: 11px;
+	}
+
+	.cstack-kept {
+		margin: 0;
+		padding-left: 16px;
 	}
 
 	@media (max-width: 720px) {

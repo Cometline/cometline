@@ -38,6 +38,10 @@ describe('SettingsConnectorPanel cstack row', () => {
 			expect(text).toContain('Version 5, the copy shipped with the app (2026-12-12).');
 			expect(text).toContain('The last update check failed.');
 			expect(text).toContain('Kept your edits in 1 file.');
+			const kept = [...container.querySelectorAll('.cstack-kept li')].map(
+				(li) => li.textContent
+			);
+			expect(kept).toEqual(['playbooks/bug-fix.md']);
 		});
 	});
 });
