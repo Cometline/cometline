@@ -426,3 +426,61 @@ func TestFetchStopsAtShutdownAndDeadline(t *testing.T) {
 		t.Fatalf("Update took %s past its deadline", took)
 	}
 }
+
+func TestUnparsableRemoteVersionIsReported(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	root, err := Root()
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := snapshotTree(t, root)
+	remotePack(t, "v7", map[string]string{"playbooks/bug-fix.md": "# v7\n"})
+	status, err := Update(context.Background())
+	if err == nil || !strings.Contains(status.LastFetchError, `"v7" is not a number`) {
+		t.Fatalf("Update() = %+v, %v, want a version error", status, err)
+	}
+	snap, _ := bundled()
+	if status.InstalledVersion != snap.version || status.UpdateAvailable {
+		t.Fatalf("status = %+v, want the bundled version and no update", status)
+	}
+	after := snapshotTree(t, root)
+	delete(before, "/"+stateFile)
+	delete(after, "/"+stateFile)
+	if !mapsEqual(before, after) {
+		t.Fatal("an unparsable version changed the workflow dir")
+	}
+}
+
+func TestDroppedPackFileRemovesItsNewCopy(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	root, err := Root()
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := filepath.Join(root, "playbooks", "prototype.md")
+	write(t, edited, "# my prototype\n")
+	remotePack(t, "998", map[string]string{
+		"playbooks/prototype.md": "# remote prototype\n",
+		"playbooks/feature.md":   "# remote feature\n",
+	})
+	if _, err := Update(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, edited+upstreamSuffix); got != "# remote prototype\n" {
+		t.Fatalf(".new = %q", got)
+	}
+	remotePack(t, "999", map[string]string{"playbooks/feature.md": "# remote feature 2\n"})
+	status, err := Update(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(edited + upstreamSuffix); !os.IsNotExist(err) {
+		t.Fatal(".new of a dropped file stayed behind")
+	}
+	if got := readFile(t, edited); got != "# my prototype\n" {
+		t.Fatalf("user file changed: %q", got)
+	}
+	if len(status.KeptEdits) != 0 {
+		t.Fatalf("KeptEdits = %v", status.KeptEdits)
+	}
+}

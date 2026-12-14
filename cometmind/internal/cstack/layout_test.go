@@ -1,6 +1,7 @@
 package cstack
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
@@ -174,5 +175,75 @@ func TestSnapshotHistoryCoversEveryPackFile(t *testing.T) {
 	}
 	if len(shipped()["playbooks/feature.md"]) < 3 {
 		t.Fatalf("history for feature.md = %v, want every past version", shipped()["playbooks/feature.md"])
+	}
+}
+
+func TestBundledInstallFailureDoesNotStopStartup(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can read and write anything")
+	}
+	for _, tc := range []struct {
+		name  string
+		setup func(t *testing.T, home, root string)
+	}{
+		{"unreadable file", func(t *testing.T, home, root string) {
+			bad := filepath.Join(root, "playbooks", "bug-fix.md")
+			if err := os.Chmod(bad, 0o000); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(bad, 0o644) })
+		}},
+		{"staging dir cannot be created", func(t *testing.T, home, root string) {
+			parent := filepath.Dir(root)
+			if err := os.Chmod(parent, 0o500); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(parent, 0o700) })
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			root, err := Root()
+			if err != nil {
+				t.Fatal(err)
+			}
+			// An older install makes the next Root try the bundled install.
+			state := readState(root)
+			state.Version = "0"
+			if err := writeState(root, state); err != nil {
+				t.Fatal(err)
+			}
+			tc.setup(t, home, root)
+
+			got, err := Root()
+			if err != nil || got != root {
+				t.Fatalf("Root() = %q, %v, want the existing dir and no error", got, err)
+			}
+			status, err := Status(context.Background(), false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if status.LastInstallError == "" || status.InstalledVersion != "0" {
+				t.Fatalf("status = %+v, want the install error and version 0", status)
+			}
+			if prompt := Prompt(); !strings.Contains(prompt, root) || !strings.Contains(prompt, "bug-fix") {
+				t.Fatalf("Prompt() lost the workflow dir: %q", prompt)
+			}
+		})
+	}
+}
+
+func TestUnusableRootStillFails(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if err := os.MkdirAll(filepath.Join(home, ".cometmind"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".cometmind", "cstack"), []byte("file"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Root(); err == nil {
+		t.Fatal("Root() succeeded with a file where the workflow dir belongs")
 	}
 }

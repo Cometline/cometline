@@ -30,6 +30,7 @@ type PackStatus struct {
 	LastFetchAt      string   `json:"last_fetch_at"`
 	LastFetchError   string   `json:"last_fetch_error"`
 	KeptEdits        []string `json:"kept_edits"`
+	LastInstallError string   `json:"last_install_error"`
 }
 
 type packManifest struct {
@@ -95,14 +96,18 @@ func Update(ctx context.Context) (PackStatus, error) {
 	installed := readState(root).Version
 	stateMu.Unlock()
 	var remote pack
-	if fetchErr == nil && newerVersion(manifest.Version, installed) {
-		remote, fetchErr = downloadPack(ctx, manifest)
+	if fetchErr == nil {
+		var newer bool
+		newer, fetchErr = newerVersion(manifest.Version, installed)
+		if fetchErr == nil && newer {
+			remote, fetchErr = downloadPack(ctx, manifest)
+		}
 	}
 	stateMu.Lock()
 	defer stateMu.Unlock()
 	state := readState(root)
 	recordFetch(&state, fetchErr)
-	if remote.files != nil && newerVersion(remote.version, state.Version) {
+	if remote.files != nil && isNewer(remote.version, state.Version) {
 		next, err := installPack(root, remote, sourceRemote, state)
 		if err != nil {
 			fetchErr = fmt.Errorf("cstack pack install: %w", err)
@@ -154,7 +159,7 @@ func statusFrom(state packState, remoteVersion string) PackStatus {
 	return PackStatus{
 		InstalledVersion: state.Version,
 		RemoteVersion:    remoteVersion,
-		UpdateAvailable:  newerVersion(remoteVersion, state.Version),
+		UpdateAvailable:  isNewer(remoteVersion, state.Version),
 		Source:           state.Source,
 		BundledVersion:   snap.version,
 		BundledCommit:    src.Commit,
@@ -162,6 +167,7 @@ func statusFrom(state packState, remoteVersion string) PackStatus {
 		LastFetchAt:      state.LastFetchAt,
 		LastFetchError:   state.LastFetchError,
 		KeptEdits:        kept,
+		LastInstallError: state.LastInstallError,
 	}
 }
 

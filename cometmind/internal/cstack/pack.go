@@ -53,6 +53,9 @@ type packState struct {
 	Kept           []string          `json:"kept,omitempty"`
 	LastFetchAt    string            `json:"last_fetch_at,omitempty"`
 	LastFetchError string            `json:"last_fetch_error,omitempty"`
+	// LastInstallError is the last failed bundled install or recovery. A
+	// successful install clears it.
+	LastInstallError string `json:"last_install_error,omitempty"`
 }
 
 type snapshotSource struct {
@@ -126,7 +129,7 @@ func installBundled(root string) error {
 		return err
 	}
 	state := readState(root)
-	if state.Version != "" && !newerVersion(snap.version, state.Version) {
+	if state.Version != "" && !isNewer(snap.version, state.Version) {
 		return nil
 	}
 	_, err = installPack(root, snap, sourceBundled, state)
@@ -150,6 +153,7 @@ func installPack(root string, p pack, source string, state packState) (packState
 		return state, err
 	}
 	next := state
+	next.LastInstallError = ""
 	next.Version = p.version
 	next.Source = source
 	next.Files = make(map[string]string, len(p.files))
@@ -179,6 +183,9 @@ func installPack(root string, p pack, source string, state packState) (packState
 			return state, err
 		}
 		next.Files[rel] = want
+	}
+	if err := removeDroppedUpstream(stage, p); err != nil {
+		return state, err
 	}
 	if err := os.Remove(filepath.Join(stage, legacyVersionFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return state, err
@@ -217,8 +224,8 @@ func swapDir(root, stage string) error {
 // renameDir is os.Rename; tests swap it to fail at a chosen step.
 var renameDir = os.Rename
 
-// recoverSwap finishes or undoes an install a crash interrupted. The caller
-// holds stateMu.
+// recoverSwap finishes or undoes an install a crash interrupted and returns
+// the first problem it met. The caller holds stateMu.
 func recoverSwap(root string) error {
 	old := root + ".old"
 	if _, err := os.Stat(root); errors.Is(err, fs.ErrNotExist) {
@@ -228,10 +235,35 @@ func recoverSwap(root string) error {
 			}
 		}
 	}
-	if err := os.RemoveAll(old); err != nil {
-		return err
+	problem := os.RemoveAll(old)
+	if err := os.RemoveAll(root + ".staging"); err != nil && problem == nil {
+		problem = err
 	}
-	return os.RemoveAll(root + ".staging")
+	return problem
+}
+
+// removeDroppedUpstream deletes <name>.new files whose pack file is no longer
+// in the pack, such as a kept edit of a file the pack dropped.
+func removeDroppedUpstream(stage string, p pack) error {
+	for _, dir := range Dirs {
+		err := filepath.WalkDir(filepath.Join(stage, dir), func(pth string, d fs.DirEntry, walkErr error) error {
+			if walkErr != nil || d.IsDir() || !strings.HasSuffix(pth, upstreamSuffix) {
+				return nil
+			}
+			rel, err := filepath.Rel(stage, strings.TrimSuffix(pth, upstreamSuffix))
+			if err != nil {
+				return nil
+			}
+			if _, ok := p.files[filepath.ToSlash(rel)]; ok {
+				return nil
+			}
+			return os.Remove(pth)
+		})
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
 }
 
 func copyTree(src, dst string) error {
@@ -324,12 +356,28 @@ func packPath(p string) (string, bool) {
 	return "", false
 }
 
-// newerVersion reports whether a is newer than b. Pack versions are integers;
-// anything else is never treated as newer.
-func newerVersion(a, b string) bool {
-	x, errA := strconv.Atoi(a)
-	y, errB := strconv.Atoi(b)
-	return errA == nil && errB == nil && x > y
+// isNewer reports whether version a is newer than b. An empty b is older
+// than anything. A version that does not parse is never newer.
+func isNewer(a, b string) bool {
+	newer, _ := newerVersion(a, b)
+	return newer
+}
+
+// newerVersion reports whether a is newer than b, and an error when either
+// version is not a plain integer. An empty b counts as older than a.
+func newerVersion(a, b string) (bool, error) {
+	x, err := strconv.Atoi(a)
+	if err != nil {
+		return false, fmt.Errorf("cstack pack version %q is not a number", a)
+	}
+	if b == "" {
+		return true, nil
+	}
+	y, err := strconv.Atoi(b)
+	if err != nil {
+		return false, fmt.Errorf("installed cstack pack version %q is not a number", b)
+	}
+	return x > y, nil
 }
 
 func sortedKeys(m map[string][]byte) []string {
