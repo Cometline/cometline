@@ -15,7 +15,6 @@
 	import { inboxStore } from '#lib/stores/inbox.svelte.js';
 	import { terminalStore } from '#lib/stores/terminal.svelte.js';
 	import { sessionDisplayTitle } from '#lib/sessions/session-title.js';
-	import { isMacPlatform } from '#lib/layout/platform.js';
 	import { narrowViewportQuery, subscribeNarrowViewport } from '#lib/layout/narrow-viewport.js';
 	import { shouldClaimChatPaneFromMainPointer } from '#lib/features/workspace/workspace-pane-focus.js';
 	import { createAppShellLayout } from '#lib/features/shell/app-shell-layout.svelte.js';
@@ -158,7 +157,6 @@
 	class="app-shell"
 	class:sidebar-collapsed={!shellStore.sidebarOpen}
 	class:is-fullscreen={shellStore.fullscreen}
-	class:no-traffic-lights={!isMacPlatform()}
 	class:utility-page={isUtilityPage}
 >
 	<Sidebar bind:this={sidebarRef} collapsed={!shellStore.sidebarOpen} />
@@ -283,8 +281,7 @@
 		--active-sidebar-width: 0px;
 	}
 
-	.app-shell.is-fullscreen,
-	.app-shell.no-traffic-lights {
+	.app-shell.is-fullscreen {
 		--traffic-light-gutter: 0px;
 	}
 
