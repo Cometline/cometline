@@ -91,7 +91,7 @@ func TestSetBearerTokenKeepsTrimmedTokenType(t *testing.T) {
 		{tokenType: " ", wantType: defaultType},
 		{tokenType: "\t", wantType: defaultType},
 		{tokenType: "bearer", wantType: "bearer"},
-		{tokenType: "Bearer", wantType: "Bearer"},
+		{tokenType: defaultType, wantType: defaultType},
 		{tokenType: "BEARER", wantType: "BEARER"},
 		{tokenType: " bearer ", wantType: "bearer"},
 		{tokenType: "\tBEARER\n", wantType: "BEARER"},
