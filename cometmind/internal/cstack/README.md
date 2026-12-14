@@ -28,6 +28,9 @@ The script needs git and node. It builds the new folder next to `snapshot/`, cop
 - Every remote file is downloaded before the install starts. The install copies the workflow dir to `cstack.staging`, applies the pack there, writes `.pack-state.json` there, and swaps the folder in. A failure or crash leaves the old dir and its state. The next start removes a leftover staging dir and puts back `cstack.old` if the swap stopped halfway.
 - A file counts as untouched when its body matches the hash the app last wrote, or any body the pack or this repo has ever shipped for that path. An untouched file is replaced.
 - A file the user changed is kept, listed in `kept_edits`, and gets the new pack body next to it as `<name>.new`. To take the new version, move the `.new` file over it or delete the edited file.
+- If the bundled install or recovery fails, for example because a file cannot be read or the staging dir cannot be created, startup logs it once, keeps the existing files, and reports it as `last_install_error`. The next successful install clears it. Startup fails only when the workflow dir cannot be used at all: HOME cannot be resolved, the dir cannot be created or is not a dir, or an interrupted swap left `cstack.old` that cannot be put back.
+- A remote version that is not a plain integer, such as `v7`, installs nothing and is reported in `last_fetch_error`.
+- A `<name>.new` file whose pack file was dropped from a later pack is deleted on the next install.
 - A pack file the user deleted comes back on the next install. Deleting a file is how you reset it. Files that are not in the pack are never touched.
 
 ## Upstream fix still to do
