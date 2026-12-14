@@ -1,3 +1,5 @@
+import { isMacPlatform } from './layout/platform.js';
+
 export type ShortcutAction =
 	| 'toggleSidebar'
 	| 'openSettings'
@@ -440,7 +442,7 @@ export function captureShortcut(event: KeyboardEvent): ShortcutBinding | null {
 
 export function formatShortcut(binding: ShortcutBinding | undefined): string {
 	if (!binding) return 'None';
-	const isMac = navigator.platform.toLowerCase().includes('mac');
+	const isMac = isMacPlatform();
 	const parts: string[] = [];
 
 	if (binding.command) {
