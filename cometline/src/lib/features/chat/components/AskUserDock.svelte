@@ -1,11 +1,14 @@
 <script lang="ts">
 	import AskUserCard from '#lib/features/chat/components/AskUserCard.svelte';
 	import { parseAskUser, type AskUserRequest } from '#lib/features/chat/parse-ask-user.js';
+	import { playAskUserSound } from '#lib/sound/response-complete.js';
 	import { chatStore } from '#lib/stores/chat.svelte.js';
+	import { settingsStore } from '#lib/stores/settings.svelte.js';
 
 	let { sessionId = '' }: { sessionId?: string } = $props();
 
 	let request = $state<AskUserRequest | null>(null);
+	let playedRequestId = '';
 
 	$effect(() => {
 		const pending = [...chatStore.items]
@@ -17,8 +20,14 @@
 					item.pending &&
 					!item.error
 			);
-		request =
+		const next =
 			pending && pending.type === 'tool' ? parseAskUser(pending.input, pending.id) : null;
+		if (next && next.id !== playedRequestId) {
+			playedRequestId = next.id;
+			playAskUserSound(settingsStore.settings.appearance.responseCompleteSound);
+		}
+		if (!next) playedRequestId = '';
+		request = next;
 	});
 </script>
 
