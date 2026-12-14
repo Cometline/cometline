@@ -20,7 +20,8 @@ vi.mock('#lib/client/cometmind.js', () => ({
 			bundled_date: '2026-12-12T03:18:50+08:00',
 			last_fetch_at: '2026-12-14T02:00:00Z',
 			last_fetch_error: 'dial tcp: connection refused',
-			kept_edits: ['playbooks/bug-fix.md']
+			kept_edits: ['playbooks/bug-fix.md'],
+			last_install_error: 'permission denied'
 		}),
 	updateCstackPack: vi.fn()
 }));
@@ -42,6 +43,7 @@ describe('SettingsConnectorPanel cstack row', () => {
 				(li) => li.textContent
 			);
 			expect(kept).toEqual(['playbooks/bug-fix.md']);
+			expect(text).toContain('The copy shipped with the app could not be installed.');
 		});
 	});
 });

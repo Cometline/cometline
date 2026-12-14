@@ -727,6 +727,7 @@ export interface CstackPackStatus {
 	last_fetch_at: string;
 	last_fetch_error: string;
 	kept_edits: string[];
+	last_install_error: string;
 }
 
 export function getCstackPack(check = false): Promise<CstackPackStatus> {

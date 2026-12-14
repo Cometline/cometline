@@ -220,6 +220,12 @@
 					{#if cstackFetchLabel(cstackPack)}
 						<p class="connector-meta">{cstackFetchLabel(cstackPack)}</p>
 					{/if}
+					{#if cstackPack?.last_install_error}
+						<p class="connector-meta">
+							The copy shipped with the app could not be installed. The installed
+							files stay in use.
+						</p>
+					{/if}
 					{#if cstackPack?.kept_edits.length}
 						<p class="connector-meta">
 							{cstackKeptLabel(cstackPack.kept_edits.length)}

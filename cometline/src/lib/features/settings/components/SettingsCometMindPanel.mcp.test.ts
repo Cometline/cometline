@@ -21,7 +21,8 @@ vi.mock('#lib/client/cometmind.js', () => ({
 			bundled_date: '2026-12-12T03:18:50+08:00',
 			last_fetch_at: '',
 			last_fetch_error: '',
-			kept_edits: []
+			kept_edits: [],
+			last_install_error: ''
 		}),
 	updateCstackPack: vi.fn()
 }));
