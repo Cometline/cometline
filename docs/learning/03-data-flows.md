@@ -463,14 +463,14 @@ PATCH /api/v1/sessions/{id}              expand slash, send agent_mode=cstack
 | Mode parse | `cometmind/internal/session/agent_mode.go` | Empty is `auto`. Unknown values fail. `plan` becomes `cstack`. |
 | Prompt | `cometmind/internal/cstack/prompt.go` | Names files already on disk. It must not invent a playbook. |
 | Slash | `cometmind/internal/cstack/slash.go` | `/cstack-mode` does not change the saved session mode. |
-| Pack | `cometmind/internal/cstack/pack.go`, `remote.go` | The bundled snapshot installs offline. A failed fetch keeps the installed files and is recorded. A file the user changed is kept. |
+| Pack | `cometmind/internal/cstack/pack.go`, `remote.go` | The bundled snapshot installs offline. Only a newer remote pack is installed, through a staging dir that is swapped in. A failed fetch keeps the installed files and is recorded. A file the user changed is kept. |
 | Routes | `cometmind/internal/server/routes.go` | `GET` and `POST /api/v1/cstack/pack` |
 | Composer | `cometline/src/lib/features/composer/composer-agent-mode.svelte.ts` | The chip owns the mode after the first bind. A later store snapshot must not snap it back. |
 | Slash UI | `cometline/src/lib/features/skills/slash-commands.ts` | `/cstack-mode` sets `agentMode: cstack` for that send only. |
 
 Discord uses the same slash rule in `cometmind/cmd/gateway.go`. If the text starts with `/cstack-mode`, that gateway turn runs in cstack even when the saved mode is `auto`.
 
-Startup calls `cstack.Root`, then `cstack.EnsurePack` in the background. `Runtime.Close` waits for that fetch before it stops workers. A slow pack check must not leave a write running after the database closes.
+Startup calls `cstack.Root`, then `cstack.EnsurePack` in the background with a cancelable context. `Runtime.Close` cancels that fetch and waits for it before it stops workers. The whole fetch also has a one-minute deadline, so shutdown cannot hang on a slow network.
 
 ---
 
