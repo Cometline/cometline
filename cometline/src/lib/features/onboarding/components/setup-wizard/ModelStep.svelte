@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { Check, LoaderCircle, Search } from '@lucide/svelte';
 	import type { ProviderConfig } from '#lib/types.js';
+	import { modelFetchLabel } from '#lib/features/settings/model-fetch-retry.js';
+	import type { ModelFetchStatus } from '#lib/stores/settings.svelte.js';
 	import { providerLabel } from '#lib/features/onboarding/setup-wizard.js';
 	import ProviderTabs from './ProviderTabs.svelte';
 	import StepIntro from './StepIntro.svelte';
@@ -12,7 +14,7 @@
 		filteredModels,
 		modelFilter = $bindable(),
 		canFetch,
-		fetching,
+		fetchStatus,
 		onShowProvider,
 		onFetchModels,
 		onSelectModel
@@ -23,7 +25,7 @@
 		filteredModels: string[];
 		modelFilter: string;
 		canFetch: (provider: ProviderConfig) => boolean;
-		fetching: boolean;
+		fetchStatus: ModelFetchStatus | undefined;
 		onShowProvider: (id: string) => void;
 		onFetchModels: () => void;
 		onSelectModel: (model: string) => void;
@@ -43,13 +45,19 @@
 	</StepIntro>
 	<div class="fetch-row">
 		<button class="fetch-btn" onclick={onFetchModels} disabled={!canFetch(provider)}>
-			{#if fetching}<LoaderCircle size={14} class="spin" />{/if}
-			Fetch models
+			{#if fetchStatus?.fetching}<LoaderCircle size={14} class="spin" />{/if}
+			{modelFetchLabel(fetchStatus?.attempt ?? 0)}
 		</button>
 		{#if provider.models.length > 0}
 			<span class="fetch-hint">{provider.models.length} models available</span>
 		{/if}
 	</div>
+	{#if fetchStatus?.failure}
+		<p class="fetch-error" role="alert">
+			Could not fetch models: {fetchStatus.failure.message}
+			{#if fetchStatus.failure.attempts > 1}(stopped after {fetchStatus.failure.attempts} attempts){/if}.
+		</p>
+	{/if}
 	{#if provider.models.length > 0}
 		<label class="model-search">
 			<Search size={14} />
@@ -121,6 +129,12 @@
 	.fetch-hint {
 		font-size: 12px;
 		color: var(--text-muted);
+	}
+
+	.fetch-error {
+		margin: 0;
+		font-size: 12px;
+		color: var(--status-error);
 	}
 
 	.model-search {

@@ -35,7 +35,7 @@ export function modelsSectionWarningText(
 export function withManualModel(
 	provider: ProviderConfig,
 	rawModel: string
-): Pick<ProviderConfig, 'enabled' | 'models' | 'enabledModels'> | undefined {
+): Pick<ProviderConfig, 'enabled' | 'models' | 'enabledModels' | 'manualModels'> | undefined {
 	const model = rawModel.trim();
 	if (!model) return undefined;
 	return {
@@ -43,6 +43,46 @@ export function withManualModel(
 		models: provider.models.includes(model) ? provider.models : [...provider.models, model],
 		enabledModels: provider.enabledModels.includes(model)
 			? provider.enabledModels
-			: [...provider.enabledModels, model]
+			: [...provider.enabledModels, model],
+		manualModels: provider.manualModels?.includes(model)
+			? provider.manualModels
+			: [...(provider.manualModels ?? []), model]
+	};
+}
+
+export function withoutManualModel(
+	provider: ProviderConfig,
+	model: string
+): Pick<ProviderConfig, 'models' | 'enabledModels' | 'manualModels' | 'selectedModel'> | undefined {
+	if (!provider.manualModels?.includes(model)) return undefined;
+	const enabledModels = provider.enabledModels.filter((enabled) => enabled !== model);
+	return {
+		models: provider.models.filter((candidate) => candidate !== model),
+		enabledModels,
+		manualModels: provider.manualModels.filter((manual) => manual !== model),
+		selectedModel: enabledModels[0] ?? ''
+	};
+}
+
+/**
+ * Builds the provider's model list from a fetch result and the provider as it is now.
+ * Fetched models that disappear from the provider's list are dropped; manual ones stay,
+ * enabled or not.
+ */
+export function mergeFetchedModels(
+	provider: ProviderConfig,
+	fetched: string[]
+): Pick<ProviderConfig, 'models' | 'enabledModels' | 'selectedModel'> {
+	const models = [
+		...fetched,
+		...(provider.manualModels ?? []).filter((manual) => !fetched.includes(manual))
+	];
+	const enabledModels = provider.enabledModels.filter((model) => models.includes(model));
+	return {
+		models,
+		enabledModels,
+		selectedModel:
+			enabledModels[0] ??
+			(models.includes(provider.selectedModel) ? provider.selectedModel : '')
 	};
 }

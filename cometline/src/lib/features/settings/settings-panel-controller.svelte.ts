@@ -101,6 +101,7 @@ export function createSettingsPanelController(deps: SettingsPanelControllerDeps)
 		toggleProvider: providers.toggleProvider,
 		toggleModel: providers.toggleModel,
 		addModel: providers.addModel,
+		removeModel: providers.removeModel,
 		fetchModels: providers.fetchModels,
 		refreshCodexAuthStatus: providers.refreshCodexAuthStatus,
 		startCodexLogin: providers.startCodexLogin,

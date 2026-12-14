@@ -13,6 +13,7 @@ import { modelStore, type ModelLimitEntry } from './model.svelte';
 import { persistSettings } from '#lib/features/settings/persist.js';
 import {
 	fetchWithModelRetry,
+	modelFetchEndpointKey,
 	ModelFetchFailure
 } from '#lib/features/settings/model-fetch-retry.js';
 
@@ -108,17 +109,22 @@ function writeLocalSettings(settings: ProviderSettings) {
 	localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(settings));
 }
 
+export interface ModelFetchStatus {
+	fetching: boolean;
+	attempt: number;
+	failure: { message: string; attempts: number } | null;
+}
+
+interface ModelFetchRecord {
+	attempt: number;
+	failure: { message: string; attempts: number; endpoint: string } | null;
+}
+
 function createSettingsStore() {
 	let settings = $state<ProviderSettings>(defaultSettings());
 	let isLoading = $state(false);
 	let isSaving = $state(false);
-	let isFetchingModels = $state(false);
-	let fetchModelsAttempt = $state(0);
-	let fetchModelsFailure = $state<{
-		providerId: string;
-		message: string;
-		attempts: number;
-	} | null>(null);
+	let modelFetches = $state<Record<string, ModelFetchRecord>>({});
 	let error = $state('');
 
 	function apply(next: ProviderSettings) {
@@ -144,31 +150,48 @@ function createSettingsStore() {
 		}
 	}
 
-	async function fetchModelsFor(provider: ProviderConfig) {
-		isFetchingModels = true;
-		fetchModelsFailure = null;
+	function setModelFetch(providerId: string, record: ModelFetchRecord) {
+		modelFetches = { ...modelFetches, [providerId]: record };
+	}
+
+	function modelFetchStatus(
+		provider: Pick<ProviderConfig, 'id' | 'baseURL' | 'apiKey'>
+	): ModelFetchStatus {
+		const record = modelFetches[provider.id];
+		if (!record) return { fetching: false, attempt: 0, failure: null };
+		const failure =
+			record.failure && record.failure.endpoint === modelFetchEndpointKey(provider)
+				? { message: record.failure.message, attempts: record.failure.attempts }
+				: null;
+		return { fetching: record.attempt > 0, attempt: record.attempt, failure };
+	}
+
+	/**
+	 * Returns the provider's fetched model ids. The caller merges them into the provider as it
+	 * is when the fetch ends, because the user can edit the provider during a long retry.
+	 */
+	async function fetchModelsFor(provider: ProviderConfig): Promise<string[]> {
+		const endpoint = modelFetchEndpointKey(provider);
+		let failure: ModelFetchRecord['failure'] = null;
+		setModelFetch(provider.id, { attempt: 1, failure: null });
 		try {
 			const result = await fetchWithModelRetry(
 				async () =>
 					(await window.electronAPI?.fetchProviderModels?.(cloneProvider(provider))) ??
 					({ models: [] } satisfies FetchProviderModelsResult),
-				{ onAttempt: (attempt) => (fetchModelsAttempt = attempt) }
+				{ onAttempt: (attempt) => setModelFetch(provider.id, { attempt, failure: null }) }
 			);
 			const fetched = Array.isArray(result) ? result : result.models;
-			// Enabled models stay listed even when the provider's /models omits them (manual adds).
-			const models = [
+			const modelIds = [
 				...fetched,
-				...provider.enabledModels.filter((m) => !fetched.includes(m))
+				...(provider.manualModels ?? []).filter((model) => !fetched.includes(model))
 			];
-			const selectedModel =
-				provider.enabledModels[0] ??
-				(models.includes(provider.selectedModel) ? provider.selectedModel : '');
-			if (models.length > 0) {
+			if (modelIds.length > 0) {
 				try {
 					const looked = await lookupModelCatalog({
 						method: provider.method,
 						providerId: provider.id,
-						modelIds: models
+						modelIds
 					});
 					modelStore.applyLimits(looked.map((entry) => toLimitEntry(provider.id, entry)));
 				} catch {
@@ -176,19 +199,14 @@ function createSettingsStore() {
 				}
 				/* ignore */
 			}
-			return { ...provider, models, selectedModel };
+			return fetched;
 		} catch (err) {
 			if (err instanceof ModelFetchFailure) {
-				fetchModelsFailure = {
-					providerId: provider.id,
-					message: err.message,
-					attempts: err.attempts
-				};
+				failure = { message: err.message, attempts: err.attempts, endpoint };
 			}
 			throw err;
 		} finally {
-			isFetchingModels = false;
-			fetchModelsAttempt = 0;
+			setModelFetch(provider.id, { attempt: 0, failure });
 		}
 	}
 
@@ -398,14 +416,9 @@ function createSettingsStore() {
 			return isSaving;
 		},
 		get isFetchingModels() {
-			return isFetchingModels;
+			return Object.values(modelFetches).some((record) => record.attempt > 0);
 		},
-		get fetchModelsAttempt() {
-			return fetchModelsAttempt;
-		},
-		get fetchModelsFailure() {
-			return fetchModelsFailure;
-		},
+		modelFetchStatus,
 		get error() {
 			return error;
 		},

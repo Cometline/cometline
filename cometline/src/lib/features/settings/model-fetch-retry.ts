@@ -1,3 +1,5 @@
+import type { ProviderConfig } from '#lib/types.js';
+
 export const MODEL_FETCH_MAX_ATTEMPTS = 4;
 export const MODEL_FETCH_BASE_DELAY_MS = 1000;
 
@@ -9,6 +11,15 @@ export class ModelFetchFailure extends Error {
 		this.name = 'ModelFetchFailure';
 		this.attempts = attempts;
 	}
+}
+
+export function modelFetchLabel(attempt: number) {
+	return attempt > 1 ? `Retrying (${attempt}/${MODEL_FETCH_MAX_ATTEMPTS})` : 'Fetch models';
+}
+
+/** A recorded failure only describes the base URL and key it came from. */
+export function modelFetchEndpointKey(provider: Pick<ProviderConfig, 'baseURL' | 'apiKey'>) {
+	return `${provider.baseURL.trim()}\n${provider.apiKey.trim()}`;
 }
 
 /** Delay before the retry that follows failed attempt `attempt` (1-based): 1s, 2s, 4s… */

@@ -6,6 +6,7 @@ import {
 	defaultSettings,
 	defaultCometMindSettings,
 	normalizeCometMindSettings,
+	normalizeProvider,
 	normalizeSettings,
 	parseAndNormalizeSettings,
 	validateSettings
@@ -471,5 +472,39 @@ describe('settings schema', () => {
 		expect(settings.cometmind.jobs.notifications.onBlocked).toBe(false);
 		expect(settings.cometmind.autonomy.providerId).toBe('codex');
 		expect(settings.cometmind.scheduler.enabled).toBe(true);
+	});
+});
+
+describe('provider manual models', () => {
+	const stored = {
+		id: 'custom',
+		name: 'Custom',
+		method: 'openai-compatible' as const,
+		enabled: true,
+		baseURL: 'https://x.test/v1',
+		apiKey: 'k',
+		models: ['a', 'hand'],
+		enabledModels: ['a']
+	};
+
+	it('leaves settings saved before manual models existed unchanged', () => {
+		expect(normalizeProvider(stored)).not.toHaveProperty('manualModels');
+	});
+
+	it('round-trips manual models through normalize and validate', () => {
+		const settings = normalizeSettings({
+			...defaultSettings(),
+			providers: [{ ...defaultSettings().providers[0], ...stored, manualModels: ['hand'] }]
+		});
+		expect(settings.providers.find((p) => p.id === 'custom')?.manualModels).toEqual(['hand']);
+		expect(() => validateSettings(settings)).not.toThrow();
+	});
+
+	it('drops manual marks for models that are not listed', () => {
+		const provider = normalizeProvider({ ...stored, manualModels: [' hand ', 'gone', ''] });
+		expect(provider.manualModels).toEqual(['hand']);
+		expect(
+			normalizeProvider({ ...stored, models: ['a'], manualModels: ['hand'] })
+		).not.toHaveProperty('manualModels');
 	});
 });

@@ -48,6 +48,8 @@ export interface ProviderConfig {
 	selectedModel: string;
 	models: string[];
 	enabledModels: string[];
+	/** Models typed in by hand. A refetch keeps them even when the provider's list omits them. */
+	manualModels?: string[];
 }
 
 export interface FetchProviderModelsResult {

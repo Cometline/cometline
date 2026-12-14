@@ -1090,6 +1090,13 @@ export function normalizeProvider(
 	const enabledModels = rawEnabledModels
 		.map((model) => String(model || '').trim())
 		.filter((model) => model && modelList.includes(model));
+	const manualModels = (
+		Array.isArray(provider.manualModels)
+			? provider.manualModels
+			: (fallback?.manualModels ?? [])
+	)
+		.map((model) => String(model || '').trim())
+		.filter((model) => model && modelList.includes(model));
 	let baseURL = String(provider.baseURL ?? fallback?.baseURL ?? '').trim();
 	if (method === 'ollama') {
 		baseURL = normalizeOllamaNativeBase(baseURL || fixedBuiltin?.baseURL);
@@ -1107,7 +1114,8 @@ export function normalizeProvider(
 				: String(provider.apiKey ?? fallback?.apiKey ?? '').trim(),
 		selectedModel: enabledModels[0] || '',
 		models: [...modelList],
-		enabledModels
+		enabledModels,
+		...(manualModels.length > 0 ? { manualModels } : {})
 	};
 }
 
@@ -1292,7 +1300,8 @@ const providerConfigSchema = z.object({
 	apiKey: z.string(),
 	selectedModel: z.string(),
 	models: z.array(z.string()),
-	enabledModels: z.array(z.string())
+	enabledModels: z.array(z.string()),
+	manualModels: z.array(z.string()).optional()
 });
 
 const providerSettingsSchema = z.object({

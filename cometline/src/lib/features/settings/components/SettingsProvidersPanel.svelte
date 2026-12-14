@@ -56,6 +56,7 @@
 		onUpdateSelected,
 		onSetMethod,
 		onAddModel,
+		onRemoveModel,
 		onFetchModels,
 		onToggleModel,
 		onStartCodexLogin,
@@ -81,6 +82,7 @@
 		onUpdateSelected: (patch: Partial<ProviderConfig>) => void;
 		onSetMethod: (method: ProviderMethod) => void;
 		onAddModel: (model: string) => void;
+		onRemoveModel: (model: string) => void;
 		onFetchModels: () => void;
 		onToggleModel: (model: string) => void;
 		onStartCodexLogin: () => void;
@@ -175,6 +177,7 @@
 				xaiAuthenticated={Boolean(xaiAuthStatus?.authenticated)}
 				onUpdate={onUpdateSelected}
 				{onAddModel}
+				{onRemoveModel}
 				{onFetchModels}
 				{onToggleModel}
 			/>
