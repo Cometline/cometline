@@ -75,6 +75,17 @@ interface WindowsDependencies {
 	screen: Pick<Screen, 'getCursorScreenPoint' | 'getDisplayNearestPoint'>;
 	shell: Pick<Shell, 'openExternal'>;
 	shouldKeepWindowsAlive(): boolean;
+	/**
+	 * Off macOS: whether a visible tray icon can bring a hidden main window
+	 * back. Without one, closing the main window quits instead of hiding.
+	 */
+	canHideToTray?(): Promise<boolean>;
+	/**
+	 * Quits the app. Called on non-macOS platforms when the main window is
+	 * closed, because hidden mini/settings windows would otherwise keep the
+	 * process alive with no visible window and no tray icon.
+	 */
+	quitApp?(): void;
 	shortcuts: Shortcuts;
 	windowChrome: WindowChrome;
 	touchMiniWindowActivity(): void;
@@ -99,6 +110,8 @@ export function createWindows(dependencies: WindowsDependencies) {
 		screen,
 		shell,
 		shouldKeepWindowsAlive,
+		canHideToTray = async () => false,
+		quitApp,
 		shortcuts,
 		windowChrome,
 		touchMiniWindowActivity
@@ -195,9 +208,25 @@ export function createWindows(dependencies: WindowsDependencies) {
 		}
 	}
 
+	// Off macOS the app menu only carries accelerators. Hide its bar outright:
+	// autoHideMenuBar would pop it up on every bare Alt press (Alt+T and friends).
+	function hideMenuBar(window: BrowserWindow) {
+		if (platform !== 'darwin') window.setMenuBarVisibility(false);
+	}
+
 	function hideMainWindow() {
 		const window = mainWindow;
 		if (!windowCanShow(window)) return;
+		if (platform !== 'darwin') {
+			// Hide only when a tray icon can bring the window back; otherwise really
+			// close, and the 'closed' handler quits.
+			void canHideToTray().then((hide) => {
+				if (window.isDestroyed()) return;
+				if (hide) window.hide();
+				else window.destroy();
+			});
+			return;
+		}
 		if (window.isFullScreen()) {
 			window.once('leave-full-screen', () => {
 				window.hide();
@@ -236,7 +265,9 @@ export function createWindows(dependencies: WindowsDependencies) {
 			height: 800,
 			minWidth: resolveMainWindowMinWidth(),
 			minHeight: MIN_WINDOW_HEIGHT,
-			titleBarStyle: 'hidden',
+			// macOS draws its own traffic lights over a hidden title bar. Other
+			// platforms keep the native frame so minimize/maximize/close exist.
+			titleBarStyle: platform === 'darwin' ? 'hidden' : 'default',
 			...(platform === 'darwin'
 				? {
 						backgroundColor: '#00000000',
@@ -258,6 +289,7 @@ export function createWindows(dependencies: WindowsDependencies) {
 			}
 		});
 		mainWindow = window;
+		hideMenuBar(window);
 		windowChrome.setWindowButtonPosition({ x: 16, y: 17 });
 		if (platform === 'darwin' && appIcon) app.dock?.setIcon(appIcon);
 
@@ -266,16 +298,18 @@ export function createWindows(dependencies: WindowsDependencies) {
 		window.webContents.on('did-attach-webview', (_event, webContents) => {
 			shortcuts.attachWebviewPanelShortcuts(webContents);
 		});
-		await loadAppRoute(window);
+		// Listen before loading: the first paint can land before loadURL settles
+		// (reliably so on Wayland), and a missed event leaves the window hidden.
 		window.once('ready-to-show', () => {
 			window.show();
 			windowChrome.setWindowButtonPosition({ x: 16, y: 17 });
 			windowChrome.sendFullScreenState();
 		});
+		await loadAppRoute(window);
 		window.on('enter-full-screen', windowChrome.sendFullScreenState);
 		window.on('leave-full-screen', windowChrome.sendFullScreenState);
 		window.on('close', (event) => {
-			if (platform === 'darwin' && shouldKeepWindowsAlive()) {
+			if (shouldKeepWindowsAlive()) {
 				event.preventDefault();
 				hideMainWindow();
 			}
@@ -283,6 +317,9 @@ export function createWindows(dependencies: WindowsDependencies) {
 		window.on('closed', () => {
 			windowChrome.clearWindowButtonAnimation();
 			if (mainWindow === window) mainWindow = null;
+			// Off macOS a main window only closes when no tray can restore it, so
+			// quit; the hidden prewarmed mini window would otherwise keep us running.
+			if (platform !== 'darwin' && shouldKeepWindowsAlive()) quitApp?.();
 		});
 	}
 
@@ -324,6 +361,7 @@ export function createWindows(dependencies: WindowsDependencies) {
 			}
 		});
 		miniWindow = window;
+		hideMenuBar(window);
 		miniNeedsActivation = true;
 		applyMiniWindowPresentation(window);
 		attachExternalNavigationGuards(window);
@@ -385,13 +423,14 @@ export function createWindows(dependencies: WindowsDependencies) {
 			}
 		});
 		settingsWindow = window;
+		hideMenuBar(window);
 		attachExternalNavigationGuards(window);
 		shortcuts.attachSettingsWindowShortcuts(window.webContents);
-		await loadAppRoute(window, '/settings');
 		window.once('ready-to-show', () => {
 			settingsWindow?.show();
 			settingsWindow?.focus();
 		});
+		await loadAppRoute(window, '/settings');
 		window.on('close', (event) => {
 			if (shouldKeepWindowsAlive()) {
 				event.preventDefault();

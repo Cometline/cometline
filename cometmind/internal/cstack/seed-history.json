@@ -1,0 +1,86 @@
+{
+  "playbooks/author-a-skill.md": [
+    "4c98bcc9e43c3f3c03bc54b126cf9ac0f0117222f1f52c79189c542bc770ac99",
+    "de7bae90cd367a3a8cf9ffd36552d6531b1a8fbf28a28b32487ae4a99ddc5a55",
+    "ff202516b851795a57064b52c1a6a6e6372f1e0c6d734426053d7d2e5402b539"
+  ],
+  "playbooks/bug-fix.md": [
+    "36b158eb72414c981ab5765c1ddb33f38abf4c4d016eec7d3b31c279b789f710",
+    "a68fdec8c7c06791b354c25d5a3fe9542d15ed829940bcb8566a9e2250eaf7c9",
+    "b4d51809b9c44c833c41b3b56cdc2d19f7415f4bdcdd19f354038b674069cb9f"
+  ],
+  "playbooks/feature.md": [
+    "04f1d00b09030166cf6d422d33d8fd24b98e2293cc0517afe2dae9c265ec6b77",
+    "466ce51aaf5002bc49ab05297ed533c13872568876f56c167443ced4850c44d9",
+    "617bb4196946dc49f019566926af7969896d8a3000457121ff36e2ab335621f3"
+  ],
+  "playbooks/investigation.md": [
+    "8aa33a6b2ea8dabe69d9d34635077c8b8c8f8bc3d7b44d3b21a469610a8e75a5",
+    "d594dfa88dda6c870595edb6e45307ca4ed4c99024ec8d12433889123bb6e909"
+  ],
+  "playbooks/open-a-pr.md": [
+    "0ef759f3ccfc8db260714b642fdf6bec001ddbfb34ffe6965b784158f545669c",
+    "34ce83f75954f352367d8c1a271390a761942cf8ba5df8259418270436e4c9a8",
+    "80aa248614c9c8bd869045f59cdad159449f65972901e0f5c546dac6547bfd10"
+  ],
+  "playbooks/pause-safely.md": [
+    "3aefafb36bebed876e25f3f8b1a6db2e7ac97cba5822080f2c0c65485a33cb04",
+    "f03bc8a0c357c38595e94b94799949ed130c20eaeba2644f55e2cac4cb726bcb"
+  ],
+  "playbooks/perf-issue.md": [
+    "4ee4d06f1e0600259f0e53d1ca8513b0eef2a6673423a088d9a1a1b702ddc4bd",
+    "b2b77b37a6b1914b22633ef3b17e3a81303c272d3bcde2609e47131bf90f6256",
+    "e65b07f2b7dc923d8a0460dcb47442c1bc1fd129937c6692d578611e18eee54a"
+  ],
+  "playbooks/prototype.md": [
+    "40187c577e58686ec5b9cabb56a4663c2c8017d744c2f7e1bae46e5fc798bbae",
+    "6c29ce7ed218b77a6e7ba02a5e011ce4ce88c098a049655406a2cdea1704f1d6"
+  ],
+  "playbooks/refactor.md": [
+    "2cd414df068d11c01e3ac09888a260c684244725d66c0f3c34779d2f51d548f5",
+    "51eb4402a43a90a7cd68bec8fc73f841670f8b65a6d8c1420be9fce7f3a54296",
+    "eefc99099140480bce2e0cf6b3eb3d4b7e02a2073dba0ff8982d5908d58e7d7c"
+  ],
+  "playbooks/session-pickup.md": [
+    "4f6bd980e76ffa892f039be845879f49b9506fbbccbdf8d9733f71fdc05aa726",
+    "b6fc99b01b2efbb0362f62887cb828527906da8c3925ad4b17f8c92999952832"
+  ],
+  "playbooks/visual-check.md": [
+    "3445ece1d29a7f665231a40bfabe8999f8bdee4f296fdfa2ebd4d0cf81034067",
+    "5ff58f8512189e9d1bc11e468e973fec51b47a9e30bde330f250ef1ee537bd7b",
+    "ae287bf1cbc41eda354360655cf9ba05f1e20e95fba022316f164dfffd7c4b97"
+  ],
+  "principles/boundary-discipline.md": [
+    "9c1a160f99214de3a65b355c73f2ca73618f28c760aad4b13431425e8ff49e51"
+  ],
+  "principles/encode-lessons-in-structure.md": [
+    "5452741cceb78e115509045dc92c03203857c25c5620c38755c2273fe706e022"
+  ],
+  "principles/explain-the-number.md": [
+    "f2ff6416abeaf61af72347a060d023ee096714055b00ca2f0bfb661820055bcd"
+  ],
+  "principles/fix-root-causes.md": [
+    "1045135d9a468f6eea70505b3145105d05111adcbbceb9f7a85a67630a1aed7d"
+  ],
+  "principles/guard-the-context-window.md": [
+    "434a54356f628116b83468691233daf1f476c6a6c885b13e195927c01414d321"
+  ],
+  "principles/laziness-protocol.md": [
+    "b1e822f90403b9edeec43137e780225b21a37b0baec4ee8e3a3e7b7f876291ea"
+  ],
+  "principles/prove-it-works.md": [
+    "3d89a1957a2d513954a70c1e4e2ebf10e83d2923dc27d1b87d8ae8caba85719d"
+  ],
+  "principles/redesign-from-first-principles.md": [
+    "3b3774576fbd9440759199ddeb297a46b4e423520a1512290c926d796e6d1fe8"
+  ],
+  "principles/subtract-before-you-add.md": [
+    "2c37d9876e369979d008f9408ccab1a32949929203e88d6748271585d774cbcc"
+  ],
+  "principles/test-behavior-not-implementation.md": [
+    "75c60ac80987e7f59f1e5df5e20204197253be4c989f5e4a73dbd928999f6b06"
+  ],
+  "principles/type-system-discipline.md": [
+    "f6d3fd5c0ee3e38b5bacced5084e65b25dde58709702ec8f0b84d6e1e3627dd6"
+  ]
+}

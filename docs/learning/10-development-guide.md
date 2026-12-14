@@ -270,7 +270,7 @@ Scopes are `cometline`, `cometmind`, `comet-sdk`, or the cross-cutting scopes `d
 | `~/.cometmind/agent-tmp/`                 | Shared temp files (`@runtime/tmp` in file tools only) |
 | `~/.cometmind/wiki/`                      | Personal wiki (`@runtime/wiki` in file tools only) |
 | `~/.cometmind/skills/`                    | Global skills                           |
-| `~/.cometmind/cstack/`                    | Cstack workflow pack. Do not edit it by hand. Startup replaces listed files. |
+| `~/.cometmind/cstack/`                    | Cstack workflow pack. Startup installs the bundled snapshot, then tries the remote pack once. Files you change are kept. |
 | `~/.cometmind/skill-drafts/`              | Draft skills                            |
 
 An MCP token is a saved login value for an MCP server. Spilled tool output is tool output saved in this folder. A draft skill is a skill that is not final yet.

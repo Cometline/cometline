@@ -1,10 +1,12 @@
 <script lang="ts">
-	import { LoaderCircle } from '@lucide/svelte';
+	import { LoaderCircle, X } from '@lucide/svelte';
 	import type { ProviderConfig } from '#lib/types.js';
+	import { modelFetchLabel } from '#lib/features/settings/model-fetch-retry.js';
 	import { modelStore } from '#lib/stores/model.svelte.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
 	import ModelRow from '../ModelRow.svelte';
 	import OllamaProviderPanel from '../OllamaProviderPanel.svelte';
+	import SettingsButton from '../SettingsButton.svelte';
 
 	let {
 		provider,
@@ -12,6 +14,8 @@
 		filteredModels,
 		xaiAuthenticated = false,
 		onUpdate,
+		onAddModel,
+		onRemoveModel,
 		onFetchModels,
 		onToggleModel
 	}: {
@@ -20,12 +24,26 @@
 		filteredModels: string[];
 		xaiAuthenticated?: boolean;
 		onUpdate: (patch: Partial<ProviderConfig>) => void;
+		onAddModel: (model: string) => void;
+		onRemoveModel: (model: string) => void;
 		onFetchModels: () => void;
 		onToggleModel: (model: string) => void;
 	} = $props();
 
+	let manualModel = $state('');
+
+	const fetchStatus = $derived(settingsStore.modelFetchStatus(provider));
+
+	function addManualModel(event: SubmitEvent) {
+		event.preventDefault();
+		if (!manualModel.trim()) return;
+		onAddModel(manualModel);
+		manualModel = '';
+		modelSearch = '';
+	}
+
 	function canFetchModels(next: ProviderConfig) {
-		if (settingsStore.isFetchingModels || !next.baseURL.trim()) return false;
+		if (fetchStatus.fetching || !next.baseURL.trim()) return false;
 		return (
 			next.method === 'codex' ||
 			next.method === 'opencode-go' ||
@@ -66,12 +84,31 @@
 				{/if}
 			</div>
 			<button class="secondary" onclick={onFetchModels} disabled={!canFetchModels(provider)}>
-				{#if settingsStore.isFetchingModels}<span class="spin"
-						><LoaderCircle size={14} /></span
-					>{/if}
-				Fetch models
+				{#if fetchStatus.fetching}<span class="spin"><LoaderCircle size={14} /></span>{/if}
+				{modelFetchLabel(fetchStatus.attempt)}
 			</button>
 		</div>
+
+		{#if fetchStatus.failure}
+			<p class="settings-field-hint error" role="alert">
+				Could not fetch models: {fetchStatus.failure.message}
+				{#if fetchStatus.failure.attempts > 1}(stopped after {fetchStatus.failure.attempts}
+					attempts){/if}. You can still add models by hand below.
+			</p>
+		{/if}
+
+		<form class="manual-row" onsubmit={addManualModel}>
+			<input
+				class="manual-input"
+				bind:value={manualModel}
+				placeholder="Add a model by name (e.g. gpt-5)"
+				aria-label="Model name to add"
+				spellcheck="false"
+			/>
+			<SettingsButton type="submit" variant="secondary" disabled={!manualModel.trim()}>
+				Add model
+			</SettingsButton>
+		</form>
 
 		<input
 			class="model-search"
@@ -83,19 +120,31 @@
 		<div class="model-list">
 			{#each filteredModels as model (model)}
 				{@const limits = modelStore.limitFor(provider.id, model)}
-				<ModelRow
-					{model}
-					providerId={provider.id}
-					enabled={provider.enabledModels.includes(model)}
-					context={limits?.context}
-					inputModalities={limits?.inputModalities}
-					modalitiesKnown={limits?.visionKnown}
-					onclick={() => onToggleModel(model)}
-				/>
+				<div class="model-entry">
+					<ModelRow
+						{model}
+						providerId={provider.id}
+						enabled={provider.enabledModels.includes(model)}
+						context={limits?.context}
+						inputModalities={limits?.inputModalities}
+						modalitiesKnown={limits?.visionKnown}
+						onclick={() => onToggleModel(model)}
+					/>
+					{#if provider.manualModels?.includes(model)}
+						<button
+							class="model-remove"
+							aria-label="Remove {model}"
+							title="Remove this model you added"
+							onclick={() => onRemoveModel(model)}
+						>
+							<X size={13} />
+						</button>
+					{/if}
+				</div>
 			{:else}
 				<p class="empty-models">
 					{provider.models.length === 0
-						? 'No models loaded yet.'
+						? 'No models yet. Fetch the list or add one by name.'
 						: 'No models match your search.'}
 				</p>
 			{/each}
@@ -130,6 +179,22 @@
 		font-size: 11px;
 	}
 
+	.settings-field-hint.error {
+		color: var(--status-error);
+	}
+
+	.manual-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		align-items: center;
+	}
+
+	.manual-input {
+		flex: 1;
+		min-width: 180px;
+	}
+
 	.model-search {
 		width: 100%;
 		margin-bottom: 10px;
@@ -139,6 +204,28 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
+	}
+
+	.model-entry {
+		display: flex;
+		gap: 6px;
+		align-items: stretch;
+	}
+
+	.model-remove {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 34px;
+		border: 1px solid var(--border-soft);
+		border-radius: 10px;
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+
+	.model-remove:hover {
+		color: var(--status-error);
 	}
 
 	.empty-models {

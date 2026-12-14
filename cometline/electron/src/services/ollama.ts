@@ -11,8 +11,16 @@ const PULL_TIMEOUT_MS = 60 * 60 * 1000;
 /** Keep in sync with cometline/src/lib/ollama/catalog.ts */
 const OLLAMA_CATALOG = [
 	{ id: 'private-memory', pullName: 'qwen3-embedding:0.6b' },
-	{ id: 'local-companion-efficient', pullName: 'gemma4:e2b-mlx' },
-	{ id: 'local-companion-better', pullName: 'gemma4:e4b-mlx' },
+	{
+		id: 'local-companion-efficient',
+		pullName: 'gemma4:e2b-mlx',
+		otherPlatformPullName: 'gemma4:e2b'
+	},
+	{
+		id: 'local-companion-better',
+		pullName: 'gemma4:e4b-mlx',
+		otherPlatformPullName: 'gemma4:e4b'
+	},
 	{ id: 'private-memory-lightweight', pullName: 'embeddinggemma' }
 ];
 
@@ -52,11 +60,13 @@ function isValidModelName(name) {
 	return OLLAMA_MODEL_NAME_RE.test(trimmed);
 }
 
-function resolvePullName({ catalogId, modelName }) {
+function resolvePullName({ catalogId, modelName }, platform = process.platform) {
 	if (catalogId) {
 		const entry = OLLAMA_CATALOG.find((item) => item.id === String(catalogId).trim());
 		if (!entry) throw new Error(`Unknown Ollama catalog model: ${catalogId}`);
-		return entry.pullName;
+		return platform === 'darwin'
+			? entry.pullName
+			: (entry.otherPlatformPullName ?? entry.pullName);
 	}
 	const name = String(modelName || '').trim();
 	if (!isValidModelName(name)) {

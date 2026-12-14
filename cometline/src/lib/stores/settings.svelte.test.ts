@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProviderSettings } from '#lib/types.js';
 
 const mocks = vi.hoisted(() => ({
@@ -58,5 +58,116 @@ describe('settingsStore.refreshModelLimits', () => {
 
 		expect(mocks.lookupModelCatalog).toHaveBeenCalledTimes(2);
 		expect(modelStore.selected?.reasoningEffortOptions).toEqual(['low', 'medium', 'high']);
+	});
+});
+
+describe('settingsStore.fetchModelsFor', () => {
+	const provider = {
+		id: 'custom',
+		name: 'Custom',
+		method: 'openai-compatible' as const,
+		enabled: true,
+		baseURL: 'https://x.test/v1',
+		apiKey: 'k',
+		selectedModel: 'hand-added',
+		models: ['hand-added'],
+		enabledModels: ['hand-added'],
+		manualModels: ['hand-added']
+	};
+	const other = { ...provider, id: 'other', name: 'Other' };
+	const fetchProviderModels = vi.fn();
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		mocks.lookupModelCatalog.mockReset().mockResolvedValue([]);
+		fetchProviderModels.mockReset();
+		vi.stubGlobal('window', { electronAPI: { fetchProviderModels } });
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	});
+
+	it('returns the provider list as fetched and leaves merging to the caller', async () => {
+		fetchProviderModels.mockResolvedValue({ models: ['b', 'a'] });
+		expect(await settingsStore.fetchModelsFor(provider)).toEqual(['b', 'a']);
+		expect(settingsStore.modelFetchStatus(provider)).toEqual({
+			fetching: false,
+			attempt: 0,
+			failure: null
+		});
+	});
+
+	it('looks up limits for fetched and manual models', async () => {
+		fetchProviderModels.mockResolvedValue({ models: ['b'] });
+		await settingsStore.fetchModelsFor(provider);
+		expect(mocks.lookupModelCatalog).toHaveBeenCalledWith(
+			expect.objectContaining({ modelIds: ['b', 'hand-added'] })
+		);
+	});
+
+	it('retries network failures with backoff, then stops and records the failure', async () => {
+		fetchProviderModels.mockRejectedValue(new Error('Failed to reach https://x.test: down'));
+		const done = settingsStore.fetchModelsFor(provider).catch((e: unknown) => e);
+		await vi.advanceTimersByTimeAsync(1000 + 2000 + 4000);
+		const failure = await done;
+		expect(fetchProviderModels).toHaveBeenCalledTimes(4);
+		expect(failure).toMatchObject({ attempts: 4 });
+		expect(settingsStore.modelFetchStatus(provider)).toEqual({
+			fetching: false,
+			attempt: 0,
+			failure: { message: 'Failed to reach https://x.test: down', attempts: 4 }
+		});
+		expect(settingsStore.isFetchingModels).toBe(false);
+
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(fetchProviderModels).toHaveBeenCalledTimes(4);
+	});
+
+	it('does not retry a rejected key and clears the failure on the next success', async () => {
+		fetchProviderModels.mockRejectedValueOnce(new Error('401: bad key'));
+		await expect(settingsStore.fetchModelsFor(provider)).rejects.toThrow('401: bad key');
+		expect(fetchProviderModels).toHaveBeenCalledTimes(1);
+		expect(settingsStore.modelFetchStatus(provider).failure?.attempts).toBe(1);
+
+		fetchProviderModels.mockResolvedValueOnce({ models: ['a'] });
+		await settingsStore.fetchModelsFor(provider);
+		expect(settingsStore.modelFetchStatus(provider).failure).toBeNull();
+	});
+
+	it('tracks the retry count per provider', async () => {
+		fetchProviderModels.mockRejectedValue(new Error('503: busy'));
+		const done = settingsStore.fetchModelsFor(provider).catch(() => {});
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(settingsStore.modelFetchStatus(provider)).toMatchObject({
+			fetching: true,
+			attempt: 2
+		});
+		expect(settingsStore.modelFetchStatus(other)).toEqual({
+			fetching: false,
+			attempt: 0,
+			failure: null
+		});
+		expect(settingsStore.isFetchingModels).toBe(true);
+		await vi.advanceTimersByTimeAsync(10_000);
+		await done;
+		expect(settingsStore.modelFetchStatus(other).failure).toBeNull();
+	});
+
+	it('hides a recorded failure once the key or base URL changes', async () => {
+		fetchProviderModels.mockRejectedValueOnce(new Error('401: bad key'));
+		await settingsStore.fetchModelsFor(provider).catch(() => {});
+		expect(settingsStore.modelFetchStatus(provider).failure?.message).toBe('401: bad key');
+
+		expect(
+			settingsStore.modelFetchStatus({ ...provider, apiKey: 'new-key' }).failure
+		).toBeNull();
+		expect(
+			settingsStore.modelFetchStatus({ ...provider, baseURL: 'https://y.test/v1' }).failure
+		).toBeNull();
+		expect(
+			settingsStore.modelFetchStatus({ ...provider, apiKey: ' k ' }).failure
+		).not.toBeNull();
 	});
 });

@@ -1,8 +1,9 @@
 package cstack
 
 import (
-	"embed"
+	"errors"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,61 +11,71 @@ import (
 
 const rootAlias = "~/.cometmind/cstack"
 
-//go:embed playbooks/*.md principles/*.md
-var seedFS embed.FS
-
 // Dirs are the workflow folders the router reads.
 var Dirs = []string{"playbooks", "principles", "skills", "agents"}
 
-// Root returns the workflow directory. It creates missing folders and copies
-// bundled playbooks and principles that the user does not already have.
+// Root returns the workflow directory, created if missing. It recovers an
+// interrupted swap and installs the bundled pack when nothing newer is
+// installed. A file the user changed is never overwritten.
+//
+// Only a root that cannot be used at all is an error: HOME cannot be resolved,
+// the directory cannot be created, or an interrupted swap left the old
+// directory that cannot be put back. Any other failure
+// is logged and reported as last_install_error, and the existing files stay
+// in use, so one bad file in the directory cannot stop the app.
 func Root() (string, error) {
 	root, err := expand(rootAlias)
 	if err != nil {
 		return "", err
 	}
-	for _, dir := range Dirs {
-		if err := os.MkdirAll(filepath.Join(root, dir), 0o700); err != nil {
-			return "", err
-		}
+	stateMu.Lock()
+	defer stateMu.Unlock()
+	// Recovery runs before MkdirAll: after a crash between the two swap
+	// renames root is missing, and an empty root would make recovery drop
+	// the old one.
+	recoverErr := recoverSwap(root)
+	if _, err := os.Stat(root); errors.Is(err, fs.ErrNotExist) && recoverErr != nil {
+		// The old dir could not be put back, so creating an empty root would
+		// hide it and the next start would delete it.
+		return "", recoverErr
 	}
-	if err := installSeed(root); err != nil {
+	if err := os.MkdirAll(root, 0o700); err != nil {
 		return "", err
 	}
+	prepare(root, recoverErr)
 	return root, nil
 }
 
-// installSeed copies bundled markdown into the runtime dir. A file the user
-// already has is left alone, including a later edit of a shipped playbook.
-func installSeed(root string) error {
-	return fs.WalkDir(seedFS, ".", func(path string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
+// prepare logs and records problems but never fails. The caller holds stateMu.
+func prepare(root string, problem error) {
+	for _, dir := range Dirs {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o700); err != nil && problem == nil {
+			problem = err
 		}
-		if d.IsDir() || !strings.EqualFold(filepath.Ext(path), ".md") {
-			return nil
+	}
+	installErr := installBundled(root)
+	if installErr != nil {
+		problem = installErr
+	}
+	state := readState(root)
+	if problem != nil && problem.Error() != state.LastInstallError && problem.Error() != state.LastFetchError {
+		slog.Warn("cstack: using the existing workflow files", "root", root, "error", problem)
+	}
+	msg := ""
+	if problem != nil {
+		msg = problem.Error()
+	}
+	if state.LastInstallError != msg {
+		state.LastInstallError = msg
+		if err := writeState(root, state); err != nil {
+			slog.Warn("cstack: could not record the install error", "error", err)
 		}
-		if strings.EqualFold(filepath.Base(path), "README.md") {
-			return nil
-		}
-		target := filepath.Join(root, filepath.FromSlash(path))
-		if _, err := os.Stat(target); err == nil {
-			return nil
-		} else if !os.IsNotExist(err) {
-			return err
-		}
-		raw, err := seedFS.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
-			return err
-		}
-		return os.WriteFile(target, raw, 0o644)
-	})
+	}
 }
 
-// List returns markdown basenames in one workflow folder, without reading bodies.
+// List returns the names in one workflow folder, without reading bodies. A
+// markdown file is listed by its basename, and a folder by its name when it
+// holds a SKILL.md. A folder it cannot read lists nothing.
 func List(dir string) ([]string, error) {
 	root, err := Root()
 	if err != nil {
@@ -72,14 +83,18 @@ func List(dir string) ([]string, error) {
 	}
 	entries, err := os.ReadDir(filepath.Join(root, dir))
 	if err != nil {
-		return nil, err
+		slog.Warn("cstack: could not list workflow folder", "dir", dir, "error", err)
+		return nil, nil
 	}
 	var names []string
 	for _, entry := range entries {
+		name := entry.Name()
 		if entry.IsDir() {
+			if _, err := os.Stat(filepath.Join(root, dir, name, "SKILL.md")); err == nil {
+				names = append(names, name)
+			}
 			continue
 		}
-		name := entry.Name()
 		if strings.EqualFold(filepath.Ext(name), ".md") && !strings.EqualFold(name, "README.md") {
 			names = append(names, strings.TrimSuffix(name, filepath.Ext(name)))
 		}

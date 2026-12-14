@@ -115,7 +115,9 @@ export function shortcutBindingToAccelerator(binding: ShortcutBinding | undefine
 	if (binding.meta) modifiers.push('Meta');
 	if (binding.alt) modifiers.push('Alt');
 	if (binding.shift) modifiers.push('Shift');
-	const normalized = String(binding.key).trim();
+	const rawKey = String(binding.key);
+	// A bare space must survive trim() so it maps to the Space accelerator.
+	const normalized = rawKey === ' ' ? ' ' : rawKey.trim();
 	const named: Record<string, string> = {
 		ArrowUp: 'Up',
 		ArrowDown: 'Down',
@@ -154,17 +156,23 @@ export function createShortcutCoordinator(dependencies: ShortcutCoordinatorDepen
 	const platform = dependencies.platform ?? process.platform;
 	let registeredMiniWindowShortcut = '';
 
-	function handleDarwinCloseWindowShortcut(
+	// ⌘W on macOS, Ctrl+W elsewhere. The main window's own renderer owns Ctrl+W
+	// off macOS (`rendererOwnsClose`) because only it knows whether the terminal,
+	// where Ctrl+W deletes a word, has focus.
+	function handleCloseWindowShortcut(
 		event: Event,
 		input: Input,
 		onCloseWindow: () => void,
-		closesMainWindow = false
+		closesMainWindow = false,
+		rendererOwnsClose = false
 	) {
+		const primary =
+			platform === 'darwin'
+				? input.meta && !input.control
+				: input.control && !input.meta && !rendererOwnsClose;
 		const isCloseWindowShortcut =
-			process.platform === 'darwin' &&
 			input.type === 'keyDown' &&
-			input.meta &&
-			!input.control &&
+			primary &&
 			!input.alt &&
 			!input.shift &&
 			input.key?.toLowerCase() === 'w';
@@ -241,17 +249,24 @@ export function createShortcutCoordinator(dependencies: ShortcutCoordinatorDepen
 			}
 
 			if (
-				handleDarwinCloseWindowShortcut(
+				handleCloseWindowShortcut(
 					event,
 					input,
 					options.onCloseWindow,
+					options.closesMainWindow,
 					options.closesMainWindow
 				)
 			) {
 				return;
 			}
 
-			if (options.includeReloadShortcut && handleReloadShortcut(event, input)) {
+			// Off macOS the renderer owns Ctrl+R so a focused terminal can keep
+			// readline's reverse-search; macOS must own ⌘R here (see app menu).
+			if (
+				options.includeReloadShortcut &&
+				platform === 'darwin' &&
+				handleReloadShortcut(event, input)
+			) {
 				return;
 			}
 
@@ -313,7 +328,7 @@ export function createShortcutCoordinator(dependencies: ShortcutCoordinatorDepen
 	}
 
 	function handleWorkspacePanelGuestShortcuts(event: Event, input: Input) {
-		if (handleDarwinCloseWindowShortcut(event, input, hideMainWindow, true)) return true;
+		if (handleCloseWindowShortcut(event, input, hideMainWindow, true)) return true;
 		if (handleReloadShortcut(event, input)) return true;
 		if (context.getShortcutCaptureActive()) return false;
 		const shortcuts = getShortcuts();

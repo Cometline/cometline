@@ -69,6 +69,7 @@ type Runtime struct {
 	todos            *interact.TodoStore
 	questions        *interact.Gate
 	packFetch        chan struct{}
+	cancelPack       context.CancelFunc
 	memorySem        chan struct{} // bounds concurrent memory-extraction goroutines
 	isRunning        func(sessionID string) bool
 	retentionMu      sync.Mutex
@@ -127,9 +128,11 @@ func New(ctx context.Context) (*Runtime, error) {
 		return nil, fmt.Errorf("cstack workflow dir: %w", err)
 	}
 	r.packFetch = make(chan struct{})
+	packCtx, cancelPack := context.WithCancel(context.Background())
+	r.cancelPack = cancelPack
 	go func() {
 		defer close(r.packFetch)
-		_, _ = cstack.EnsurePack()
+		_, _ = cstack.EnsurePack(packCtx)
 	}()
 	notifier := jobs.NewNotifier(r.jobSettingsSnapshot)
 	r.Jobs = jobs.NewService(sqlDB, r.jobSettingsSnapshot, notifier)
@@ -235,6 +238,7 @@ func (r *Runtime) Close() error {
 	}
 	r.closeOnce.Do(func() {
 		if r.packFetch != nil {
+			r.cancelPack()
 			<-r.packFetch
 		}
 		r.workers.Stop()
