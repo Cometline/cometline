@@ -1,6 +1,8 @@
 package process
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"
@@ -84,16 +86,26 @@ func TestMergeSessionEnvRejectsTraversalID(t *testing.T) {
 	}
 }
 
+func randomHex(t *testing.T) string {
+	t.Helper()
+	raw := make([]byte, 16)
+	if _, err := rand.Read(raw); err != nil {
+		t.Fatal(err)
+	}
+	return hex.EncodeToString(raw)
+}
+
 func TestRedactSecretValues(t *testing.T) {
+	sessionValue, accessValue := randomHex(t), randomHex(t)
 	env := []string{
-		"AWS_SESSION_TOKEN=supersecrettokenvalue",
-		"AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG",
+		"AWS_SESSION_TOKEN=" + sessionValue,
+		"AWS_SECRET_ACCESS_KEY=" + accessValue,
 		"SAFE=visible",
 		"SHORT_TOKEN=ab",
 	}
-	in := "token=supersecrettokenvalue key=wJalrXUtnFEMI/K7MDENG SAFE=visible SHORT_TOKEN=ab"
+	in := "token=" + sessionValue + " key=" + accessValue + " SAFE=visible SHORT_TOKEN=ab"
 	got := RedactSecretValues(in, env)
-	if strings.Contains(got, "supersecrettokenvalue") || strings.Contains(got, "wJalrXUtnFEMI/K7MDENG") {
+	if strings.Contains(got, sessionValue) || strings.Contains(got, accessValue) {
 		t.Fatalf("secrets leaked: %q", got)
 	}
 	if !strings.Contains(got, "SAFE=visible") || !strings.Contains(got, "SHORT_TOKEN=ab") {

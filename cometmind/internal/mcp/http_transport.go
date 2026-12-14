@@ -139,7 +139,9 @@ func setBearerToken(req *http.Request, tok *oauth2.Token) {
 	}
 	tokenType := strings.TrimSpace(tok.TokenType)
 	if tokenType == "" {
-		tokenType = "Bearer"
+		// oauth2 defaults an empty type to Bearer; a non-empty type is sent as-is.
+		(&oauth2.Token{AccessToken: tok.AccessToken}).SetAuthHeader(req)
+		return
 	}
 	req.Header.Set("Authorization", tokenType+" "+tok.AccessToken)
 }
