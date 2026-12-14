@@ -19,8 +19,8 @@ var Dirs = []string{"playbooks", "principles", "skills", "agents"}
 // installed. A file the user changed is never overwritten.
 //
 // Only a root that cannot be used at all is an error: HOME cannot be resolved,
-// the directory cannot be created or is not a directory, or an interrupted
-// swap left the old directory that cannot be put back. Any other failure
+// the directory cannot be created, or an interrupted swap left the old
+// directory that cannot be put back. Any other failure
 // is logged and reported as last_install_error, and the existing files stay
 // in use, so one bad file in the directory cannot stop the app.
 func Root() (string, error) {
@@ -42,16 +42,9 @@ func Root() (string, error) {
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return "", err
 	}
-	if info, err := os.Stat(root); err != nil {
-		return "", err
-	} else if !info.IsDir() {
-		return "", &os.PathError{Op: "open", Path: root, Err: errNotDir}
-	}
 	prepare(root, recoverErr)
 	return root, nil
 }
-
-var errNotDir = errors.New("not a directory")
 
 // prepare logs and records problems but never fails. The caller holds stateMu.
 func prepare(root string, problem error) {
@@ -69,9 +62,7 @@ func prepare(root string, problem error) {
 		slog.Warn("cstack: using the existing workflow files", "root", root, "error", problem)
 	}
 	msg := ""
-	if installErr != nil {
-		msg = installErr.Error()
-	} else if problem != nil {
+	if problem != nil {
 		msg = problem.Error()
 	}
 	if state.LastInstallError != msg {
