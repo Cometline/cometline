@@ -73,7 +73,9 @@
 					filteredModels={wizard.filteredModels}
 					bind:modelFilter={wizard.modelFilter}
 					canFetch={wizard.canFetchModels}
-					fetching={settingsStore.isFetchingModels}
+					fetchStatus={wizard.selectedProvider
+						? settingsStore.modelFetchStatus(wizard.selectedProvider)
+						: undefined}
 					onShowProvider={wizard.showProvider}
 					onFetchModels={wizard.fetchModels}
 					onSelectModel={wizard.selectModel}

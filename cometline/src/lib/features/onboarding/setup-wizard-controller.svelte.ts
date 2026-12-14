@@ -2,6 +2,7 @@ import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { shellStore } from '#lib/stores/shell.svelte.js';
 import { connectionState } from '#lib/stores/runtime.svelte.js';
 import { cloneProvider } from '#lib/features/settings/schema.js';
+import { mergeFetchedModels } from '#lib/features/settings/settings-panel-models.js';
 import type { ProviderConfig, ProviderSettings } from '#lib/types.js';
 import {
 	canAdvanceStep,
@@ -79,7 +80,8 @@ export function createSetupWizardController() {
 	);
 
 	function canFetchModels(provider: ProviderConfig) {
-		if (settingsStore.isFetchingModels || !provider.baseURL.trim()) return false;
+		if (settingsStore.modelFetchStatus(provider).fetching || !provider.baseURL.trim())
+			return false;
 		return (
 			provider.method === 'codex' ||
 			provider.method === 'opencode-go' ||
@@ -192,16 +194,12 @@ export function createSetupWizardController() {
 	async function fetchModels() {
 		if (!selectedProvider || !canFetchModels(selectedProvider)) return;
 		try {
-			const updated = await settingsStore.fetchModelsFor(selectedProvider);
-			patchProvider(selectedProvider.id, {
-				models: updated.models,
-				enabledModels: updated.enabledModels,
-				selectedModel: updated.selectedModel
-			});
+			const fetched = await settingsStore.fetchModelsFor(selectedProvider);
+			const current = draft.providers.find((p) => p.id === selectedProvider.id);
+			if (current) patchProvider(current.id, mergeFetchedModels(current, fetched));
 		} catch {
-			/* ignore */
+			// ModelStep shows the failure from settingsStore.modelFetchStatus.
 		}
-		/* ignore */
 	}
 
 	function selectModel(model: string) {

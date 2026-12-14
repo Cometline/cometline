@@ -1,5 +1,6 @@
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { isFixedBuiltinProvider } from '#lib/features/settings/schema.js';
+import { mergeFetchedModels, withManualModel, withoutManualModel } from './settings-panel-models';
 import type { ProviderConfig, ProviderMethod } from '#lib/types.js';
 import type {
 	CodexAuthStatus,
@@ -44,11 +45,15 @@ export function createSettingsPanelProviders(
 				const enabledModels = (
 					patch.enabledModels ? [...patch.enabledModels] : [...provider.enabledModels]
 				).filter((model) => models.includes(model));
+				const manualModels = (patch.manualModels ?? provider.manualModels)?.filter(
+					(model) => models.includes(model)
+				);
 				return {
 					...provider,
 					...patch,
 					models,
 					enabledModels,
+					...(manualModels ? { manualModels } : {}),
 					selectedModel: enabledModels[0] ?? patch.selectedModel ?? provider.selectedModel
 				};
 			})
@@ -114,17 +119,32 @@ export function createSettingsPanelProviders(
 		});
 	}
 
+	function addModel(model: string) {
+		const selectedProvider = deps.getSelectedProvider();
+		const patch = selectedProvider && withManualModel(selectedProvider, model);
+		if (patch) updateSelected(patch);
+	}
+
+	function removeModel(model: string) {
+		const selectedProvider = deps.getSelectedProvider();
+		const patch = selectedProvider && withoutManualModel(selectedProvider, model);
+		if (patch) updateSelected(patch);
+	}
+
 	async function fetchModels() {
 		const selectedProvider = deps.getSelectedProvider();
 		if (!selectedProvider) return;
 		deps.settingsController.status = '';
-		const updated = await settingsStore.fetchModelsFor(selectedProvider);
-		updateSelected({
-			models: updated.models,
-			enabledModels: updated.enabledModels,
-			selectedModel: updated.selectedModel
-		});
-		deps.settingsController.status = `Fetched ${updated.models.length} model${updated.models.length === 1 ? '' : 's'} for ${selectedProvider.name}.`;
+		try {
+			const fetched = await settingsStore.fetchModelsFor(selectedProvider);
+			const current = deps.getDraft().providers.find((p) => p.id === selectedProvider.id);
+			if (!current) return;
+			const merged = mergeFetchedModels(current, fetched);
+			updateProvider(current.id, merged);
+			deps.settingsController.status = `Fetched ${fetched.length} model${fetched.length === 1 ? '' : 's'} for ${current.name}.`;
+		} catch {
+			// The model section shows the failure from settingsStore.fetchModelsFailure.
+		}
 	}
 
 	async function refreshCodexAuthStatus() {
@@ -252,6 +272,8 @@ export function createSettingsPanelProviders(
 		setSelectedMethod,
 		toggleProvider,
 		toggleModel,
+		addModel,
+		removeModel,
 		fetchModels,
 		refreshCodexAuthStatus,
 		startCodexLogin,
