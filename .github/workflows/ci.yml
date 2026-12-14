@@ -229,14 +229,15 @@ jobs:
   electron-smoke:
     name: Electron packaging smoke (macOS)
     needs: [changes, cometmind, frontend]
-    # Every push to main, and PRs that touch what gets packaged. On a PR either
-    # build job may be skipped by its own filter, so only failures block.
+    # Every push to main, and PRs into main that touch what gets packaged.
+    # A PR into dev skips this. On a PR either build job may be skipped by its
+    # own filter, so only failures block.
     if: >-
       !cancelled() &&
       !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled') &&
       ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'pull_request' && needs.changes.outputs.packaging == 'true'))
+      (github.event_name == 'pull_request' && github.base_ref == 'main' && needs.changes.outputs.packaging == 'true'))
     runs-on: macos-latest
     steps:
       - name: Checkout repository
@@ -277,14 +278,15 @@ jobs:
   electron-smoke-linux:
     name: Electron packaging smoke (Linux ${{ matrix.arch }})
     needs: [changes, cometmind, frontend]
-    # Every push to main, and PRs that touch what gets packaged. On a PR either
-    # build job may be skipped by its own filter, so only failures block.
+    # Every push to main, and PRs into main that touch what gets packaged.
+    # A PR into dev skips this. On a PR either build job may be skipped by its
+    # own filter, so only failures block.
     if: >-
       !cancelled() &&
       !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled') &&
       ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'pull_request' && needs.changes.outputs.packaging == 'true'))
+      (github.event_name == 'pull_request' && github.base_ref == 'main' && needs.changes.outputs.packaging == 'true'))
     strategy:
       fail-fast: false
       matrix:

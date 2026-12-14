@@ -82,6 +82,11 @@
 		}
 		if (event.key === 'Enter' && !event.shiftKey) {
 			event.preventDefault();
+			const onOther = cursor === (question?.options.length ?? -1);
+			if (!typing && !otherRef && onOther) {
+				chooseOther(step);
+				return;
+			}
 			advance();
 			return;
 		}
