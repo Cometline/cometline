@@ -4,6 +4,9 @@
 	import TodoRail from '#lib/features/chat/components/TodoRail.svelte';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
 
+	let barWidth = $state(0);
+	const hideTodo = $derived(barWidth > 0 && barWidth < 720);
+
 	let {
 		label,
 		renamable,
@@ -19,7 +22,12 @@
 	} = $props();
 </script>
 
-<header class="shell-titlebar" aria-label="Window title bar">
+<header
+	class="shell-titlebar"
+	aria-label="Window title bar"
+	bind:clientWidth={barWidth}
+	class:hide-todo={hideTodo}
+>
 	<div class="shell-titlebar-start">
 		<Tooltip
 			label={shellStore.sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
@@ -95,6 +103,10 @@
 		border-bottom: 1px solid color-mix(in srgb, var(--border-soft) 80%, transparent);
 		background: transparent;
 		-webkit-app-region: drag;
+	}
+
+	.shell-titlebar.hide-todo :global(.todo-rail) {
+		display: none;
 	}
 
 	.shell-titlebar-start,
