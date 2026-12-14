@@ -12,10 +12,16 @@ vi.mock('#lib/client/cometmind.js', () => ({
 	testMcpServer: vi.fn(),
 	getCstackPack: () =>
 		Promise.resolve({
-			installed_version: '',
+			installed_version: '5',
 			remote_version: '',
 			update_available: false,
-			source: 'bundled'
+			source: 'bundled',
+			bundled_version: '5',
+			bundled_commit: 'f42e08c',
+			bundled_date: '2026-12-12T03:18:50+08:00',
+			last_fetch_at: '',
+			last_fetch_error: '',
+			kept_edits: []
 		}),
 	updateCstackPack: vi.fn()
 }));

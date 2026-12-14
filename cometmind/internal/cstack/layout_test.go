@@ -3,26 +3,18 @@ package cstack
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
 
 func TestRootInstallsBundledFilesWithoutOverwrite(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-
+	t.Setenv("HOME", t.TempDir())
 	root, err := Root()
 	if err != nil {
 		t.Fatalf("Root() error = %v", err)
 	}
 	bug := filepath.Join(root, "playbooks", "bug-fix.md")
-	bundled, err := os.ReadFile(bug)
-	if err != nil {
-		t.Fatalf("bundled playbook missing: %v", err)
-	}
-	if len(bundled) == 0 {
-		t.Fatal("bundled playbook is empty")
-	}
 	edited := []byte("# user edit\n")
 	if err := os.WriteFile(bug, edited, 0o644); err != nil {
 		t.Fatal(err)
@@ -37,83 +29,132 @@ func TestRootInstallsBundledFilesWithoutOverwrite(t *testing.T) {
 	if string(got) != string(edited) {
 		t.Fatalf("user edit overwritten: %q", got)
 	}
-	names, err := List("playbooks")
+}
+
+func TestBundledSnapshotIsTheWholePack(t *testing.T) {
+	snap, err := bundled()
 	if err != nil {
-		t.Fatalf("List() error = %v", err)
+		t.Fatal(err)
 	}
-	if len(names) < 2 {
-		t.Fatalf("List() = %v, want bundled playbooks", names)
+	if snap.version == "" || bundledSource().Commit == "" || bundledSource().Date == "" {
+		t.Fatalf("snapshot is missing its version or source: %q %+v", snap.version, bundledSource())
 	}
-	for _, name := range names {
-		if name == "README" {
-			t.Fatal("README was installed")
+	for _, dir := range []string{"playbooks", "principles", "skills"} {
+		var found bool
+		for rel := range snap.files {
+			found = found || strings.HasPrefix(rel, dir+"/")
+		}
+		if !found {
+			t.Fatalf("snapshot has no %s", dir)
+		}
+	}
+	// Every markdown file in the snapshot tree is listed, so the manifest and the
+	// copied files cannot drift.
+	for _, dir := range Dirs {
+		entries, _ := snapshotFS.ReadDir("snapshot/" + dir)
+		for _, entry := range entries {
+			rel := dir + "/" + entry.Name()
+			if entry.IsDir() {
+				rel += "/SKILL.md"
+			}
+			if strings.EqualFold(entry.Name(), "README.md") {
+				continue
+			}
+			if _, ok := snap.files[rel]; !ok {
+				t.Fatalf("%s is in the snapshot but not in its manifest", rel)
+			}
 		}
 	}
 }
 
 func TestPlaybooksNameBundledSkills(t *testing.T) {
-	raw, err := seedFS.ReadFile("playbooks/bug-fix.md")
+	snap, err := bundled()
 	if err != nil {
 		t.Fatal(err)
 	}
+	raw := string(snap.files["playbooks/bug-fix.md"])
 	for _, name := range []string{"show-me-your-work", "how", "tdd", "architect", "fix-root-causes"} {
-		if !strings.Contains(string(raw), "`"+name+"`") {
+		if !strings.Contains(raw, "`"+name+"`") {
 			t.Fatalf("bug-fix.md does not name %s", name)
 		}
 	}
 }
 
-func TestRootCreatesEmptyFolders(t *testing.T) {
+func TestRootCreatesFolders(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-
 	root, err := Root()
 	if err != nil {
 		t.Fatalf("Root() error = %v", err)
 	}
-	want := filepath.Join(home, ".cometmind", "cstack")
-	if root != want {
+	if want := filepath.Join(home, ".cometmind", "cstack"); root != want {
 		t.Fatalf("Root() = %q, want %q", root, want)
 	}
 	for _, dir := range Dirs {
 		info, err := os.Stat(filepath.Join(root, dir))
-		if err != nil {
-			t.Fatalf("missing %s: %v", dir, err)
-		}
-		if !info.IsDir() {
-			t.Fatalf("%s is not a directory", dir)
+		if err != nil || !info.IsDir() {
+			t.Fatalf("missing folder %s: %v", dir, err)
 		}
 	}
 }
 
-func TestListSkipsReadme(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
+func TestListNamesFilesAndSkillFolders(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	root, err := Root()
 	if err != nil {
 		t.Fatalf("Root() error = %v", err)
 	}
-	playbooks := filepath.Join(root, "playbooks")
-	if err := os.WriteFile(filepath.Join(playbooks, "README.md"), []byte("# x"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "playbooks", "README.md"), []byte("# x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(playbooks, "bug-fix.md"), []byte("# bug"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	names, err := List("playbooks")
+	playbooks, err := List("playbooks")
 	if err != nil {
-		t.Fatalf("List() error = %v", err)
+		t.Fatal(err)
 	}
-	var found bool
-	for _, name := range names {
-		if name == "README" {
-			t.Fatal("README was listed")
-		}
-		if name == "bug-fix" {
-			found = true
-		}
+	if !slices.Contains(playbooks, "bug-fix") || slices.Contains(playbooks, "README") {
+		t.Fatalf("List(playbooks) = %v", playbooks)
 	}
-	if !found {
-		t.Fatalf("List() = %v, want bug-fix", names)
+	skills, err := List("skills")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(skills, "architect") || slices.Contains(skills, "README") {
+		t.Fatalf("List(skills) = %v, want bundled skill folders", skills)
+	}
+}
+
+func TestFirstInstallUpgradesOldShippedPlaybooks(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	root := filepath.Join(home, ".cometmind", "cstack")
+	if err := os.MkdirAll(filepath.Join(root, "playbooks"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// An older app left a playbook body whose hash is in previousSeed, and the
+	// user edited another one.
+	old := filepath.Join(root, "playbooks", "feature.md")
+	edited := filepath.Join(root, "playbooks", "bug-fix.md")
+	if err := os.WriteFile(edited, []byte("# user edit\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(old, []byte("# old body\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	saved := previousSeed["playbooks/feature.md"]
+	previousSeed["playbooks/feature.md"] = hash([]byte("# old body\n"))
+	t.Cleanup(func() { previousSeed["playbooks/feature.md"] = saved })
+
+	if _, err := Root(); err != nil {
+		t.Fatal(err)
+	}
+	snap, _ := bundled()
+	if got, _ := os.ReadFile(old); string(got) != string(snap.files["playbooks/feature.md"]) {
+		t.Fatalf("old shipped playbook was not upgraded: %q", got)
+	}
+	if got, _ := os.ReadFile(edited); string(got) != "# user edit\n" {
+		t.Fatalf("user edit overwritten: %q", got)
+	}
+	if kept := readState(root).Kept; !slices.Equal(kept, []string{"playbooks/bug-fix.md"}) {
+		t.Fatalf("Kept = %v", kept)
 	}
 }

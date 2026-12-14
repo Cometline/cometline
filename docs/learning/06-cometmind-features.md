@@ -193,21 +193,24 @@ Startup creates `~/.cometmind/cstack/` and the folders `playbooks`, `principles`
 app start
    |
    +-- cstack.Root()
-   |      copy a bundled .md only if that file name is missing
+   |      no pack recorded, or the bundled snapshot is newer
+   |        --> install the bundled snapshot
    |
-   +-- cstack.EnsurePack() in the background
+   +-- cstack.EnsurePack() in the background, one try
           |
-          +-- fetch fails --> keep the last files; Close waits for this fetch
+          +-- offline or fetch fails --> keep the installed files, record the error;
+          |                              Close waits for this fetch
           |
-          +-- fetch works --> replace each listed .md
-                              a file not in the manifest stays
+          +-- same version --> nothing to download
+          |
+          +-- newer version --> download every file, then replace each untouched file
 ```
 
-The remote list is `manifest.json` on `github.com/Cometline/cometline-cstack`. Only a `.md` file under those four folders is installed. A path with `..` is skipped.
+The bundled snapshot is `internal/cstack/snapshot/`, a full copy of `github.com/Cometline/cometline-cstack` embedded in the binary. `snapshot/source.json` names the commit. `scripts/refresh-cstack-snapshot.sh` refreshes it. Only a `.md` file under those four folders is installed. A path with `..` is skipped.
 
-A local edit of a listed file is replaced on the next successful fetch. That is why the skill says not to edit `~/.cometmind/cstack/`.
+`.pack-state.json` keeps the hash of each file the app wrote. A file is replaced only when it is missing or still matches that hash, so a user edit is kept. Kept files are listed in `kept_edits`.
 
-Settings → Connector → Official Skill Plugin shows the installed version and a live dot. Update calls `POST /api/v1/cstack/pack`. A check without writing calls `GET /api/v1/cstack/pack?check=1`.
+Settings → Connector → Official Skill Plugin shows the installed version, whether it is the bundled copy (with its date) or came from cometline-cstack, a failed update check, and the number of kept edits. Update calls `POST /api/v1/cstack/pack`. A check without installing calls `GET /api/v1/cstack/pack?check=1`.
 
 ### Skill discovery
 

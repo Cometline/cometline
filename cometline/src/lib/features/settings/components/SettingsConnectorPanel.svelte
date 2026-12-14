@@ -78,16 +78,32 @@
 			cstackPack = await updateCstackPack();
 		} catch {
 			cstackError = 'Cstack could not be updated.';
+			cstackPack = await getCstackPack().catch(() => cstackPack);
 		} finally {
 			updatingCstack = false;
 		}
 	}
 
-	function cstackVersionLabel(status: CstackPackStatus | null): string {
+	function cstackSourceLabel(status: CstackPackStatus | null): string {
 		if (!status) return 'Checking…';
+		if (status.source === 'remote') {
+			return `Version ${status.installed_version} from cometline-cstack.`;
+		}
+		const date = status.bundled_date.slice(0, 10);
+		return `Version ${status.installed_version}, the copy shipped with the app (${date}).`;
+	}
+
+	function cstackKeptLabel(count: number): string {
+		return `Kept your edits in ${count} ${count === 1 ? 'file' : 'files'}.`;
+	}
+
+	function cstackFetchLabel(status: CstackPackStatus | null): string {
+		if (!status) return '';
+		if (status.last_fetch_error)
+			return 'The last update check failed. The installed files stay in use.';
 		if (status.update_available) return 'New version is available.';
-		if (!status.installed_version) return 'Using the copy shipped with the app';
-		return 'Up to date.';
+		if (status.remote_version) return 'Up to date.';
+		return '';
 	}
 
 	$effect(() => {
@@ -199,7 +215,15 @@
 						{/if}
 					</h4>
 					<p>Workflow pack for playbooks, principles, and the skills they name.</p>
-					<p class="connector-meta">{cstackVersionLabel(cstackPack)}</p>
+					<p class="connector-meta">{cstackSourceLabel(cstackPack)}</p>
+					{#if cstackFetchLabel(cstackPack)}
+						<p class="connector-meta">{cstackFetchLabel(cstackPack)}</p>
+					{/if}
+					{#if cstackPack?.kept_edits.length}
+						<p class="connector-meta">
+							{cstackKeptLabel(cstackPack.kept_edits.length)}
+						</p>
+					{/if}
 				</div>
 				<SettingsButton
 					variant="secondary"

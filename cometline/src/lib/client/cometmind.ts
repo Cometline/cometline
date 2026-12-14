@@ -720,7 +720,13 @@ export interface CstackPackStatus {
 	installed_version: string;
 	remote_version: string;
 	update_available: boolean;
-	source: string;
+	source: 'bundled' | 'remote' | '';
+	bundled_version: string;
+	bundled_commit: string;
+	bundled_date: string;
+	last_fetch_at: string;
+	last_fetch_error: string;
+	kept_edits: string[];
 }
 
 export function getCstackPack(check = false): Promise<CstackPackStatus> {

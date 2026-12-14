@@ -1,8 +1,6 @@
 package cstack
 
 import (
-	"embed"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,14 +8,12 @@ import (
 
 const rootAlias = "~/.cometmind/cstack"
 
-//go:embed playbooks/*.md principles/*.md
-var seedFS embed.FS
-
 // Dirs are the workflow folders the router reads.
 var Dirs = []string{"playbooks", "principles", "skills", "agents"}
 
-// Root returns the workflow directory. It creates missing folders and copies
-// bundled playbooks and principles that the user does not already have.
+// Root returns the workflow directory. It creates missing folders and installs
+// the bundled pack when nothing newer is installed. A file the user changed is
+// never overwritten.
 func Root() (string, error) {
 	root, err := expand(rootAlias)
 	if err != nil {
@@ -28,43 +24,15 @@ func Root() (string, error) {
 			return "", err
 		}
 	}
-	if err := installSeed(root); err != nil {
+	if err := installBundled(root); err != nil {
 		return "", err
 	}
 	return root, nil
 }
 
-// installSeed copies bundled markdown into the runtime dir. A file the user
-// already has is left alone, including a later edit of a shipped playbook.
-func installSeed(root string) error {
-	return fs.WalkDir(seedFS, ".", func(path string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if d.IsDir() || !strings.EqualFold(filepath.Ext(path), ".md") {
-			return nil
-		}
-		if strings.EqualFold(filepath.Base(path), "README.md") {
-			return nil
-		}
-		target := filepath.Join(root, filepath.FromSlash(path))
-		if _, err := os.Stat(target); err == nil {
-			return nil
-		} else if !os.IsNotExist(err) {
-			return err
-		}
-		raw, err := seedFS.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
-			return err
-		}
-		return os.WriteFile(target, raw, 0o644)
-	})
-}
-
-// List returns markdown basenames in one workflow folder, without reading bodies.
+// List returns the names in one workflow folder, without reading bodies. A
+// markdown file is listed by its basename, and a folder by its name when it
+// holds a SKILL.md.
 func List(dir string) ([]string, error) {
 	root, err := Root()
 	if err != nil {
@@ -76,10 +44,13 @@ func List(dir string) ([]string, error) {
 	}
 	var names []string
 	for _, entry := range entries {
+		name := entry.Name()
 		if entry.IsDir() {
+			if _, err := os.Stat(filepath.Join(root, dir, name, "SKILL.md")); err == nil {
+				names = append(names, name)
+			}
 			continue
 		}
-		name := entry.Name()
 		if strings.EqualFold(filepath.Ext(name), ".md") && !strings.EqualFold(name, "README.md") {
 			names = append(names, strings.TrimSuffix(name, filepath.Ext(name)))
 		}
