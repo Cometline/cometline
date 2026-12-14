@@ -1,6 +1,8 @@
 package fsops
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -32,8 +34,12 @@ func TestRunCommandMergesSessionEnv(t *testing.T) {
 }
 
 func TestRunCommandRedactsSessionSecrets(t *testing.T) {
-	const token = "supersecrettokenvalue"
-	writeTerminalEnv(t, "sess_env", "AWS_SESSION_TOKEN="+token)
+	raw := make([]byte, 16)
+	if _, err := rand.Read(raw); err != nil {
+		t.Fatal(err)
+	}
+	value := hex.EncodeToString(raw)
+	writeTerminalEnv(t, "sess_env", "AWS_SESSION_TOKEN="+value)
 	tool := RunCommand{Workspace: Workspace{Root: t.TempDir()}}
 	res, err := tool.Execute(
 		WithToolSession(t.Context(), "sess_env"),
@@ -45,8 +51,8 @@ func TestRunCommandRedactsSessionSecrets(t *testing.T) {
 	if !res.OK {
 		t.Fatalf("result = %+v", res)
 	}
-	if strings.Contains(res.Output, token) {
-		t.Fatalf("token leaked: %q", res.Output)
+	if strings.Contains(res.Output, value) {
+		t.Fatalf("session env value leaked: %q", res.Output)
 	}
 	if !strings.Contains(res.Output, "[redacted]") {
 		t.Fatalf("expected redaction, got %q", res.Output)
