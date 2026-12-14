@@ -20,7 +20,10 @@
 	<div class="settings-section-heading">
 		<div>
 			<h3>Agent run sound</h3>
-			<p>Play a short chime when an agent run completes, is stopped, or fails.</p>
+			<p>
+				Play a short chime when an agent run completes, is stopped, or fails, and when it
+				asks you to choose.
+			</p>
 		</div>
 		<button
 			class="switch"

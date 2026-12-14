@@ -56,6 +56,16 @@ describe('agent run sounds', () => {
 		expect(play).toHaveBeenCalledTimes(1);
 	});
 
+	it('plays the ask-user chime at the same configured volume', async () => {
+		const { playAskUserSound } = await import('./response-complete');
+		playAskUserSound({ enabled: true, volume: 0.4 });
+
+		expect(audioInstances).toHaveLength(1);
+		expect(audioInstances[0]?.src).toBe('/sound/ask_user.mp3');
+		expect(audioInstances[0]?.volume).toBe(0.4);
+		expect(play).toHaveBeenCalledTimes(1);
+	});
+
 	it('no-ops when disabled', async () => {
 		const { playResponseCompleteSound } = await import('./response-complete');
 		playResponseCompleteSound({ enabled: false, volume: 0.9 });

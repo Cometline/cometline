@@ -3,6 +3,7 @@ import type { ResponseCompleteSoundSettings } from '#lib/types.js';
 
 const RESPONSE_COMPLETE_SOUND_URL = '/sound/response_complete.mp3';
 const ERROR_SOUND_URL = '/sound/error.mp3';
+const ASK_USER_SOUND_URL = '/sound/ask_user.mp3';
 
 const audioByURL = new Map<string, HTMLAudioElement>();
 
@@ -46,4 +47,8 @@ export function playResponseCompleteSound(
 
 export function playErrorSound(options?: Partial<ResponseCompleteSoundSettings>) {
 	playSound(ERROR_SOUND_URL, options);
+}
+
+export function playAskUserSound(options?: Partial<ResponseCompleteSoundSettings>) {
+	playSound(ASK_USER_SOUND_URL, options);
 }
