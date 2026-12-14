@@ -42,6 +42,7 @@ class FakeWindow {
 	readonly isFullScreen = vi.fn(() => false);
 	readonly isMinimized = vi.fn(() => false);
 	readonly isVisible = vi.fn(() => this.visible);
+	readonly minimize = vi.fn();
 	readonly show = vi.fn(() => {
 		this.visible = true;
 	});
@@ -59,6 +60,7 @@ class FakeWindow {
 	readonly setAlwaysOnTop = vi.fn();
 	readonly setFullScreen = vi.fn();
 	readonly setFullScreenable = vi.fn();
+	readonly setMenuBarVisibility = vi.fn();
 	readonly setPosition = vi.fn();
 	readonly setBounds = vi.fn();
 	readonly setVisibleOnAllWorkspaces = vi.fn();
@@ -73,7 +75,14 @@ class FakeWindow {
 	}
 }
 
-function createController(options: { packaged?: boolean; platform?: NodeJS.Platform } = {}) {
+function createController(
+	options: {
+		packaged?: boolean;
+		platform?: NodeJS.Platform;
+		quitApp?: () => void;
+		canHideToTray?: () => Promise<boolean>;
+	} = {}
+) {
 	FakeWindow.instances = [];
 	FakeWindow.loadURLImplementation = async () => undefined;
 	const openExternal = vi.fn(async () => undefined);
@@ -107,6 +116,8 @@ function createController(options: { packaged?: boolean; platform?: NodeJS.Platf
 		} as unknown as Pick<Screen, 'getCursorScreenPoint' | 'getDisplayNearestPoint'>,
 		shell: { openExternal } as Pick<Shell, 'openExternal'>,
 		shouldKeepWindowsAlive: () => true,
+		quitApp: options.quitApp,
+		canHideToTray: options.canHideToTray,
 		shortcuts: {
 			attachMainWindowShortcuts: vi.fn(),
 			attachMiniWindowShortcuts: vi.fn(),
@@ -130,6 +141,87 @@ function createController(options: { packaged?: boolean; platform?: NodeJS.Platf
 }
 
 describe('window lifecycle factory', () => {
+	it('keeps the native frame on Linux with the menu bar hidden, even on Alt', async () => {
+		const { controller } = createController({ platform: 'linux' });
+
+		await controller.createMainWindow();
+		await controller.prepareMiniWindow();
+		await controller.showSettingsWindow();
+		const [main] = FakeWindow.instances;
+		expect(FakeWindow.instances).toHaveLength(3);
+		expect(main.options.titleBarStyle).toBe('default');
+		expect(main.options.transparent).toBeUndefined();
+		for (const window of FakeWindow.instances) {
+			expect(window.options.autoHideMenuBar).toBeUndefined();
+			expect(window.setMenuBarVisibility).toHaveBeenCalledWith(false);
+		}
+	});
+
+	it('shows main and settings windows even when the first paint beats loadURL', async () => {
+		const { controller } = createController({ platform: 'linux' });
+		FakeWindow.loadURLImplementation = async () => {
+			FakeWindow.instances.at(-1)?.handlers.get('once:ready-to-show')?.();
+		};
+
+		await controller.createMainWindow();
+		await controller.showSettingsWindow();
+		const [main, settings] = FakeWindow.instances;
+		expect(main.show).toHaveBeenCalled();
+		expect(settings.show).toHaveBeenCalled();
+	});
+
+	it('quits on Linux when the main window closes without a tray host', async () => {
+		const quitApp = vi.fn();
+		const { controller } = createController({ platform: 'linux', quitApp });
+
+		await controller.createMainWindow();
+		const [main] = FakeWindow.instances;
+		const closeEvent = { preventDefault: vi.fn() };
+		main.handlers.get('close')?.(closeEvent);
+		await Promise.resolve();
+		expect(main.destroy).toHaveBeenCalledOnce();
+		expect(main.hide).not.toHaveBeenCalled();
+		main.handlers.get('closed')?.();
+		expect(quitApp).toHaveBeenCalledTimes(1);
+	});
+
+	it('asks for a tray host on every Linux close and hides only when one exists', async () => {
+		const quitApp = vi.fn();
+		const canHideToTray = vi.fn(async () => true);
+		const { controller } = createController({ platform: 'linux', quitApp, canHideToTray });
+
+		await controller.createMainWindow();
+		const [main] = FakeWindow.instances;
+		const closeEvent = { preventDefault: vi.fn() };
+		main.handlers.get('close')?.(closeEvent);
+		await Promise.resolve();
+		expect(closeEvent.preventDefault).toHaveBeenCalledOnce();
+		expect(main.hide).toHaveBeenCalledOnce();
+		expect(main.destroy).not.toHaveBeenCalled();
+
+		// The panel went away since: the next close really closes.
+		canHideToTray.mockResolvedValue(false);
+		controller.hideMainWindow();
+		await Promise.resolve();
+		expect(canHideToTray).toHaveBeenCalledTimes(2);
+		expect(main.destroy).toHaveBeenCalledOnce();
+		expect(quitApp).not.toHaveBeenCalled();
+	});
+
+	it('keeps macOS hide-on-close behavior and never quits from the closed handler', async () => {
+		const quitApp = vi.fn();
+		const { controller } = createController({ platform: 'darwin', quitApp });
+
+		await controller.createMainWindow();
+		const [main] = FakeWindow.instances;
+		expect(main.options.titleBarStyle).toBe('hidden');
+		const closeEvent = { preventDefault: vi.fn() };
+		main.handlers.get('close')?.(closeEvent);
+		expect(closeEvent.preventDefault).toHaveBeenCalled();
+		main.handlers.get('closed')?.();
+		expect(quitApp).not.toHaveBeenCalled();
+	});
+
 	it('prewarms the mini renderer without showing it, then activates the same window', async () => {
 		const { controller, touchMiniWindowActivity } = createController();
 

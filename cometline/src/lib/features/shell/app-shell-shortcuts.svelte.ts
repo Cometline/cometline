@@ -9,8 +9,14 @@ import {
 	navigateToRecentSession
 } from '#lib/actions/navigate-session-history.js';
 import { openSettings } from '#lib/actions/open-settings.js';
+import { currentRuntimePlatform } from '#lib/platform.js';
 import { shouldUseWorkspacePanelHistory } from '#lib/features/shell/focus-nav.js';
-import { isReloadShortcut, matchesShortcut, type ShortcutAction } from '#lib/keyboard-shortcuts.js';
+import {
+	isReloadShortcut,
+	isTerminalPassthroughKey,
+	matchesShortcut,
+	type ShortcutAction
+} from '#lib/keyboard-shortcuts.js';
 import { inboxStore } from '#lib/stores/inbox.svelte.js';
 import { skillUpdatesStore } from '#lib/stores/skill-updates.svelte.js';
 import { sessionStore } from '#lib/stores/session.svelte.js';
@@ -75,14 +81,14 @@ export function createAppShellShortcuts(deps: {
 		pendingRename = null;
 	}
 
-	function isCmdW(event: KeyboardEvent) {
-		return (
-			event.metaKey &&
-			!event.ctrlKey &&
-			!event.altKey &&
-			!event.shiftKey &&
-			event.key.toLowerCase() === 'w'
-		);
+	// ⌘W on macOS, Ctrl+W elsewhere. Off macOS the main window's renderer owns it
+	// (the main process cannot tell whether the terminal is focused).
+	function isCloseWindowKey(event: KeyboardEvent) {
+		const primary =
+			currentRuntimePlatform() === 'mac'
+				? event.metaKey && !event.ctrlKey
+				: event.ctrlKey && !event.metaKey;
+		return primary && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'w';
 	}
 
 	function hideMainWindow() {
@@ -278,7 +284,8 @@ export function createAppShellShortcuts(deps: {
 			cancelReload();
 			return;
 		}
-		if (isCmdW(event)) {
+		if (isTerminalPassthroughKey(event)) return;
+		if (isCloseWindowKey(event)) {
 			event.preventDefault();
 			handleRequestCloseWindow();
 			return;

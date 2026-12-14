@@ -247,7 +247,7 @@
 
 	.chip.overdue {
 		background: rgba(180, 83, 9, 0.12);
-		color: #9a3412;
+		color: var(--status-warning);
 	}
 
 	.scheduled-card-actions {

@@ -21,6 +21,7 @@
 	import { createAppShellLazyPanels } from '#lib/features/shell/app-shell-lazy.svelte.js';
 	import { createAppShellShortcuts } from '#lib/features/shell/app-shell-shortcuts.svelte.js';
 	import ShellInboxHost from './ShellInboxHost.svelte';
+	import { currentRuntimePlatform } from '#lib/platform.js';
 	import ShellPanelResizer from './ShellPanelResizer.svelte';
 	import ShellTitlebar from './ShellTitlebar.svelte';
 	import WorkspacePanelLoading from './WorkspacePanelLoading.svelte';
@@ -216,7 +217,9 @@
 	<ConfirmActionModal
 		open={shortcuts.closeConfirmOpen}
 		title="Are you sure you want to close Cometline?"
-		description="The window will hide to the menu bar. You can reopen it anytime."
+		description={currentRuntimePlatform() === 'mac'
+			? 'The window will hide to the menu bar. You can reopen it anytime.'
+			: 'If your desktop shows a Cometline tray icon, the window hides there. Otherwise Cometline quits.'}
 		confirmLabel="Close"
 		secondaryLabel="Always close"
 		onSecondary={() => void shortcuts.alwaysCloseWithoutConfirm()}

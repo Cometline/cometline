@@ -29,6 +29,7 @@ import { APP_SCHEME, registerAppProtocol } from './app-protocol.js';
 import { createAutoUpdater } from './auto-updater.js';
 import { createBrowserSearchBridge } from './browser-search.js';
 import { createCometMindLifecycle } from './cometmind-lifecycle.js';
+import { createLinuxTrayHostProbe } from './linux-tray-host.js';
 import { createMediaClipboard } from './media-clipboard.js';
 import { createPersonas } from './personas.js';
 import {
@@ -359,6 +360,7 @@ export function initializeRuntime() {
 		hideSettingsWindow: () => windows?.hideSettingsWindow()
 	});
 	deliverCommandEnter = shortcuts.deliverCommandEnter;
+	const trayHost = createLinuxTrayHostProbe();
 	windows = createWindows({
 		app,
 		BrowserWindow,
@@ -373,6 +375,8 @@ export function initializeRuntime() {
 		screen: electronScreen,
 		shell,
 		shouldKeepWindowsAlive: () => !stoppingForQuit && !stoppedForQuit,
+		canHideToTray: async () => tray !== null && (await trayHost.isAvailable()),
+		quitApp: () => app.quit(),
 		shortcuts,
 		windowChrome,
 		touchMiniWindowActivity: settingsDomain.touchMiniWindowActivity
@@ -435,7 +439,9 @@ export function initializeRuntime() {
 			});
 		}
 		settingsDomain.pruneWorkspaceStore();
-		if (process.platform === 'darwin') applicationMenuTray.ensureTray();
+		if (process.platform === 'darwin' || process.platform === 'linux') {
+			applicationMenuTray.ensureTray();
+		}
 		settingsDomain.writeProviderSettings(settingsDomain.readProviderSettings());
 		cometMind.installCliShim();
 		const startupSettings = settingsDomain.readProviderSettings();
