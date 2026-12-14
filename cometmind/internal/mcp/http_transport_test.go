@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"testing"
 	"time"
+
+	"golang.org/x/oauth2"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -76,5 +78,45 @@ func TestHeaderTransportBoundsSessionDelete(t *testing.T) {
 	}
 	if elapsed := time.Since(started); elapsed > 250*time.Millisecond {
 		t.Fatalf("DELETE took %s, want bounded cleanup", elapsed)
+	}
+}
+
+func TestSetBearerTokenKeepsTrimmedTokenType(t *testing.T) {
+	defaultType := (&oauth2.Token{}).Type()
+	for _, tt := range []struct {
+		tokenType string
+		wantType  string
+	}{
+		{tokenType: "", wantType: defaultType},
+		{tokenType: " ", wantType: defaultType},
+		{tokenType: "\t", wantType: defaultType},
+		{tokenType: "bearer", wantType: "bearer"},
+		{tokenType: "Bearer", wantType: "Bearer"},
+		{tokenType: "BEARER", wantType: "BEARER"},
+		{tokenType: " bearer ", wantType: "bearer"},
+		{tokenType: "\tBEARER\n", wantType: "BEARER"},
+		{tokenType: "mac", wantType: "mac"},
+		{tokenType: "basic", wantType: "basic"},
+		{tokenType: "DPoP", wantType: "DPoP"},
+		{tokenType: " custom ", wantType: "custom"},
+	} {
+		req, err := http.NewRequest(http.MethodGet, "http://example.test", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		setBearerToken(req, &oauth2.Token{AccessToken: "abc", TokenType: tt.tokenType})
+		if got, want := req.Header.Get("Authorization"), tt.wantType+" abc"; got != want {
+			t.Errorf("TokenType %q: Authorization = %q, want %q", tt.tokenType, got, want)
+		}
+	}
+
+	req, err := http.NewRequest(http.MethodGet, "http://example.test", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "keep")
+	setBearerToken(req, nil)
+	if got := req.Header.Get("Authorization"); got != "keep" {
+		t.Errorf("nil token: Authorization = %q, want %q", got, "keep")
 	}
 }
