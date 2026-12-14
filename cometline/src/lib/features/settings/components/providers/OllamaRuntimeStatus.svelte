@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ExternalLink, LoaderCircle, RefreshCw } from '@lucide/svelte';
 	import { openOllamaDownloadPage, type OllamaHealthResult } from '#lib/ollama/client.js';
+	import { currentRuntimePlatform } from '#lib/platform.js';
 	import SettingsButton from '../SettingsButton.svelte';
 
 	let {
@@ -12,6 +13,8 @@
 		checking: boolean;
 		onRefresh: () => void;
 	} = $props();
+
+	const isMac = currentRuntimePlatform() === 'mac';
 </script>
 
 <div class="field-note" class:ok={Boolean(health?.ok)} class:bad={Boolean(health && !health.ok)}>
@@ -23,8 +26,9 @@
 			Ollama is ready{health.version ? ` (v${health.version})` : ''}. Connected to
 			<code>{health.baseURL}</code>.
 		{:else}
-			Ollama is not installed or not running. Install Ollama, launch it once, then click Check
-			again.
+			Ollama is not installed or not running. Install Ollama, {isMac
+				? 'launch it once'
+				: 'start it (`ollama serve` or `systemctl start ollama`)'}, then click Check again.
 		{/if}
 	</p>
 	<div class="inline-actions">

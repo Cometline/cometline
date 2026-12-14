@@ -35,6 +35,16 @@ export function createAutoUpdater(deps: AutoUpdaterDeps): AutoUpdaterDomain {
 		return electronUpdater.autoUpdater;
 	}
 
+	/**
+	 * On Linux only the AppImage self-updates. A .deb install would need a
+	 * pkexec/sudo prompt, so it is left to the user's package manager for v1.
+	 */
+	function updatesSupported() {
+		if (!app.isPackaged) return false;
+		if (process.platform === 'linux') return Boolean(process.env.APPIMAGE);
+		return true;
+	}
+
 	function checkForUpdates() {
 		return getAutoUpdater()
 			.checkForUpdates()
@@ -45,7 +55,7 @@ export function createAutoUpdater(deps: AutoUpdaterDeps): AutoUpdaterDomain {
 
 	return {
 		configure() {
-			if (!app.isPackaged) return;
+			if (!updatesSupported()) return;
 			getAutoUpdater().autoDownload = true;
 			getAutoUpdater().autoInstallOnAppQuit = false;
 			getAutoUpdater().logger = {
@@ -84,7 +94,7 @@ export function createAutoUpdater(deps: AutoUpdaterDeps): AutoUpdaterDomain {
 		},
 		getState: () => updateState,
 		async check() {
-			if (!app.isPackaged) return { status: 'idle' };
+			if (!updatesSupported()) return { status: 'idle' };
 			try {
 				await getAutoUpdater().checkForUpdates();
 			} catch (error) {

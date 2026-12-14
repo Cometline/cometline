@@ -53,8 +53,13 @@ func AugmentedPath(current string) string {
 			filepath.Join(home, ".local", "bin"),
 		)
 	}
-	if runtime.GOOS == "darwin" {
+	switch runtime.GOOS {
+	case "darwin":
 		prefixes = append(prefixes, "/opt/homebrew/bin", "/usr/local/bin")
+	case "linux":
+		// Linuxbrew and snap install CLIs (ollama, gh, node...) outside the
+		// minimal PATH a desktop launcher hands to the AppImage/deb.
+		prefixes = append(prefixes, "/home/linuxbrew/.linuxbrew/bin", "/usr/local/bin", "/snap/bin")
 	}
 	entries = append(prefixes, entries...)
 	entries = append(entries, filepath.SplitList(fallbackPath)...)

@@ -59,6 +59,105 @@ Or download the latest signed release from [GitHub Releases](https://github.com/
 
 The app will open and prompt you to configure a provider. Add your API key (or connect Ollama), enable models, and choose default model roles in Settings → Providers. For a local no-API-key path, see [Running with Ollama](./cometline/docs/ollama-local.md).
 
+### Install on Linux (experimental)
+
+Linux builds are published on [GitHub Releases](https://github.com/Cometline/cometline/releases) for x64 and arm64. Replace `<version>` below with the release number (for example `0.1.0`).
+
+| Your machine | AppImage (any distro) | `.deb` (Debian, Ubuntu, and derivatives) |
+| --- | --- | --- |
+| x64 (Intel/AMD, `uname -m` prints `x86_64`) | `Cometline-<version>-linux-x86_64.AppImage` | `Cometline-<version>-linux-amd64.deb` |
+| arm64 (`uname -m` prints `aarch64`) | `Cometline-<version>-linux-arm64.AppImage` | `Cometline-<version>-linux-arm64.deb` |
+
+Pick one. On Ubuntu 24.04 and newer the `.deb` is the easier choice, because it installs the sandbox permission for you. Updates are the main reason to pick the AppImage (see below).
+
+#### AppImage
+
+```bash
+chmod +x Cometline-<version>-linux-x86_64.AppImage
+./Cometline-<version>-linux-x86_64.AppImage
+```
+
+- **FUSE.** AppImages need FUSE 2. Ubuntu 22.04 and newer do not install it by default: run `sudo apt install libfuse2` (Ubuntu 24.04: `sudo apt install libfuse2t64`). If you would rather not install it, run `./Cometline-<version>-linux-x86_64.AppImage --appimage-extract-and-run`. That unpacks the app to a temporary folder on every start, so launches are slower and use more disk space.
+- **Sandbox errors.** On Ubuntu 24.04 and other distros that restrict unprivileged user namespaces (AppArmor), an AppImage can exit right away with an error about the sandbox or `chrome-sandbox`. An AppImage cannot carry the setuid helper that would fix this, so pick one of these:
+  1. *Allow only Cometline (recommended).* Create an AppArmor profile for that one file, then load it. Change the path to where you keep the AppImage:
+
+     ```bash
+     sudo tee /etc/apparmor.d/cometline-appimage >/dev/null <<'EOF'
+     abi <abi/4.0>,
+     include <tunables/global>
+
+     profile cometline-appimage /home/YOU/Applications/Cometline-*.AppImage flags=(unconfined) {
+       userns,
+     }
+     EOF
+     sudo apparmor_parser -r /etc/apparmor.d/cometline-appimage
+     ```
+
+     Risk: Cometline is allowed to create user namespaces, which Chromium needs for its own sandbox. Nothing else on the system changes.
+  2. *Run without the sandbox:* `./Cometline-<version>-linux-x86_64.AppImage --no-sandbox`. Risk: Chromium's renderer sandbox is switched off, so a bug in a web page or other content shown in the app is much easier to turn into access to your account. Use it for a quick test, not as your everyday setup.
+  3. *Install the `.deb` instead.* It ships the AppArmor profile and no extra steps are needed.
+
+  Avoid turning off the restriction for the whole system (`kernel.apparmor_restrict_unprivileged_userns=0`); that weakens every app on the machine.
+
+#### Debian package
+
+```bash
+sudo apt install ./Cometline-<version>-linux-amd64.deb   # arm64: ...-linux-arm64.deb
+cometline
+```
+
+The package is named `cometline`, installs the app in `/opt/Cometline`, adds the `cometline` command and a "Cometline" entry in your app launcher. To remove it:
+
+```bash
+sudo apt remove cometline
+```
+
+Removing the package does not delete your data (see below).
+
+#### Updates
+
+Only the AppImage checks for updates and updates itself. The `.deb` never checks: download the new `.deb` from Releases and install it the same way (`sudo apt install ./<new file>.deb`).
+
+#### Where your data lives
+
+- `~/.cometmind`: sessions database, settings (`cometline-settings.json`, `cometline-desktop.json`), memory, and media. The CometMind command-line tool is copied to `~/.cometmind/bin/cometmind` when you run the AppImage.
+- `~/.config/Cometline`: the desktop app's own data (window state, caches, cookies).
+
+Delete both folders to reset Cometline completely. Back them up first if you want to keep your chats.
+
+#### What works, and what does not
+
+- **X11** is the primary target and what was tested (Debian 13 under Xvfb). **Wayland** and **arm64** are experimental: the arm64 packages have not been run on real hardware yet. On Wayland, global shortcuts (the mini-window shortcut) and screenshots may not work; if windows misbehave, try `--ozone-platform=x11` to run through XWayland.
+- There is **no system tray icon**, notably on GNOME. Closing the main window (the close button or Ctrl+W) quits Cometline.
+- Linux uses its own shortcut defaults: Esc stops a response, Alt+T cycles reasoning effort, Ctrl+W closes the window, Ctrl+Q quits. Change any of them in Settings → Shortcuts.
+- Some macOS-only features are hidden or limited: open at login, System Settings links, and copying screen recordings.
+
+#### Local models with Ollama on Linux
+
+Install [Ollama](https://ollama.com/download) yourself; Cometline does not install it. Then make sure it is running, either in a terminal or as a service:
+
+```bash
+ollama serve                    # foreground, in a terminal
+sudo systemctl start ollama     # if the installer set up the systemd service
+```
+
+Cometline talks to Ollama at `http://127.0.0.1:11434` and offers `gemma4:e2b` / `gemma4:e4b` as the recommended chat models on Linux. See [Running with Ollama](./cometline/docs/ollama-local.md).
+
+#### Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| AppImage says it cannot load `libfuse.so.2`, or nothing happens | Install `libfuse2` (`libfuse2t64` on Ubuntu 24.04), or run with `--appimage-extract-and-run`. |
+| App exits immediately with a sandbox / `chrome-sandbox` error | See "Sandbox errors" above. On Ubuntu 24.04 prefer the `.deb`, or add the AppArmor profile. |
+| `cometline: command not found` | You are using the AppImage; that command only exists for the `.deb`. Run the AppImage file directly. |
+| `apt` says it cannot find the file, or dpkg says `package architecture (arm64) does not match system (amd64)` | Keep the `./` in front of the file name, and download the file that matches your CPU (`amd64` for x64, `arm64` for arm64; `uname -m`). |
+| The window opens but chats never load, or the app says CometMind is not ready | Another program or a leftover Cometline process is using port 7700. Close all Cometline windows, run `pkill -f "cometmind serve"`, and start Cometline again. |
+| Ollama card says Ollama is not running | Start it with `ollama serve` or `sudo systemctl start ollama`, then check `curl http://127.0.0.1:11434`. It should answer "Ollama is running". |
+| Mini-window shortcut (Ctrl+Alt+Space) does nothing | Another app or your desktop may own that key, or you are on Wayland. Pick a different shortcut in Settings → Shortcuts. |
+| Ctrl+W in the terminal panel deletes a word instead of closing the window | That is intended: shell keys such as Ctrl+C, D, W, R, L, U, K, A, E go to the shell while the terminal is focused. Click outside the terminal first. |
+| No tray icon / the app disappeared after closing | Linux builds have no tray. Closing the main window quits the app; start it again from your launcher. |
+| Blurry text or wrong scaling on a HiDPI Wayland desktop | Wayland is experimental; try `--ozone-platform=x11`. |
+
 ## Features
 
 ### Semantic Memory

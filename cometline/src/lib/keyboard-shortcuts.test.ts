@@ -2,8 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
 	captureShortcut,
 	commandEnterBinding,
+	defaultBindingFor,
+	defaultKeyboardShortcuts,
+	SHORTCUT_DEFINITIONS,
 	matchesCommandEnter,
 	isReloadShortcut,
+	isTerminalPassthroughKey,
+	TERMINAL_CTRL_KEYS,
 	matchesShortcut,
 	normalizeKeyboardShortcuts
 } from './keyboard-shortcuts';
@@ -258,5 +263,187 @@ describe('isReloadShortcut', () => {
 		expect(isReloadShortcut({ key: 'r', code: 'KeyR', meta: true, isComposing: true })).toBe(
 			false
 		);
+	});
+});
+
+describe('platform default shortcuts', () => {
+	const stringify = (b: unknown) => JSON.stringify(b);
+
+	it('keeps the historical macOS defaults', () => {
+		const mac = defaultKeyboardShortcuts('mac');
+		expect(mac.cycleReasoningEffort).toEqual({ ctrl: true, meta: false, key: 't' });
+		expect(mac.stopResponse).toEqual({ ctrl: true, meta: false, key: 'c' });
+		expect(mac.previousSession).toEqual({ ctrl: true, meta: true, key: 'ArrowUp' });
+		expect(mac.nextSession).toEqual({ ctrl: true, meta: true, key: 'ArrowDown' });
+		expect(mac.toggleMiniWindow).toEqual({ command: true, shift: true, key: 'l' });
+	});
+
+	it('only overrides the four Linux/Windows shortcuts the mac keymap cannot share', () => {
+		const mac = defaultKeyboardShortcuts('mac');
+		const other = defaultKeyboardShortcuts('other');
+		const changed = (Object.keys(mac) as Array<keyof typeof mac>)
+			.filter((id) => stringify(mac[id]) !== stringify(other[id]))
+			.sort();
+		expect(changed).toEqual([
+			'cycleReasoningEffort',
+			'nextSession',
+			'previousSession',
+			'stopResponse',
+			'toggleMiniWindow'
+		]);
+	});
+
+	it('uses the Tom-approved Linux/Windows keymap', () => {
+		const other = defaultKeyboardShortcuts('other');
+		expect(other.stopResponse).toEqual({ key: 'Escape' });
+		expect(other.cycleReasoningEffort).toEqual({
+			ctrl: false,
+			meta: false,
+			alt: true,
+			key: 't'
+		});
+		expect(other.toggleMiniWindow).toEqual({ command: true, alt: true, key: ' ' });
+		expect(other.previousSession).toEqual({ ctrl: true, meta: false, key: 'PageUp' });
+		expect(other.nextSession).toEqual({ ctrl: true, meta: false, key: 'PageDown' });
+	});
+
+	it('matches the Linux keymap without stealing neighbouring chords', () => {
+		const other = defaultKeyboardShortcuts('other');
+		const altT = keyEvent({ key: 't', code: 'KeyT', altKey: true });
+		const ctrlT = keyEvent({ key: 't', code: 'KeyT', ctrlKey: true });
+		const ctrlAltT = keyEvent({ key: 't', code: 'KeyT', ctrlKey: true, altKey: true });
+		const ctrlC = keyEvent({ key: 'c', code: 'KeyC', ctrlKey: true });
+
+		expect(matchesShortcut(altT, other.cycleReasoningEffort)).toBe(true);
+		expect(matchesShortcut(altT, other.newChat)).toBe(false);
+		expect(matchesShortcut(ctrlT, other.newChat)).toBe(true);
+		expect(matchesShortcut(ctrlT, other.cycleReasoningEffort)).toBe(false);
+		expect(matchesShortcut(ctrlAltT, other.cycleReasoningEffort)).toBe(false);
+		expect(matchesShortcut(keyEvent({ key: 'Escape' }), other.stopResponse)).toBe(true);
+		expect(matchesShortcut(ctrlC, other.stopResponse)).toBe(false);
+	});
+
+	it('resolves each definition to its platform default', () => {
+		const def = SHORTCUT_DEFINITIONS.find((entry) => entry.id === 'stopResponse')!;
+		expect(defaultBindingFor(def, 'mac')).toEqual(def.defaultBinding);
+		expect(defaultBindingFor(def, 'other')).toEqual(def.nonMacDefaultBinding);
+		const newChat = SHORTCUT_DEFINITIONS.find((entry) => entry.id === 'newChat')!;
+		expect(defaultBindingFor(newChat, 'other')).toEqual(newChat.defaultBinding);
+	});
+});
+
+describe('isTerminalPassthroughKey', () => {
+	const inTerminal = { closest: (selector: string) => (selector === '.xterm' ? {} : null) };
+	const outside = { closest: () => null };
+	const key = (init: Partial<KeyboardEvent>) =>
+		({
+			key: 'c',
+			ctrlKey: true,
+			metaKey: false,
+			altKey: false,
+			shiftKey: false,
+			target: inTerminal,
+			...init
+		}) as unknown as KeyboardEvent;
+
+	it('lets the whitelisted readline/job-control chords reach a focused terminal', () => {
+		for (const k of TERMINAL_CTRL_KEYS) {
+			expect(isTerminalPassthroughKey(key({ key: k }), 'other')).toBe(true);
+		}
+		for (const k of 'czwrlukae') {
+			expect(TERMINAL_CTRL_KEYS).toContain(k);
+		}
+		expect(isTerminalPassthroughKey(key({ key: 'W' }), 'other')).toBe(true);
+	});
+
+	it('keeps every other Ctrl chord on the app, even inside the terminal', () => {
+		for (const k of ['t', 'j', 'o', 'q', 'm', 'PageUp', 'PageDown', '[', ',', '1']) {
+			expect(isTerminalPassthroughKey(key({ key: k }), 'other')).toBe(false);
+		}
+	});
+
+	it('keeps Shift/Alt/Meta chords, non-terminal targets, and macOS on the app', () => {
+		expect(isTerminalPassthroughKey(key({ shiftKey: true }), 'other')).toBe(false);
+		expect(isTerminalPassthroughKey(key({ altKey: true }), 'other')).toBe(false);
+		expect(isTerminalPassthroughKey(key({ metaKey: true }), 'other')).toBe(false);
+		expect(isTerminalPassthroughKey(key({ target: outside } as never), 'other')).toBe(false);
+		expect(isTerminalPassthroughKey(key({ ctrlKey: false }), 'other')).toBe(false);
+		expect(isTerminalPassthroughKey(key({}), 'mac')).toBe(false);
+	});
+});
+
+describe('non-mac shortcut table has no collisions', () => {
+	const other = defaultKeyboardShortcuts('other');
+	const chord = (b: NonNullable<(typeof other)[keyof typeof other]>) => {
+		const ctrl = Boolean(b.command || b.ctrl);
+		return `${ctrl ? 'C' : ''}${b.meta ? 'M' : ''}${b.alt ? 'A' : ''}${b.shift ? 'S' : ''}+${b.key.toLowerCase()}`;
+	};
+
+	it('resolves to unique chords, except Escape which is context-gated', () => {
+		const byChord = new Map<string, string[]>();
+		for (const [id, binding] of Object.entries(other)) {
+			byChord.set(chord(binding!), [...(byChord.get(chord(binding!)) ?? []), id]);
+		}
+		const shared = [...byChord.entries()].filter(([, ids]) => ids.length > 1);
+		// Stop response yields to settings/dialogs/menus (stop-shortcut.ts), so it
+		// may share Escape with Close settings; nothing else may share a chord.
+		expect(shared).toEqual([['+escape', ['stopResponse', 'closeSettings']]]);
+	});
+
+	it('avoids reserved Linux/terminal chords and the Meta/Win key', () => {
+		const chords = Object.values(other).map((b) => chord(b!));
+		for (const reserved of ['C+c', 'C+v', 'C+x', 'C+w', 'C+q', 'C+a', 'C+z', 'CS+z', 'C+r']) {
+			expect(chords).not.toContain(reserved);
+		}
+		expect(Object.values(other).some((b) => b?.meta)).toBe(false);
+	});
+
+	it('never binds a whitelisted terminal chord to an app shortcut that has no other way in', () => {
+		// Whitelisted chords (e.g. Ctrl+K/L/B/F/P) are intentionally shadowed by the
+		// shell while the terminal is focused; make that list explicit.
+		const shadowed = Object.entries(other)
+			.filter(([, b]) => b && b.command && !b.alt && !b.shift && b.key.length === 1)
+			.map(([id, b]) => [id, b!.key.toLowerCase()] as const)
+			.filter(([, k]) => TERMINAL_CTRL_KEYS.includes(k))
+			.map(([id]) => id)
+			.sort();
+		expect(shadowed).toEqual([
+			'findInSession',
+			'openFileSearch',
+			'openWikiPanel',
+			'openWorkspacePanel',
+			'toggleSidebar'
+		]);
+	});
+});
+
+describe('settings copied from a Mac', () => {
+	it('moves untouched macOS bindings to the Linux defaults and keeps customized ones', () => {
+		const fromMac = {
+			...defaultKeyboardShortcuts('mac'),
+			// The user changed these on the Mac; they must survive the move.
+			newChat: { command: true, shift: true, key: 'n' },
+			nextSession: { ctrl: true, meta: false, key: 'Tab' }
+		};
+		const linux = normalizeKeyboardShortcuts(fromMac, 'other');
+		const linuxDefaults = defaultKeyboardShortcuts('other');
+
+		expect(linux.stopResponse).toEqual(linuxDefaults.stopResponse);
+		expect(linux.cycleReasoningEffort).toEqual(linuxDefaults.cycleReasoningEffort);
+		expect(linux.previousSession).toEqual(linuxDefaults.previousSession);
+		expect(linux.toggleMiniWindow).toEqual(linuxDefaults.toggleMiniWindow);
+		expect(linux.newChat).toEqual({ command: true, shift: true, key: 'n' });
+		expect(linux.nextSession).toEqual({ ctrl: true, meta: false, key: 'Tab' });
+	});
+
+	it('leaves macOS settings untouched on macOS', () => {
+		const mac = defaultKeyboardShortcuts('mac');
+		expect(normalizeKeyboardShortcuts(mac, 'mac')).toEqual(mac);
+		expect(normalizeKeyboardShortcuts(undefined, 'mac')).toEqual(mac);
+	});
+
+	it('keeps Linux settings stable across reloads', () => {
+		const linux = defaultKeyboardShortcuts('other');
+		expect(normalizeKeyboardShortcuts(linux, 'other')).toEqual(linux);
 	});
 });

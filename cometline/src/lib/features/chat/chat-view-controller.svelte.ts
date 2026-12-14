@@ -6,7 +6,7 @@ import { sessionStore } from '#lib/stores/session.svelte.js';
 import { modelStore, type ModelOption } from '#lib/stores/model.svelte.js';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { updateSession } from '#lib/client/cometmind.js';
-import { matchesShortcut } from '#lib/keyboard-shortcuts.js';
+import { matchesStopShortcut } from '#lib/features/composer/stop-shortcut.js';
 import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
 
 export function createChatViewController(deps: {
@@ -91,7 +91,7 @@ export function createChatViewController(deps: {
 	}
 
 	function onStopShortcut(e: KeyboardEvent) {
-		if (!matchesShortcut(e, settingsStore.settings.shortcuts.stopResponse)) return;
+		if (!matchesStopShortcut(e, settingsStore.settings.shortcuts.stopResponse)) return;
 		if (!sessionRunActive) return;
 		const target = e.target;
 		if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) {

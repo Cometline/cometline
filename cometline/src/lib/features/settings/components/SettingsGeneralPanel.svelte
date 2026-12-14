@@ -10,6 +10,7 @@
 		miniWindowTimeoutFromInput,
 		screenCaptureStatusLabel
 	} from '#lib/features/settings/general-panel-inputs.js';
+	import { currentRuntimePlatform } from '#lib/platform.js';
 
 	let {
 		openAtLogin = $bindable(false),
@@ -48,6 +49,11 @@
 	} = $props();
 
 	const screenStatusLabel = $derived(screenCaptureStatusLabel(screenCaptureStatus));
+	// Login items and System Settings deep links are macOS-only; Linux/Windows
+	// builds hide those controls. The close-window confirmation applies everywhere
+	// (⌘W on macOS, Ctrl+W elsewhere), but only macOS hides instead of quitting.
+	const isMac = currentRuntimePlatform() === 'mac';
+	const commandKeyLabel = isMac ? '⌘' : 'Ctrl+';
 
 	function onMiniWindowTimeoutInput(event: Event) {
 		miniWindowInactivityTimeoutMinutes = miniWindowTimeoutFromInput(event);
@@ -59,15 +65,21 @@
 		<div class="settings-section">
 			<div class="settings-section-heading">
 				<h3>Startup</h3>
-				<p>Control how Cometline launches on your Mac.</p>
+				<p>
+					{isMac
+						? 'Control how Cometline launches on your Mac.'
+						: 'Control how Cometline behaves.'}
+				</p>
 			</div>
-			<SettingsToggle
-				label="Open at login"
-				description="Launch Cometline when you sign in. On macOS 13+, you may need to approve it in System Settings → Login Items."
-				bind:checked={openAtLogin}
-				disabled={!window.electronAPI?.setOpenAtLogin}
-				onchange={onOpenAtLoginChange}
-			/>
+			{#if isMac}
+				<SettingsToggle
+					label="Open at login"
+					description="Launch Cometline when you sign in. On macOS 13+, you may need to approve it in System Settings → Login Items."
+					bind:checked={openAtLogin}
+					disabled={!window.electronAPI?.setOpenAtLogin}
+					onchange={onOpenAtLoginChange}
+				/>
+			{/if}
 			<SettingsToggle
 				label="Confirm before deleting chats"
 				description="Ask for confirmation before permanently deleting a chat."
@@ -87,8 +99,9 @@
 				<h3>Screen & system audio</h3>
 				<p>
 					Allow Cometline to capture the screen so the agent can take screenshots and show
-					them inline in chat. You can change this later; macOS may still ask for approval
-					in System Settings.
+					them inline in chat. You can change this later{isMac
+						? '; macOS may still ask for approval in System Settings.'
+						: '.'}
 				</p>
 			</div>
 			<SettingsToggle
@@ -99,7 +112,7 @@
 				onchange={onScreenCapturePreferredChange}
 			/>
 			<p class="permission-status">{screenStatusLabel}</p>
-			{#if window.electronAPI?.openScreenCaptureSettings}
+			{#if isMac && window.electronAPI?.openScreenCaptureSettings}
 				<button
 					type="button"
 					class="settings-secondary-btn"
@@ -113,11 +126,13 @@
 		<div class="settings-section">
 			<div class="settings-section-heading">
 				<h3>Window</h3>
-				<p>Control what happens when you close the main window with ⌘W.</p>
+				<p>Control what happens when you close the main window with {commandKeyLabel}W.</p>
 			</div>
 			<SettingsToggle
 				label="Confirm before closing"
-				description="Ask for confirmation when closing the main window with ⌘W. The window hides to the menu bar instead of quitting."
+				description={isMac
+					? 'Ask for confirmation when closing the main window with ⌘W. The window hides to the menu bar instead of quitting.'
+					: 'Ask for confirmation when closing the main window with Ctrl+W. The window hides to the tray when your desktop has one; otherwise Cometline quits.'}
 				bind:checked={confirmCloseOnCmdW}
 				onchange={onConfirmCloseOnCmdWChange}
 			/>
@@ -126,7 +141,7 @@
 		<div class="settings-section">
 			<div class="settings-section-heading">
 				<h3>File search</h3>
-				<p>Default source for the ⌘P quick-open file search modal.</p>
+				<p>Default source for the {commandKeyLabel}P quick-open file search modal.</p>
 			</div>
 			<div class="source-toggle" role="group" aria-label="File search source">
 				<button

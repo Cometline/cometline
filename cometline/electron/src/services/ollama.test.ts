@@ -23,6 +23,18 @@ describe('Ollama service', () => {
 		expect(() => resolvePullName({ catalogId: 'nope', modelName: undefined })).toThrow();
 	});
 
+	it('pulls MLX Gemma builds on macOS and plain tags elsewhere', () => {
+		const efficient = { catalogId: 'local-companion-efficient', modelName: undefined };
+		const better = { catalogId: 'local-companion-better', modelName: undefined };
+		expect(resolvePullName(efficient, 'darwin')).toBe('gemma4:e2b-mlx');
+		expect(resolvePullName(better, 'darwin')).toBe('gemma4:e4b-mlx');
+		expect(resolvePullName(efficient, 'linux')).toBe('gemma4:e2b');
+		expect(resolvePullName(better, 'linux')).toBe('gemma4:e4b');
+		expect(
+			resolvePullName({ catalogId: 'private-memory', modelName: undefined }, 'linux')
+		).toBe('qwen3-embedding:0.6b');
+	});
+
 	it('rejects non-loopback health checks', async () => {
 		const service = createOllamaService({
 			fetchImpl: async () => {

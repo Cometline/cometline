@@ -1,4 +1,5 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import type fs from 'node:fs';
 import type path from 'node:path';
 import { promisify } from 'node:util';
@@ -16,7 +17,46 @@ export interface MediaClipboardDependencies {
 	path: PathService;
 	homedir(): string;
 	platform: NodeJS.Platform;
+	env?: NodeJS.ProcessEnv;
 	run?: (command: string, args: string[]) => Promise<unknown>;
+	/** Runs `command` with `input` on stdin (Linux clipboard tools). */
+	runWithInput?: (command: string, args: string[], input: string) => Promise<unknown>;
+}
+
+function spawnWithInput(command: string, args: string[], input: string): Promise<void> {
+	return new Promise((resolve, reject) => {
+		// wl-copy and xclip fork to keep serving the selection; only wait for the
+		// foreground process, not for the daemon's inherited stdout/stderr.
+		const child = spawn(command, args, { stdio: ['pipe', 'ignore', 'ignore'] });
+		child.once('error', reject);
+		child.once('exit', (code) =>
+			code === 0 ? resolve() : reject(new Error(`${command} exited with ${code}`))
+		);
+		child.stdin.end(input);
+	});
+}
+
+/**
+ * Linux clipboard tool for the current session. The copied value is the
+ * file's URI as text/uri-list, the Linux equivalent of macOS's file
+ * reference: file managers and chat apps paste it as the video file.
+ */
+function linuxClipboardCommand(env: NodeJS.ProcessEnv) {
+	if (env.WAYLAND_DISPLAY) {
+		return {
+			command: 'wl-copy',
+			args: ['--type', 'text/uri-list'],
+			missing: 'Install wl-clipboard (wl-copy) to copy videos on Wayland.'
+		};
+	}
+	if (env.DISPLAY) {
+		return {
+			command: 'xclip',
+			args: ['-selection', 'clipboard', '-t', 'text/uri-list'],
+			missing: 'Install xclip to copy videos on X11.'
+		};
+	}
+	return null;
 }
 
 function safeSegment(value: unknown): string | null {
@@ -31,15 +71,22 @@ function withinRoot(root: string, target: string, pathService: PathService): boo
 
 export function createMediaClipboard(dependencies: MediaClipboardDependencies) {
 	const run = dependencies.run ?? execFileAsync;
+	const runWithInput = dependencies.runWithInput ?? spawnWithInput;
+	const env = dependencies.env ?? process.env;
 
 	async function copyMediaFile(
 		sessionIdInput: unknown,
 		mediaIdInput: unknown
 	): Promise<CopyMediaFileResult> {
-		if (dependencies.platform !== 'darwin') {
+		const linuxClipboard =
+			dependencies.platform === 'linux' ? linuxClipboardCommand(env) : null;
+		if (dependencies.platform !== 'darwin' && !linuxClipboard) {
 			return {
 				ok: false,
-				error: 'Copying video files is currently available on macOS only.'
+				error:
+					dependencies.platform === 'linux'
+						? 'No graphical session found to copy the video to.'
+						: 'Copying video files is available on macOS and Linux only.'
 			};
 		}
 
@@ -75,6 +122,21 @@ export function createMediaClipboard(dependencies: MediaClipboardDependencies) {
 				return { ok: false, error: 'Invalid media reference.' };
 			}
 
+			if (linuxClipboard) {
+				try {
+					await runWithInput(
+						linuxClipboard.command,
+						linuxClipboard.args,
+						`${pathToFileURL(filePath).href}\r\n`
+					);
+				} catch (error) {
+					if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
+						return { ok: false, error: linuxClipboard.missing };
+					}
+					throw error;
+				}
+				return { ok: true };
+			}
 			await run('osascript', [
 				'-e',
 				'on run argv',
