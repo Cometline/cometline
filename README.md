@@ -128,9 +128,10 @@ Delete both folders to reset Cometline completely. Back them up first if you wan
 #### What works, and what does not
 
 - **X11** is the primary target and what was tested (Debian 13 under Xvfb). **Wayland** and **arm64** are experimental: the arm64 packages have not been run on real hardware yet. On Wayland, global shortcuts (the mini-window shortcut) and screenshots may not work; if windows misbehave, try `--ozone-platform=x11` to run through XWayland.
-- There is **no system tray icon**, notably on GNOME. Closing the main window (the close button or Ctrl+W) quits Cometline.
+- **Tray.** Cometline shows a tray icon when your desktop has a StatusNotifier tray (for example KDE, XFCE, waybar, or GNOME with the AppIndicator extension). Closing the main window (the close button or Ctrl+W) then hides it to the tray, and the app keeps running; click the icon to bring the window back, or use **Quit Cometline** in its menu. Without a tray host, for example plain GNOME, there is no icon, and closing the main window quits Cometline.
 - Linux uses its own shortcut defaults: Esc stops a response, Alt+T cycles reasoning effort, Ctrl+W closes the window, Ctrl+Q quits. Change any of them in Settings → Shortcuts.
-- Some macOS-only features are hidden or limited: open at login, System Settings links, and copying screen recordings.
+- Open at login and System Settings links are macOS-only and hidden on Linux.
+- Copying a video file works on Linux if `wl-copy` (Wayland, from the `wl-clipboard` package) or `xclip` (X11) is installed.
 
 #### Local models with Ollama on Linux
 
@@ -155,7 +156,7 @@ Cometline talks to Ollama at `http://127.0.0.1:11434` and offers `gemma4:e2b` / 
 | Ollama card says Ollama is not running | Start it with `ollama serve` or `sudo systemctl start ollama`, then check `curl http://127.0.0.1:11434`. It should answer "Ollama is running". |
 | Mini-window shortcut (Ctrl+Alt+Space) does nothing | Another app or your desktop may own that key, or you are on Wayland. Pick a different shortcut in Settings → Shortcuts. |
 | Ctrl+W in the terminal panel deletes a word instead of closing the window | That is intended: shell keys such as Ctrl+C, D, W, R, L, U, K, A, E go to the shell while the terminal is focused. Click outside the terminal first. |
-| No tray icon / the app disappeared after closing | Linux builds have no tray. Closing the main window quits the app; start it again from your launcher. |
+| No tray icon, or the window vanished after closing | If a tray icon is shown, closing hid the window there; click the icon to reopen it. If there is no tray icon, your desktop has no tray host (plain GNOME, for example), so closing quit Cometline; start it again from your launcher. |
 | Blurry text or wrong scaling on a HiDPI Wayland desktop | Wayland is experimental; try `--ozone-platform=x11`. |
 
 ## Features
