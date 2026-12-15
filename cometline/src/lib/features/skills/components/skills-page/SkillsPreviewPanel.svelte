@@ -54,6 +54,7 @@
 <style>
 	.preview-summary {
 		min-width: 0;
+		width: 100%;
 	}
 
 	.preview-meta {
@@ -64,6 +65,7 @@
 	.preview-header h2 {
 		margin: 0;
 		color: var(--text-main);
+		overflow-wrap: anywhere;
 	}
 
 	.preview-header p,
@@ -76,9 +78,9 @@
 
 	.preview-header {
 		display: flex;
-		justify-content: space-between;
-		gap: 12px;
-		align-items: flex-start;
+		flex-direction: column;
+		align-items: stretch;
+		gap: 10px;
 		margin-bottom: 12px;
 	}
 
@@ -99,7 +101,9 @@
 	.preview-actions {
 		display: flex;
 		gap: 8px;
-		flex-shrink: 0;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		width: 100%;
 	}
 
 	.item-markdown {
@@ -126,19 +130,14 @@
 	}
 
 	@media (max-width: 980px) {
-		.preview-header {
-			flex-direction: column;
+		.preview-actions {
+			justify-content: flex-start;
 		}
 	}
 
 	@container main-pane (max-width: 760px) {
-		.preview-header {
-			flex-direction: column;
-		}
-
 		.preview-actions {
-			width: 100%;
-			flex-wrap: wrap;
+			justify-content: flex-start;
 		}
 	}
 </style>
