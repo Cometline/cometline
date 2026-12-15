@@ -69,6 +69,7 @@ describe('AppShell pane focus', () => {
 			'ResizeObserver',
 			class {
 				observe() {}
+				unobserve() {}
 				disconnect() {}
 			}
 		);
