@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   prepare:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     environment: cometline-release
     outputs:
       tag: ${{ steps.release_tag.outputs.tag }}
@@ -380,7 +380,7 @@ jobs:
   publish:
     needs: [prepare, build-mac, build-linux]
     if: needs.prepare.outputs.skip != 'true' && needs.prepare.outputs.dry_run != 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     environment: cometline-release
     steps:
       - name: Checkout
