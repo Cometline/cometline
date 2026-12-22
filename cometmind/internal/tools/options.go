@@ -26,7 +26,7 @@ type (
 )
 
 const (
-	// SubagentModeResearch is read-only exploration (no edit/write/run).
+	// SubagentModeResearch is exploration without file edits or commands.
 	SubagentModeResearch = childagent.SubagentModeResearch
 	// SubagentModeCoding allows edit/write/run_command for native coding work.
 	SubagentModeCoding = childagent.SubagentModeCoding

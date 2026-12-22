@@ -28,7 +28,7 @@ func (s SpawnGeneralAgent) Spec() ToolSpec {
 	return ToolSpec{
 		Name: "spawn_general_agent",
 		Description: "Spawn an in-process CometMind subagent that runs in parallel. " +
-			"kind=research (default) is read-only exploration; kind=coding may edit files and run commands. " +
+			"kind=research (default) explores without editing files or running commands; kind=coding may edit files and run commands. Both kinds can use MCP tools. " +
 			"Returns immediately with a child_session_id; use wait_subagents to collect results. " +
 			"Does not use external coding harnesses.",
 		Parameters: json.RawMessage(`{
@@ -36,7 +36,7 @@ func (s SpawnGeneralAgent) Spec() ToolSpec {
 			"properties":{
 				"task":{"type":"string","description":"Task for the subagent"},
 				"context":{"type":"string","description":"Optional extra constraints"},
-				"kind":{"type":"string","description":"research (read-only, default) or coding (edit/write/run)"},
+				"kind":{"type":"string","description":"research (no file edits or commands, default) or coding (edit/write/run)"},
 				"model_id":{"type":"string","description":"Optional model override"},
 				"provider_id":{"type":"string","description":"Optional provider override"}
 			},

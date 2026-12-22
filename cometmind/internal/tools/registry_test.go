@@ -9,13 +9,14 @@ import (
 	"testing"
 
 	"github.com/Cometline/cometline/cometmind/internal/acp"
+	mcppkg "github.com/Cometline/cometline/cometmind/internal/mcp"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/skills"
 	"github.com/Cometline/cometline/cometmind/internal/tools/toolkit"
 )
 
 func TestNewSubagentRegistryExcludesWriteAndDelegateTools(t *testing.T) {
-	r := NewSubagentRegistry(t.TempDir(), nil, SubagentModeResearch)
+	r := NewSubagentRegistry(t.TempDir(), nil, nil, SubagentModeResearch)
 	excluded := []string{
 		"edit_file", "write_file", "run_command", "write_skill", "write_skill_draft",
 		"delegate_coding_task", "spawn_general_agent", "wait_subagents",
@@ -35,7 +36,7 @@ func TestNewSubagentRegistryExcludesWriteAndDelegateTools(t *testing.T) {
 }
 
 func TestNewSubagentRegistryCodingIncludesEditTools(t *testing.T) {
-	r := NewSubagentRegistry(t.TempDir(), nil, SubagentModeCoding)
+	r := NewSubagentRegistry(t.TempDir(), nil, nil, SubagentModeCoding)
 	for _, name := range []string{"read_file", "edit_file", "write_file", "run_command", "grep"} {
 		if !r.Has(name) {
 			t.Errorf("coding subagent registry missing %q", name)
@@ -177,5 +178,27 @@ func TestNewRegistryOmitsDelegateWhenDisabled(t *testing.T) {
 	})
 	if r.Has("delegate_coding_task") {
 		t.Fatal("delegate_coding_task should not register when ACP.Enabled is false")
+	}
+}
+
+func TestNewSubagentRegistryMCPTools(t *testing.T) {
+	mcpTools := []string{"list_mcp_servers", "reconnect_mcp_server", "search_mcp_tools", "use_mcp_tool"}
+	mgr := mcppkg.NewManager(mcppkg.Config{Enabled: true})
+	for _, mode := range []SubagentMode{SubagentModeResearch, SubagentModeCoding} {
+		withMCP := NewSubagentRegistry(t.TempDir(), nil, mgr, mode)
+		for _, name := range mcpTools {
+			if !withMCP.Has(name) {
+				t.Errorf("%s subagent with an MCP manager missing %q", mode, name)
+			}
+		}
+		if withMCP.MCP() != mgr {
+			t.Errorf("%s subagent registry should expose the MCP manager for the system prompt", mode)
+		}
+		withoutMCP := NewSubagentRegistry(t.TempDir(), nil, nil, mode)
+		for _, name := range mcpTools {
+			if withoutMCP.Has(name) {
+				t.Errorf("%s subagent without an MCP manager should not include %q", mode, name)
+			}
+		}
 	}
 }

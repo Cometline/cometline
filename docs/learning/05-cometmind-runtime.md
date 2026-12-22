@@ -247,8 +247,8 @@ A tool **surface** is a capability policy. It is not a separate registry of chos
 | Surface | Used by | Capabilities |
 |---------|---------|--------------|
 | `ParentSurface` | Main agent | Full: read, edit, run, skills and drafts, spawn, jobs, memory, MCP, settings. `delegate_coding_task` only if ACP is enabled |
-| `ResearchSurface` | In-process general subagent | Read and skills |
-| `CodingSurface` | In-process coding subagent | Read, edit, run, and skills. No MCP, spawn, or settings |
+| `ResearchSurface` | In-process general subagent | Read, skills, and MCP |
+| `CodingSurface` | In-process coding subagent | Read, edit, run, skills, and MCP. No spawn or settings |
 
 **ACP** is the coding-harness feature. A **subagent** is a smaller agent started by the main agent. **In-process** means it runs inside CometMind, not as a separate program. A **harness** is an outside coding program.
 

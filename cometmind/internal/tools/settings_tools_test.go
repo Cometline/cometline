@@ -77,7 +77,7 @@ func TestSettingsToolsParentOnlyAndRedactionRoundTrip(t *testing.T) {
 			t.Fatalf("parent registry missing %s", name)
 		}
 	}
-	sub := tools.NewSubagentRegistry(dir, nil, tools.SubagentModeCoding)
+	sub := tools.NewSubagentRegistry(dir, nil, nil, tools.SubagentModeCoding)
 	if sub.Has("patch_settings") {
 		t.Fatal("coding subagent must not expose patch_settings")
 	}

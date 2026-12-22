@@ -278,9 +278,10 @@ CometMind registers tools by surface (parent agent vs coding subagent). Highligh
 | Jobs | `list_jobs`, `create_job`, `claim_job`, `update_job`, `complete_job`, `release_job`, `propose_job`, scheduled-job CRUD |
 | Agents | `spawn_general_agent`, `wait_subagents`, optional `delegate_coding_task` |
 | Inbox | `leave_inbox_message`, `get_job` |
-| Settings / MCP | `list_settings`, `get_settings`, `patch_settings`, `list_mcp_servers`, `reconnect_mcp_server` |
+| Settings | `list_settings`, `get_settings`, `patch_settings` |
+| MCP | `list_mcp_servers`, `reconnect_mcp_server`, `search_mcp_tools`, `use_mcp_tool` |
 
-Plus any tools exposed by connected MCP servers (`mcp_{serverId}_{toolName}`).
+Tools on connected MCP servers are found with `search_mcp_tools` and called through `use_mcp_tool`; they are not added to the tool list one by one.
 
 ### Agent Skills
 
@@ -302,7 +303,7 @@ Skills can be drafted before promotion. Drafts live in `~/.cometmind/skill-draft
 MCP servers are configured in Settings → CometMind → MCP and persisted under `cometmind.mcp` in `~/.cometmind/cometline-settings.json`.
 
 - Supported transports: `stdio` and streamable `http` (a saved `sse` transport is read as `http`)
-- Tools are exposed to the main agent as provider-safe names like `mcp_{serverId}_{toolName}`
+- The main agent and in-process subagents (research and coding) reach MCP server tools through `search_mcp_tools` and `use_mcp_tool`, plus `list_mcp_servers` and `reconnect_mcp_server`
 - Keepalive + auto-reconnect for flaky servers; Settings UI can import Cursor-style `mcp.json`
 - Remote OAuth servers use CometMind-managed PRM/authorization-server discovery, Dynamic Client Registration, Authorization Code + PKCE, and headless refresh
 - OAuth token files live under `~/.cometmind/mcp-oauth/`, not inside the settings JSON
