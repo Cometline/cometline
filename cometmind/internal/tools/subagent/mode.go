@@ -16,7 +16,7 @@ type AgentLoopRunner interface {
 type SubagentMode string
 
 const (
-	// SubagentModeResearch is read-only exploration (no edit/write/run).
+	// SubagentModeResearch is exploration without file edits or commands.
 	SubagentModeResearch SubagentMode = "research"
 	// SubagentModeCoding allows edit/write/run_command for native coding work.
 	SubagentModeCoding SubagentMode = "coding"

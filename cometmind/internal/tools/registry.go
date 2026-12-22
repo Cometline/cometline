@@ -36,8 +36,8 @@ func NewInboxProcessRegistry(workspaceRoot string, opt RegistryOptions) *Registr
 }
 
 // NewSubagentRegistry returns tools for in-process subagent workers via ToolSurface.
-func NewSubagentRegistry(workspaceRoot string, skillReg *skills.Registry, mode SubagentMode) *Registry {
-	opt := RegistryOptions{Skills: skillReg}
+func NewSubagentRegistry(workspaceRoot string, skillReg *skills.Registry, mcpMgr *mcppkg.Manager, mode SubagentMode) *Registry {
+	opt := RegistryOptions{Skills: skillReg, MCP: mcpMgr}
 	return newRegistryWithSurface(workspaceRoot, SurfaceForMode(mode), opt)
 }
 

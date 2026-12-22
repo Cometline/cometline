@@ -9,11 +9,19 @@ import (
 func TestSurfaceForMode(t *testing.T) {
 	r := ResearchSurface()
 	if r.Edit || r.Run || r.Spawn || r.Delegate {
-		t.Fatalf("research should be read-only: %+v", r)
+		t.Fatalf("research should not edit or run: %+v", r)
 	}
 	c := CodingSurface()
 	if !c.Edit || !c.Run || c.Spawn || c.Delegate {
 		t.Fatalf("coding should edit/run without spawn/delegate: %+v", c)
+	}
+	if !r.MCP || !c.MCP {
+		t.Fatalf("research and coding subagents should get MCP: research=%+v coding=%+v", r, c)
+	}
+	for _, mode := range []SubagentMode{SubagentModeResearch, SubagentModeCoding} {
+		if !SurfaceForMode(mode).MCP {
+			t.Errorf("SurfaceForMode(%s) should include MCP", mode)
+		}
 	}
 	p := ParentSurface(true)
 	if !p.Delegate || !p.Spawn || !p.Edit || !p.Settings || !p.Inbox {

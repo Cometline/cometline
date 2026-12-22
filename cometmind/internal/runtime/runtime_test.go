@@ -135,6 +135,45 @@ func TestRuntimeWiresServiceAndRunner(t *testing.T) {
 	}
 }
 
+func TestSubagentRunnerForIncludesMCPTools(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("ANTHROPIC_API_KEY", "test-key")
+
+	rt, err := New(ctx)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	defer rt.Close()
+	if rt.mcpMgr == nil {
+		t.Fatal("runtime MCP manager is nil")
+	}
+
+	ws, err := rt.WorkspaceForCommand(ctx, t.TempDir())
+	if err != nil {
+		t.Fatalf("WorkspaceForCommand() error = %v", err)
+	}
+	sess, err := rt.Sessions.NewSession(ctx, ws.ID, rt.Config.DefaultModelID, rt.Config.DefaultProviderID)
+	if err != nil {
+		t.Fatalf("NewSession() error = %v", err)
+	}
+
+	for _, mode := range []tools.SubagentMode{tools.SubagentModeResearch, tools.SubagentModeCoding} {
+		runner, err := rt.SubagentRunnerFor(sess, ws.Path, 1, mode)
+		if err != nil {
+			t.Fatalf("SubagentRunnerFor(%s) error = %v", mode, err)
+		}
+		for _, name := range []string{"list_mcp_servers", "reconnect_mcp_server", "search_mcp_tools", "use_mcp_tool"} {
+			if !runner.Registry.Has(name) {
+				t.Errorf("%s subagent runner missing %q", mode, name)
+			}
+		}
+		if runner.Registry.MCP() != rt.mcpMgr {
+			t.Errorf("%s subagent runner should share the runtime MCP manager", mode)
+		}
+	}
+}
+
 func TestRuntimeNewDoesNotRequireAPIKey(t *testing.T) {
 	ctx := context.Background()
 	t.Setenv("HOME", t.TempDir())
