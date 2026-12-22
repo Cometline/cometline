@@ -33,14 +33,14 @@ func ParentSurface(delegateEnabled bool) ToolSurface {
 	}
 }
 
-// ResearchSurface is read-only in-process subagent tools.
+// ResearchSurface is in-process research subagent tools (no file edits or commands).
 func ResearchSurface() ToolSurface {
-	return ToolSurface{Read: true, Skills: true}
+	return ToolSurface{Read: true, Skills: true, MCP: true}
 }
 
 // CodingSurface is in-process coding subagent tools (no spawn/delegate).
 func CodingSurface() ToolSurface {
-	return ToolSurface{Read: true, Edit: true, Run: true, Skills: true}
+	return ToolSurface{Read: true, Edit: true, Run: true, Skills: true, MCP: true}
 }
 
 // InboxProcessSurface is the unattended inbox-reply surface. It matches the

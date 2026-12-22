@@ -223,7 +223,7 @@ Settings → Connector → Official Skill Plugin shows the installed version, wh
 
 ### What it does
 
-CometMind connects to outside Model Context Protocol servers. It gives their tools to the main agent only. That surface is `ParentSurface`. A **surface** is the set of actions an agent may take. Coding-harness child processes do not get MCP tools. Coding subagents do not get them either.
+CometMind connects to outside Model Context Protocol servers. It gives their tools to the main agent and to in-process research and coding subagents. A **surface** is the set of actions an agent may take. Coding-harness child processes do not get MCP tools.
 
 A **subagent** is a smaller agent started by the main agent. A **harness** is an outside coding program.
 
@@ -252,7 +252,7 @@ A **subprocess** is a program started by CometMind.
 
 Connected tools still have names like `mcp_{serverId}_{toolName}`. Characters that are not allowed become `_`.
 
-Those remote tools are **not** added to the native tool list. The parent agent gets two local tools instead: `search_mcp_tools` and `use_mcp_tool`. Search returns a small set of matching schemas. The default limit is 5, and the maximum is 8. An exact tool-name match ranks above a keyword match. `use_mcp_tool` then calls the chosen tool. A short reminder in the prompt says that MCP schemas stay unloaded until search.
+Those remote tools are **not** added to the native tool list. The agent gets two local tools instead: `search_mcp_tools` and `use_mcp_tool`. Search returns a small set of matching schemas. The default limit is 5, and the maximum is 8. An exact tool-name match ranks above a keyword match. `use_mcp_tool` then calls the chosen tool. A short reminder in the prompt says that MCP schemas stay unloaded until search.
 
 ### OAuth (remote servers)
 

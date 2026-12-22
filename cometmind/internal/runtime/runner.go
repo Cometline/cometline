@@ -46,7 +46,7 @@ func (r *Runtime) RunnerForMode(sess session.Session, workspacePath string, mode
 }
 
 // SubagentRunnerFor returns a runner for an in-process subagent child session.
-// mode selects research (read-only) vs coding (edit/write/run) tool surface.
+// mode selects research (no file edits or commands) vs coding (edit/write/run) tool surface.
 func (r *Runtime) SubagentRunnerFor(child session.Session, workspacePath string, maxSteps int, mode tools.SubagentMode) (*agent.Runner, error) {
 	return r.runnerFor(child, workspacePath, RunnerOptions{
 		MaxSteps:     maxSteps,
@@ -88,7 +88,7 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 		if mode == "" {
 			mode = tools.SubagentModeResearch
 		}
-		registry = tools.NewSubagentRegistry(workspacePath, &skillRegistry, mode)
+		registry = tools.NewSubagentRegistry(workspacePath, &skillRegistry, r.mcpMgr, mode)
 	} else {
 		agentMode = opts.AgentMode
 		if agentMode == "" {

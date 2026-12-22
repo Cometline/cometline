@@ -142,7 +142,7 @@ Memory is configured under `cometmind.memory` in `cometline-settings.json` and e
 
 ### MCP client
 
-CometMind can connect external MCP servers and merge their tools into the main agent's registry. CometMind's MCP tools are not injected into coding-harness child processes.
+CometMind can connect external MCP servers and merge their tools into the main agent's registry and into in-process research and coding subagents. CometMind's MCP tools are not injected into coding-harness child processes.
 
 Supported transports:
 
