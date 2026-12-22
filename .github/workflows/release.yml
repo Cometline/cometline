@@ -149,7 +149,7 @@ jobs:
   build-mac:
     needs: prepare
     if: needs.prepare.outputs.skip != 'true'
-    runs-on: macos-15
+    runs-on: macos-26
     environment: cometline-release
     steps:
       - name: Checkout
