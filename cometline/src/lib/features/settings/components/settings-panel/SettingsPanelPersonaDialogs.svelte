@@ -106,7 +106,10 @@
 							aria-label="Face shape"
 							value={faceShape}
 							onchange={(event) =>
-								setFace((event.currentTarget as HTMLSelectElement).value, faceExpression)}
+								setFace(
+									(event.currentTarget as HTMLSelectElement).value,
+									faceExpression
+								)}
 						>
 							{#each FACE_SHAPES as shape (shape.id)}
 								<option value={shape.id}>{shape.label}</option>
@@ -116,7 +119,10 @@
 							aria-label="Face expression"
 							value={faceExpression}
 							onchange={(event) =>
-								setFace(faceShape, (event.currentTarget as HTMLSelectElement).value)}
+								setFace(
+									faceShape,
+									(event.currentTarget as HTMLSelectElement).value
+								)}
 						>
 							{#each FACE_EXPRESSIONS as expression (expression.id)}
 								<option value={expression.id}>{expression.label}</option>
@@ -131,7 +137,8 @@
 						maxlength="16"
 						placeholder="🌙"
 						value={glyph}
-						oninput={(event) => setGlyph((event.currentTarget as HTMLInputElement).value)}
+						oninput={(event) =>
+							setGlyph((event.currentTarget as HTMLInputElement).value)}
 					/>
 				</label>
 				<label class="settings-field">

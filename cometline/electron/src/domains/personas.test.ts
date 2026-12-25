@@ -82,7 +82,11 @@ describe('custom persona avatar token', () => {
 			homedir: () => '/home',
 			environment: {},
 			platform: 'darwin',
-			app: { getAppPath: () => '/app', isPackaged: true, dock: { setIcon: vi.fn() } } as never,
+			app: {
+				getAppPath: () => '/app',
+				isPackaged: true,
+				dock: { setIcon: vi.fn() }
+			} as never,
 			resourcesPath: '/resources',
 			nativeImage: { createFromPath: vi.fn() } as never,
 			runtimeDirectory: '/runtime',
