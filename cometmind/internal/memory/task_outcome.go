@@ -45,6 +45,7 @@ type TaskOutcomeInput struct {
 	Failures        []string
 	OpenItems       []string
 	LastCompletedAt time.Time
+	PersonaID       string
 }
 
 func (s *Service) RecordTaskOutcome(ctx context.Context, in TaskOutcomeInput) (Record, error) {
@@ -57,6 +58,11 @@ func (s *Service) RecordTaskOutcome(ctx context.Context, in TaskOutcomeInput) (R
 	if in.LastCompletedAt.IsZero() {
 		in.LastCompletedAt = time.Now()
 	}
+	personaID := notePersona("", in.PersonaID)
+	if strings.TrimSpace(in.PersonaID) == "" {
+		personaID = currentPersona(ctx)
+	}
+	ctx = WithPersona(ctx, personaID)
 	payload := TaskSummary{
 		Summary: taskOutcomeSummary(in), Status: strings.TrimSpace(in.Status), Decisions: compactStrings(in.Decisions),
 		Artifacts: compactStrings(in.Artifacts), Failures: compactStrings(in.Failures),
@@ -80,6 +86,7 @@ func (s *Service) RecordTaskOutcome(ctx context.Context, in TaskOutcomeInput) (R
 		Embedding: vecs[0], EmbeddingModel: s.retriever.embedder.Model(), Source: in.OriginType,
 		BaseWeight: 1, ApplicationPolicy: ApplicationRelevant, RetentionPolicy: RetentionDecaying,
 		OriginType: in.OriginType, OriginID: in.OriginID, SummaryJSON: string(raw),
+		PersonaID:      personaID,
 		LastAccessedAt: &in.LastCompletedAt, CreatedAt: in.LastCompletedAt, UpdatedAt: in.LastCompletedAt,
 	}
 	s.outcomeMu.Lock()
@@ -133,7 +140,13 @@ func (s *Service) rollUpTaskLineage(ctx context.Context, originType, originID st
 		Embedding: vecs[0], EmbeddingModel: s.retriever.embedder.Model(), Source: "rollup",
 		BaseWeight: 1, ApplicationPolicy: ApplicationRelevant, RetentionPolicy: RetentionProtected,
 		OriginType: originType, OriginID: originID, SummaryJSON: string(raw),
+		PersonaID:      currentPersona(ctx),
 		LastAccessedAt: &now, CreatedAt: now, UpdatedAt: now,
+	}
+	if priorSummary != nil {
+		summary.PersonaID = memoryOwner(*priorSummary)
+	} else if len(consumed) > 0 {
+		summary.PersonaID = memoryOwner(consumed[0])
 	}
 	return s.replaceTaskSummary(ctx, priorSummary, consumed, summary)
 }
@@ -235,6 +248,7 @@ func (s *Service) replaceTaskSummary(ctx context.Context, prior *Record, consume
 		Source: summary.Source, BaseWeight: summary.BaseWeight, AccessCount: 0,
 		ApplicationPolicy: summary.ApplicationPolicy, RetentionPolicy: summary.RetentionPolicy,
 		OriginType: summary.OriginType, OriginID: summary.OriginID, SummaryJson: summary.SummaryJSON,
+		PersonaID:       memoryOwner(summary),
 		SourceSessionID: sql.NullString{}, SupersededBy: sql.NullString{}, Archived: 0,
 		ArchivedReason: sql.NullString{}, LastAccessedAt: nullInt64MS(summary.LastAccessedAt), CreatedAt: now, UpdatedAt: now,
 	}); err != nil {

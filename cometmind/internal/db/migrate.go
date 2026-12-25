@@ -47,6 +47,13 @@ var skipIfApplied = map[int]func(context.Context, *sql.DB) (bool, error){
 	44: func(ctx context.Context, conn *sql.DB) (bool, error) {
 		return false, ensureSessionRebuildColumns(ctx, conn)
 	},
+	// Partial upgrade fixtures can reach v49 without a memories table.
+	// 0048 already no-ops in that case; skip the 0050 rebuild too.
+	50: func(ctx context.Context, conn *sql.DB) (bool, error) {
+		var n int
+		err := conn.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'memories'`).Scan(&n)
+		return n == 0, err
+	},
 }
 
 // sessionRebuildColumns are the pre-0038 sessions columns the rebuild copies.

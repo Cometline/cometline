@@ -18,10 +18,14 @@ func (s *Service) ListActive(ctx context.Context) ([]ScoredMemory, error) {
 		return nil, err
 	}
 	now := time.Now()
-	out := make([]ScoredMemory, len(memories))
-	for i, m := range memories {
+	personaID := currentPersona(ctx)
+	out := make([]ScoredMemory, 0, len(memories))
+	for _, m := range memories {
+		if !visibleToPersona(m, personaID) {
+			continue
+		}
 		ew := EffectiveWeight(m, now, s.settings.Lifecycle)
-		out[i] = ScoredMemory{Record: m, EffectiveWeight: ew}
+		out = append(out, ScoredMemory{Record: m, EffectiveWeight: ew})
 	}
 	logging.L().Info("memory.list_active.completed", zap.Int("count", len(out)))
 	return out, nil
@@ -32,7 +36,7 @@ func (s *Service) CreateManual(ctx context.Context, content, kind, applicationPo
 	return s.CreateManualInSpace(ctx, "", content, kind, applicationPolicy, retentionPolicy, baseWeight)
 }
 
-// CreateManualInSpace stores a fact globally, or a relationship note for one persona.
+// CreateManualInSpace stores a memory owned by one persona.
 func (s *Service) CreateManualInSpace(ctx context.Context, personaID, content, kind, applicationPolicy, retentionPolicy string, baseWeight float64) (Record, error) {
 	return s.createManual(ctx, NewID(), personaID, content, kind, applicationPolicy, retentionPolicy, baseWeight)
 }
@@ -40,7 +44,7 @@ func (s *Service) CreateManualInSpace(ctx context.Context, personaID, content, k
 // CreateManualWithID inserts a user-authored memory with a caller-provided id.
 // It lets asynchronous callers return an accepted id before embedding finishes.
 func (s *Service) CreateManualWithID(ctx context.Context, id, content, kind, applicationPolicy, retentionPolicy string, baseWeight float64) (Record, error) {
-	return s.createManual(ctx, id, "", content, kind, applicationPolicy, retentionPolicy, baseWeight)
+	return s.createManual(ctx, id, currentPersona(ctx), content, kind, applicationPolicy, retentionPolicy, baseWeight)
 }
 
 func (s *Service) createManual(ctx context.Context, id, personaID, content, kind, applicationPolicy, retentionPolicy string, baseWeight float64) (Record, error) {
@@ -55,6 +59,7 @@ func (s *Service) createManual(ctx context.Context, id, personaID, content, kind
 	if normalizedKind == "task_outcome" || normalizedKind == "task_summary" {
 		return Record{}, fmt.Errorf("task memories require a durable job origin")
 	}
+	ctx = WithPersona(ctx, personaID)
 	vecs, err := s.retriever.embedder.Embed(ctx, content)
 	if err != nil {
 		return Record{}, err
@@ -104,6 +109,9 @@ func (s *Service) UpdateManual(ctx context.Context, id, content, kind string, ap
 	}
 	if rec.Archived {
 		return Record{}, fmt.Errorf("memory archived")
+	}
+	if !visibleToPersona(rec, currentPersona(ctx)) {
+		return Record{}, fmt.Errorf("memory not found")
 	}
 	if strings.TrimSpace(content) != "" {
 		rec.Content = strings.TrimSpace(content)
@@ -155,6 +163,9 @@ func (s *Service) DeleteManual(ctx context.Context, id string) (Record, error) {
 	rec, err := s.store.get(ctx, id)
 	if err != nil {
 		return Record{}, err
+	}
+	if !visibleToPersona(rec, currentPersona(ctx)) {
+		return Record{}, fmt.Errorf("memory not found")
 	}
 	if err := s.store.delete(ctx, id); err != nil {
 		logging.L().Error("memory.manual_delete.failed", zap.String("memory_id", id), zap.Error(err))

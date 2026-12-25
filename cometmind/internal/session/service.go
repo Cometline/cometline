@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+	"sync"
 
 	"github.com/Cometline/cometline/cometmind/internal/db"
 	"github.com/Cometline/cometline/cometmind/internal/usage"
@@ -12,14 +13,16 @@ import (
 
 // Service coordinates persistence for workspaces, sessions, messages, and tool calls.
 type Service struct {
+	sqlDB       *sql.DB
 	q           *db.Queries
 	usage       usage.Recorder
-	mediaGrants map[string]string
+	grantMu     sync.RWMutex
+	mediaGrants map[mediaGrant]string
 }
 
 // New creates a session service bound to the shared sqlc querier.
 func New(sqlDB *sql.DB) *Service {
-	return &Service{q: db.New(sqlDB)}
+	return &Service{sqlDB: sqlDB, q: db.New(sqlDB), mediaGrants: make(map[mediaGrant]string)}
 }
 
 // SetUsageRecorder records agent-step token usage on the spend ledger.

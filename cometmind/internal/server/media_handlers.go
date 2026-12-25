@@ -17,6 +17,7 @@ type sessionMediaResource struct {
 	SessionID        string `json:"session_id,omitempty"`
 	StorageSessionID string `json:"storage_session_id"`
 	WorkspaceID      string `json:"workspace_id,omitempty"`
+	PersonaID        string `json:"persona_id"`
 	Kind             string `json:"kind"`
 	MediaType        string `json:"media_type"`
 	Alt              string `json:"alt,omitempty"`
@@ -39,6 +40,7 @@ func mediaToResource(item session.MediaRecord) sessionMediaResource {
 		SessionID:        item.SessionID,
 		StorageSessionID: item.StorageSessionID,
 		WorkspaceID:      item.WorkspaceID,
+		PersonaID:        item.PersonaID,
 		Kind:             item.Kind,
 		MediaType:        item.MediaType,
 		Alt:              item.Alt,
@@ -73,7 +75,11 @@ func (a *App) handleListMedia(c *gin.Context) {
 	}
 	out := make([]sessionMediaResource, 0, len(items))
 	for _, item := range items {
-		out = append(out, mediaToResource(item))
+		res := mediaToResource(item)
+		if personaID := strings.TrimSpace(c.Query("persona_id")); personaID != "" {
+			res.URL += "?persona_id=" + url.QueryEscape(personaID)
+		}
+		out = append(out, res)
 	}
 	c.JSON(http.StatusOK, gin.H{"items": out})
 }
@@ -84,6 +90,11 @@ func (a *App) handleImportMedia(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, "bad_request", "invalid JSON body")
 		return
 	}
+	if c.Query("persona_id") != "" {
+		if _, _, ok := a.loadScopedSession(c, req.SessionId); !ok {
+			return
+		}
+	}
 	item, err := a.sessions.ImportMedia(c.Request.Context(), req.SessionId, c.Param("id"))
 	if err != nil {
 		writeMediaError(c, err)
@@ -93,6 +104,9 @@ func (a *App) handleImportMedia(c *gin.Context) {
 }
 
 func (a *App) handleDeleteMedia(c *gin.Context) {
+	if _, ok := a.loadScopedMedia(c); !ok {
+		return
+	}
 	item, err := a.sessions.DeleteMedia(c.Request.Context(), c.Param("id"))
 	if err != nil {
 		writeMediaError(c, err)
@@ -101,10 +115,22 @@ func (a *App) handleDeleteMedia(c *gin.Context) {
 	c.JSON(http.StatusOK, mediaToResource(item))
 }
 
-func (a *App) handleGetMediaContent(c *gin.Context) {
+func (a *App) loadScopedMedia(c *gin.Context) (session.MediaRecord, bool) {
 	item, err := a.sessions.GetMedia(c.Request.Context(), c.Param("id"))
 	if err != nil {
 		writeMediaError(c, err)
+		return session.MediaRecord{}, false
+	}
+	if personaID := strings.TrimSpace(c.Query("persona_id")); personaID != "" && item.PersonaID != personaID {
+		writeError(c, http.StatusNotFound, "not_found", "media not found")
+		return session.MediaRecord{}, false
+	}
+	return item, true
+}
+
+func (a *App) handleGetMediaContent(c *gin.Context) {
+	item, ok := a.loadScopedMedia(c)
+	if !ok {
 		return
 	}
 	if item.Status != "ready" {

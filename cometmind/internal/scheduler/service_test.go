@@ -23,6 +23,29 @@ func newSchedulerTestServices(t *testing.T) (*Service, *jobs.Service) {
 	return NewService(conn), jobs.NewService(conn, nil, nil)
 }
 
+func TestEachFiringPreservesScheduleOwner(t *testing.T) {
+	ctx := t.Context()
+	svc, queue := newSchedulerTestServices(t)
+	for _, name := range []string{"due", "manual"} {
+		item, err := svc.Create(ctx, CreateInput{Description: name, PersonaID: "souma", RunAt: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name == "manual" {
+			_, err = svc.RunNow(ctx, queue, item.ID)
+		} else {
+			_, err = svc.MaterializeDue(ctx, queue, 2)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	items, err := queue.List(ctx, jobs.ListFilter{PersonaID: "souma"})
+	if err != nil || len(items) != 2 {
+		t.Fatalf("owner's jobs = %+v, err = %v", items, err)
+	}
+}
+
 func TestCreateListAndUpdateOneShotSchedule(t *testing.T) {
 	ctx := context.Background()
 	svc, _ := newSchedulerTestServices(t)

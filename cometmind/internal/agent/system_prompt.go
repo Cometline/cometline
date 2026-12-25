@@ -3,6 +3,7 @@ package agent
 import (
 	"strings"
 
+	"github.com/Cometline/cometline/cometmind/internal/config"
 	toolmcp "github.com/Cometline/cometline/cometmind/internal/tools/mcp"
 )
 
@@ -26,6 +27,9 @@ func (r *Runner) buildSystemPrompt(s *turnState, contextSummary string, maxToken
 		parts = append(parts, block)
 	}
 	if block := FormatOutputBudgetPromptBlock(maxTokens); block != "" {
+		parts = append(parts, block)
+	}
+	if block := FormatPeoplePrompt(s); block != "" {
 		parts = append(parts, block)
 	}
 	if block := FormatAgentModePrompt(r.AgentMode); block != "" {
@@ -56,4 +60,27 @@ func (r *Runner) mcpServerPrompt(s *turnState) string {
 		return ""
 	}
 	return reminder.Text
+}
+
+// FormatPeoplePrompt lists persona ids and display names for this turn.
+func FormatPeoplePrompt(s *turnState) string {
+	you := "minako"
+	if s != nil && strings.TrimSpace(s.sess.PersonaID) != "" {
+		you = strings.TrimSpace(s.sess.PersonaID)
+	}
+	var b strings.Builder
+	b.WriteString("People:\n")
+	for _, person := range config.People() {
+		b.WriteString("- ")
+		b.WriteString(person.Name)
+		b.WriteString(" (")
+		b.WriteString(person.ID)
+		b.WriteString(")")
+		if person.ID == you {
+			b.WriteString(" — you")
+		}
+		b.WriteByte('\n')
+	}
+	b.WriteString("Use search_space, read_space_session, and handoff_space when the task needs them. Reply with names and chat titles, not ids.")
+	return b.String()
 }

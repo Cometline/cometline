@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
+	"sort"
 	"time"
 
 	"github.com/Cometline/cometline/cometmind/internal/db"
@@ -31,6 +33,19 @@ func (s *store) listActive(ctx context.Context) ([]Record, error) {
 	return out, nil
 }
 
+// Scope candidates before ranking, limiting or recording access. Maintenance
+// such as re-embedding still needs the complete listActive result.
+func (s *store) listVisible(ctx context.Context) ([]Record, error) {
+	records, err := s.listActive(ctx)
+	if err != nil {
+		return nil, err
+	}
+	personaID := currentPersona(ctx)
+	return slices.DeleteFunc(records, func(rec Record) bool {
+		return !visibleToPersona(rec, personaID)
+	}), nil
+}
+
 func (s *store) countActive(ctx context.Context) (int64, error) {
 	return s.q.CountActiveMemories(ctx)
 }
@@ -43,9 +58,38 @@ func (s *store) listCompactionCandidates(ctx context.Context, limit int) ([]Reco
 	if err != nil {
 		return nil, err
 	}
-	out := make([]Record, len(rows))
-	for i, row := range rows {
-		out[i] = recordFromDB(row)
+	out := make([]Record, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, recordFromDB(row))
+	}
+	if personaBound(ctx) {
+		visible, err := s.listVisible(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out = out[:0]
+		for _, rec := range visible {
+			if rec.RetentionPolicy == RetentionDecaying && rec.ApplicationPolicy == ApplicationRelevant && rec.Kind != "task_outcome" && rec.Kind != "task_summary" {
+				out = append(out, rec)
+			}
+		}
+		sort.Slice(out, func(i, j int) bool {
+			left := out[i].CreatedAt
+			if out[i].LastAccessedAt != nil {
+				left = *out[i].LastAccessedAt
+			}
+			right := out[j].CreatedAt
+			if out[j].LastAccessedAt != nil {
+				right = *out[j].LastAccessedAt
+			}
+			if !left.Equal(right) {
+				return left.Before(right)
+			}
+			return out[i].BaseWeight < out[j].BaseWeight
+		})
+	}
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
 	}
 	return out, nil
 }
@@ -72,6 +116,7 @@ func normalizeStoredRecord(rec Record) Record {
 	if rec.SummaryJSON == "" {
 		rec.SummaryJSON = "{}"
 	}
+	rec.PersonaID = memoryOwner(rec)
 	return rec
 }
 
@@ -202,17 +247,65 @@ func (s *store) listArchivedOlderThan(ctx context.Context, beforeMS int64) ([]st
 	return s.q.ListArchivedMemoryIDsOlderThan(ctx, beforeMS)
 }
 
+func filterVisible(ctx context.Context, records []Record) []Record {
+	personaID := currentPersona(ctx)
+	return slices.DeleteFunc(records, func(rec Record) bool {
+		return !visibleToPersona(rec, personaID)
+	})
+}
+
+func (s *store) countVisible(ctx context.Context) (int64, error) {
+	records, err := s.listVisible(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return int64(len(records)), nil
+}
+
+func (s *store) activePersonas(ctx context.Context) ([]string, error) {
+	records, err := s.listActive(ctx)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]struct{}{}
+	var personas []string
+	for _, rec := range records {
+		owner := memoryOwner(rec)
+		if _, ok := seen[owner]; ok {
+			continue
+		}
+		seen[owner] = struct{}{}
+		personas = append(personas, owner)
+	}
+	sort.Strings(personas)
+	return personas, nil
+}
+
 func (s *store) listBaselinePreferences(ctx context.Context, limit int) ([]Record, error) {
 	if limit <= 0 {
 		limit = 3
 	}
-	rows, err := s.q.ListBaselinePreferences(ctx, int64(limit))
+	visible, err := s.listVisible(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]Record, len(rows))
-	for i, row := range rows {
-		out[i] = recordFromDB(row)
+	out := make([]Record, 0)
+	for _, rec := range visible {
+		if rec.Kind == "preference" && rec.ApplicationPolicy == ApplicationAlways {
+			out = append(out, rec)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].UpdatedAt.Equal(out[j].UpdatedAt) {
+			return out[i].UpdatedAt.After(out[j].UpdatedAt)
+		}
+		if out[i].BaseWeight != out[j].BaseWeight {
+			return out[i].BaseWeight > out[j].BaseWeight
+		}
+		return out[i].AccessCount > out[j].AccessCount
+	})
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
 	}
 	return out, nil
 }
@@ -221,16 +314,20 @@ func (s *store) listRecentByKind(ctx context.Context, kind string, limit int) ([
 	if limit <= 0 {
 		limit = 3
 	}
-	rows, err := s.q.ListRecentMemoriesByKind(ctx, db.ListRecentMemoriesByKindParams{
-		Kind:  normalizeKind(kind),
-		Limit: int64(limit),
-	})
+	visible, err := s.listVisible(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]Record, len(rows))
-	for i, row := range rows {
-		out[i] = recordFromDB(row)
+	want := normalizeKind(kind)
+	out := make([]Record, 0)
+	for _, rec := range visible {
+		if rec.Kind == want {
+			out = append(out, rec)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
 	}
 	return out, nil
 }
@@ -240,10 +337,11 @@ func (s *store) listActivePreferencesByCategory(ctx context.Context, category st
 	if err != nil {
 		return nil, err
 	}
-	out := make([]Record, len(rows))
-	for i, row := range rows {
-		out[i] = recordFromDB(row)
+	out := make([]Record, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, recordFromDB(row))
 	}
+	out = filterVisible(ctx, out)
 	return out, nil
 }
 
@@ -329,10 +427,12 @@ func (s *store) searchFTS(ctx context.Context, query string, limit int) ([]strin
 	rows, err := s.conn.QueryContext(ctx, `
 		SELECT memory_id
 		FROM memories_fts
+		JOIN memories m ON m.id = memories_fts.memory_id
 		WHERE memories_fts MATCH ?
+		  AND COALESCE(NULLIF(m.persona_id, ''), 'minako') = ?
 		ORDER BY rank
 		LIMIT ?
-	`, match, limit)
+	`, match, currentPersona(ctx), limit)
 	if err != nil {
 		return nil, fmt.Errorf("fts search: %w", err)
 	}

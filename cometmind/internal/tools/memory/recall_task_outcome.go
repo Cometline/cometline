@@ -46,9 +46,12 @@ func (t RecallTaskOutcome) Execute(ctx context.Context, input json.RawMessage) (
 	}
 
 	query := strings.TrimSpace(in.Query)
+	ctx, err := scopedMemoryContext(ctx, t.Memory)
+	if err != nil {
+		return Result{OK: false, Output: err.Error()}, nil
+	}
 	var (
 		items []memory.ScoredMemory
-		err   error
 	)
 	if query == "" {
 		items, err = t.Memory.RecentTaskOutcomes(ctx, limit)

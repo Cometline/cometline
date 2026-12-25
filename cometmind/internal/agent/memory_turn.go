@@ -99,17 +99,18 @@ func memoryTokenAllowance(budget SessionBudget, system string, messages []comets
 	return modelShare
 }
 
-func memoryChangesToWire(changes []memory.Change) []event.MemoryChangeWire {
+func memoryChangesToWire(changes []memory.Change, personaID string) []event.MemoryChangeWire {
 	if len(changes) == 0 {
 		return nil
 	}
 	wire := make([]event.MemoryChangeWire, 0, len(changes))
 	for _, change := range changes {
 		wire = append(wire, event.MemoryChangeWire{
-			Action:  change.Action,
-			Kind:    change.Kind,
-			Content: change.Content,
-			ID:      change.ID,
+			PersonaID: personaID,
+			Action:    change.Action,
+			Kind:      change.Kind,
+			Content:   change.Content,
+			ID:        change.ID,
 		})
 	}
 	return wire
@@ -151,7 +152,7 @@ func (r *Runner) extractMemoryAfterTurn(ctx context.Context, turn session.AgentT
 		return
 	}
 	if ch != nil {
-		if wire := memoryChangesToWire(changes); len(wire) > 0 {
+		if wire := memoryChangesToWire(changes, turn.PersonaID); len(wire) > 0 {
 			ch <- event.MemoryUpdated(wire)
 		}
 	}

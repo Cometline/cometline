@@ -162,7 +162,7 @@ CREATE TABLE memories (
     origin_id           TEXT NOT NULL DEFAULT '',
     summary_json        TEXT NOT NULL DEFAULT '{}',
     source_session_id   TEXT,
-    persona_id          TEXT NOT NULL DEFAULT '',
+    persona_id          TEXT NOT NULL DEFAULT 'minako',
     superseded_by       TEXT,
     archived            INTEGER NOT NULL DEFAULT 0,
     archived_reason     TEXT,

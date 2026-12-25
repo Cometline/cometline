@@ -101,7 +101,7 @@ func sessionFromDB(s db.Session) Session {
 		SkillReviewMutatingCount:  s.SkillReviewMutatingCount,
 		SkillReviewToolIterations: s.SkillReviewToolIterations,
 		SkillReviewCountResetAt:   s.SkillReviewCountResetAt,
-		PersonaID:                 s.PersonaID,
+		PersonaID:                 sessionPersona(s.PersonaID),
 		CreatedAt:                 s.CreatedAt,
 		UpdatedAt:                 s.UpdatedAt,
 	}

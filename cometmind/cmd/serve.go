@@ -18,6 +18,7 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/runtime"
 	"github.com/Cometline/cometline/cometmind/internal/server"
 	"github.com/Cometline/cometline/cometmind/internal/session"
+	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
 	"github.com/spf13/cobra"
 	"go.uber.org/zap"
 )
@@ -138,6 +139,9 @@ func newServeEngine(ctx context.Context, rt *runtime.Runtime, runs *server.RunMa
 		Curator:       rt.Curator,
 		Questions:     rt.Questions(),
 		Todos:         rt.Todos(),
+		BindHandoff: func(handoff spaces.HandoffFunc) {
+			rt.Handoff = handoff
+		},
 		NewRunner: func(sess session.Session, workspacePath string, mode session.AgentMode) (server.Runner, error) {
 			return rt.RunnerForMode(sess, workspacePath, mode)
 		},

@@ -207,6 +207,7 @@ func (e *extractor) create(ctx context.Context, sessionID string, pm proposedMem
 		ApplicationPolicy:  ApplicationRelevant,
 		RetentionPolicy:    RetentionDecaying,
 		SourceSessionID:    sessionID,
+		PersonaID:          currentPersona(ctx),
 		LastAccessedAt:     &now,
 		CreatedAt:          now,
 		UpdatedAt:          now,
@@ -276,10 +277,7 @@ func normalizeKind(kind string) string {
 	}
 }
 
-func notePersona(kind, personaID string) string {
-	if kind != "note" {
-		return ""
-	}
+func notePersona(_, personaID string) string {
 	personaID = strings.TrimSpace(personaID)
 	if personaID == "" {
 		return "minako"
@@ -287,19 +285,12 @@ func notePersona(kind, personaID string) string {
 	return personaID
 }
 
+func memoryOwner(rec Record) string {
+	return notePersona("", rec.PersonaID)
+}
+
 func visibleToPersona(rec Record, personaID string) bool {
-	if rec.Kind != "note" {
-		return true
-	}
-	personaID = strings.TrimSpace(personaID)
-	if personaID == "" {
-		personaID = "minako"
-	}
-	owner := rec.PersonaID
-	if owner == "" {
-		owner = "minako"
-	}
-	return owner == personaID
+	return memoryOwner(rec) == notePersona("", personaID)
 }
 
 func encodeDetail(v any) string {

@@ -139,6 +139,60 @@ func TestSpaceSessionListHidesAnotherSpacesChat(t *testing.T) {
 	}
 }
 
+func TestSpaceDesktopListsAndSessionInheritance(t *testing.T) {
+	t.Parallel()
+	engine, svc, cleanup := newTestEngine(t, func(session.Session, string, session.AgentMode) (Runner, error) {
+		return &noopRunner{}, nil
+	})
+	defer cleanup()
+	ctx := t.Context()
+	path := t.TempDir()
+	legacy := createSpaceSession(t, engine, path, "minako", "legacy")
+	if err := svc.ForgetPersona(ctx, legacy.ID); err != nil {
+		t.Fatal(err)
+	}
+	other := createSpaceSession(t, engine, path, "souma", "review")
+	parent, err := svc.GetSession(ctx, other.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, origin := range []string{"inbox", "autonomy"} {
+		if _, err := svc.NewSessionInSpace(ctx, parent.WorkspaceID, "m", "p", origin, "minako"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	child, err := svc.NewChildSession(ctx, parent, "review", "general")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fork, err := svc.ForkSession(ctx, parent.ID, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, derived := range []session.Session{child, fork} {
+		stored, err := svc.GetSession(ctx, derived.ID)
+		if err != nil || derived.PersonaID != "souma" || stored.PersonaID != "souma" {
+			t.Errorf("derived persona = %q, stored = %q, err = %v", derived.PersonaID, stored.PersonaID, err)
+		}
+	}
+	for _, scope := range []string{"all=true", "workspace_path=" + path} {
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/sessions?"+scope+"&persona_id=minako", nil))
+		var got listSessionsResponse
+		decodeJSON(t, rec.Body.Bytes(), &got)
+		if rec.Code != http.StatusOK || len(got.Sessions) != 1 || got.Sessions[0].ID != legacy.ID || got.Sessions[0].PersonaID != "minako" {
+			t.Errorf("%s: want only legacy Minako chat, got %s", scope, rec.Body)
+		}
+	}
+	for _, suffix := range []string{"", "/messages", "/children"} {
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/sessions/"+parent.ID+suffix+"?persona_id=minako", nil))
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("cross-space %s: got %d, want 404", suffix, rec.Code)
+		}
+	}
+}
+
 func TestCreateSessionStaysInTheRequestedSpace(t *testing.T) {
 	t.Parallel()
 

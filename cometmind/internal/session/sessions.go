@@ -34,11 +34,15 @@ func (s *Service) newSessionWithOrigin(ctx context.Context, workspaceID string, 
 
 const defaultPersonaID = "minako"
 
-func (s *Service) NewSessionInSpace(ctx context.Context, workspaceID, modelID, providerID, origin, personaID string) (Session, error) {
+func sessionPersona(personaID string) string {
 	personaID = strings.TrimSpace(personaID)
 	if personaID == "" {
-		personaID = defaultPersonaID
+		return defaultPersonaID
 	}
+	return personaID
+}
+
+func (s *Service) NewSessionInSpace(ctx context.Context, workspaceID, modelID, providerID, origin, personaID string) (Session, error) {
 	sess, err := s.q.CreateSession(ctx, db.CreateSessionParams{
 		ID:          id.New(),
 		WorkspaceID: workspaceID,
@@ -48,7 +52,7 @@ func (s *Service) NewSessionInSpace(ctx context.Context, workspaceID, modelID, p
 		Status:      "active",
 		Origin:      origin,
 		AgentMode:   string(AgentModeAuto),
-		PersonaID:   personaID,
+		PersonaID:   sessionPersona(personaID),
 	})
 	if err != nil {
 		return Session{}, err
@@ -86,69 +90,36 @@ func (s *Service) MarkHandoff(ctx context.Context, sessionID string) error {
 	return s.q.MarkSessionHandoff(ctx, sessionID)
 }
 
-func (s *Service) GrantMediaRead(readerID, ownerID, mediaID string) error {
-	if readerID == "" || ownerID == "" || mediaID == "" {
-		return errors.New("file id is required")
-	}
-	if s.mediaGrants == nil {
-		s.mediaGrants = map[string]string{}
-	}
-	s.mediaGrants[readerID+"/"+mediaID] = ownerID
-	return nil
-}
-
-func (s *Service) MediaReadOwner(readerID, mediaID string) string {
-	if s == nil || s.mediaGrants == nil {
-		return ""
-	}
-	return s.mediaGrants[readerID+"/"+mediaID]
-}
-
 func (s *Service) ListSessionsInSpace(ctx context.Context, workspaceID, personaID string) ([]Session, error) {
-	personaID = strings.TrimSpace(personaID)
-	if personaID == "" {
-		personaID = defaultPersonaID
-	}
-	if strings.TrimSpace(workspaceID) == "" {
-		rows, err := s.q.ListSessionsByPersona(ctx, personaID)
-		if err != nil {
-			return nil, err
-		}
-		return sessionsFromDB(rows), nil
-	}
-	rows, err := s.q.ListSessionsByWorkspace(ctx, db.ListSessionsByWorkspaceParams{
-		WorkspaceID: workspaceID,
-		PersonaID:   personaID,
-	})
-	if err == nil && personaID == defaultPersonaID {
-		legacy, legacyErr := s.q.ListUnstampedSessionsByWorkspace(ctx, workspaceID)
-		if legacyErr != nil {
-			return nil, legacyErr
-		}
-		rows = append(rows, legacy...)
-	}
-	if err != nil {
-		return nil, err
-	}
-	return sessionsFromDB(rows), nil
+	return s.listDesktopSessions(ctx, strings.TrimSpace(workspaceID), sessionPersona(personaID))
 }
 
 // ListAllSessions lists user-facing top-level sessions across every workspace,
 // ordered by recent activity. Delegated child sessions and autonomous job-run
 // sessions are excluded.
 func (s *Service) ListAllSessions(ctx context.Context) ([]Session, error) {
+	return s.listDesktopSessions(ctx, "", "")
+}
+
+func (s *Service) listDesktopSessions(ctx context.Context, workspaceID, personaID string) ([]Session, error) {
 	rows, err := s.q.ListAllSessions(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]Session, len(rows))
-	for i, row := range rows {
-		out[i] = attachGatewayMetadata(
+	out := make([]Session, 0, len(rows))
+	for _, row := range rows {
+		if workspaceID != "" && workspaceID != row.Session.WorkspaceID {
+			continue
+		}
+		if personaID != "" && personaID != sessionPersona(row.Session.PersonaID) {
+			continue
+		}
+		out = append(out, attachGatewayMetadata(
 			sessionFromDB(row.Session),
 			row.GatewayPlatform,
 			row.GatewayChannelID,
 			row.GatewayThreadID,
-		)
+		))
 	}
 	return out, nil
 }
@@ -177,7 +148,17 @@ func (s *Service) DeleteSession(ctx context.Context, sessionID string) error {
 			return err
 		}
 	}
-	return s.q.DeleteSession(ctx, sessionID)
+	if err := s.q.DeleteSession(ctx, sessionID); err != nil {
+		return err
+	}
+	s.grantMu.Lock()
+	for grant, owner := range s.mediaGrants {
+		if grant.readerID == sessionID || owner == sessionID {
+			delete(s.mediaGrants, grant)
+		}
+	}
+	s.grantMu.Unlock()
+	return nil
 }
 
 // DiscardEphemeralSession deletes an autonomy or inbox execution container

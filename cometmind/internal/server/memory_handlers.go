@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/Cometline/cometline/cometmind/internal/apigen"
 	"github.com/Cometline/cometline/cometmind/internal/config"
@@ -94,7 +95,7 @@ func (a *App) handleListMemories(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"memories": []memoryResource{}})
 		return
 	}
-	mems, err := a.memory.ListActive(c.Request.Context())
+	mems, err := a.memory.ListActive(memory.WithPersona(c.Request.Context(), c.Query("persona_id")))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -129,7 +130,12 @@ func (a *App) handleDeleteMemory(c *gin.Context) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "memory disabled"})
 		return
 	}
-	if err := a.memory.Delete(c.Request.Context(), c.Param("id")); err != nil {
+	ctx := memory.WithPersona(c.Request.Context(), c.Query("persona_id"))
+	if err := a.memory.Delete(ctx, c.Param("id")); err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}

@@ -30,11 +30,6 @@ func registerExcludedRoutes(r *gin.Engine, app *App) {
 	r.GET("/api/v1/sessions/:id/todos", app.handleGetSessionTodos)
 	r.GET("/api/v1/sessions/:id/questions/pending", app.handleGetPendingQuestion)
 	r.POST("/api/v1/sessions/:id/questions/:questionId/answer", app.handleAnswerQuestion)
-	r.GET("/api/v1/spaces/search", app.handleSearchSpace)
-	r.POST("/api/v1/sessions/:id/handoffs", func(c *gin.Context) {
-		useOriginalBody(c)
-		app.handleCreateHandoff(c)
-	})
 	r.POST("/api/v1/sessions/:id/messages", func(c *gin.Context) {
 		useOriginalBody(c)
 		app.handlePostMessage(c)

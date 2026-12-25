@@ -1,17 +1,14 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
+	"github.com/Cometline/cometline/cometmind/internal/session"
+	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
 	"github.com/gin-gonic/gin"
 )
-
-type spaceSearchHit struct {
-	SessionID string `json:"session_id"`
-	Title     string `json:"title"`
-	Excerpt   string `json:"excerpt"`
-}
 
 func (a *App) handleSearchSpace(c *gin.Context) {
 	personaID := strings.TrimSpace(c.Query("persona_id"))
@@ -20,24 +17,16 @@ func (a *App) handleSearchSpace(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, "bad_request", "persona_id and q are required")
 		return
 	}
-	sessions, err := a.sessions.ListSessionsInSpace(c.Request.Context(), "", personaID)
-	if err != nil {
+	fromID := strings.TrimSpace(c.Query("from_session_id"))
+	hits, err := spaces.Search(c.Request.Context(), a.sessions, fromID, personaID, query)
+	switch {
+	case errors.Is(err, session.ErrSessionNotFound):
+		writeError(c, http.StatusNotFound, "session_not_found", "session was not found")
+	case errors.Is(err, spaces.ErrSpaceMismatch):
+		writeError(c, http.StatusBadRequest, "bad_request", err.Error())
+	case err != nil:
 		writeError(c, http.StatusInternalServerError, "internal_error", err.Error())
-		return
+	default:
+		c.JSON(http.StatusOK, gin.H{"hits": hits})
 	}
-	hits := make([]spaceSearchHit, 0)
-	for _, sess := range sessions {
-		page, err := a.sessions.LoadTranscriptPage(c.Request.Context(), sess.ID, 0, "")
-		if err != nil {
-			writeError(c, http.StatusInternalServerError, "internal_error", err.Error())
-			return
-		}
-		for _, item := range page.Items {
-			if strings.Contains(item.Text, query) || strings.Contains(sess.Title, query) {
-				hits = append(hits, spaceSearchHit{SessionID: sess.ID, Title: sess.Title, Excerpt: item.Text})
-				break
-			}
-		}
-	}
-	c.JSON(http.StatusOK, gin.H{"hits": hits})
 }

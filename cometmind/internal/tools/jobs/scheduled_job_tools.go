@@ -25,7 +25,7 @@ func (t listScheduledJobsTool) Execute(ctx context.Context, _ json.RawMessage) (
 	if t.deps.Scheduler == nil {
 		return Result{OK: false, Output: "scheduler service unavailable"}, nil
 	}
-	items, err := t.deps.Scheduler.List(ctx)
+	items, err := t.deps.Scheduler.ListInSpace(ctx, t.deps.PersonaID)
 	if err != nil {
 		return Result{OK: false, Output: err.Error()}, nil
 	}
@@ -119,6 +119,7 @@ func (t createScheduledJobTool) Execute(ctx context.Context, input json.RawMessa
 		SourceSessionID:  t.deps.SessionID,
 		SourcePlatform:   platform,
 		SourceChannelID:  t.deps.SourceChannelID,
+		PersonaID:        t.deps.PersonaID,
 		CronExpr:         cronExpr,
 		RunAt:            runAt,
 	})
@@ -175,7 +176,7 @@ func (t updateScheduledJobTool) Execute(ctx context.Context, input json.RawMessa
 	if id == "" {
 		return Result{OK: false, Output: "scheduled_job_id is required"}, nil
 	}
-	current, err := t.deps.Scheduler.Get(ctx, id)
+	current, err := t.deps.Scheduler.GetInSpace(ctx, id, t.deps.PersonaID)
 	if err != nil {
 		return Result{OK: false, Output: err.Error()}, nil
 	}
@@ -249,6 +250,9 @@ func (t deleteScheduledJobTool) Execute(ctx context.Context, input json.RawMessa
 	id := strings.TrimSpace(in.ScheduledJobID)
 	if id == "" {
 		return Result{OK: false, Output: "scheduled_job_id is required"}, nil
+	}
+	if _, err := t.deps.Scheduler.GetInSpace(ctx, id, t.deps.PersonaID); err != nil {
+		return Result{OK: false, Output: err.Error()}, nil
 	}
 	if err := t.deps.Scheduler.Delete(ctx, id); err != nil {
 		return Result{OK: false, Output: err.Error()}, nil

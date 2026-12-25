@@ -14,7 +14,14 @@ func (s *Service) NewChildSession(ctx context.Context, parent Session, purpose, 
 	if len(title) > 80 {
 		title = title[:80]
 	}
-	sess, err := s.q.CreateChildSession(ctx, db.CreateChildSessionParams{
+	// CreateChildSession relies on the schema default for persona_id. Stamp
+	// the parent's persona in the same transaction before exposing the child.
+	tx, err := s.sqlDB.BeginTx(ctx, nil)
+	if err != nil {
+		return Session{}, err
+	}
+	defer tx.Rollback()
+	sess, err := s.q.WithTx(tx).CreateChildSession(ctx, db.CreateChildSessionParams{
 		ID:               id.New(),
 		WorkspaceID:      parent.WorkspaceID,
 		Title:            title,
@@ -29,6 +36,13 @@ func (s *Service) NewChildSession(ctx context.Context, parent Session, purpose, 
 		AgentMode:        parent.AgentMode,
 	})
 	if err != nil {
+		return Session{}, err
+	}
+	sess.PersonaID = sessionPersona(parent.PersonaID)
+	if _, err := tx.ExecContext(ctx, `UPDATE sessions SET persona_id = ? WHERE id = ?`, sess.PersonaID, sess.ID); err != nil {
+		return Session{}, err
+	}
+	if err := tx.Commit(); err != nil {
 		return Session{}, err
 	}
 	return sessionFromDB(sess), nil

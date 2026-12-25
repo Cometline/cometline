@@ -1278,6 +1278,17 @@ type ContextCompactionResultReason string
 // ContextCompactionResultStatus defines model for ContextCompactionResult.Status.
 type ContextCompactionResultStatus string
 
+// CreateHandoffRequest defines model for CreateHandoffRequest.
+type CreateHandoffRequest struct {
+	// FileIds Owned files the target session may read without copying them.
+	FileIds *[]string `json:"file_ids,omitempty"`
+
+	// TargetSessionId Continue this session in the target space instead of creating one.
+	TargetSessionId *string `json:"target_session_id,omitempty"`
+	Text            string  `json:"text"`
+	ToPersonaId     string  `json:"to_persona_id"`
+}
+
 // CreateJobRequest defines model for CreateJobRequest.
 type CreateJobRequest struct {
 	CreatedBy        *string `json:"created_by,omitempty"`
@@ -1297,7 +1308,7 @@ type CreateMemoryRequest struct {
 	Content           string                                `json:"content"`
 	Kind              *string                               `json:"kind,omitempty"`
 
-	// PersonaId Space that owns a note. Facts ignore this and stay global.
+	// PersonaId Space that owns the memory.
 	PersonaId       *string                             `json:"persona_id,omitempty"`
 	RetentionPolicy *CreateMemoryRequestRetentionPolicy `json:"retention_policy,omitempty"`
 }
@@ -1380,6 +1391,12 @@ type ErrorResponse struct {
 type ForkSessionRequest struct {
 	// WorkspacePath Absolute filesystem path for the forked session's workspace root.
 	WorkspacePath string `json:"workspace_path"`
+}
+
+// HandoffCard defines model for HandoffCard.
+type HandoffCard struct {
+	Reply     string `json:"reply"`
+	SessionId string `json:"session_id"`
 }
 
 // HealthResponse defines model for HealthResponse.
@@ -1677,14 +1694,17 @@ type MediaListResponse struct {
 
 // MediaResource defines model for MediaResource.
 type MediaResource struct {
-	Alt              *string             `json:"alt,omitempty"`
-	ByteSize         int64               `json:"byte_size"`
-	CreatedAt        int64               `json:"created_at"`
-	DurationMs       *int64              `json:"duration_ms,omitempty"`
-	Id               string              `json:"id"`
-	Kind             MediaResourceKind   `json:"kind"`
-	MediaType        string              `json:"media_type"`
-	Model            *string             `json:"model,omitempty"`
+	Alt        *string           `json:"alt,omitempty"`
+	ByteSize   int64             `json:"byte_size"`
+	CreatedAt  int64             `json:"created_at"`
+	DurationMs *int64            `json:"duration_ms,omitempty"`
+	Id         string            `json:"id"`
+	Kind       MediaResourceKind `json:"kind"`
+	MediaType  string            `json:"media_type"`
+	Model      *string           `json:"model,omitempty"`
+
+	// PersonaId Space that owns this gallery item.
+	PersonaId        *string             `json:"persona_id,omitempty"`
 	Prompt           *string             `json:"prompt,omitempty"`
 	ProviderId       *string             `json:"provider_id,omitempty"`
 	SessionDeleted   bool                `json:"session_deleted"`
@@ -1712,6 +1732,9 @@ type MemoryChangeWire struct {
 	Content string                 `json:"content"`
 	Id      *string                `json:"id,omitempty"`
 	Kind    string                 `json:"kind"`
+
+	// PersonaId Originating space. Unstamped memories belong to Minako.
+	PersonaId *string `json:"persona_id,omitempty"`
 }
 
 // MemoryChangeWireAction defines model for MemoryChangeWire.Action.
@@ -2058,7 +2081,7 @@ type ScheduledJobResourceSourcePlatform string
 type SearchMemoryRequest struct {
 	Limit *int `json:"limit,omitempty"`
 
-	// PersonaId Retrieval space. Facts are shared. Notes from another space are omitted.
+	// PersonaId Retrieval space. Memories from another space are omitted.
 	PersonaId *string `json:"persona_id,omitempty"`
 	Query     string  `json:"query"`
 }
@@ -2096,7 +2119,7 @@ type Session struct {
 	ParentSessionId *string `json:"parent_session_id,omitempty"`
 
 	// PersonaId Persona that owns this session. Defaults to minako.
-	PersonaId string `json:"persona_id"`
+	PersonaId *string `json:"persona_id,omitempty"`
 
 	// Pinned Whether the session is pinned to the top of its workspace group.
 	Pinned     bool   `json:"pinned"`
@@ -2232,6 +2255,18 @@ type SkillReviewUpdatedEvent struct {
 	SessionId string              `json:"session_id"`
 	Skills    []SkillReviewChange `json:"skills"`
 	Type      string              `json:"type"`
+}
+
+// SpaceSearchHit defines model for SpaceSearchHit.
+type SpaceSearchHit struct {
+	Excerpt   string `json:"excerpt"`
+	SessionId string `json:"session_id"`
+	Title     string `json:"title"`
+}
+
+// SpaceSearchResponse defines model for SpaceSearchResponse.
+type SpaceSearchResponse struct {
+	Hits []SpaceSearchHit `json:"hits"`
 }
 
 // StatusResponse defines model for StatusResponse.
@@ -2899,6 +2934,9 @@ type WriteWorkspaceFileRequest struct {
 	WorkspacePath *string `json:"workspace_path,omitempty"`
 }
 
+// PersonaScope defines model for PersonaScope.
+type PersonaScope = string
+
 // SessionId defines model for SessionId.
 type SessionId = string
 
@@ -2952,6 +2990,36 @@ type ListMediaParams struct {
 // ListMediaParamsKind defines parameters for ListMedia.
 type ListMediaParamsKind string
 
+// DeleteMediaParams defines parameters for DeleteMedia.
+type DeleteMediaParams struct {
+	// PersonaId If provided, the requested session or gallery item must belong to this space.
+	PersonaId *PersonaScope `form:"persona_id,omitempty" json:"persona_id,omitempty"`
+}
+
+// GetMediaContentParams defines parameters for GetMediaContent.
+type GetMediaContentParams struct {
+	// PersonaId If provided, the requested session or gallery item must belong to this space.
+	PersonaId *PersonaScope `form:"persona_id,omitempty" json:"persona_id,omitempty"`
+}
+
+// ImportMediaParams defines parameters for ImportMedia.
+type ImportMediaParams struct {
+	// PersonaId If provided, the requested session or gallery item must belong to this space.
+	PersonaId *PersonaScope `form:"persona_id,omitempty" json:"persona_id,omitempty"`
+}
+
+// ListMemoriesParams defines parameters for ListMemories.
+type ListMemoriesParams struct {
+	// PersonaId Include memories owned by this space.
+	PersonaId *string `form:"persona_id,omitempty" json:"persona_id,omitempty"`
+}
+
+// DeleteMemoryParams defines parameters for DeleteMemory.
+type DeleteMemoryParams struct {
+	// PersonaId Restrict deletion to memories owned by this space.
+	PersonaId *string `form:"persona_id,omitempty" json:"persona_id,omitempty"`
+}
+
 // ListScheduledJobsParams defines parameters for ListScheduledJobs.
 type ListScheduledJobsParams struct {
 	// PersonaId Persona whose schedules to list. Defaults to minako.
@@ -2969,12 +3037,57 @@ type ListSessionsParams struct {
 	// All When true, returns top-level sessions across all workspaces and ignores workspace scope.
 	All *bool `form:"all,omitempty" json:"all,omitempty"`
 
-	// PersonaId Persona whose sessions to list. Defaults to minako.
+	// PersonaId Persona whose sessions to list. Without it, `all=true` includes all spaces and a single workspace defaults to minako.
 	PersonaId *string `form:"persona_id,omitempty" json:"persona_id,omitempty"`
+}
+
+// DeleteSessionParams defines parameters for DeleteSession.
+type DeleteSessionParams struct {
+	// PersonaId If provided, the requested session or gallery item must belong to this space.
+	PersonaId *PersonaScope `form:"persona_id,omitempty" json:"persona_id,omitempty"`
+}
+
+// GetSessionParams defines parameters for GetSession.
+type GetSessionParams struct {
+	// PersonaId If provided, the requested session or gallery item must belong to this space.
+	PersonaId *PersonaScope `form:"persona_id,omitempty" json:"persona_id,omitempty"`
+}
+
+// PatchSessionParams defines parameters for PatchSession.
+type PatchSessionParams struct {
+	// PersonaId If provided, the requested session or gallery item must belong to this space.
+	PersonaId *PersonaScope `form:"persona_id,omitempty" json:"persona_id,omitempty"`
+}
+
+// ListChildSessionsParams defines parameters for ListChildSessions.
+type ListChildSessionsParams struct {
+	// PersonaId If provided, the requested session or gallery item must belong to this space.
+	PersonaId *PersonaScope `form:"persona_id,omitempty" json:"persona_id,omitempty"`
+}
+
+// ForkSessionParams defines parameters for ForkSession.
+type ForkSessionParams struct {
+	// PersonaId If provided, the requested session or gallery item must belong to this space.
+	PersonaId *PersonaScope `form:"persona_id,omitempty" json:"persona_id,omitempty"`
+}
+
+// GetSessionMediaParams defines parameters for GetSessionMedia.
+type GetSessionMediaParams struct {
+	// PersonaId If provided, the requested session or gallery item must belong to this space.
+	PersonaId *PersonaScope `form:"persona_id,omitempty" json:"persona_id,omitempty"`
+}
+
+// ClearSessionParams defines parameters for ClearSession.
+type ClearSessionParams struct {
+	// PersonaId If provided, the requested session or gallery item must belong to this space.
+	PersonaId *PersonaScope `form:"persona_id,omitempty" json:"persona_id,omitempty"`
 }
 
 // GetSessionMessagesParams defines parameters for GetSessionMessages.
 type GetSessionMessagesParams struct {
+	// PersonaId If provided, the requested session or gallery item must belong to this space.
+	PersonaId *PersonaScope `form:"persona_id,omitempty" json:"persona_id,omitempty"`
+
 	// Limit Maximum number of persisted user/assistant/system messages to include.
 	// One message may expand to multiple transcript items (reasoning, tools, …).
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -2982,6 +3095,12 @@ type GetSessionMessagesParams struct {
 	// Before Opaque keyset cursor from a prior response's `next_before`.
 	// When set, returns messages older than that cursor.
 	Before *string `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// PostSessionMessageParams defines parameters for PostSessionMessage.
+type PostSessionMessageParams struct {
+	// PersonaId If provided, the requested session or gallery item must belong to this space.
+	PersonaId *PersonaScope `form:"persona_id,omitempty" json:"persona_id,omitempty"`
 }
 
 // ListSkillsParams defines parameters for ListSkills.
@@ -3013,6 +3132,15 @@ type UpdateSkillParams struct {
 // ExportSkillParams defines parameters for ExportSkill.
 type ExportSkillParams struct {
 	WorkspacePath *string `form:"workspace_path,omitempty" json:"workspace_path,omitempty"`
+}
+
+// SearchSpaceParams defines parameters for SearchSpace.
+type SearchSpaceParams struct {
+	Q         string `form:"q" json:"q"`
+	PersonaId string `form:"persona_id" json:"persona_id"`
+
+	// FromSessionId Calling session in this space, excluded from the results.
+	FromSessionId *string `form:"from_session_id,omitempty" json:"from_session_id,omitempty"`
 }
 
 // ListUsageEventsParams defines parameters for ListUsageEvents.
@@ -3263,6 +3391,9 @@ type IngestSessionEventJSONRequestBody = IngestSessionEventRequest
 
 // ForkSessionJSONRequestBody defines body for ForkSession for application/json ContentType.
 type ForkSessionJSONRequestBody = ForkSessionRequest
+
+// CreateHandoffJSONRequestBody defines body for CreateHandoff for application/json ContentType.
+type CreateHandoffJSONRequestBody = CreateHandoffRequest
 
 // PostSessionMessageJSONRequestBody defines body for PostSessionMessage for application/json ContentType.
 type PostSessionMessageJSONRequestBody = PostMessageRequest

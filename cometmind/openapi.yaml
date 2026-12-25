@@ -1174,12 +1174,10 @@ paths:
 
     get:
       tags: [Sessions]
-      summary: List sessions for one workspace
+      summary: List sessions in a space
       description: |
-        Lists sessions for exactly one workspace scope.
-
-        Supply either `workspace_id` or `workspace_path`.
-        This endpoint is workspace-scoped and requires one of those query parameters.
+        Supply either `workspace_id` or `workspace_path` to list one workspace,
+        or `all=true` to include all workspaces in the requested space.
         Unlike session creation, `workspace_path` does not auto-register missing workspaces.
       operationId: listSessions
       parameters:
@@ -1206,10 +1204,10 @@ paths:
           required: false
           schema:
             type: string
-          description: Persona whose sessions to list. Defaults to minako.
+          description: Persona whose sessions to list. Without it, `all=true` includes all spaces and a single workspace defaults to minako.
       responses:
         '200':
-          description: Sessions for the requested workspace
+          description: Sessions for the requested space and workspace scope
           content:
             application/json:
               schema:
@@ -1242,6 +1240,42 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/v1/spaces/search:
+    get:
+      tags: [Sessions]
+      summary: Search session titles and messages in one space
+      description: When supplied, the calling session must belong to the requested space.
+      operationId: searchSpace
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: persona_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: from_session_id
+          in: query
+          description: Calling session in this space, excluded from the results.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Matching sessions with excerpts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpaceSearchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /api/v1/sessions/{id}:
     get:
       tags: [Sessions]
@@ -1249,6 +1283,7 @@ paths:
       operationId: getSession
       parameters:
         - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/PersonaScope'
       responses:
         '200':
           description: Session resource
@@ -1270,6 +1305,7 @@ paths:
       operationId: patchSession
       parameters:
         - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/PersonaScope'
       requestBody:
         required: true
         content:
@@ -1297,6 +1333,7 @@ paths:
       operationId: deleteSession
       parameters:
         - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/PersonaScope'
       responses:
         '204':
           description: Session deleted
@@ -1316,6 +1353,7 @@ paths:
       operationId: forkSession
       parameters:
         - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/PersonaScope'
       requestBody:
         required: true
         content:
@@ -1336,6 +1374,35 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/v1/sessions/{id}/handoffs:
+    post:
+      tags: [Sessions]
+      summary: Ask another space one question on this runtime
+      operationId: createHandoff
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateHandoffRequest'
+      responses:
+        '201':
+          description: Target session and reply, without its transcript
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoffCard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /api/v1/sessions/{id}/messages:
     delete:
       tags: [Sessions]
@@ -1346,6 +1413,7 @@ paths:
       operationId: clearSession
       parameters:
         - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/PersonaScope'
       responses:
         '204':
           description: Transcript cleared
@@ -1373,6 +1441,7 @@ paths:
       operationId: getSessionMessages
       parameters:
         - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/PersonaScope'
         - name: limit
           in: query
           required: false
@@ -1439,6 +1508,7 @@ paths:
       operationId: postSessionMessage
       parameters:
         - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/PersonaScope'
       requestBody:
         required: true
         content:
@@ -1541,6 +1611,7 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/PersonaScope'
       responses:
         '200':
           description: Media bytes
@@ -1627,6 +1698,7 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/PersonaScope'
       responses:
         '200':
           description: Media bytes
@@ -1673,6 +1745,7 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/PersonaScope'
       requestBody:
         required: true
         content:
@@ -1706,6 +1779,7 @@ paths:
           required: true
           schema:
             type: string
+        - $ref: '#/components/parameters/PersonaScope'
       responses:
         '200':
           description: Tombstoned media item
@@ -1744,6 +1818,7 @@ paths:
       operationId: listChildSessions
       parameters:
         - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/PersonaScope'
       responses:
         '200':
           description: Child sessions for a parent session
@@ -2252,6 +2327,12 @@ paths:
       tags: [Memory]
       summary: List active memories
       operationId: listMemories
+      parameters:
+        - name: persona_id
+          in: query
+          description: Include memories owned by this space.
+          schema:
+            type: string
       responses:
         '200':
           description: Memory list
@@ -2323,11 +2404,18 @@ paths:
           required: true
           schema:
             type: string
+        - name: persona_id
+          in: query
+          description: Restrict deletion to memories owned by this space.
+          schema:
+            type: string
       responses:
         '204':
           description: Deleted
         '400':
           $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '503':
           description: Memory subsystem disabled
           content:
@@ -3326,6 +3414,13 @@ components:
         type: string
       description: Persisted CometMind session identifier.
 
+    PersonaScope:
+      name: persona_id
+      in: query
+      schema:
+        type: string
+      description: If provided, the requested session or gallery item must belong to this space.
+
   responses:
     BadRequest:
       description: Invalid request
@@ -3408,6 +3503,56 @@ components:
           type: string
           description: Persona that owns the new session. Defaults to minako.
       description: Provide either `workspace_id` or `workspace_path`.
+
+    SpaceSearchHit:
+      type: object
+      additionalProperties: false
+      required: [session_id, title, excerpt]
+      properties:
+        session_id:
+          type: string
+        title:
+          type: string
+        excerpt:
+          type: string
+
+    SpaceSearchResponse:
+      type: object
+      additionalProperties: false
+      required: [hits]
+      properties:
+        hits:
+          type: array
+          items:
+            $ref: '#/components/schemas/SpaceSearchHit'
+
+    CreateHandoffRequest:
+      type: object
+      additionalProperties: false
+      required: [to_persona_id, text]
+      properties:
+        to_persona_id:
+          type: string
+        target_session_id:
+          type: string
+          description: Continue this session in the target space instead of creating one.
+        text:
+          type: string
+        file_ids:
+          type: array
+          description: Owned files the target session may read without copying them.
+          items:
+            type: string
+
+    HandoffCard:
+      type: object
+      additionalProperties: false
+      required: [session_id, reply]
+      properties:
+        session_id:
+          type: string
+        reply:
+          type: string
 
     AgentMode:
       type: string
@@ -4177,7 +4322,6 @@ components:
         - agent_mode
         - pinned
         - running
-        - persona_id
         - created_at
         - updated_at
       properties:
@@ -4729,6 +4873,9 @@ components:
       additionalProperties: false
       required: [action, kind, content]
       properties:
+        persona_id:
+          type: string
+          description: Originating space. Unstamped memories belong to Minako.
         action:
           type: string
           enum: [create, update, delete, supersede]
@@ -5311,7 +5458,7 @@ components:
           type: number
         persona_id:
           type: string
-          description: Space that owns a note. Facts ignore this and stay global.
+          description: Space that owns the memory.
 
     SearchMemoryRequest:
       type: object
@@ -5324,7 +5471,7 @@ components:
           type: integer
         persona_id:
           type: string
-          description: Retrieval space. Facts are shared. Notes from another space are omitted.
+          description: Retrieval space. Memories from another space are omitted.
 
     MemoryLifecycleSettings:
       type: object
@@ -6020,6 +6167,9 @@ components:
           type: boolean
         workspace_id:
           type: string
+        persona_id:
+          type: string
+          description: Space that owns this gallery item.
         kind:
           type: string
           enum: [image, video]

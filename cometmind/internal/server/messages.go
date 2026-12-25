@@ -114,7 +114,7 @@ func (a *App) bindPostMessage(c *gin.Context) (postMessageRequest, session.Sessi
 		return postMessageRequest{}, session.Session{}, "", false
 	}
 	req.Text = strings.TrimSpace(req.Text)
-	sess, wsPath, ok := a.loadSessionWithWorkspace(c, c.Param("id"))
+	sess, wsPath, ok := a.loadScopedSession(c, c.Param("id"))
 	if !ok {
 		return postMessageRequest{}, session.Session{}, "", false
 	}

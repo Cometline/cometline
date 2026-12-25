@@ -60,6 +60,55 @@ func TestSpaceFileListHidesAnotherSpacesUpload(t *testing.T) {
 	}
 }
 
+func TestSpaceMediaReadRequiresOwnerOrExplicitSessionGrant(t *testing.T) {
+	t.Setenv("COMETMIND_DATA_DIR", t.TempDir())
+	engine, svc, cleanup := newTestEngine(t, func(session.Session, string, session.AgentMode) (Runner, error) {
+		return &noopRunner{}, nil
+	})
+	defer cleanup()
+	ctx := t.Context()
+	path := t.TempDir()
+	owner := createSpaceSession(t, engine, path, "souma", "source")
+	reader := createSpaceSession(t, engine, path, "minako", "target")
+	other := createSpaceSession(t, engine, path, "minako", "unrelated")
+	png := []byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d}
+	ref, err := media.RegisterBytes(owner.ID, "image/png", "private", png)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.AppendUserUpload(ctx, owner.ID, session.ContentBlock{ID: ref.ID, MediaType: ref.MediaType}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.GrantMediaRead(other.ID, reader.ID, ref.ID); err == nil {
+		t.Error("non-owner granted access")
+	}
+	if err := svc.GrantMediaRead(reader.ID, owner.ID, ref.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ReadySessionImage(ctx, reader.ID, ref.ID); err != nil {
+		t.Errorf("granted image unavailable to receiving turn: %v", err)
+	}
+	if _, err := svc.ImportMedia(ctx, other.ID, ref.ID); err == nil {
+		t.Error("cross-space import succeeded")
+	}
+	for url, want := range map[string]int{
+		"/media/" + ref.ID + "/content?persona_id=souma":                     http.StatusOK,
+		"/media/" + ref.ID + "/content?persona_id=minako":                    http.StatusNotFound,
+		"/sessions/" + owner.ID + "/media/" + ref.ID + "?persona_id=minako":  http.StatusNotFound,
+		"/sessions/" + other.ID + "/media/" + ref.ID + "?persona_id=minako":  http.StatusNotFound,
+		"/sessions/" + reader.ID + "/media/" + ref.ID + "?persona_id=minako": http.StatusOK,
+	} {
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1"+url, nil))
+		if rec.Code != want || (want == http.StatusOK && !bytes.Equal(rec.Body.Bytes(), png)) {
+			t.Errorf("GET %s = %d, want %d", url, rec.Code, want)
+		}
+	}
+	if got := listSpaceUploads(t, engine, "minako"); len(got) != 0 {
+		t.Errorf("granted file appeared in gallery: %+v", got)
+	}
+}
+
 func TestHandoffMakesOneOwnedFileReadable(t *testing.T) {
 	t.Setenv("COMETMIND_DATA_DIR", t.TempDir())
 	engine, svc, cleanup := newTestEngine(t, func(sess session.Session, workspacePath string, mode session.AgentMode) (Runner, error) {

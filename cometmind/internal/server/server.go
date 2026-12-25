@@ -22,6 +22,7 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/skillcurator"
 	"github.com/Cometline/cometline/cometmind/internal/subagent"
+	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
 	"github.com/Cometline/cometline/cometmind/internal/usage"
 	"github.com/gin-gonic/gin"
 )
@@ -60,6 +61,7 @@ type Deps struct {
 	Curator      *skillcurator.Service
 	Questions    *interact.Gate
 	Todos        *interact.TodoStore
+	BindHandoff  func(spaces.HandoffFunc)
 }
 
 type App struct {
@@ -135,6 +137,9 @@ func New(deps Deps) (*gin.Engine, error) {
 		curator:        deps.Curator,
 		questions:      deps.Questions,
 		todos:          deps.Todos,
+	}
+	if deps.BindHandoff != nil {
+		deps.BindHandoff(app.Handoff)
 	}
 	if deps.Memory != nil && deps.Events != nil {
 		deps.Memory.SetCompactionCompletedNotifier(func(result memory.CompactionResult) {
