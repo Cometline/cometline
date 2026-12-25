@@ -11,6 +11,7 @@ export function createSpaceSwipe(getIds: () => string[]) {
 	let frame = $state.raw<Page[] | null>(null);
 	let progress = $state(0);
 	let settling = $state(false);
+	let drag = 0;
 	let releaseTimer: ReturnType<typeof setTimeout>;
 	let settleTimer: ReturnType<typeof setTimeout>;
 	let destroyed = false;
@@ -21,6 +22,7 @@ export function createSpaceSwipe(getIds: () => string[]) {
 	function reset() {
 		frame = null;
 		progress = 0;
+		drag = 0;
 	}
 
 	function finishSlide() {
@@ -65,11 +67,14 @@ export function createSpaceSwipe(getIds: () => string[]) {
 				.filter((page) => Math.abs(page.position) <= 1);
 		}
 		const width = (event.currentTarget as HTMLElement).clientWidth || 250;
-		let next = progress + event.deltaX / width;
+		drag += event.deltaX / width;
 		const index = getIds().indexOf(center);
 		const last = getIds().length - 1;
-		if ((next > 0 && index === last) || (next < 0 && index === 0)) next *= 0.28;
-		progress = Math.max(-1, Math.min(1, next));
+		const edge = (drag > 0 && index === last) || (drag < 0 && index === 0);
+		const overflow = Math.max(0, Math.abs(drag) - COMMIT_DISTANCE);
+		const resisted =
+			Math.sign(drag) * (Math.min(Math.abs(drag), COMMIT_DISTANCE) + overflow * 0.28);
+		progress = Math.max(-1, Math.min(1, edge ? drag * 0.28 : resisted));
 		clearTimeout(releaseTimer);
 		releaseTimer = setTimeout(() => {
 			if (!destroyed) void release();

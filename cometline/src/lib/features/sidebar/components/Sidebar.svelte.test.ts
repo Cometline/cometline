@@ -185,7 +185,10 @@ describe('sidebar space swipes', () => {
 
 		await fireEvent.wheel(spaces, { deltaX: 150 });
 		expect(switchSpace).not.toHaveBeenCalled();
-		expect(getByRole('region', { name: 'Sessions' }).style.opacity).toBe('0.5');
+		const current = getByRole('region', { name: 'Sessions' });
+		expect(current.style.opacity).toBe('0.5');
+		await fireEvent.wheel(spaces, { deltaX: 300 });
+		expect(current.parentElement?.style.transform).toBe('translateX(-78%)');
 		await fireEvent.wheel(spaces, { deltaX: 8 });
 		expect(switchSpace).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(90);
