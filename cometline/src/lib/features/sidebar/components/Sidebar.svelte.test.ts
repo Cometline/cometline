@@ -146,7 +146,6 @@ describe('sidebar space swipes', () => {
 		expect(queryByText('review')).toBeNull();
 
 		await fireEvent.wheel(current, { deltaX: 150 });
-		expect(previewSpace).toHaveBeenCalledWith('souma');
 		const preview = getByText('review').closest<HTMLElement>('[role="region"]')!;
 		expect(preview.hasAttribute('inert')).toBe(true);
 		expect(preview.textContent).toContain('Pinned');
@@ -159,10 +158,7 @@ describe('sidebar space swipes', () => {
 		expect(track.contains(settings)).toBe(false);
 		expect(switchSpace).not.toHaveBeenCalled();
 
-		await vi.advanceTimersByTimeAsync(120);
-		expect(track.style.transform).toBe('translateX(-100%)');
-		expect(preview.style.left).toBe('100%');
-		await vi.advanceTimersByTimeAsync(400);
+		await vi.advanceTimersByTimeAsync(90);
 		expect(switchSpace).toHaveBeenCalledWith('souma');
 		expect(getByRole('region', { name: 'Sessions' })).toBe(preview);
 		expect(preview.style.left).toBe('0%');
@@ -181,25 +177,21 @@ describe('sidebar space swipes', () => {
 		expect(PRODUCT_ICON_PATH).toBe('/app_icon.png');
 	});
 
-	it('commits as soon as trackpad inertia starts after the swipe threshold', async () => {
+	it('switches only after the fingers release past half the sidebar', async () => {
 		sessions.push(session('m1', 'morning', 'minako'), session('s1', 'review', 'souma'));
 		const { getByRole } = render(Sidebar);
 		const spaces = getByRole('complementary', { name: 'Spaces' });
 		Object.defineProperty(spaces, 'clientWidth', { value: 300 });
-		const current = getByRole('region', { name: 'Sessions' });
-		const track = current.parentElement!;
 
 		await fireEvent.wheel(spaces, { deltaX: 150 });
 		expect(switchSpace).not.toHaveBeenCalled();
-		expect(track.style.transform).toBe('translateX(-50%)');
-
 		await fireEvent.wheel(spaces, { deltaX: 8 });
-		expect(track.style.transform).toBe('translateX(-100%)');
-		await vi.advanceTimersByTimeAsync(400);
+		expect(switchSpace).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(90);
 		expect(switchSpace).toHaveBeenCalledWith('souma');
 	});
 
-	it('leftover momentum from one swipe cannot skip a second space', async () => {
+	it('does not switch until the fingers stop past half', async () => {
 		settingsStore.settings.app.personas.custom = [custom];
 		sessions.push(
 			session('m1', 'morning', 'minako'),
@@ -211,24 +203,19 @@ describe('sidebar space swipes', () => {
 		Object.defineProperty(spaces, 'clientWidth', { value: 300 });
 
 		await fireEvent.wheel(spaces, { deltaX: 150 });
-		await fireEvent.wheel(spaces, { deltaX: 8 });
-		for (let step = 0; step < 30; step++) {
-			await vi.advanceTimersByTimeAsync(16);
-			await fireEvent.wheel(spaces, { deltaX: Math.max(1, 7 - step * 0.2) });
-		}
+		await vi.advanceTimersByTimeAsync(90);
 		expect(switchSpace).toHaveBeenCalledTimes(1);
 		expect(switchSpace).toHaveBeenCalledWith('souma');
 		expect(switchSpace).not.toHaveBeenCalledWith('nova');
 		expect(getByRole('radio', { name: 'Souma', checked: true })).toBeTruthy();
 		expect(queryByText('stargazing')).toBeNull();
 
-		await vi.advanceTimersByTimeAsync(120);
 		await fireEvent.wheel(spaces, { deltaX: 150 });
-		await vi.advanceTimersByTimeAsync(500);
+		await vi.advanceTimersByTimeAsync(90);
 		expect(switchSpace).toHaveBeenLastCalledWith('nova');
 	});
 
-	it('lets a second swipe start while leftover inertia is still arriving', async () => {
+	it('starts the next drag while the first release is still quieting', async () => {
 		settingsStore.settings.app.personas.custom = [custom];
 		sessions.push(
 			session('m1', 'morning', 'minako'),
@@ -240,77 +227,12 @@ describe('sidebar space swipes', () => {
 		Object.defineProperty(spaces, 'clientWidth', { value: 300 });
 
 		await fireEvent.wheel(spaces, { deltaX: 150 });
-		await fireEvent.wheel(spaces, { deltaX: 8 });
-		for (let step = 0; step < 20; step++) {
-			await vi.advanceTimersByTimeAsync(16);
-			await fireEvent.wheel(spaces, { deltaX: Math.max(1, 7 - step * 0.2) });
-		}
+		await vi.advanceTimersByTimeAsync(90);
 		expect(switchSpace).toHaveBeenCalledTimes(1);
 		expect(switchSpace).toHaveBeenCalledWith('souma');
 
-		await fireEvent.wheel(spaces, { deltaX: 24 });
-		await fireEvent.wheel(spaces, { deltaX: 48 });
-		await fireEvent.wheel(spaces, { deltaX: 90 });
-		await fireEvent.wheel(spaces, { deltaX: 8 });
-		await vi.advanceTimersByTimeAsync(500);
-		expect(switchSpace).toHaveBeenLastCalledWith('nova');
-	});
-
-	it('follows a second swipe while the first switch is still settling', async () => {
-		settingsStore.settings.app.personas.custom = [custom];
-		sessions.push(
-			session('m1', 'morning', 'minako'),
-			session('s1', 'review', 'souma'),
-			session('n1', 'stargazing', 'nova')
-		);
-		let releaseSwitch!: () => void;
-		switchSpace.mockImplementationOnce(
-			() =>
-				new Promise((resolve) => {
-					releaseSwitch = () => resolve(true);
-				})
-		);
-		const { getByRole } = render(Sidebar);
-		const spaces = getByRole('complementary', { name: 'Spaces' });
-		Object.defineProperty(spaces, 'clientWidth', { value: 300 });
-		const track = () => getByRole('region', { name: 'Sessions' }).parentElement as HTMLElement;
-
 		await fireEvent.wheel(spaces, { deltaX: 150 });
-		await fireEvent.wheel(spaces, { deltaX: 8 });
-		const first = track().style.transform;
-		await fireEvent.wheel(spaces, { deltaX: 40 });
-		await fireEvent.wheel(spaces, { deltaX: 70 });
-		const second = track().style.transform;
-		expect({ first, second, moved: first !== second }).toEqual({
-			first: 'translateX(-100%)',
-			second: 'translateX(-36.66666666666667%)',
-			moved: true
-		});
-		releaseSwitch();
-		await vi.advanceTimersByTimeAsync(0);
-	});
-
-	it('lets a new swipe start after a switch without waiting for a click', async () => {
-		settingsStore.settings.app.personas.custom = [custom];
-		sessions.push(
-			session('m1', 'morning', 'minako'),
-			session('s1', 'review', 'souma'),
-			session('n1', 'stargazing', 'nova')
-		);
-		const { getByRole } = render(Sidebar);
-		const spaces = getByRole('complementary', { name: 'Spaces' });
-		Object.defineProperty(spaces, 'clientWidth', { value: 300 });
-
-		await fireEvent.wheel(spaces, { deltaX: 150 });
-		await fireEvent.wheel(spaces, { deltaX: 8 });
-		await vi.advanceTimersByTimeAsync(400);
-		expect(switchSpace).toHaveBeenCalledWith('souma');
-
-		await fireEvent.wheel(spaces, { deltaX: 24 });
-		await fireEvent.wheel(spaces, { deltaX: 48 });
-		await fireEvent.wheel(spaces, { deltaX: 90 });
-		await fireEvent.wheel(spaces, { deltaX: 8 });
-		await vi.advanceTimersByTimeAsync(500);
+		await vi.advanceTimersByTimeAsync(90);
 		expect(switchSpace).toHaveBeenLastCalledWith('nova');
 	});
 
@@ -323,7 +245,7 @@ describe('sidebar space swipes', () => {
 		const track = current.parentElement!;
 
 		await fireEvent.wheel(spaces, { deltaX: 150 });
-		await fireEvent.wheel(spaces, { deltaX: 8 });
+		await vi.advanceTimersByTimeAsync(90);
 		expect(switchSpace).toHaveBeenCalledWith('souma');
 
 		await fireEvent.wheel(spaces, { deltaX: -28 });

@@ -1,30 +1,16 @@
 import { onDestroy } from 'svelte';
-import { activeSpaceId, previewSpace, switchSpace } from '#lib/actions/switch-space.js';
+import { activeSpaceId, switchSpace } from '#lib/actions/switch-space.js';
 
 const RELEASE_MS = 90;
 const SETTLE_MS = 240;
-const COMMIT_DISTANCE = 0.38;
-const BOUNCE_MS = 400;
-const NEW_SWIPE_MIN = 12;
-const NEW_SWIPE_RISE = 8;
+const COMMIT_DISTANCE = 0.5;
 
 type Page = { id: string; position: number };
-
-function wheelMomentum(event: WheelEvent): boolean | undefined {
-	if (!('momentum' in event)) return undefined;
-	return Boolean((event as WheelEvent & { momentum?: boolean }).momentum);
-}
 
 export function createSpaceSwipe(getIds: () => string[]) {
 	let frame = $state.raw<Page[] | null>(null);
 	let progress = $state(0);
 	let settling = $state(false);
-	let choosing = false;
-	let previewId = '';
-	let lastAbsDelta = 0;
-	let spent = false;
-	let spentDir = 0;
-	let spentAt = 0;
 	let releaseTimer: ReturnType<typeof setTimeout>;
 	let settleTimer: ReturnType<typeof setTimeout>;
 	let destroyed = false;
@@ -35,80 +21,41 @@ export function createSpaceSwipe(getIds: () => string[]) {
 	function reset() {
 		frame = null;
 		progress = 0;
-		previewId = '';
-	}
-
-	function reducedMotion() {
-		return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 	}
 
 	function finishSlide() {
 		clearTimeout(settleTimer);
 		settling = false;
-		if (!choosing) reset();
+		reset();
 	}
 
 	function slideTo(position: number) {
 		clearTimeout(settleTimer);
 		settling = true;
 		progress = position;
-		if (reducedMotion()) {
+		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
 			finishSlide();
 			return;
 		}
 		settleTimer = setTimeout(finishSlide, SETTLE_MS + 50);
 	}
 
-	async function choose(id: string) {
-		if (id === center) return;
-		choosing = true;
-		try {
-			const success = await switchSpace(id);
-			if (!destroyed && !success && frame) slideTo(0);
-		} finally {
-			choosing = false;
-			if (!settling) reset();
-		}
-	}
-
-	function leftover(event: WheelEvent, abs: number) {
-		const dir = Math.sign(event.deltaX);
-		const reverse = dir !== 0 && spentDir !== 0 && dir !== spentDir;
-		if (reverse && Date.now() - spentAt < BOUNCE_MS) return true;
-		const momentum = wheelMomentum(event);
-		if (momentum !== undefined) return momentum;
-		if (reverse) return false;
-		return !(abs >= NEW_SWIPE_MIN && abs >= lastAbsDelta + NEW_SWIPE_RISE);
-	}
-
-	function release() {
-		spent = true;
-		spentDir = Math.sign(progress);
-		spentAt = Date.now();
+	async function release() {
 		const target = pages.find((page) => page.position === Math.sign(progress));
-		if (target && Math.abs(progress) >= COMMIT_DISTANCE && center === activeSpaceId()) {
+		if (target && Math.abs(progress) >= COMMIT_DISTANCE) {
 			slideTo(target.position);
-			void choose(target.id);
-		} else {
-			slideTo(0);
+			await switchSpace(target.id);
+			if (!destroyed) finishSlide();
+			return;
 		}
+		slideTo(0);
 	}
 
 	function wheel(event: WheelEvent) {
 		if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
 		event.preventDefault();
-		const abs = Math.abs(event.deltaX);
-		if (spent && leftover(event, abs)) {
-			lastAbsDelta = abs;
-			return;
-		}
-		if (spent) {
-			clearTimeout(settleTimer);
-			settling = false;
-			frame = null;
-			progress = 0;
-			spent = false;
-		}
+		clearTimeout(settleTimer);
+		settling = false;
 		if (!frame) {
 			const ids = getIds();
 			const index = ids.indexOf(activeSpaceId());
@@ -119,23 +66,14 @@ export function createSpaceSwipe(getIds: () => string[]) {
 		}
 		const width = (event.currentTarget as HTMLElement).clientWidth || 250;
 		let next = progress + event.deltaX / width;
-		const ids = getIds();
-		const index = ids.indexOf(center);
-		if ((next > 0 && index === ids.length - 1) || (next < 0 && index === 0)) next *= 0.28;
+		const index = getIds().indexOf(center);
+		const last = getIds().length - 1;
+		if ((next > 0 && index === last) || (next < 0 && index === 0)) next *= 0.28;
 		progress = Math.max(-1, Math.min(1, next));
-		const target = pages.find((page) => page.position === Math.sign(progress));
-		if (target && target.id !== center && target.id !== previewId) {
-			previewId = target.id;
-			void previewSpace(target.id);
-		}
-		const inertia = lastAbsDelta > 0 && abs < lastAbsDelta && abs <= 12;
-		lastAbsDelta = abs;
 		clearTimeout(releaseTimer);
-		if (inertia && Math.abs(progress) >= COMMIT_DISTANCE) {
-			release();
-			return;
-		}
-		releaseTimer = setTimeout(release, RELEASE_MS);
+		releaseTimer = setTimeout(() => {
+			if (!destroyed) void release();
+		}, RELEASE_MS);
 	}
 
 	onDestroy(() => {
@@ -158,10 +96,12 @@ export function createSpaceSwipe(getIds: () => string[]) {
 			return settling;
 		},
 		get busy() {
-			return choosing || !!frame;
+			return !!frame;
 		},
 		duration: SETTLE_MS,
-		choose,
+		choose(id: string) {
+			void switchSpace(id);
+		},
 		wheel,
 		finishSlide
 	};
