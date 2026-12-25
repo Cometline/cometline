@@ -66,6 +66,7 @@ type Job struct {
 	LastFailureReason string
 	DeletedAt         *int64
 	ScheduledJobID    string
+	PersonaID         string
 	CreatedAt         int64
 	UpdatedAt         int64
 }
@@ -93,6 +94,7 @@ type CreateInput struct {
 	// materialized it, if any. Used to prevent a recurring schedule from
 	// accumulating more than one outstanding (todo/ongoing/blocked) job.
 	ScheduledJobID string
+	PersonaID      string
 }
 
 // UpdateTodoInput holds editable fields while status is todo.
@@ -108,4 +110,5 @@ type ListFilter struct {
 	ReadyOnly       bool
 	IncludeDeleted  bool
 	IncludeArchived bool
+	PersonaID       string
 }

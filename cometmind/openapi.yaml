@@ -1162,6 +1162,7 @@ paths:
                 pinned: false
                 agent_mode: auto
                 running: false
+                persona_id: minako
                 created_at: 1746880000000
                 updated_at: 1746880000000
         '400':
@@ -1200,6 +1201,12 @@ paths:
           schema:
             type: boolean
           description: When true, returns top-level sessions across all workspaces and ignores workspace scope.
+        - name: persona_id
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Persona whose sessions to list. Defaults to minako.
       responses:
         '200':
           description: Sessions for the requested workspace
@@ -1225,6 +1232,7 @@ paths:
                     pinned: false
                     agent_mode: auto
                     running: false
+                    persona_id: minako
                     created_at: 1746880000000
                     updated_at: 1746880200000
         '400':
@@ -1587,6 +1595,11 @@ paths:
           schema:
             type: string
             enum: [image, video]
+        - name: persona_id
+          in: query
+          schema:
+            type: string
+          description: Upload list for one space. Another space's files stay on disk but are omitted.
       responses:
         '200':
           description: Ready media items, newest first
@@ -2596,6 +2609,11 @@ paths:
           in: query
           schema:
             type: boolean
+        - name: persona_id
+          in: query
+          schema:
+            type: string
+          description: Persona whose jobs to list. Defaults to minako.
       responses:
         '200':
           description: Job list
@@ -2953,6 +2971,12 @@ paths:
       tags: [Jobs]
       summary: List scheduled jobs
       operationId: listScheduledJobs
+      parameters:
+        - name: persona_id
+          in: query
+          schema:
+            type: string
+          description: Persona whose schedules to list. Defaults to minako.
       responses:
         '200':
           description: Scheduled jobs
@@ -3380,6 +3404,9 @@ components:
         provider_id:
           type: string
           description: Optional provider override; defaults to current config.
+        persona_id:
+          type: string
+          description: Persona that owns the new session. Defaults to minako.
       description: Provide either `workspace_id` or `workspace_path`.
 
     AgentMode:
@@ -4150,6 +4177,7 @@ components:
         - agent_mode
         - pinned
         - running
+        - persona_id
         - created_at
         - updated_at
       properties:
@@ -4157,6 +4185,9 @@ components:
           type: string
         workspace_id:
           type: string
+        persona_id:
+          type: string
+          description: Persona that owns this session. Defaults to minako.
         workspace_path:
           type: string
         title:
@@ -5278,6 +5309,9 @@ components:
           enum: [protected, decaying]
         base_weight:
           type: number
+        persona_id:
+          type: string
+          description: Space that owns a note. Facts ignore this and stay global.
 
     SearchMemoryRequest:
       type: object
@@ -5288,6 +5322,9 @@ components:
           type: string
         limit:
           type: integer
+        persona_id:
+          type: string
+          description: Retrieval space. Facts are shared. Notes from another space are omitted.
 
     MemoryLifecycleSettings:
       type: object
@@ -5577,6 +5614,8 @@ components:
           type: string
         source_channel_id:
           type: string
+        persona_id:
+          type: string
         archived_at:
           type: integer
           format: int64
@@ -5668,6 +5707,8 @@ components:
           type: string
           enum: ['', desktop, discord]
         source_channel_id:
+          type: string
+        persona_id:
           type: string
         cron_expr:
           type: string
@@ -5799,6 +5840,8 @@ components:
           enum: ['', desktop, discord]
         source_channel_id:
           type: string
+        persona_id:
+          type: string
         cron_expr:
           type: string
           description: Standard 5-field cron expression for recurring schedules. Mutually exclusive with run_at.
@@ -5845,6 +5888,8 @@ components:
         source_platform:
           type: string
         source_channel_id:
+          type: string
+        persona_id:
           type: string
 
     UpdateJobRequest:

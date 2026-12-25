@@ -24,6 +24,10 @@ export type CreateSessionRequest = {
      * Optional provider override; defaults to current config.
      */
     provider_id?: string;
+    /**
+     * Persona that owns the new session. Defaults to minako.
+     */
+    persona_id?: string;
 };
 
 /**
@@ -591,6 +595,10 @@ export type MediaAttachment = {
 export type Session = {
     id: string;
     workspace_id: string;
+    /**
+     * Persona that owns this session. Defaults to minako.
+     */
+    persona_id: string;
     workspace_path: string;
     title: string;
     model_id: string;
@@ -1245,11 +1253,19 @@ export type CreateMemoryRequest = {
     application_policy?: 'always' | 'relevant';
     retention_policy?: 'protected' | 'decaying';
     base_weight?: number;
+    /**
+     * Space that owns a note. Facts ignore this and stay global.
+     */
+    persona_id?: string;
 };
 
 export type SearchMemoryRequest = {
     query: string;
     limit?: number;
+    /**
+     * Retrieval space. Facts are shared. Notes from another space are omitted.
+     */
+    persona_id?: string;
 };
 
 export type MemoryLifecycleSettings = {
@@ -1386,6 +1402,7 @@ export type JobResource = {
     source_session_id?: string;
     source_platform?: string;
     source_channel_id?: string;
+    persona_id?: string;
     archived_at?: number;
     failure_count: number;
     next_retry_at?: number;
@@ -1421,6 +1438,7 @@ export type ScheduledJobResource = {
     source_session_id?: string;
     source_platform: '' | 'desktop' | 'discord';
     source_channel_id?: string;
+    persona_id?: string;
     /**
      * Standard 5-field cron expression for recurring schedules. Mutually exclusive with run_at.
      */
@@ -1478,6 +1496,7 @@ export type CreateScheduledJobRequest = {
     source_session_id?: string;
     source_platform?: '' | 'desktop' | 'discord';
     source_channel_id?: string;
+    persona_id?: string;
     /**
      * Standard 5-field cron expression for recurring schedules. Mutually exclusive with run_at.
      */
@@ -1511,6 +1530,7 @@ export type CreateJobRequest = {
     source_session_id?: string;
     source_platform?: string;
     source_channel_id?: string;
+    persona_id?: string;
 };
 
 export type UpdateJobRequest = {
@@ -2900,6 +2920,10 @@ export type ListSessionsData = {
          * When true, returns top-level sessions across all workspaces and ignores workspace scope.
          */
         all?: boolean;
+        /**
+         * Persona whose sessions to list. Defaults to minako.
+         */
+        persona_id?: string;
     };
     url: '/api/v1/sessions';
 };
@@ -3356,6 +3380,10 @@ export type ListMediaData = {
         workspace_id?: string;
         session_id?: string;
         kind?: 'image' | 'video';
+        /**
+         * Upload list for one space. Another space's files stay on disk but are omitted.
+         */
+        persona_id?: string;
     };
     url: '/api/v1/media';
 };
@@ -4619,6 +4647,10 @@ export type ListJobsData = {
         ready_only?: boolean;
         include_deleted?: boolean;
         include_archived?: boolean;
+        /**
+         * Persona whose jobs to list. Defaults to minako.
+         */
+        persona_id?: string;
     };
     url: '/api/v1/jobs';
 };
@@ -5104,7 +5136,12 @@ export type CompleteJobResponse = CompleteJobResponses[keyof CompleteJobResponse
 export type ListScheduledJobsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Persona whose schedules to list. Defaults to minako.
+         */
+        persona_id?: string;
+    };
     url: '/api/v1/scheduled-jobs';
 };
 

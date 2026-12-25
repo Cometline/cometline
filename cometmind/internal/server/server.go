@@ -190,6 +190,7 @@ type sessionResource struct {
 	Gateway          *gatewayResource   `json:"gateway,omitempty"`
 	Running          bool               `json:"running"`
 	Compacting       bool               `json:"compacting,omitempty"`
+	PersonaID        string             `json:"persona_id"`
 	Pinned           bool               `json:"pinned"`
 	CreatedAt        int64              `json:"created_at"`
 	UpdatedAt        int64              `json:"updated_at"`
@@ -286,6 +287,7 @@ func sessionResourceFromAPISession(w session.WireSession) sessionResource {
 			CacheWrite:   w.TokenUsage.CacheWrite,
 		},
 		AgentMode: string(w.AgentMode),
+		PersonaID: w.PersonaID,
 		Pinned:    w.Pinned,
 		CreatedAt: w.CreatedAt,
 		UpdatedAt: w.UpdatedAt,

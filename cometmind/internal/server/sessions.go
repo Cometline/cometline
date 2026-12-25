@@ -49,7 +49,11 @@ func (a *App) handleCreateSession(c *gin.Context) {
 		providerID = a.config.DefaultProviderID
 	}
 
-	sess, err := a.sessions.NewSession(c.Request.Context(), ws.ID, modelID, providerID)
+	personaID := ""
+	if req.PersonaId != nil {
+		personaID = *req.PersonaId
+	}
+	sess, err := a.sessions.NewSessionInSpace(c.Request.Context(), ws.ID, modelID, providerID, "user", personaID)
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "internal_error", err.Error())
 		return
@@ -74,7 +78,7 @@ func (a *App) handleListSessions(c *gin.Context) {
 		return
 	}
 
-	list, err := a.sessions.ListSessions(c.Request.Context(), ws.ID)
+	list, err := a.sessions.ListSessionsInSpace(c.Request.Context(), ws.ID, c.Query("persona_id"))
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "internal_error", err.Error())
 		return
@@ -390,6 +394,10 @@ func (a *App) handleGetSessionMedia(c *gin.Context) {
 	sessID := c.Param("id")
 	mediaID := c.Param("mediaId")
 	if _, _, ok := a.loadSessionWithWorkspace(c, sessID); !ok {
+		return
+	}
+	if owner := a.sessions.MediaReadOwner(sessID, mediaID); owner != "" {
+		writeMediaContent(c, owner, mediaID)
 		return
 	}
 	writeMediaContent(c, sessID, mediaID)

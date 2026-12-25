@@ -114,6 +114,14 @@ func (s *Service) SetProvider(p cometsdk.Provider) {
 	s.compactor.provider = p
 }
 
+// SetEmbedder replaces the embedding client. Tests use it so retrieval does not call a network provider.
+func (s *Service) SetEmbedder(embedder Embedder) {
+	if s == nil || embedder == nil {
+		return
+	}
+	s.applyEmbedder(embedder)
+}
+
 // SetUsageRecorder records memory LLM and embedding spend on the usage ledger.
 func (s *Service) SetUsageRecorder(r usage.Recorder) {
 	if s == nil {
@@ -167,6 +175,11 @@ func (s *Service) RetrieveForTurn(ctx context.Context, sessionID, query string, 
 
 // Search performs semantic search for the UI.
 func (s *Service) Search(ctx context.Context, query string, maxN int) ([]ScoredMemory, error) {
+	return s.SearchInSpace(ctx, "", query, maxN)
+}
+
+// SearchInSpace returns facts for every space and notes owned by personaID.
+func (s *Service) SearchInSpace(ctx context.Context, personaID, query string, maxN int) ([]ScoredMemory, error) {
 	if !s.settings.Enabled {
 		logging.L().Info("memory.search.skipped", zap.Bool("enabled", false))
 		return nil, nil
@@ -177,8 +190,19 @@ func (s *Service) Search(ctx context.Context, query string, maxN int) ([]ScoredM
 		logging.L().Error("memory.search.failed", zap.Int("limit", maxN), zap.Int64("duration_ms", time.Since(started).Milliseconds()), zap.Error(err))
 		return nil, err
 	}
+	mems = filterVisibleMemories(mems, personaID)
 	logging.L().Info("memory.search.completed", zap.Int("count", len(mems)), zap.Int("limit", maxN), zap.Int64("duration_ms", time.Since(started).Milliseconds()))
 	return mems, nil
+}
+
+func filterVisibleMemories(mems []ScoredMemory, personaID string) []ScoredMemory {
+	out := make([]ScoredMemory, 0, len(mems))
+	for _, item := range mems {
+		if visibleToPersona(item.Record, personaID) {
+			out = append(out, item)
+		}
+	}
+	return out
 }
 
 // BaselinePreferences returns a small, cheap-to-load set of user preferences

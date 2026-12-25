@@ -154,6 +154,7 @@ type MediaListFilter struct {
 	WorkspaceID string
 	SessionID   string
 	Kind        string
+	PersonaID   string
 }
 
 // ListMedia returns ready catalog items newest first.
@@ -169,6 +170,7 @@ func (s *Service) ListMedia(ctx context.Context, filter MediaListFilter) ([]Medi
 		WorkspaceID: nullableText(filter.WorkspaceID),
 		SessionID:   nullableText(filter.SessionID),
 		Kind:        nullableText(kind),
+		PersonaID:   nullableText(filter.PersonaID),
 	})
 	if err != nil {
 		return nil, err
@@ -249,6 +251,7 @@ func (s *Service) ImportMedia(ctx context.Context, destSessionID, mediaID string
 		ProviderID:       src.ProviderID,
 		Source:           "imported",
 		SourceMediaID:    src.ID,
+		PersonaID:        src.PersonaID,
 		Status:           "ready",
 		ByteSize:         copied.ByteSize,
 		DurationMs:       src.DurationMs,
@@ -356,6 +359,28 @@ func mediaRecordFromDB(row db.SessionMedia) MediaRecord {
 	}
 }
 
+func mediaPersona(personaID string) string {
+	personaID = strings.TrimSpace(personaID)
+	if personaID == "" {
+		return defaultPersonaID
+	}
+	return personaID
+}
+
+// AppendUserUpload records one user-uploaded file on the owning session's space.
+// The bytes stay in the shared media directory. Only the catalog stamp changes.
+func (s *Service) AppendUserUpload(ctx context.Context, sessionID string, block ContentBlock) (MediaRecord, error) {
+	sess, err := s.GetSession(ctx, sessionID)
+	if err != nil {
+		return MediaRecord{}, err
+	}
+	block.Type = media.KindImage
+	if _, err := s.ensureSessionMedia(ctx, sess, block, MediaMeta{Source: "user"}); err != nil {
+		return MediaRecord{}, err
+	}
+	return s.GetMedia(ctx, block.ID)
+}
+
 func mediaSessionID(value sql.NullString) string {
 	if value.Valid {
 		return value.String
@@ -409,6 +434,7 @@ func (s *Service) ensureSessionMedia(ctx context.Context, sess Session, block Co
 		ProviderID:       strings.TrimSpace(meta.ProviderID),
 		Source:           source,
 		SourceMediaID:    strings.TrimSpace(meta.SourceMediaID),
+		PersonaID:        mediaPersona(sess.PersonaID),
 		Status:           "ready",
 		ByteSize:         meta.ByteSize,
 		DurationMs:       duration,

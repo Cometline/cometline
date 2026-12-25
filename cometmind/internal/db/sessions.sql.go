@@ -48,6 +48,17 @@ func (q *Queries) AddSkillReviewToolIterations(ctx context.Context, arg AddSkill
 	return skill_review_tool_iterations, err
 }
 
+const clearSessionPersona = `-- name: ClearSessionPersona :exec
+UPDATE sessions
+SET persona_id = ''
+WHERE id = ?
+`
+
+func (q *Queries) ClearSessionPersona(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, clearSessionPersona, id)
+	return err
+}
+
 const compactChildSession = `-- name: CompactChildSession :exec
 UPDATE sessions
 SET
@@ -80,7 +91,7 @@ INSERT INTO sessions (
     agent_mode
 )
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, workspace_id, title, model_id, provider_id, status, origin, is_disposable, token_usage, parent_session_id, purpose, delegation_status, output_summary, subagent_kind, agent_mode, pinned, context_summary, compacted_until_message_id, context_summary_updated_at, skill_review_mutating_count, skill_review_tool_iterations, skill_review_count_reset_at, created_at, updated_at
+RETURNING id, workspace_id, title, model_id, provider_id, status, origin, is_disposable, token_usage, parent_session_id, purpose, delegation_status, output_summary, subagent_kind, agent_mode, pinned, context_summary, compacted_until_message_id, context_summary_updated_at, skill_review_mutating_count, skill_review_tool_iterations, skill_review_count_reset_at, persona_id, created_at, updated_at
 `
 
 type CreateChildSessionParams struct {
@@ -137,6 +148,7 @@ func (q *Queries) CreateChildSession(ctx context.Context, arg CreateChildSession
 		&i.SkillReviewMutatingCount,
 		&i.SkillReviewToolIterations,
 		&i.SkillReviewCountResetAt,
+		&i.PersonaID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -144,9 +156,19 @@ func (q *Queries) CreateChildSession(ctx context.Context, arg CreateChildSession
 }
 
 const createSession = `-- name: CreateSession :one
-INSERT INTO sessions (id, workspace_id, title, model_id, provider_id, status, origin, agent_mode)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, workspace_id, title, model_id, provider_id, status, origin, is_disposable, token_usage, parent_session_id, purpose, delegation_status, output_summary, subagent_kind, agent_mode, pinned, context_summary, compacted_until_message_id, context_summary_updated_at, skill_review_mutating_count, skill_review_tool_iterations, skill_review_count_reset_at, created_at, updated_at
+INSERT INTO sessions (
+    id,
+    workspace_id,
+    title,
+    model_id,
+    provider_id,
+    status,
+    origin,
+    agent_mode,
+    persona_id
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, workspace_id, title, model_id, provider_id, status, origin, is_disposable, token_usage, parent_session_id, purpose, delegation_status, output_summary, subagent_kind, agent_mode, pinned, context_summary, compacted_until_message_id, context_summary_updated_at, skill_review_mutating_count, skill_review_tool_iterations, skill_review_count_reset_at, persona_id, created_at, updated_at
 `
 
 type CreateSessionParams struct {
@@ -158,6 +180,7 @@ type CreateSessionParams struct {
 	Status      string `json:"status"`
 	Origin      string `json:"origin"`
 	AgentMode   string `json:"agent_mode"`
+	PersonaID   string `json:"persona_id"`
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error) {
@@ -170,6 +193,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 		arg.Status,
 		arg.Origin,
 		arg.AgentMode,
+		arg.PersonaID,
 	)
 	var i Session
 	err := row.Scan(
@@ -195,6 +219,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 		&i.SkillReviewMutatingCount,
 		&i.SkillReviewToolIterations,
 		&i.SkillReviewCountResetAt,
+		&i.PersonaID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -212,7 +237,7 @@ func (q *Queries) DeleteSession(ctx context.Context, id string) error {
 }
 
 const getActiveChildForParent = `-- name: GetActiveChildForParent :one
-SELECT id, workspace_id, title, model_id, provider_id, status, origin, is_disposable, token_usage, parent_session_id, purpose, delegation_status, output_summary, subagent_kind, agent_mode, pinned, context_summary, compacted_until_message_id, context_summary_updated_at, skill_review_mutating_count, skill_review_tool_iterations, skill_review_count_reset_at, created_at, updated_at
+SELECT id, workspace_id, title, model_id, provider_id, status, origin, is_disposable, token_usage, parent_session_id, purpose, delegation_status, output_summary, subagent_kind, agent_mode, pinned, context_summary, compacted_until_message_id, context_summary_updated_at, skill_review_mutating_count, skill_review_tool_iterations, skill_review_count_reset_at, persona_id, created_at, updated_at
 FROM sessions
 WHERE
     parent_session_id = ?
@@ -247,6 +272,7 @@ func (q *Queries) GetActiveChildForParent(ctx context.Context, parentSessionID s
 		&i.SkillReviewMutatingCount,
 		&i.SkillReviewToolIterations,
 		&i.SkillReviewCountResetAt,
+		&i.PersonaID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -255,7 +281,7 @@ func (q *Queries) GetActiveChildForParent(ctx context.Context, parentSessionID s
 
 const getSession = `-- name: GetSession :one
 SELECT
-    s.id, s.workspace_id, s.title, s.model_id, s.provider_id, s.status, s.origin, s.is_disposable, s.token_usage, s.parent_session_id, s.purpose, s.delegation_status, s.output_summary, s.subagent_kind, s.agent_mode, s.pinned, s.context_summary, s.compacted_until_message_id, s.context_summary_updated_at, s.skill_review_mutating_count, s.skill_review_tool_iterations, s.skill_review_count_reset_at, s.created_at, s.updated_at,
+    s.id, s.workspace_id, s.title, s.model_id, s.provider_id, s.status, s.origin, s.is_disposable, s.token_usage, s.parent_session_id, s.purpose, s.delegation_status, s.output_summary, s.subagent_kind, s.agent_mode, s.pinned, s.context_summary, s.compacted_until_message_id, s.context_summary_updated_at, s.skill_review_mutating_count, s.skill_review_tool_iterations, s.skill_review_count_reset_at, s.persona_id, s.created_at, s.updated_at,
     COALESCE(g.platform, '') AS gateway_platform,
     COALESCE(g.platform_channel_id, '') AS gateway_channel_id,
     COALESCE(g.thread_id, '') AS gateway_thread_id
@@ -299,6 +325,7 @@ func (q *Queries) GetSession(ctx context.Context, id string) (GetSessionRow, err
 		&i.Session.SkillReviewMutatingCount,
 		&i.Session.SkillReviewToolIterations,
 		&i.Session.SkillReviewCountResetAt,
+		&i.Session.PersonaID,
 		&i.Session.CreatedAt,
 		&i.Session.UpdatedAt,
 		&i.GatewayPlatform,
@@ -339,7 +366,7 @@ func (q *Queries) ListAllSessionIDs(ctx context.Context) ([]string, error) {
 
 const listAllSessions = `-- name: ListAllSessions :many
 SELECT
-    s.id, s.workspace_id, s.title, s.model_id, s.provider_id, s.status, s.origin, s.is_disposable, s.token_usage, s.parent_session_id, s.purpose, s.delegation_status, s.output_summary, s.subagent_kind, s.agent_mode, s.pinned, s.context_summary, s.compacted_until_message_id, s.context_summary_updated_at, s.skill_review_mutating_count, s.skill_review_tool_iterations, s.skill_review_count_reset_at, s.created_at, s.updated_at,
+    s.id, s.workspace_id, s.title, s.model_id, s.provider_id, s.status, s.origin, s.is_disposable, s.token_usage, s.parent_session_id, s.purpose, s.delegation_status, s.output_summary, s.subagent_kind, s.agent_mode, s.pinned, s.context_summary, s.compacted_until_message_id, s.context_summary_updated_at, s.skill_review_mutating_count, s.skill_review_tool_iterations, s.skill_review_count_reset_at, s.persona_id, s.created_at, s.updated_at,
     COALESCE(g.platform, '') AS gateway_platform,
     COALESCE(g.platform_channel_id, '') AS gateway_channel_id,
     COALESCE(g.thread_id, '') AS gateway_thread_id
@@ -390,6 +417,7 @@ func (q *Queries) ListAllSessions(ctx context.Context) ([]ListAllSessionsRow, er
 			&i.Session.SkillReviewMutatingCount,
 			&i.Session.SkillReviewToolIterations,
 			&i.Session.SkillReviewCountResetAt,
+			&i.Session.PersonaID,
 			&i.Session.CreatedAt,
 			&i.Session.UpdatedAt,
 			&i.GatewayPlatform,
@@ -410,7 +438,7 @@ func (q *Queries) ListAllSessions(ctx context.Context) ([]ListAllSessionsRow, er
 }
 
 const listChildSessions = `-- name: ListChildSessions :many
-SELECT id, workspace_id, title, model_id, provider_id, status, origin, is_disposable, token_usage, parent_session_id, purpose, delegation_status, output_summary, subagent_kind, agent_mode, pinned, context_summary, compacted_until_message_id, context_summary_updated_at, skill_review_mutating_count, skill_review_tool_iterations, skill_review_count_reset_at, created_at, updated_at
+SELECT id, workspace_id, title, model_id, provider_id, status, origin, is_disposable, token_usage, parent_session_id, purpose, delegation_status, output_summary, subagent_kind, agent_mode, pinned, context_summary, compacted_until_message_id, context_summary_updated_at, skill_review_mutating_count, skill_review_tool_iterations, skill_review_count_reset_at, persona_id, created_at, updated_at
 FROM sessions
 WHERE parent_session_id = ?
 ORDER BY created_at ASC
@@ -448,6 +476,7 @@ func (q *Queries) ListChildSessions(ctx context.Context, parentSessionID sql.Nul
 			&i.SkillReviewMutatingCount,
 			&i.SkillReviewToolIterations,
 			&i.SkillReviewCountResetAt,
+			&i.PersonaID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -496,15 +525,15 @@ func (q *Queries) ListEphemeralSessionIDs(ctx context.Context) ([]string, error)
 	return items, nil
 }
 
-const listSessionsByWorkspace = `-- name: ListSessionsByWorkspace :many
-SELECT id, workspace_id, title, model_id, provider_id, status, origin, is_disposable, token_usage, parent_session_id, purpose, delegation_status, output_summary, subagent_kind, agent_mode, pinned, context_summary, compacted_until_message_id, context_summary_updated_at, skill_review_mutating_count, skill_review_tool_iterations, skill_review_count_reset_at, created_at, updated_at
+const listSessionsByPersona = `-- name: ListSessionsByPersona :many
+SELECT id, workspace_id, title, model_id, provider_id, status, origin, is_disposable, token_usage, parent_session_id, purpose, delegation_status, output_summary, subagent_kind, agent_mode, pinned, context_summary, compacted_until_message_id, context_summary_updated_at, skill_review_mutating_count, skill_review_tool_iterations, skill_review_count_reset_at, persona_id, created_at, updated_at
 FROM sessions
-WHERE workspace_id = ?
+WHERE persona_id = ?
 ORDER BY pinned DESC, updated_at DESC
 `
 
-func (q *Queries) ListSessionsByWorkspace(ctx context.Context, workspaceID string) ([]Session, error) {
-	rows, err := q.db.QueryContext(ctx, listSessionsByWorkspace, workspaceID)
+func (q *Queries) ListSessionsByPersona(ctx context.Context, personaID string) ([]Session, error) {
+	rows, err := q.db.QueryContext(ctx, listSessionsByPersona, personaID)
 	if err != nil {
 		return nil, err
 	}
@@ -535,6 +564,69 @@ func (q *Queries) ListSessionsByWorkspace(ctx context.Context, workspaceID strin
 			&i.SkillReviewMutatingCount,
 			&i.SkillReviewToolIterations,
 			&i.SkillReviewCountResetAt,
+			&i.PersonaID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSessionsByWorkspace = `-- name: ListSessionsByWorkspace :many
+SELECT id, workspace_id, title, model_id, provider_id, status, origin, is_disposable, token_usage, parent_session_id, purpose, delegation_status, output_summary, subagent_kind, agent_mode, pinned, context_summary, compacted_until_message_id, context_summary_updated_at, skill_review_mutating_count, skill_review_tool_iterations, skill_review_count_reset_at, persona_id, created_at, updated_at
+FROM sessions
+WHERE workspace_id = ?
+  AND persona_id = ?
+ORDER BY pinned DESC, updated_at DESC
+`
+
+type ListSessionsByWorkspaceParams struct {
+	WorkspaceID string `json:"workspace_id"`
+	PersonaID   string `json:"persona_id"`
+}
+
+func (q *Queries) ListSessionsByWorkspace(ctx context.Context, arg ListSessionsByWorkspaceParams) ([]Session, error) {
+	rows, err := q.db.QueryContext(ctx, listSessionsByWorkspace, arg.WorkspaceID, arg.PersonaID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Session{}
+	for rows.Next() {
+		var i Session
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.Title,
+			&i.ModelID,
+			&i.ProviderID,
+			&i.Status,
+			&i.Origin,
+			&i.IsDisposable,
+			&i.TokenUsage,
+			&i.ParentSessionID,
+			&i.Purpose,
+			&i.DelegationStatus,
+			&i.OutputSummary,
+			&i.SubagentKind,
+			&i.AgentMode,
+			&i.Pinned,
+			&i.ContextSummary,
+			&i.CompactedUntilMessageID,
+			&i.ContextSummaryUpdatedAt,
+			&i.SkillReviewMutatingCount,
+			&i.SkillReviewToolIterations,
+			&i.SkillReviewCountResetAt,
+			&i.PersonaID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -669,6 +761,63 @@ func (q *Queries) ListStaleSessionIDs(ctx context.Context, arg ListStaleSessionI
 	return items, nil
 }
 
+const listUnstampedSessionsByWorkspace = `-- name: ListUnstampedSessionsByWorkspace :many
+SELECT id, workspace_id, title, model_id, provider_id, status, origin, is_disposable, token_usage, parent_session_id, purpose, delegation_status, output_summary, subagent_kind, agent_mode, pinned, context_summary, compacted_until_message_id, context_summary_updated_at, skill_review_mutating_count, skill_review_tool_iterations, skill_review_count_reset_at, persona_id, created_at, updated_at
+FROM sessions
+WHERE workspace_id = ?
+  AND persona_id = ''
+ORDER BY pinned DESC, updated_at DESC
+`
+
+func (q *Queries) ListUnstampedSessionsByWorkspace(ctx context.Context, workspaceID string) ([]Session, error) {
+	rows, err := q.db.QueryContext(ctx, listUnstampedSessionsByWorkspace, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Session{}
+	for rows.Next() {
+		var i Session
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkspaceID,
+			&i.Title,
+			&i.ModelID,
+			&i.ProviderID,
+			&i.Status,
+			&i.Origin,
+			&i.IsDisposable,
+			&i.TokenUsage,
+			&i.ParentSessionID,
+			&i.Purpose,
+			&i.DelegationStatus,
+			&i.OutputSummary,
+			&i.SubagentKind,
+			&i.AgentMode,
+			&i.Pinned,
+			&i.ContextSummary,
+			&i.CompactedUntilMessageID,
+			&i.ContextSummaryUpdatedAt,
+			&i.SkillReviewMutatingCount,
+			&i.SkillReviewToolIterations,
+			&i.SkillReviewCountResetAt,
+			&i.PersonaID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUnusedUserSessionIDs = `-- name: ListUnusedUserSessionIDs :many
 SELECT s.id
 FROM sessions s
@@ -706,6 +855,17 @@ func (q *Queries) ListUnusedUserSessionIDs(ctx context.Context) ([]string, error
 		return nil, err
 	}
 	return items, nil
+}
+
+const markSessionHandoff = `-- name: MarkSessionHandoff :exec
+UPDATE sessions
+SET purpose = 'handoff', updated_at = unixepoch ('now', 'subsec') * 1000
+WHERE id = ?
+`
+
+func (q *Queries) MarkSessionHandoff(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, markSessionHandoff, id)
+	return err
 }
 
 const markSessionNonDisposable = `-- name: MarkSessionNonDisposable :exec
@@ -845,7 +1005,7 @@ SET
     is_disposable = 0,
     updated_at = unixepoch ('now', 'subsec') * 1000
 WHERE id = ?
-RETURNING id, workspace_id, title, model_id, provider_id, status, origin, is_disposable, token_usage, parent_session_id, purpose, delegation_status, output_summary, subagent_kind, agent_mode, pinned, context_summary, compacted_until_message_id, context_summary_updated_at, skill_review_mutating_count, skill_review_tool_iterations, skill_review_count_reset_at, created_at, updated_at
+RETURNING id, workspace_id, title, model_id, provider_id, status, origin, is_disposable, token_usage, parent_session_id, purpose, delegation_status, output_summary, subagent_kind, agent_mode, pinned, context_summary, compacted_until_message_id, context_summary_updated_at, skill_review_mutating_count, skill_review_tool_iterations, skill_review_count_reset_at, persona_id, created_at, updated_at
 `
 
 type UpdateSessionAgentModeParams struct {
@@ -879,6 +1039,7 @@ func (q *Queries) UpdateSessionAgentMode(ctx context.Context, arg UpdateSessionA
 		&i.SkillReviewMutatingCount,
 		&i.SkillReviewToolIterations,
 		&i.SkillReviewCountResetAt,
+		&i.PersonaID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

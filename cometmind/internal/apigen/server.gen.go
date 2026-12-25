@@ -147,7 +147,7 @@ type ServerInterface interface {
 	LookupModelCatalog(c *gin.Context)
 	// List scheduled jobs
 	// (GET /api/v1/scheduled-jobs)
-	ListScheduledJobs(c *gin.Context)
+	ListScheduledJobs(c *gin.Context, params ListScheduledJobsParams)
 	// Schedule a one-shot job
 	// (POST /api/v1/scheduled-jobs)
 	CreateScheduledJob(c *gin.Context)
@@ -498,6 +498,14 @@ func (siw *ServerInterfaceWrapper) ListJobs(c *gin.Context) {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_archived", c.Request.URL.Query(), &params.IncludeArchived, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter include_archived: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -972,6 +980,14 @@ func (siw *ServerInterfaceWrapper) ListMedia(c *gin.Context) {
 		return
 	}
 
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -1229,6 +1245,20 @@ func (siw *ServerInterfaceWrapper) LookupModelCatalog(c *gin.Context) {
 // ListScheduledJobs operation middleware
 func (siw *ServerInterfaceWrapper) ListScheduledJobs(c *gin.Context) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListScheduledJobsParams
+
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -1236,7 +1266,7 @@ func (siw *ServerInterfaceWrapper) ListScheduledJobs(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.ListScheduledJobs(c)
+	siw.Handler.ListScheduledJobs(c, params)
 }
 
 // CreateScheduledJob operation middleware
@@ -1382,6 +1412,14 @@ func (siw *ServerInterfaceWrapper) ListSessions(c *gin.Context) {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "all", c.Request.URL.Query(), &params.All, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter all: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -5426,6 +5464,7 @@ func (response LookupModelCatalog500JSONResponse) VisitLookupModelCatalogRespons
 }
 
 type ListScheduledJobsRequestObject struct {
+	Params ListScheduledJobsParams
 }
 
 type ListScheduledJobsResponseObject interface {
@@ -10627,8 +10666,10 @@ func (sh *strictHandler) LookupModelCatalog(ctx *gin.Context) {
 }
 
 // ListScheduledJobs operation middleware
-func (sh *strictHandler) ListScheduledJobs(ctx *gin.Context) {
+func (sh *strictHandler) ListScheduledJobs(ctx *gin.Context, params ListScheduledJobsParams) {
 	var request ListScheduledJobsRequestObject
+
+	request.Params = params
 
 	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
 		return sh.ssi.ListScheduledJobs(ctx, request.(ListScheduledJobsRequestObject))

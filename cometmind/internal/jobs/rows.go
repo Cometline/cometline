@@ -27,6 +27,7 @@ func jobFromRow(row db.Job) Job {
 		LastFailureReason: nullStringVal(row.LastFailureReason),
 		DeletedAt:         nullInt64Ptr(row.DeletedAt),
 		ScheduledJobID:    nullStringVal(row.ScheduledJobID),
+		PersonaID:         row.PersonaID,
 		CreatedAt:         row.CreatedAt,
 		UpdatedAt:         row.UpdatedAt,
 	}

@@ -93,6 +93,7 @@ func insertMemoryParams(rec Record, now int64) db.InsertMemoryParams {
 		OriginID:           rec.OriginID,
 		SummaryJson:        rec.SummaryJSON,
 		SourceSessionID:    nullString(rec.SourceSessionID),
+		PersonaID:          rec.PersonaID,
 		SupersededBy:       sql.NullString{},
 		Archived:           0,
 		ArchivedReason:     sql.NullString{},

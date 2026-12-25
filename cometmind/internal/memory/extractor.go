@@ -269,11 +269,37 @@ func messageText(m cometsdk.Message) string {
 
 func normalizeKind(kind string) string {
 	switch strings.ToLower(strings.TrimSpace(kind)) {
-	case "preference", "project", "task_outcome", "task_summary":
-		return strings.ToLower(kind)
+	case "preference", "project", "task_outcome", "task_summary", "note":
+		return strings.ToLower(strings.TrimSpace(kind))
 	default:
 		return "fact"
 	}
+}
+
+func notePersona(kind, personaID string) string {
+	if kind != "note" {
+		return ""
+	}
+	personaID = strings.TrimSpace(personaID)
+	if personaID == "" {
+		return "minako"
+	}
+	return personaID
+}
+
+func visibleToPersona(rec Record, personaID string) bool {
+	if rec.Kind != "note" {
+		return true
+	}
+	personaID = strings.TrimSpace(personaID)
+	if personaID == "" {
+		personaID = "minako"
+	}
+	owner := rec.PersonaID
+	if owner == "" {
+		owner = "minako"
+	}
+	return owner == personaID
 }
 
 func encodeDetail(v any) string {

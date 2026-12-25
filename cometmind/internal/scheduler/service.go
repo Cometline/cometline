@@ -71,6 +71,7 @@ func scheduledJobFromRow(row db.ScheduledJob) ScheduledJob {
 		NextRunAt:        row.NextRunAt,
 		LastRunAt:        nullInt64Ptr(row.LastRunAt),
 		Enabled:          row.Enabled != 0,
+		PersonaID:        row.PersonaID,
 		CreatedAt:        row.CreatedAt,
 		UpdatedAt:        row.UpdatedAt,
 	}
@@ -93,6 +94,22 @@ func validateSchedule(description, cronExpr string, runAt int64) error {
 		}
 	}
 	return nil
+}
+
+func spacePersonaID(personaID string) string {
+	personaID = strings.TrimSpace(personaID)
+	if personaID == "" {
+		return "minako"
+	}
+	return personaID
+}
+
+func spacePersonaArg(personaID string) interface{} {
+	personaID = strings.TrimSpace(personaID)
+	if personaID == "" {
+		return nil
+	}
+	return personaID
 }
 
 func nextCronRun(cronExpr string, from time.Time) (int64, error) {
@@ -165,6 +182,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (ScheduledJob, err
 		NextRunAt:        nextRunAt,
 		LastRunAt:        sql.NullInt64{},
 		Enabled:          1,
+		PersonaID:        spacePersonaID(in.PersonaID),
 		CreatedAt:        ts,
 		UpdatedAt:        ts,
 	}); err != nil {
@@ -185,7 +203,11 @@ func (s *Service) Get(ctx context.Context, scheduleID string) (ScheduledJob, err
 }
 
 func (s *Service) List(ctx context.Context) ([]ScheduledJob, error) {
-	rows, err := s.q.ListScheduledJobs(ctx)
+	return s.ListInSpace(ctx, "")
+}
+
+func (s *Service) ListInSpace(ctx context.Context, personaID string) ([]ScheduledJob, error) {
+	rows, err := s.q.ListScheduledJobs(ctx, spacePersonaArg(personaID))
 	if err != nil {
 		return nil, err
 	}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 
+	"github.com/Cometline/cometline/cometmind/internal/db"
 	"github.com/Cometline/cometline/cometmind/internal/media"
 )
 
@@ -13,7 +14,10 @@ func (s *Service) backfillLegacyMedia(ctx context.Context, filter MediaListFilte
 	if id := strings.TrimSpace(filter.SessionID); id != "" {
 		sessionIDs = append(sessionIDs, id)
 	} else if workspaceID := strings.TrimSpace(filter.WorkspaceID); workspaceID != "" {
-		rows, err := s.q.ListSessionsByWorkspace(ctx, workspaceID)
+		rows, err := s.q.ListSessionsByWorkspace(ctx, db.ListSessionsByWorkspaceParams{
+			WorkspaceID: workspaceID,
+			PersonaID:   defaultPersonaID,
+		})
 		if err != nil {
 			return err
 		}

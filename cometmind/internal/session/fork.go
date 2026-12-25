@@ -185,6 +185,7 @@ func (s *Service) copySessionMedia(ctx context.Context, src Session, destSession
 			ProviderID:       row.ProviderID,
 			Source:           row.Source,
 			SourceMediaID:    row.ID,
+			PersonaID:        row.PersonaID,
 			Status:           "ready",
 			ByteSize:         copied.ByteSize,
 			DurationMs:       row.DurationMs,

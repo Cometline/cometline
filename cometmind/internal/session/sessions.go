@@ -29,6 +29,16 @@ func (s *Service) NewInboxSession(ctx context.Context, workspaceID string, model
 }
 
 func (s *Service) newSessionWithOrigin(ctx context.Context, workspaceID string, modelID, providerID, origin string) (Session, error) {
+	return s.NewSessionInSpace(ctx, workspaceID, modelID, providerID, origin, defaultPersonaID)
+}
+
+const defaultPersonaID = "minako"
+
+func (s *Service) NewSessionInSpace(ctx context.Context, workspaceID, modelID, providerID, origin, personaID string) (Session, error) {
+	personaID = strings.TrimSpace(personaID)
+	if personaID == "" {
+		personaID = defaultPersonaID
+	}
 	sess, err := s.q.CreateSession(ctx, db.CreateSessionParams{
 		ID:          id.New(),
 		WorkspaceID: workspaceID,
@@ -38,6 +48,7 @@ func (s *Service) newSessionWithOrigin(ctx context.Context, workspaceID string, 
 		Status:      "active",
 		Origin:      origin,
 		AgentMode:   string(AgentModeAuto),
+		PersonaID:   personaID,
 	})
 	if err != nil {
 		return Session{}, err
@@ -61,7 +72,61 @@ func (s *Service) GetSession(ctx context.Context, sessionID string) (Session, er
 
 // ListSessions lists sessions for a workspace ordered by recent activity.
 func (s *Service) ListSessions(ctx context.Context, workspaceID string) ([]Session, error) {
-	rows, err := s.q.ListSessionsByWorkspace(ctx, workspaceID)
+	return s.ListSessionsInSpace(ctx, workspaceID, defaultPersonaID)
+}
+
+// ForgetPersona clears a session's space stamp. Tests use it to stand in for
+// a row written before spaces existed. Listing must still return that row
+// for the default space.
+func (s *Service) ForgetPersona(ctx context.Context, sessionID string) error {
+	return s.q.ClearSessionPersona(ctx, sessionID)
+}
+
+func (s *Service) MarkHandoff(ctx context.Context, sessionID string) error {
+	return s.q.MarkSessionHandoff(ctx, sessionID)
+}
+
+func (s *Service) GrantMediaRead(readerID, ownerID, mediaID string) error {
+	if readerID == "" || ownerID == "" || mediaID == "" {
+		return errors.New("file id is required")
+	}
+	if s.mediaGrants == nil {
+		s.mediaGrants = map[string]string{}
+	}
+	s.mediaGrants[readerID+"/"+mediaID] = ownerID
+	return nil
+}
+
+func (s *Service) MediaReadOwner(readerID, mediaID string) string {
+	if s == nil || s.mediaGrants == nil {
+		return ""
+	}
+	return s.mediaGrants[readerID+"/"+mediaID]
+}
+
+func (s *Service) ListSessionsInSpace(ctx context.Context, workspaceID, personaID string) ([]Session, error) {
+	personaID = strings.TrimSpace(personaID)
+	if personaID == "" {
+		personaID = defaultPersonaID
+	}
+	if strings.TrimSpace(workspaceID) == "" {
+		rows, err := s.q.ListSessionsByPersona(ctx, personaID)
+		if err != nil {
+			return nil, err
+		}
+		return sessionsFromDB(rows), nil
+	}
+	rows, err := s.q.ListSessionsByWorkspace(ctx, db.ListSessionsByWorkspaceParams{
+		WorkspaceID: workspaceID,
+		PersonaID:   personaID,
+	})
+	if err == nil && personaID == defaultPersonaID {
+		legacy, legacyErr := s.q.ListUnstampedSessionsByWorkspace(ctx, workspaceID)
+		if legacyErr != nil {
+			return nil, legacyErr
+		}
+		rows = append(rows, legacy...)
+	}
 	if err != nil {
 		return nil, err
 	}

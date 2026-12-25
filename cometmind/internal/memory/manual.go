@@ -29,12 +29,21 @@ func (s *Service) ListActive(ctx context.Context) ([]ScoredMemory, error) {
 
 // CreateManual inserts a user-authored memory.
 func (s *Service) CreateManual(ctx context.Context, content, kind, applicationPolicy, retentionPolicy string, baseWeight float64) (Record, error) {
-	return s.CreateManualWithID(ctx, NewID(), content, kind, applicationPolicy, retentionPolicy, baseWeight)
+	return s.CreateManualInSpace(ctx, "", content, kind, applicationPolicy, retentionPolicy, baseWeight)
+}
+
+// CreateManualInSpace stores a fact globally, or a relationship note for one persona.
+func (s *Service) CreateManualInSpace(ctx context.Context, personaID, content, kind, applicationPolicy, retentionPolicy string, baseWeight float64) (Record, error) {
+	return s.createManual(ctx, NewID(), personaID, content, kind, applicationPolicy, retentionPolicy, baseWeight)
 }
 
 // CreateManualWithID inserts a user-authored memory with a caller-provided id.
 // It lets asynchronous callers return an accepted id before embedding finishes.
 func (s *Service) CreateManualWithID(ctx context.Context, id, content, kind, applicationPolicy, retentionPolicy string, baseWeight float64) (Record, error) {
+	return s.createManual(ctx, id, "", content, kind, applicationPolicy, retentionPolicy, baseWeight)
+}
+
+func (s *Service) createManual(ctx context.Context, id, personaID, content, kind, applicationPolicy, retentionPolicy string, baseWeight float64) (Record, error) {
 	content = strings.TrimSpace(content)
 	if content == "" {
 		return Record{}, fmt.Errorf("content is required")
@@ -66,6 +75,7 @@ func (s *Service) CreateManualWithID(ctx context.Context, id, content, kind, app
 		Embedding:          vecs[0],
 		EmbeddingModel:     s.retriever.embedder.Model(),
 		Source:             "manual",
+		PersonaID:          notePersona(normalizedKind, personaID),
 		BaseWeight:         baseWeight,
 		ApplicationPolicy:  normalizeApplicationPolicy(kind, applicationPolicy),
 		RetentionPolicy:    normalizeRetentionPolicy(retentionPolicy),

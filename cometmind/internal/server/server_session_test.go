@@ -110,6 +110,128 @@ func TestMissingSessionEndpointsReturnSessionNotFound(t *testing.T) {
 	}
 }
 
+func TestSpaceSessionListHidesAnotherSpacesChat(t *testing.T) {
+	t.Parallel()
+
+	engine, _, cleanup := newTestEngine(t, func(sess session.Session, workspacePath string, mode session.AgentMode) (Runner, error) {
+		return fakeRunner(func(ctx context.Context, turn session.AgentTurn, ch chan<- event.Event) error {
+			ch <- event.Done()
+			return nil
+		}), nil
+	})
+	defer cleanup()
+
+	workspacePath := t.TempDir()
+	morning := createSpaceSession(t, engine, workspacePath, "minako", "morning")
+	createSpaceSession(t, engine, workspacePath, "souma", "review")
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/sessions?workspace_path="+workspacePath+"&persona_id=minako", nil)
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d body=%s", rec.Code, http.StatusOK, rec.Body.String())
+	}
+
+	var got listSessionsResponse
+	decodeJSON(t, rec.Body.Bytes(), &got)
+	if len(got.Sessions) != 1 || got.Sessions[0].ID != morning.ID || got.Sessions[0].Title != "morning" {
+		t.Fatalf("sessions = %+v, want only morning %s", got.Sessions, morning.ID)
+	}
+}
+
+func TestCreateSessionStaysInTheRequestedSpace(t *testing.T) {
+	t.Parallel()
+
+	engine, _, cleanup := newTestEngine(t, func(sess session.Session, workspacePath string, mode session.AgentMode) (Runner, error) {
+		return fakeRunner(func(ctx context.Context, turn session.AgentTurn, ch chan<- event.Event) error {
+			ch <- event.Done()
+			return nil
+		}), nil
+	})
+	defer cleanup()
+
+	workspacePath := t.TempDir()
+	created := createSpaceSession(t, engine, workspacePath, "souma", "review")
+	if created.PersonaID != "souma" {
+		t.Fatalf("persona_id = %q, want souma", created.PersonaID)
+	}
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/sessions?workspace_path="+workspacePath+"&persona_id=minako", nil)
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d body=%s", rec.Code, http.StatusOK, rec.Body.String())
+	}
+	var got listSessionsResponse
+	decodeJSON(t, rec.Body.Bytes(), &got)
+	for _, item := range got.Sessions {
+		if item.ID == created.ID {
+			t.Fatalf("minako list included souma session %+v", item)
+		}
+	}
+}
+
+func TestExistingSessionsRemainVisibleWithoutASpaceStamp(t *testing.T) {
+	t.Parallel()
+
+	engine, svc, cleanup := newTestEngine(t, func(sess session.Session, workspacePath string, mode session.AgentMode) (Runner, error) {
+		return fakeRunner(func(ctx context.Context, turn session.AgentTurn, ch chan<- event.Event) error {
+			ch <- event.Done()
+			return nil
+		}), nil
+	})
+	defer cleanup()
+
+	workspacePath := t.TempDir()
+	legacy := createSpaceSession(t, engine, workspacePath, "minako", "before spaces")
+	// Create always stamps a space. This fixture is a session that existed
+	// before that stamp, so the Minako list must still return it.
+	if err := svc.ForgetPersona(context.Background(), legacy.ID); err != nil {
+		t.Fatalf("ForgetPersona() error = %v", err)
+	}
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/sessions?workspace_path="+workspacePath+"&persona_id=minako", nil)
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d body=%s", rec.Code, http.StatusOK, rec.Body.String())
+	}
+	var got listSessionsResponse
+	decodeJSON(t, rec.Body.Bytes(), &got)
+	found := false
+	for _, item := range got.Sessions {
+		if item.ID == legacy.ID && item.Title == "before spaces" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("sessions = %+v, want unstamped session %s", got.Sessions, legacy.ID)
+	}
+}
+
+func createSpaceSession(t *testing.T, engine http.Handler, workspacePath, personaID, title string) sessionResource {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	body := `{"workspace_path":` + mustJSON(workspacePath) + `,"persona_id":` + mustJSON(personaID) + `}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/sessions", bytes.NewBufferString(body))
+	req.Header.Set("Content-Type", "application/json")
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create %s status = %d, want %d body=%s", title, rec.Code, http.StatusCreated, rec.Body.String())
+	}
+	var created sessionResource
+	decodeJSON(t, rec.Body.Bytes(), &created)
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPatch, "/api/v1/sessions/"+created.ID, bytes.NewBufferString(`{"title":`+mustJSON(title)+`}`))
+	req.Header.Set("Content-Type", "application/json")
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("title %s status = %d, want %d body=%s", title, rec.Code, http.StatusOK, rec.Body.String())
+	}
+	decodeJSON(t, rec.Body.Bytes(), &created)
+	return created
+}
+
 func TestListSessionsRequiresWorkspaceScope(t *testing.T) {
 	t.Parallel()
 

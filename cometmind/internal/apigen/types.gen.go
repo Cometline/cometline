@@ -1283,6 +1283,7 @@ type CreateJobRequest struct {
 	CreatedBy        *string `json:"created_by,omitempty"`
 	DefinitionOfDone *string `json:"definition_of_done,omitempty"`
 	Description      string  `json:"description"`
+	PersonaId        *string `json:"persona_id,omitempty"`
 	SourceChannelId  *string `json:"source_channel_id,omitempty"`
 	SourcePlatform   *string `json:"source_platform,omitempty"`
 	SourceSessionId  *string `json:"source_session_id,omitempty"`
@@ -1295,7 +1296,10 @@ type CreateMemoryRequest struct {
 	BaseWeight        *float32                              `json:"base_weight,omitempty"`
 	Content           string                                `json:"content"`
 	Kind              *string                               `json:"kind,omitempty"`
-	RetentionPolicy   *CreateMemoryRequestRetentionPolicy   `json:"retention_policy,omitempty"`
+
+	// PersonaId Space that owns a note. Facts ignore this and stay global.
+	PersonaId       *string                             `json:"persona_id,omitempty"`
+	RetentionPolicy *CreateMemoryRequestRetentionPolicy `json:"retention_policy,omitempty"`
 }
 
 // CreateMemoryRequestApplicationPolicy defines model for CreateMemoryRequest.ApplicationPolicy.
@@ -1312,6 +1316,7 @@ type CreateScheduledJobRequest struct {
 	CronExpr         *string `json:"cron_expr,omitempty"`
 	DefinitionOfDone *string `json:"definition_of_done,omitempty"`
 	Description      string  `json:"description"`
+	PersonaId        *string `json:"persona_id,omitempty"`
 
 	// RunAt One-shot run time in Unix milliseconds. Mutually exclusive with cron_expr.
 	RunAt           *int64                                   `json:"run_at,omitempty"`
@@ -1331,6 +1336,9 @@ type CreateScheduledJobRequestSourcePlatform string
 type CreateSessionRequest struct {
 	// ModelId Optional model override; defaults to current config.
 	ModelId *string `json:"model_id,omitempty"`
+
+	// PersonaId Persona that owns the new session. Defaults to minako.
+	PersonaId *string `json:"persona_id,omitempty"`
 
 	// ProviderId Optional provider override; defaults to current config.
 	ProviderId *string `json:"provider_id,omitempty"`
@@ -1505,6 +1513,7 @@ type JobResource struct {
 	LastFailureReason *string           `json:"last_failure_reason,omitempty"`
 	LeaseExpiresAt    *int64            `json:"lease_expires_at,omitempty"`
 	NextRetryAt       *int64            `json:"next_retry_at,omitempty"`
+	PersonaId         *string           `json:"persona_id,omitempty"`
 	Progress          string            `json:"progress"`
 	SourceChannelId   *string           `json:"source_channel_id,omitempty"`
 	SourcePlatform    *string           `json:"source_platform,omitempty"`
@@ -2028,6 +2037,7 @@ type ScheduledJobResource struct {
 	Id               string  `json:"id"`
 	LastRunAt        *int64  `json:"last_run_at,omitempty"`
 	NextRunAt        int64   `json:"next_run_at"`
+	PersonaId        *string `json:"persona_id,omitempty"`
 
 	// RunAt One-shot run time in Unix milliseconds. Mutually exclusive with cron_expr.
 	RunAt           *int64                             `json:"run_at,omitempty"`
@@ -2046,8 +2056,11 @@ type ScheduledJobResourceSourcePlatform string
 
 // SearchMemoryRequest defines model for SearchMemoryRequest.
 type SearchMemoryRequest struct {
-	Limit *int   `json:"limit,omitempty"`
-	Query string `json:"query"`
+	Limit *int `json:"limit,omitempty"`
+
+	// PersonaId Retrieval space. Facts are shared. Notes from another space are omitted.
+	PersonaId *string `json:"persona_id,omitempty"`
+	Query     string  `json:"query"`
 }
 
 // Session defines model for Session.
@@ -2081,6 +2094,9 @@ type Session struct {
 
 	// ParentSessionId Parent session ID for delegated child sessions.
 	ParentSessionId *string `json:"parent_session_id,omitempty"`
+
+	// PersonaId Persona that owns this session. Defaults to minako.
+	PersonaId string `json:"persona_id"`
 
 	// Pinned Whether the session is pinned to the top of its workspace group.
 	Pinned     bool   `json:"pinned"`
@@ -2915,6 +2931,9 @@ type ListJobsParams struct {
 	ReadyOnly       *bool                 `form:"ready_only,omitempty" json:"ready_only,omitempty"`
 	IncludeDeleted  *bool                 `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
 	IncludeArchived *bool                 `form:"include_archived,omitempty" json:"include_archived,omitempty"`
+
+	// PersonaId Persona whose jobs to list. Defaults to minako.
+	PersonaId *string `form:"persona_id,omitempty" json:"persona_id,omitempty"`
 }
 
 // ListJobsParamsStatus defines parameters for ListJobs.
@@ -2925,10 +2944,19 @@ type ListMediaParams struct {
 	WorkspaceId *string              `form:"workspace_id,omitempty" json:"workspace_id,omitempty"`
 	SessionId   *string              `form:"session_id,omitempty" json:"session_id,omitempty"`
 	Kind        *ListMediaParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// PersonaId Upload list for one space. Another space's files stay on disk but are omitted.
+	PersonaId *string `form:"persona_id,omitempty" json:"persona_id,omitempty"`
 }
 
 // ListMediaParamsKind defines parameters for ListMedia.
 type ListMediaParamsKind string
+
+// ListScheduledJobsParams defines parameters for ListScheduledJobs.
+type ListScheduledJobsParams struct {
+	// PersonaId Persona whose schedules to list. Defaults to minako.
+	PersonaId *string `form:"persona_id,omitempty" json:"persona_id,omitempty"`
+}
 
 // ListSessionsParams defines parameters for ListSessions.
 type ListSessionsParams struct {
@@ -2940,6 +2968,9 @@ type ListSessionsParams struct {
 
 	// All When true, returns top-level sessions across all workspaces and ignores workspace scope.
 	All *bool `form:"all,omitempty" json:"all,omitempty"`
+
+	// PersonaId Persona whose sessions to list. Defaults to minako.
+	PersonaId *string `form:"persona_id,omitempty" json:"persona_id,omitempty"`
 }
 
 // GetSessionMessagesParams defines parameters for GetSessionMessages.

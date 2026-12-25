@@ -103,6 +103,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (Job, error) {
 		LastFailureReason: sql.NullString{},
 		DeletedAt:         sql.NullInt64{},
 		ScheduledJobID:    optionalNullString(in.ScheduledJobID),
+		PersonaID:         spacePersonaID(in.PersonaID),
 		CreatedAt:         ts,
 		UpdatedAt:         ts,
 	}
@@ -179,6 +180,7 @@ func (s *Service) List(ctx context.Context, filter ListFilter) ([]Job, error) {
 		Status:          status,
 		IncludeDeleted:  includeDeleted,
 		IncludeArchived: includeArchived,
+		PersonaID:       spacePersonaArg(filter.PersonaID),
 	})
 	if err != nil {
 		return nil, err
@@ -314,4 +316,20 @@ func (s *Service) UpdateProgress(ctx context.Context, jobID, progress, sessionID
 	}
 	_ = s.recordEvent(ctx, jobID, EventUpdated, "progress", sessionID)
 	return s.Get(ctx, jobID)
+}
+
+func spacePersonaID(personaID string) string {
+	personaID = strings.TrimSpace(personaID)
+	if personaID == "" {
+		return "minako"
+	}
+	return personaID
+}
+
+func spacePersonaArg(personaID string) interface{} {
+	personaID = strings.TrimSpace(personaID)
+	if personaID == "" {
+		return nil
+	}
+	return personaID
 }

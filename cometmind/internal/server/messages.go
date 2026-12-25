@@ -163,7 +163,11 @@ func (a *App) beginMessageRun(c *gin.Context, prepared preparedPostMessage) (Run
 			writeError(c, http.StatusConflict, "session_compacting", "session is compacting context")
 			return nil, nil, "", nil, false
 		}
-		writeError(c, http.StatusConflict, "session_running", err.Error())
+		message := err.Error()
+		if !strings.Contains(message, "session busy") {
+			message = "session busy"
+		}
+		writeError(c, http.StatusConflict, "session_busy", message)
 		return nil, nil, "", nil, false
 	}
 	runFinished := false

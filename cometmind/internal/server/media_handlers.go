@@ -61,6 +61,7 @@ func (a *App) handleListMedia(c *gin.Context) {
 		WorkspaceID: c.Query("workspace_id"),
 		SessionID:   c.Query("session_id"),
 		Kind:        c.Query("kind"),
+		PersonaID:   c.Query("persona_id"),
 	})
 	if err != nil {
 		if strings.Contains(err.Error(), "kind must be") {

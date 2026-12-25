@@ -12,8 +12,9 @@ import (
 
 // Service coordinates persistence for workspaces, sessions, messages, and tool calls.
 type Service struct {
-	q     *db.Queries
-	usage usage.Recorder
+	q           *db.Queries
+	usage       usage.Recorder
+	mediaGrants map[string]string
 }
 
 // New creates a session service bound to the shared sqlc querier.

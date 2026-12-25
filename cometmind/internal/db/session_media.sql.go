@@ -24,12 +24,13 @@ INSERT INTO session_media (
     provider_id,
     source,
     source_media_id,
+    persona_id,
     status,
     byte_size,
     duration_ms
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, session_id, storage_session_id, workspace_id, kind, media_type, alt, prompt, model, provider_id, source, source_media_id, status, byte_size, duration_ms, detached_at, created_at
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, session_id, storage_session_id, workspace_id, kind, media_type, alt, prompt, model, provider_id, source, source_media_id, persona_id, status, byte_size, duration_ms, detached_at, created_at
 `
 
 type CreateSessionMediaParams struct {
@@ -45,6 +46,7 @@ type CreateSessionMediaParams struct {
 	ProviderID       string         `json:"provider_id"`
 	Source           string         `json:"source"`
 	SourceMediaID    string         `json:"source_media_id"`
+	PersonaID        string         `json:"persona_id"`
 	Status           string         `json:"status"`
 	ByteSize         int64          `json:"byte_size"`
 	DurationMs       sql.NullInt64  `json:"duration_ms"`
@@ -64,6 +66,7 @@ func (q *Queries) CreateSessionMedia(ctx context.Context, arg CreateSessionMedia
 		arg.ProviderID,
 		arg.Source,
 		arg.SourceMediaID,
+		arg.PersonaID,
 		arg.Status,
 		arg.ByteSize,
 		arg.DurationMs,
@@ -82,6 +85,7 @@ func (q *Queries) CreateSessionMedia(ctx context.Context, arg CreateSessionMedia
 		&i.ProviderID,
 		&i.Source,
 		&i.SourceMediaID,
+		&i.PersonaID,
 		&i.Status,
 		&i.ByteSize,
 		&i.DurationMs,
@@ -92,7 +96,7 @@ func (q *Queries) CreateSessionMedia(ctx context.Context, arg CreateSessionMedia
 }
 
 const getReadySessionMedia = `-- name: GetReadySessionMedia :one
-SELECT id, session_id, storage_session_id, workspace_id, kind, media_type, alt, prompt, model, provider_id, source, source_media_id, status, byte_size, duration_ms, detached_at, created_at
+SELECT id, session_id, storage_session_id, workspace_id, kind, media_type, alt, prompt, model, provider_id, source, source_media_id, persona_id, status, byte_size, duration_ms, detached_at, created_at
 FROM session_media
 WHERE id = ?
   AND session_id = ?
@@ -121,6 +125,7 @@ func (q *Queries) GetReadySessionMedia(ctx context.Context, arg GetReadySessionM
 		&i.ProviderID,
 		&i.Source,
 		&i.SourceMediaID,
+		&i.PersonaID,
 		&i.Status,
 		&i.ByteSize,
 		&i.DurationMs,
@@ -131,7 +136,7 @@ func (q *Queries) GetReadySessionMedia(ctx context.Context, arg GetReadySessionM
 }
 
 const getSessionMedia = `-- name: GetSessionMedia :one
-SELECT id, session_id, storage_session_id, workspace_id, kind, media_type, alt, prompt, model, provider_id, source, source_media_id, status, byte_size, duration_ms, detached_at, created_at
+SELECT id, session_id, storage_session_id, workspace_id, kind, media_type, alt, prompt, model, provider_id, source, source_media_id, persona_id, status, byte_size, duration_ms, detached_at, created_at
 FROM session_media
 WHERE id = ?
 LIMIT 1
@@ -153,6 +158,7 @@ func (q *Queries) GetSessionMedia(ctx context.Context, id string) (SessionMedia,
 		&i.ProviderID,
 		&i.Source,
 		&i.SourceMediaID,
+		&i.PersonaID,
 		&i.Status,
 		&i.ByteSize,
 		&i.DurationMs,
@@ -209,7 +215,7 @@ func (q *Queries) ListExpiredDetachedSessionMediaIDs(ctx context.Context, detach
 }
 
 const listSessionMedia = `-- name: ListSessionMedia :many
-SELECT id, session_id, storage_session_id, workspace_id, kind, media_type, alt, prompt, model, provider_id, source, source_media_id, status, byte_size, duration_ms, detached_at, created_at
+SELECT id, session_id, storage_session_id, workspace_id, kind, media_type, alt, prompt, model, provider_id, source, source_media_id, persona_id, status, byte_size, duration_ms, detached_at, created_at
 FROM session_media
 WHERE status = 'ready'
   AND (
@@ -224,6 +230,11 @@ WHERE status = 'ready'
     ?3 IS NULL
     OR kind = ?3
   )
+  AND (
+    ?4 IS NULL
+    OR persona_id = ?4
+    OR (?4 = 'minako' AND persona_id = '')
+  )
 ORDER BY created_at DESC
 `
 
@@ -231,10 +242,16 @@ type ListSessionMediaParams struct {
 	WorkspaceID interface{} `json:"workspace_id"`
 	SessionID   interface{} `json:"session_id"`
 	Kind        interface{} `json:"kind"`
+	PersonaID   interface{} `json:"persona_id"`
 }
 
 func (q *Queries) ListSessionMedia(ctx context.Context, arg ListSessionMediaParams) ([]SessionMedia, error) {
-	rows, err := q.db.QueryContext(ctx, listSessionMedia, arg.WorkspaceID, arg.SessionID, arg.Kind)
+	rows, err := q.db.QueryContext(ctx, listSessionMedia,
+		arg.WorkspaceID,
+		arg.SessionID,
+		arg.Kind,
+		arg.PersonaID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -255,6 +272,7 @@ func (q *Queries) ListSessionMedia(ctx context.Context, arg ListSessionMediaPara
 			&i.ProviderID,
 			&i.Source,
 			&i.SourceMediaID,
+			&i.PersonaID,
 			&i.Status,
 			&i.ByteSize,
 			&i.DurationMs,
@@ -275,7 +293,7 @@ func (q *Queries) ListSessionMedia(ctx context.Context, arg ListSessionMediaPara
 }
 
 const listSessionMediaBySession = `-- name: ListSessionMediaBySession :many
-SELECT id, session_id, storage_session_id, workspace_id, kind, media_type, alt, prompt, model, provider_id, source, source_media_id, status, byte_size, duration_ms, detached_at, created_at
+SELECT id, session_id, storage_session_id, workspace_id, kind, media_type, alt, prompt, model, provider_id, source, source_media_id, persona_id, status, byte_size, duration_ms, detached_at, created_at
 FROM session_media
 WHERE session_id = ?
   AND status = 'ready'
@@ -304,6 +322,7 @@ func (q *Queries) ListSessionMediaBySession(ctx context.Context, sessionID sql.N
 			&i.ProviderID,
 			&i.Source,
 			&i.SourceMediaID,
+			&i.PersonaID,
 			&i.Status,
 			&i.ByteSize,
 			&i.DurationMs,
@@ -328,7 +347,7 @@ UPDATE session_media
 SET status = 'deleted'
 WHERE id = ?
   AND status = 'ready'
-RETURNING id, session_id, storage_session_id, workspace_id, kind, media_type, alt, prompt, model, provider_id, source, source_media_id, status, byte_size, duration_ms, detached_at, created_at
+RETURNING id, session_id, storage_session_id, workspace_id, kind, media_type, alt, prompt, model, provider_id, source, source_media_id, persona_id, status, byte_size, duration_ms, detached_at, created_at
 `
 
 func (q *Queries) MarkSessionMediaDeleted(ctx context.Context, id string) (SessionMedia, error) {
@@ -347,6 +366,7 @@ func (q *Queries) MarkSessionMediaDeleted(ctx context.Context, id string) (Sessi
 		&i.ProviderID,
 		&i.Source,
 		&i.SourceMediaID,
+		&i.PersonaID,
 		&i.Status,
 		&i.ByteSize,
 		&i.DurationMs,

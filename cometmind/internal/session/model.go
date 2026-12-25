@@ -41,6 +41,7 @@ type Session struct {
 	SkillReviewMutatingCount  int64
 	SkillReviewToolIterations int64
 	SkillReviewCountResetAt   int64
+	PersonaID                 string
 	CreatedAt                 int64
 	UpdatedAt                 int64
 }
@@ -100,6 +101,7 @@ func sessionFromDB(s db.Session) Session {
 		SkillReviewMutatingCount:  s.SkillReviewMutatingCount,
 		SkillReviewToolIterations: s.SkillReviewToolIterations,
 		SkillReviewCountResetAt:   s.SkillReviewCountResetAt,
+		PersonaID:                 s.PersonaID,
 		CreatedAt:                 s.CreatedAt,
 		UpdatedAt:                 s.UpdatedAt,
 	}
