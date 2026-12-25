@@ -1,12 +1,12 @@
 # Spaces
 
-Status: draft, waiting for review. No product code until this file is accepted.
+Status: implementation contract for desktop persona spaces.
 
 ## Requirement
 
-One CometMind keeps several personas present at once. Looking at one persona shows only that persona's chats, jobs, and schedules, while files, facts, wiki, skills, and MCP stay shared. The user can edit any persona, including a built-in one, and can swipe between that space's sessions. A small sidebar avatar switches space. A persona can search and read other sessions in its own space.
+One CometMind keeps several personas present at once. Looking at one persona shows only that persona's chats, uploads, jobs, schedules, and memories, while workspace files, wiki, skills, and MCP stay shared. The user can edit any persona, including a built-in one, and switch spaces by swiping the sidebar or choosing a persona from its avatar. A persona can search and read other sessions in its own space.
 
-## Current shape
+## Before spaces
 
 One desktop setting, `app.personaId`, chooses one SOUL file for the whole runtime. Sessions, jobs, and schedules have no persona. Memories are global. Settings can edit a custom persona, but a built-in persona's name, avatar, and SOUL are not editable there. The Dock and menu-bar icons already stay on the product mark when the persona changes. That behavior stays. The sidebar has no space avatar above the footer divider. Swipe does not switch the open session. A session cannot search another session in the same space.
 
@@ -41,7 +41,6 @@ These stay one store for the whole runtime:
 - skills, including a skill saved by any space, still behind the existing promote step
 - MCP servers and their credentials
 - provider credentials
-- factual memory: name, timezone, job, and other facts about the user
 
 A space may remember which workspace was last in front. That is a default for a new chat. It does not hide the folder from another space.
 
@@ -52,7 +51,7 @@ These records gain `persona_id`:
 - sessions, and the messages already hanging off them
 - jobs
 - scheduled jobs
-- relationship memory and work notes, such as "Cometline's split lives with Minako"
+- memories of every kind, including facts, preferences, project knowledge, notes, and task outcomes
 - files uploaded to one space
 
 An upload stays on the same disk. The file record has an owner. Another space's file list does not include it. A handoff may attach that file id. The receiving space can then read that file.
@@ -67,21 +66,21 @@ A built-in SOUL that has never been edited still resolves to the shipped file. A
 
 ## Space control
 
-The left sidebar shows one small avatar for the space in front. It sits on the horizontal center of the sidebar, directly above the divider at the top of the footer. The footer keeps Settings, Jobs, Skills, Gallery, Usage, and Inbox. The avatar is not a second row inside that footer.
+The left sidebar lists every space avatar on one centered row, directly above the divider at the top of the footer. The footer keeps Settings, Jobs, Skills, Gallery, Usage, and Inbox. The active avatar is 16px and fully opaque. The others stay 14px and translucent. Each space keeps its own hero composer glow. The window tint follows that glow. Souma starts on the blue preset.
 
-Choosing another avatar there changes which space is in front. The window avatar and tint follow that space. The session list becomes that space's list. The Dock icon does not change. A running turn in the space you left keeps running.
+Choosing another avatar there changes which space is in front. The window avatar and tint follow that space. The session list becomes that space's list. The chat pane opens that space's conversation in the same switch. The Dock icon does not change. A running turn in the space you left keeps running.
 
 ## Swipe
 
-A horizontal swipe switches the open session inside the space that is already in front. It does not switch space, create a session, move a session to another space, or change the runtime connection.
+Only horizontal scrolling in the sidebar switches spaces. The chat pane keeps its own scroll and zoom interactions. The active page follows the system scroll delta: as content moves left the next space enters from the right, and vice versa. The header and footer stay fixed. The incoming page uses the same grouped list as the current page.
 
-Swipe to the next session in that space's list. Swipe the other way for the previous one. A short drag does not change the session. The other sessions keep their messages and any running turn.
+A short drag or reversal settles back without changing the route or settings. Momentum from a single gesture cannot skip a second space. At an edge the list resists and returns. Reduced motion skips the animated settle.
 
-The same gesture is the contract for a later phone client. This work does not ship the phone app. The sidebar avatar remains the control for changing space. Swipe is not a second space switch.
+Swiping, clicking and keyboard selection share one destination: open that space's last visited conversation if it still exists; otherwise open the most recently updated visible conversation, regardless of pins. An empty space shows an editable composer and creates a session only on first send. Switching preserves drafts and background turns and does not change the connection.
 
 ## Search this space
 
-A persona can search the titles and messages of other sessions in its own space, then read one of those sessions. The tool returns session id, title, and matching excerpts. Reading returns that session's messages.
+A persona knows the people on this runtime by name and id, and can search the titles and messages of other sessions in its own space, then read one of those sessions. Search returns session id, title, and matching excerpts. A search scoped to one chat returns matching message offsets. Reading is paged: it returns one window of that session's messages, not the whole transcript. Replies to the user use names and chat titles.
 
 The search does not include another space. It does not include uploads owned by another space. It does not start a run in the session it reads.
 
@@ -89,15 +88,15 @@ This is not a handoff. A handoff asks another space. Search only looks inside th
 
 ## Handoff
 
-From space A, the user can ask space B one question.
+From space A, a persona can ask space B, and B can ask back in that same user turn.
 
-CometMind creates or continues a session in B, runs one turn with B's SOUL, and returns a card to A. The card holds B's session id and B's reply. It does not copy B's transcript into A.
+CometMind creates or continues a session in B, runs one turn with B's SOUL, and returns a card to A. The card holds B's session id and B's reply. It does not copy B's transcript into A. If B asks back into a chat that is already waiting on this handoff, that chat answers inside the open run, then continues the original turn.
 
 Rules:
 
-- one handoff per user turn
-- B cannot hand back in that same turn
-- a session already running rejects a second run
+- a user turn may hand off more than once, including asking back
+- one user turn allows at most 6 handoffs
+- a session already running rejects a second run unless it is the waiting chat on this handoff chain
 - a handoff stays on this runtime
 
 ## Out of scope
@@ -122,7 +121,7 @@ Tests call these public behaviors. They do not query tables, count internal call
 7. Handoff from one space to another.
 8. Active-session run lock.
 9. Persona editor save and reset.
-10. Sidebar space avatar and swipe between sessions.
+10. Sidebar space avatar, swipe between spaces and restore recent conversation.
 11. Search and read sessions in the caller's space.
 
 ## Locked tests
@@ -150,8 +149,8 @@ Each name is one later TDD slice. The expected value is the literal in the test,
 
 ### Memory
 
-- `TestSpaceSeesSharedFactsAndItsOwnNotes`  
-  Store the fact `User timezone is Asia/Taipei` and the note `Cometline split lives with Minako` under Minako. Retrieval for Souma includes the timezone and does not include the note. Retrieval for Minako includes both.
+- `TestSpaceSeesOnlyItsOwnMemories`  
+  Store the fact `User timezone is Asia/Taipei` and the note `Cometline split lives with Minako` under Minako. Retrieval for Souma includes neither. Retrieval for Minako includes both.
 
 ### Files
 
@@ -166,11 +165,11 @@ Each name is one later TDD slice. The expected value is the literal in the test,
 - `TestHandoffLeavesACardWithoutCopyingTheTranscript`  
   Minako asks Souma `what is 2+2`. Souma's visible reply is `4`. Minako's card contains Souma's session id and `4`. Minako's own transcript does not gain Souma's user turn.
 
-- `TestSecondHandoffInTheSameTurnIsRefused`  
-  A turn that already handed off once refuses a second handoff. The refusal names `one handoff per turn`.
+- `TestSecondHandoffInTheSameTurnSucceeds`  
+  A turn that already handed off once can hand off again. The second card still contains the target session id and reply.
 
-- `TestHandoffCannotBounceBackInTheSameTurn`  
-  Souma, running because Minako handed off, cannot create a handoff back to Minako. The refusal names `no handoff back`.
+- `TestHandoffCanAskBackInTheSameTurn`  
+  Minako asks Souma `what is 2+2`. Souma asks Minako `why`. Minako answers `because`. Souma's card returns that result, and Minako's original turn still replies to the user.
 
 - `TestBusySessionRefusesASecondRun`  
   A session that already has an active run rejects another run. The rejection names `session busy`.
@@ -189,13 +188,13 @@ Each name is one later TDD slice. The expected value is the literal in the test,
 ### Swipe
 
 - `TestSidebarAvatarSitsAboveTheFooterDivider`  
-  The space avatar is centered in the sidebar and is the last item above the footer divider. The footer items below that divider stay Settings, Jobs, Skills, Gallery, Usage, and Inbox.
+  Every space avatar is listed on one centered row above the footer divider. The active avatar is selected. The footer items below that divider stay Settings, Jobs, Skills, Gallery, Usage, and Inbox.
 
 - `TestChoosingSidebarAvatarChangesSpaceOnly`  
   Choosing Souma's avatar puts Souma in front and shows Souma's session list. Minako's session count stays the same. The product icon path stays the product icon path.
 
-- `TestSwipeMovesToTheNextSessionOnly`  
-  Minako's list is `morning`, then `review`, with `morning` open. A completed swipe to the next session opens `review`. Minako stays in front. The session count stays 2. The active connection name stays unchanged.
+- `TestSidebarSwipeRestoresRecentSession`
+  With Minako's `morning` open, swipe to Souma. Souma's last visited `review` opens even if a different chat is pinned. Swipe back to restore `morning`. The session count and connection stay unchanged.
 
 - `TestShortSwipeDoesNotChangeSession`  
   A drag shorter than the swipe threshold leaves `morning` open.
@@ -210,4 +209,4 @@ Each name is one later TDD slice. The expected value is the literal in the test,
 
 ## Acceptance
 
-This spec passes review when the requirement, the shared and separate lists, the handoff rules, the out-of-scope list, and the locked test names are accepted as written. Wording nits can be fixed in place. A new noun, a new store, or a test that checks a table or a private function means the spec is not accepted.
+Verify the behaviors above through public APIs and the desktop UI. Test both swipe directions, reversals and momentum on a macOS trackpad.
