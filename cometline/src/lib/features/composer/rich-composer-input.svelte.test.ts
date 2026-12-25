@@ -94,4 +94,23 @@ describe('createRichComposerInputController persona tags', () => {
 		expect(mounted.value).toBe('#Souma ');
 		mounted.cleanup();
 	});
+
+	it('shows the selected persona as a chip', () => {
+		const mounted = mount();
+		mounted.editor.textContent = '#Sou';
+		const node = mounted.editor.firstChild!;
+		const range = document.createRange();
+		range.setStart(node, 4);
+		range.collapse(true);
+		const sel = window.getSelection();
+		sel?.removeAllRanges();
+		sel?.addRange(range);
+		mounted.controller.insertPersonaTag('Souma');
+		const chip = mounted.editor.querySelector('.rce-persona-chip');
+		expect(chip).not.toBeNull();
+		expect(chip?.textContent).toContain('Souma');
+		expect(mounted.editor.textContent).not.toContain('#Souma');
+		expect(mounted.value).toBe('#Souma ');
+		mounted.cleanup();
+	});
 });

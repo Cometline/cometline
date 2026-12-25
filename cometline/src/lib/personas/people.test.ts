@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterPersonaChoices, listPersonaChoices } from './people';
+import { filterPersonaChoices, listPersonaChoices, splitPersonaMentions } from './people';
 
 describe('persona picker choices', () => {
 	it('lists other people and filters by name', () => {
@@ -17,6 +17,16 @@ describe('persona picker choices', () => {
 			'Souma',
 			'Nova'
 		]);
-		expect(filterPersonaChoices(choices, 'minako', 'sou').map((item) => item.id)).toEqual(['souma']);
+		expect(filterPersonaChoices(choices, 'minako', 'sou').map((item) => item.id)).toEqual([
+			'souma'
+		]);
+	});
+
+	it('splits hash mentions into persona chips', () => {
+		const choices = listPersonaChoices([]);
+		expect(splitPersonaMentions('#Souma hihi', choices)).toEqual([
+			{ kind: 'persona', text: '#Souma', choice: { id: 'souma', name: 'Souma' } },
+			{ kind: 'text', text: ' hihi' }
+		]);
 	});
 });

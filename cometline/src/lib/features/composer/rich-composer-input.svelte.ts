@@ -11,7 +11,9 @@ import { isSelectionAtEditorEdge } from '#lib/features/composer/composer-caret.j
 import {
 	makeDirChip,
 	makeFileChip,
-	makePasteChip
+	makePasteChip,
+	personaChipForLabel,
+	unmountPersonaChips
 } from '#lib/features/composer/rich-composer-chips.js';
 import {
 	decorateEditor,
@@ -224,7 +226,7 @@ export function createRichComposerInputController(deps: {
 		if (!(target instanceof Element)) return;
 		const chip = target.closest('.rce-chip');
 		if (!(chip instanceof HTMLElement)) return;
-		if (chip.dataset.pastedText != null) {
+		if (chip.dataset.pastedText != null || chip.dataset.personaName) {
 			e.preventDefault();
 			return;
 		}
@@ -272,12 +274,15 @@ export function createRichComposerInputController(deps: {
 		const editor = deps.getEditor();
 		if (!editor) return;
 		const hash = findActiveHash(editor, true);
-		const text = `#${name} `;
+		const chip = personaChipForLabel(name);
+		const nodes = chip
+			? [chip, document.createTextNode(' ')]
+			: [document.createTextNode(`#${name} `)];
 		syncing = true;
 		if (hash) {
-			replaceRangeWithNodes(hash.range, [document.createTextNode(text)]);
+			replaceRangeWithNodes(hash.range, nodes);
 		} else {
-			insertText(text);
+			insertNodesAtCaret(nodes);
 		}
 		syncing = false;
 		readValue();
@@ -353,6 +358,7 @@ export function createRichComposerInputController(deps: {
 			deps.setValue(text);
 			return;
 		}
+		unmountPersonaChips(editor);
 		const restored = pastes?.length ? restorePastedDisplay(display ?? text, pastes) : null;
 		if (restored) {
 			syncing = true;
@@ -370,6 +376,7 @@ export function createRichComposerInputController(deps: {
 			editor.replaceChildren(fragment);
 			syncing = false;
 			deps.setValue(expandedRecallText(restored));
+			syncDecorations({ allowCaretEnd: true });
 			focus({ position: 'end' });
 			return;
 		}
@@ -391,7 +398,10 @@ export function createRichComposerInputController(deps: {
 
 	function clear() {
 		const editor = deps.getEditor();
-		if (editor) editor.innerHTML = '';
+		if (editor) {
+			unmountPersonaChips(editor);
+			editor.innerHTML = '';
+		}
 		deps.setValue('');
 		resetCaretTrail();
 		if (focused && editor) {
