@@ -56,6 +56,9 @@
 		)
 	);
 	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona, 96));
+	let avatarToken = $derived(
+		resolvedPersona.kind === 'custom' ? resolvedPersona.persona.avatarToken : ''
+	);
 	let avatarSrcset = $derived(
 		resolvedPersona.kind === 'builtin' ? builtinAvatarSrcset(resolvedPersona) : undefined
 	);
@@ -248,6 +251,8 @@
 						<FirstTurnAssistantSlot
 							{avatarSrc}
 							{avatarSrcset}
+							{avatarToken}
+							seed={resolvedPersona.id}
 							{firstTurnHandoffPending}
 							{firstAssistantItem}
 							{sessionStreaming}
@@ -269,6 +274,8 @@
 									{entry}
 									{avatarSrc}
 									{avatarSrcset}
+									{avatarToken}
+									seed={resolvedPersona.id}
 									{visibilityContext}
 									{stackContext}
 									{lastUserId}

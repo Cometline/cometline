@@ -6,6 +6,7 @@
 		personaAvatarSrc as builtinPersonaThumbSrc
 	} from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import SettingsButton from '../SettingsButton.svelte';
 	import type { createSettingsPanelPersonaEditor } from '../../settings-panel-persona-editor.svelte';
 
@@ -70,8 +71,8 @@
 						aria-checked={app.personaId === persona.id}
 						onclick={() => onSelectPersona(persona.id)}
 					>
-						<img
-							src={personaAvatarCache.avatarSrcFor(
+						<PersonaMark
+							avatarSrc={personaAvatarCache.avatarSrcFor(
 								{
 									kind: 'custom',
 									id: persona.id,
@@ -80,9 +81,8 @@
 								},
 								96
 							)}
-							alt=""
-							width="40"
-							height="40"
+							avatarToken={persona.avatarToken}
+							seed={persona.id}
 						/>
 						<span>{persona.name}</span>
 					</button>
@@ -182,7 +182,9 @@
 		box-shadow: 0 0 0 3px var(--pane-focus-glow);
 	}
 
-	.custom-persona-select img {
+	.custom-persona-select :global(img),
+	.custom-persona-select :global(.face),
+	.custom-persona-select :global(.glyph) {
 		width: 40px;
 		height: 40px;
 		border-radius: 999px;

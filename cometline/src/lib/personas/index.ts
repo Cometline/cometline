@@ -57,10 +57,11 @@ export function normalizeCustomPersona(value: unknown): CustomPersona | null {
 	const id = typeof raw.id === 'string' ? raw.id.trim() : '';
 	const name = typeof raw.name === 'string' ? raw.name.trim() : '';
 	const avatarPath = typeof raw.avatarPath === 'string' ? raw.avatarPath : '';
+	const avatarToken = typeof raw.avatarToken === 'string' ? raw.avatarToken.trim() : '';
 	const soulPath = typeof raw.soulPath === 'string' ? raw.soulPath : '';
 	const createdAt = typeof raw.createdAt === 'number' ? raw.createdAt : Date.now();
 	if (!id || !name || !soulPath) return null;
-	return { id, name, avatarPath, soulPath, createdAt };
+	return { id, name, avatarPath, avatarToken, soulPath, createdAt };
 }
 
 export function normalizeCustomPersonas(value: unknown): CustomPersona[] {

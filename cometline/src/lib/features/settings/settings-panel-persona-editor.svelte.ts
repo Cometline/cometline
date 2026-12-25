@@ -5,6 +5,7 @@ export interface CustomPersonaLike {
 	id: string;
 	name: string;
 	avatarPath: string;
+	avatarToken: string;
 	soulPath: string;
 	createdAt: number;
 }
@@ -15,6 +16,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		name: string;
 		soulMarkdown: string;
 		avatarDataUrl?: string;
+		avatarToken?: string;
 	}) => Promise<SaveCustomPersonaResult>;
 	deleteCustomPersona: (id: string) => Promise<DeleteCustomPersonaResult>;
 }) {
@@ -28,6 +30,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 	let personaEditorName = $state('');
 	let personaEditorSoul = $state('');
 	let personaEditorAvatarDataUrl = $state<string | undefined>(undefined);
+	let personaEditorAvatarToken = $state('');
 	let personaEditorError = $state('');
 	let personaEditorBusy = $state(false);
 
@@ -69,6 +72,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		personaEditorName = '';
 		personaEditorSoul = '';
 		personaEditorAvatarDataUrl = undefined;
+		personaEditorAvatarToken = 'f:orb:calm';
 		personaEditorError = '';
 		personaEditorOpen = true;
 	}
@@ -77,6 +81,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		personaEditorId = persona.id;
 		personaEditorName = persona.name;
 		personaEditorAvatarDataUrl = undefined;
+		personaEditorAvatarToken = persona.avatarToken;
 		personaEditorError = '';
 		personaEditorSoul = '';
 		if (window.electronAPI?.readPersonaAvatar) {
@@ -101,6 +106,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		const reader = new FileReader();
 		reader.onload = () => {
 			personaEditorAvatarDataUrl = String(reader.result);
+			personaEditorAvatarToken = '';
 		};
 		reader.readAsDataURL(file);
 	}
@@ -121,7 +127,8 @@ export function createSettingsPanelPersonaEditor(deps: {
 				id: personaEditorId,
 				name: personaEditorName.trim(),
 				soulMarkdown: personaEditorSoul,
-				avatarDataUrl: personaEditorAvatarDataUrl
+				avatarDataUrl: personaEditorAvatarToken ? undefined : personaEditorAvatarDataUrl,
+				avatarToken: personaEditorAvatarToken
 			});
 			if (!result.ok) {
 				personaEditorError = result.error;
@@ -178,6 +185,13 @@ export function createSettingsPanelPersonaEditor(deps: {
 		},
 		get personaEditorAvatarDataUrl() {
 			return personaEditorAvatarDataUrl;
+		},
+		get personaEditorAvatarToken() {
+			return personaEditorAvatarToken;
+		},
+		set personaEditorAvatarToken(value: string) {
+			personaEditorAvatarToken = value;
+			if (value.trim()) personaEditorAvatarDataUrl = undefined;
 		},
 		get personaEditorError() {
 			return personaEditorError;

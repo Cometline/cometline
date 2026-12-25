@@ -1,10 +1,38 @@
 <script lang="ts">
 	import { fade, fly } from 'svelte/transition';
 	import type { createSettingsPanelPersonaEditor } from '../../settings-panel-persona-editor.svelte';
+	import PersonaMark from '#lib/personas/PersonaMark.svelte';
+	import {
+		FACE_EXPRESSIONS,
+		FACE_SHAPES,
+		faceToken,
+		resolveAvatarToken,
+		type FaceExpressionId,
+		type FaceShapeId
+	} from '#lib/personas/face-token.js';
 
 	let { editor }: { editor: ReturnType<typeof createSettingsPanelPersonaEditor> } = $props();
 
 	let personaAvatarFileInput = $state<HTMLInputElement | undefined>(undefined);
+	const spec = $derived(
+		resolveAvatarToken(editor.personaEditorAvatarToken, editor.personaEditorId ?? '')
+	);
+	const faceShape = $derived<FaceShapeId>(spec.kind === 'face' ? spec.shape : 'orb');
+	const faceExpression = $derived<FaceExpressionId>(
+		spec.kind === 'face' ? spec.expression : 'calm'
+	);
+	const glyph = $derived(spec.kind === 'glyph' ? spec.glyph : '');
+
+	function setFace(shape: string, expression: string) {
+		editor.personaEditorAvatarToken = faceToken(
+			shape as FaceShapeId,
+			expression as FaceExpressionId
+		);
+	}
+
+	function setGlyph(value: string) {
+		editor.personaEditorAvatarToken = value.trim();
+	}
 </script>
 
 {#if editor.soulPreviewOpen}
@@ -66,7 +94,48 @@
 					<input type="text" bind:value={editor.personaEditorName} />
 				</label>
 				<label class="settings-field">
-					<span>Avatar image</span>
+					<span>Face</span>
+					<div class="persona-editor-avatar-row">
+						<PersonaMark
+							avatarSrc={editor.personaEditorAvatarDataUrl ?? ''}
+							avatarToken={editor.personaEditorAvatarToken}
+							seed={editor.personaEditorId ?? editor.personaEditorName}
+							follow
+						/>
+						<select
+							aria-label="Face shape"
+							value={faceShape}
+							onchange={(event) =>
+								setFace((event.currentTarget as HTMLSelectElement).value, faceExpression)}
+						>
+							{#each FACE_SHAPES as shape (shape.id)}
+								<option value={shape.id}>{shape.label}</option>
+							{/each}
+						</select>
+						<select
+							aria-label="Face expression"
+							value={faceExpression}
+							onchange={(event) =>
+								setFace(faceShape, (event.currentTarget as HTMLSelectElement).value)}
+						>
+							{#each FACE_EXPRESSIONS as expression (expression.id)}
+								<option value={expression.id}>{expression.label}</option>
+							{/each}
+						</select>
+					</div>
+				</label>
+				<label class="settings-field">
+					<span>Or an emoji</span>
+					<input
+						type="text"
+						maxlength="16"
+						placeholder="🌙"
+						value={glyph}
+						oninput={(event) => setGlyph((event.currentTarget as HTMLInputElement).value)}
+					/>
+				</label>
+				<label class="settings-field">
+					<span>Or an image</span>
 					<div class="persona-editor-avatar-row">
 						{#if editor.personaEditorAvatarDataUrl}
 							<img
@@ -203,6 +272,15 @@
 		display: flex;
 		align-items: center;
 		gap: 12px;
+	}
+
+	.persona-editor-avatar-row :global(.face),
+	.persona-editor-avatar-row :global(.glyph) {
+		width: 64px;
+		height: 64px;
+		border-radius: 999px;
+		overflow: hidden;
+		flex-shrink: 0;
 	}
 
 	.persona-editor-avatar-preview {

@@ -27,6 +27,8 @@
 		entry,
 		avatarSrc = '',
 		avatarSrcset = '',
+		avatarToken = '',
+		seed = '',
 		visibilityContext,
 		stackContext,
 		lastUserId,
@@ -39,6 +41,8 @@
 		entry: VisibleTurnEntry;
 		avatarSrc?: string;
 		avatarSrcset?: string;
+		avatarToken?: string;
+		seed?: string;
 		visibilityContext: ThreadVisibilityContext;
 		stackContext: AssistantStackContext;
 		lastUserId: string | null;

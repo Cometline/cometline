@@ -5,6 +5,7 @@
 		personaAvatarSrcset as builtinAvatarSrcset
 	} from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 
 	let resolvedPersona = $derived(
 		resolvePersona(
@@ -13,6 +14,9 @@
 		)
 	);
 	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona, 192));
+	let avatarToken = $derived(
+		resolvedPersona.kind === 'custom' ? resolvedPersona.persona.avatarToken : ''
+	);
 	let avatarSrcset = $derived(
 		resolvedPersona.kind === 'builtin' ? builtinAvatarSrcset(resolvedPersona) : undefined
 	);
@@ -20,7 +24,7 @@
 
 <div class="empty-state">
 	<div class="avatar rounded-full border border-gray-400" aria-hidden="true">
-		<img src={avatarSrc} srcset={avatarSrcset} sizes="82px" alt="" />
+		<PersonaMark {avatarSrc} {avatarSrcset} {avatarToken} seed={resolvedPersona.id} follow />
 	</div>
 	<p class="subtitle">A thought, a task, a file — Cometline continues.</p>
 </div>
@@ -43,7 +47,8 @@
 		overflow: hidden;
 	}
 
-	.avatar img {
+	.avatar :global(img),
+	.avatar :global(.face) {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;

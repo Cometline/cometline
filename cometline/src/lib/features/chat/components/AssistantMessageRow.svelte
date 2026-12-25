@@ -17,6 +17,8 @@
 		index,
 		avatarSrc,
 		avatarSrcset,
+		avatarToken = '',
+		seed = '',
 		stackContext,
 		showActivitySpinner,
 		hideAvatarForFirstTurn = false,
@@ -27,6 +29,8 @@
 		index: number;
 		avatarSrc: string;
 		avatarSrcset?: string;
+		avatarToken?: string;
+		seed?: string;
 		stackContext: AssistantStackContext;
 		showActivitySpinner: (item: AssistantItem) => boolean;
 		hideAvatarForFirstTurn?: boolean;
@@ -43,6 +47,9 @@
 			variant="avatar"
 			{avatarSrc}
 			{avatarSrcset}
+			{avatarToken}
+			{seed}
+			follow
 			flightHidden={hideAvatarForFirstTurn}
 		/>
 	{:else}

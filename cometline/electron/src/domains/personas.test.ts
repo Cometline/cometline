@@ -47,6 +47,71 @@ describe('persona input validation', () => {
 	});
 });
 
+describe('custom persona avatar token', () => {
+	it('stores f: as a token and does not read it as a file', async () => {
+		const files = new Map<string, string>();
+		const settings = { app: { personaId: 'minako', personas: { custom: [] } } };
+		const stat = vi.fn();
+		const personas = createPersonas({
+			fs: {
+				existsSync: () => true,
+				mkdirSync: vi.fn(),
+				readFileSync: vi.fn(),
+				statSync: vi.fn(),
+				writeFileSync: vi.fn(),
+				promises: {
+					mkdir: vi.fn(),
+					writeFile: vi.fn(async (file: string, content: string) => {
+						files.set(file, content);
+					}),
+					stat,
+					readFile: vi.fn(),
+					rm: vi.fn()
+				}
+			} as never,
+			path: {
+				dirname: (value: string) => value,
+				extname: (value: string) => {
+					const index = value.lastIndexOf('.');
+					return index >= 0 ? value.slice(index) : '';
+				},
+				join: (...parts: string[]) => parts.join('/'),
+				resolve: (...parts: string[]) => parts.join('/'),
+				sep: '/'
+			},
+			homedir: () => '/home',
+			environment: {},
+			platform: 'darwin',
+			app: { getAppPath: () => '/app', isPackaged: true, dock: { setIcon: vi.fn() } } as never,
+			resourcesPath: '/resources',
+			nativeImage: { createFromPath: vi.fn() } as never,
+			runtimeDirectory: '/runtime',
+			getMainWindow: () => null,
+			getMiniWindow: () => null,
+			getTray: () => null,
+			getSettings: () => settings as never,
+			writeSettings: (next) => next,
+			reloadCometMind: vi.fn(),
+			broadcastProviderSettingsChanged: vi.fn(),
+			broadcastPersonaAvatarChanged: vi.fn()
+		});
+
+		const saved = await personas.saveCustomPersona({
+			name: 'Blob',
+			soulMarkdown: 'hello',
+			avatarToken: 'f:orb:calm'
+		});
+		expect(saved.ok).toBe(true);
+		if (!saved.ok) return;
+		expect(saved.persona.avatarToken).toBe('f:orb:calm');
+		expect(saved.persona.avatarPath).toBe('');
+		expect(stat).not.toHaveBeenCalled();
+
+		const read = await personas.readPersonaAvatar(saved.persona.id);
+		expect(read).toEqual({ ok: false, error: 'Avatar image not found' });
+	});
+});
+
 describe('product icons stay persona-independent', () => {
 	it('always applies the product Dock and tray icons', () => {
 		const productIcon = { isEmpty: () => false };

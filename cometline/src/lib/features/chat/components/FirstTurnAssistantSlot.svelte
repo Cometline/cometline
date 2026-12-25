@@ -12,6 +12,8 @@
 	let {
 		avatarSrc,
 		avatarSrcset,
+		avatarToken = '',
+		seed = '',
 		firstTurnHandoffPending,
 		firstAssistantItem,
 		sessionStreaming,
@@ -23,6 +25,8 @@
 	}: {
 		avatarSrc: string;
 		avatarSrcset?: string;
+		avatarToken?: string;
+		seed?: string;
 		firstTurnHandoffPending: boolean;
 		firstAssistantItem: AssistantItem | undefined;
 		sessionStreaming: boolean;
@@ -45,6 +49,9 @@
 		variant="avatar"
 		{avatarSrc}
 		{avatarSrcset}
+		{avatarToken}
+		{seed}
+		follow
 		flightHidden={firstTurnHandoffPending}
 		flightTarget="avatar"
 	/>
