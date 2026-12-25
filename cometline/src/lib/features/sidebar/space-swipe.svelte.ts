@@ -16,12 +16,10 @@ function wheelMomentum(event: WheelEvent): boolean | undefined {
 }
 
 export function createSpaceSwipe(getIds: () => string[]) {
-	// Freeze page positions until both navigation and the slide finish. The
-	// foreground can change while switchSpace is still waiting for the route.
 	let frame = $state.raw<Page[] | null>(null);
 	let progress = $state(0);
 	let settling = $state(false);
-	let switching = $state(false);
+	let choosing = false;
 	let previewId = '';
 	let lastAbsDelta = 0;
 	let spent = false;
@@ -47,7 +45,7 @@ export function createSpaceSwipe(getIds: () => string[]) {
 	function finishSlide() {
 		clearTimeout(settleTimer);
 		settling = false;
-		if (!switching) reset();
+		if (!choosing) reset();
 	}
 
 	function slideTo(position: number) {
@@ -58,18 +56,17 @@ export function createSpaceSwipe(getIds: () => string[]) {
 			finishSlide();
 			return;
 		}
-		// No transitionend if already at the destination or the sidebar is hidden.
 		settleTimer = setTimeout(finishSlide, SETTLE_MS + 50);
 	}
 
 	async function choose(id: string) {
-		if (switching || id === center) return;
-		switching = true;
+		if (id === center) return;
+		choosing = true;
 		try {
 			const success = await switchSpace(id);
 			if (!destroyed && !success && frame) slideTo(0);
 		} finally {
-			switching = false;
+			choosing = false;
 			if (!settling) reset();
 		}
 	}
@@ -101,18 +98,16 @@ export function createSpaceSwipe(getIds: () => string[]) {
 		if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
 		event.preventDefault();
 		const abs = Math.abs(event.deltaX);
-		if (spent) {
-			// Trackpad inertia keeps sending wheels after the fingers lift, and a
-			// still cursor keeps those events on the sidebar. Treat decaying
-			// same-direction deltas and reverse bounce as leftovers. A rising
-			// same-direction burst is a new swipe, even if the mouse has not moved.
-			if (leftover(event, abs) || switching || settling) {
-				lastAbsDelta = abs;
-				return;
-			}
-			spent = false;
-		} else if (switching || settling) {
+		if (spent && leftover(event, abs)) {
+			lastAbsDelta = abs;
 			return;
+		}
+		if (spent) {
+			clearTimeout(settleTimer);
+			settling = false;
+			frame = null;
+			progress = 0;
+			spent = false;
 		}
 		if (!frame) {
 			const ids = getIds();
@@ -133,8 +128,6 @@ export function createSpaceSwipe(getIds: () => string[]) {
 			previewId = target.id;
 			void previewSpace(target.id);
 		}
-		// Trackpad inertia keeps sending decaying deltas after the fingers lift.
-		// Commit then, instead of waiting for the stream to go fully quiet.
 		const inertia = lastAbsDelta > 0 && abs < lastAbsDelta && abs <= 12;
 		lastAbsDelta = abs;
 		clearTimeout(releaseTimer);
@@ -165,7 +158,7 @@ export function createSpaceSwipe(getIds: () => string[]) {
 			return settling;
 		},
 		get busy() {
-			return switching || !!frame;
+			return choosing || !!frame;
 		},
 		duration: SETTLE_MS,
 		choose,

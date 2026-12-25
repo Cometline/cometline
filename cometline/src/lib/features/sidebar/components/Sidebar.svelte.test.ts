@@ -256,6 +256,40 @@ describe('sidebar space swipes', () => {
 		expect(switchSpace).toHaveBeenLastCalledWith('nova');
 	});
 
+	it('follows a second swipe while the first switch is still settling', async () => {
+		settingsStore.settings.app.personas.custom = [custom];
+		sessions.push(
+			session('m1', 'morning', 'minako'),
+			session('s1', 'review', 'souma'),
+			session('n1', 'stargazing', 'nova')
+		);
+		let releaseSwitch!: () => void;
+		switchSpace.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					releaseSwitch = () => resolve(true);
+				})
+		);
+		const { getByRole } = render(Sidebar);
+		const spaces = getByRole('complementary', { name: 'Spaces' });
+		Object.defineProperty(spaces, 'clientWidth', { value: 300 });
+		const track = () => getByRole('region', { name: 'Sessions' }).parentElement as HTMLElement;
+
+		await fireEvent.wheel(spaces, { deltaX: 150 });
+		await fireEvent.wheel(spaces, { deltaX: 8 });
+		const first = track().style.transform;
+		await fireEvent.wheel(spaces, { deltaX: 40 });
+		await fireEvent.wheel(spaces, { deltaX: 70 });
+		const second = track().style.transform;
+		expect({ first, second, moved: first !== second }).toEqual({
+			first: 'translateX(-100%)',
+			second: 'translateX(-36.66666666666667%)',
+			moved: true
+		});
+		releaseSwitch();
+		await vi.advanceTimersByTimeAsync(0);
+	});
+
 	it('lets a new swipe start after a switch without waiting for a click', async () => {
 		settingsStore.settings.app.personas.custom = [custom];
 		sessions.push(
