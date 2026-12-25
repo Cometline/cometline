@@ -27,7 +27,7 @@
 		personaAvatarSrcset as builtinAvatarSrcset
 	} from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
-	import { faceActionFromItems, faceExpressionForAction } from '#lib/personas/face-action.js';
+	import { faceActionForSpace, faceExpressionForAction } from '#lib/personas/face-action.js';
 	import SessionFindBar from '#lib/features/chat/components/SessionFindBar.svelte';
 	import { createSessionFindController } from '#lib/features/chat/session-find.svelte.js';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
@@ -78,7 +78,13 @@
 	let threadItems = $derived(isSessionSynced ? chatStore.items : snapshotItems);
 	let faceExpression = $derived(
 		faceExpressionForAction(
-			faceActionFromItems(threadItems, sessionStreaming, chatStore.hasRunError(sessionId))
+			faceActionForSpace({
+				running: sessionStreaming,
+				unread: false,
+				failed: chatStore.hasRunError(sessionId),
+				watching: true,
+				items: threadItems
+			})
 		)
 	);
 	let threadTurns = $derived(groupThreadItemsIntoTurns(threadItems));

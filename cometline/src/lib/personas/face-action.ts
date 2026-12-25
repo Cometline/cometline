@@ -1,7 +1,16 @@
 import type { ChatItem } from '#lib/types.js';
 import type { FaceExpressionId } from './face-token';
 
-export type FaceAction = 'idle' | 'thinking' | 'memory' | 'tools' | 'speaking' | 'waiting' | 'error';
+export type FaceAction =
+	| 'idle'
+	| 'thinking'
+	| 'memory'
+	| 'tools'
+	| 'speaking'
+	| 'waiting'
+	| 'error'
+	| 'notify'
+	| 'sleep';
 
 const ACTION_EXPRESSION: Record<FaceAction, FaceExpressionId> = {
 	idle: 'calm',
@@ -10,7 +19,9 @@ const ACTION_EXPRESSION: Record<FaceAction, FaceExpressionId> = {
 	tools: 'keen',
 	speaking: 'happy',
 	waiting: 'doze',
-	error: 'wow'
+	error: 'wow',
+	notify: 'wink',
+	sleep: 'doze'
 };
 
 export function faceExpressionForAction(action: FaceAction): FaceExpressionId {
@@ -42,4 +53,19 @@ export function faceActionFromItems(
 		if (item.type === 'user') return 'thinking';
 	}
 	return 'thinking';
+}
+
+export function faceActionForSpace(input: {
+	running: boolean;
+	unread: boolean;
+	failed: boolean;
+	watching: boolean;
+	items?: readonly ChatItem[];
+}): FaceAction {
+	if (input.running) {
+		return input.items ? faceActionFromItems(input.items, true, input.failed) : 'thinking';
+	}
+	if (input.failed) return 'error';
+	if (input.unread) return 'notify';
+	return input.watching ? 'idle' : 'sleep';
 }
