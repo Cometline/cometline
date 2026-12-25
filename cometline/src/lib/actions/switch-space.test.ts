@@ -81,6 +81,14 @@ describe('TestSidebarSwipeRestoresRecentSession', () => {
 		expect(spaceSessions('souma').map((item) => item.id)).toEqual(['review']);
 	});
 
+	it('opens the new space session inside the mini window', async () => {
+		sessionStore.setSessions([morning]);
+		list.mockResolvedValue({ sessions: [review] });
+		expect(await switchSpace('souma')).toBe(true);
+		expect(navigateToSession).toHaveBeenCalledWith(review);
+		expect(sessionStore.current?.id).not.toBe('morning');
+	});
+
 	it('navigates to the empty home without creating a session', async () => {
 		list.mockResolvedValue({ sessions: [] });
 		await switchSpace('souma');

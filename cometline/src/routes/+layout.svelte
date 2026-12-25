@@ -170,7 +170,7 @@
 				const id = settings.app.personaId;
 				if (id !== foreground.id) {
 					if (foreground.switching) return;
-					if (settingsLoaded && !isMiniRoute && !isSettingsRoute) {
+					if (settingsLoaded && !isSettingsRoute) {
 						void switchSpace(id, undefined, settings);
 						return;
 					}

@@ -1,5 +1,4 @@
-import { goto } from '$app/navigation';
-import { resolve } from '$app/paths';
+import { gotoHome } from '#lib/routes/session-route.js';
 import { listAllSessions } from '#lib/client/cometmind.js';
 import { normalizePersonaId } from '#lib/personas/index.js';
 import { activeSpaceId } from '#lib/space-id.js';
@@ -91,7 +90,7 @@ export async function switchSpace(
 		sessionStore.setSessions(sessions);
 		const target = requested ?? recentSession(sessions);
 		if (target) await keep(navigateToSession(target));
-		else await keep(goto(resolve('/')));
+		else await keep(gotoHome());
 		return current();
 	} catch (error) {
 		if (!current()) return false;
