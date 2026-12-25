@@ -16,6 +16,7 @@
 	} from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
+	import { resolveAvatarToken } from '#lib/personas/face-token.js';
 	import type { ImageAttachment } from '#lib/types.js';
 
 	interface Props {
@@ -60,6 +61,7 @@
 	let avatarSrcset = $derived(
 		resolvedPersona.kind === 'builtin' ? builtinAvatarSrcset(resolvedPersona) : undefined
 	);
+	let face = $derived(resolveAvatarToken(avatarToken, resolvedPersona.id).kind !== 'image');
 	let showAvatarFlight = $state(false);
 
 	export async function runAsync(
@@ -190,7 +192,7 @@
 {#if showAvatarFlight}
 	<div
 		bind:this={avatarFlightElement}
-		class="flight-particle avatar-flight rounded-full border border-gray-400 overflow-hidden"
+		class={['flight-particle', 'avatar-flight', { face }]}
 		style={avatarFlightStyle}
 	>
 		<PersonaMark {avatarSrc} {avatarSrcset} {avatarToken} seed={resolvedPersona.id} />
@@ -206,7 +208,9 @@
 		animation: first-turn-flight var(--duration-flight) var(--ease-smooth) forwards;
 	}
 
-	.avatar-flight {
+	.avatar-flight:not(.face) {
+		border-radius: 50%;
+		overflow: hidden;
 		background: linear-gradient(145deg, var(--panel-bg), var(--color-eef2f6));
 		box-shadow: 0 5px 14px rgba(15, 23, 42, 0.06);
 	}
@@ -216,8 +220,11 @@
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		border-radius: 50%;
 		display: block;
+	}
+
+	.avatar-flight:not(.face) :global(img) {
+		border-radius: 50%;
 	}
 
 	@keyframes first-turn-flight {

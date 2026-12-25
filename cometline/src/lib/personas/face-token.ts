@@ -98,15 +98,27 @@ export const FACE_EXPRESSIONS = [
 
 export type FaceShapeId = (typeof FACE_SHAPES)[number]['id'];
 export type FaceExpressionId = (typeof FACE_EXPRESSIONS)[number]['id'];
-export type FaceExpressionPaint = FaceExpressionId | 'blink';
-
-export const FACE_BODY = '#52647a';
 export const FACE_EYE = '#faf9f6';
+export const FACE_COLORS = [
+	{ id: 'slate', label: 'Slate', fill: '#52647a' },
+	{ id: 'ocean', label: 'Ocean', fill: '#2866ac' },
+	{ id: 'iris', label: 'Iris', fill: '#7255ad' },
+	{ id: 'berry', label: 'Berry', fill: '#ab416d' },
+	{ id: 'amber', label: 'Amber', fill: '#ac5b1c' },
+	{ id: 'pine', label: 'Pine', fill: '#237664' }
+] as const;
+export type FaceColorId = (typeof FACE_COLORS)[number]['id'];
+export const PERSONA_AVATAR_MAX_BYTES = 20 * 1024 * 1024;
+
+export function faceColor(id?: string) {
+	return FACE_COLORS.find((color) => color.id === id) ?? FACE_COLORS[0];
+}
 
 export type FaceSpec = {
 	kind: 'face';
 	shape: FaceShapeId;
 	expression: FaceExpressionId;
+	color?: FaceColorId;
 	token: string;
 };
 
@@ -128,8 +140,8 @@ export function defaultFaceShape(seed: string): FaceShapeId {
 	return FACE_SHAPES[hashSeed(seed) % FACE_SHAPES.length].id;
 }
 
-export function faceToken(shape: FaceShapeId, expression: FaceExpressionId): string {
-	return `f:${shape}:${expression}`;
+export function faceToken(shape: FaceShapeId, expression: FaceExpressionId, color?: FaceColorId): string {
+	return `f:${shape}:${expression}${color && color !== 'slate' ? `:${color}` : ''}`;
 }
 
 export function isFaceToken(value: string): boolean {
@@ -137,12 +149,23 @@ export function isFaceToken(value: string): boolean {
 }
 
 export function sanitizeAvatarToken(raw: unknown): string {
-	const value = String(raw ?? '').trim();
-	if (!value || value.length > 16 || value.includes('/') || value.includes('\\')) return '';
+	const value = typeof raw === 'string' ? raw.trim() : '';
+	if (!value || value.length > (isFaceToken(value) ? 32 : 16) || /[/\\\p{Cc}]/u.test(value)) return '';
+	if (isFaceToken(value)) {
+		const parts = value.split(':');
+		if (parts.length > 4 || (parts.length === 4 && faceColor(parts[3]).id !== parts[3])) return '';
+	}
 	const spec = resolveAvatarToken(value, '');
 	if (spec.kind === 'face') return spec.token;
 	if (spec.kind === 'glyph') return spec.glyph;
 	return '';
+}
+
+// Old malformed face tokens still get a safe fallback on read. New writes must be exact.
+export function validAvatarToken(raw: unknown): boolean {
+	if (typeof raw !== 'string') return false;
+	const value = raw.trim();
+	return !value || sanitizeAvatarToken(value) === value;
 }
 
 export function shapeById(id: string) {
@@ -157,15 +180,16 @@ export function resolveAvatarToken(raw: string | null | undefined, seed: string)
 	const value = (raw ?? '').trim();
 	if (!value) return { kind: 'image' };
 	if (!value.startsWith('f:')) return { kind: 'glyph', glyph: value };
-	const [shapeId = '', expressionId = ''] = value.slice(2).split(':');
+	const [shapeId = '', expressionId = '', colorId] = value.slice(2).split(':');
 	const shape = shapeById(shapeId)?.id ?? defaultFaceShape(seed);
 	const expression = expressionById(expressionId)?.id ?? 'calm';
-	return { kind: 'face', shape, expression, token: faceToken(shape, expression) };
+	const color = faceColor(colorId).id;
+	return { kind: 'face', shape, expression, ...(color === 'slate' ? {} : { color }), token: faceToken(shape, expression, color) };
 }
 
 export function blinkWindow(seed: string, now = Date.now()): { blink: boolean; waitMs: number } {
-	const cycle = 4200 + (hashSeed(`${seed}:blink`) % 2400);
-	const duration = 150;
+	const cycle = 3300 + (hashSeed(`${seed}:blink`) % 1300);
+	const duration = 200;
 	const phase = (hashSeed(`${seed}:phase`) % cycle) + now;
 	const pos = ((phase % cycle) + cycle) % cycle;
 	if (pos >= cycle - duration) return { blink: true, waitMs: cycle - pos };

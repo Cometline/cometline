@@ -27,6 +27,7 @@ import {
 	type PastedDisplayPart
 } from '#lib/features/composer/rich-composer-paste.js';
 import {
+	findActiveHash,
 	findActiveMention,
 	replaceRangeWithNodes,
 	setCaretPosition
@@ -40,6 +41,7 @@ export function createRichComposerInputController(deps: {
 	onkeydown: (e: KeyboardEvent) => void;
 	onfiles: (files: File[]) => void;
 	onmentionquery: (payload: { query: string; active: boolean }) => void;
+	onpersonaquery?: (payload: { query: string; active: boolean }) => void;
 }) {
 	let focused = $state(false);
 	let caretReady = $state(false);
@@ -49,6 +51,8 @@ export function createRichComposerInputController(deps: {
 	let composing = false;
 	let lastMentionActive = $state(false);
 	let lastMentionQuery = $state('');
+	let lastPersonaActive = $state(false);
+	let lastPersonaQuery = $state('');
 
 	function readValue() {
 		const editor = deps.getEditor();
@@ -96,6 +100,14 @@ export function createRichComposerInputController(deps: {
 			lastMentionActive = active;
 			lastMentionQuery = query;
 			deps.onmentionquery({ query, active });
+		}
+		const persona = findActiveHash(deps.getEditor(), true);
+		const personaActive = persona !== null && !active;
+		const personaQuery = personaActive ? (persona?.query ?? '') : '';
+		if (personaActive !== lastPersonaActive || personaQuery !== lastPersonaQuery) {
+			lastPersonaActive = personaActive;
+			lastPersonaQuery = personaQuery;
+			deps.onpersonaquery?.({ query: personaQuery, active: personaActive });
 		}
 	}
 
@@ -256,6 +268,23 @@ export function createRichComposerInputController(deps: {
 		scheduleCaretMeasure();
 	}
 
+	function insertPersonaTag(name: string) {
+		const editor = deps.getEditor();
+		if (!editor) return;
+		const hash = findActiveHash(editor, true);
+		const text = `#${name} `;
+		syncing = true;
+		if (hash) {
+			replaceRangeWithNodes(hash.range, [document.createTextNode(text)]);
+		} else {
+			insertText(text);
+		}
+		syncing = false;
+		readValue();
+		scheduleCaretMeasure();
+		updateMentionState();
+	}
+
 	function insertFileMention(path: string) {
 		const editor = deps.getEditor();
 		if (!editor) return;
@@ -402,6 +431,7 @@ export function createRichComposerInputController(deps: {
 		focusAsync,
 		insertText,
 		insertFileMention,
+		insertPersonaTag,
 		getFilePaths,
 		getPasteBodies,
 		getPasteDisplayText,

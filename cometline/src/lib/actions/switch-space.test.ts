@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { goto } from '$app/navigation';
+import { listAllSessions } from '#lib/client/cometmind.js';
+import { settingsStore } from '#lib/stores/settings.svelte.js';
+import { sessionStore } from '#lib/stores/session.svelte.js';
+import { foreground } from '#lib/stores/foreground.svelte.js';
+import { sessionVisitHistory } from '#lib/stores/session-visit-history.svelte.js';
+import type { Session } from '#lib/types.js';
+import { activeSpaceId, previewSpace, spaceSessions, switchSpace } from './switch-space';
+import { navigateToSession } from './navigate-to-session';
+
+vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
+vi.mock('$app/env', () => ({ browser: false }));
+vi.mock('#lib/client/cometmind.js', () => ({ listAllSessions: vi.fn() }));
+vi.mock('./navigate-to-session', () => ({ navigateToSession: vi.fn() }));
+vi.mock('#lib/stores/app-toasts.svelte.js', () => ({ appToastStore: { error: vi.fn() } }));
+
+function session(id: string, persona_id: string, updated_at = 1) {
+	return { id, persona_id, updated_at, workspace_path: '/repo' } as Session;
+}
+
+const morning = session('morning', 'minako');
+const review = session('review', 'souma');
+const list = vi.mocked(listAllSessions);
+
+afterEach(() => {
+	vi.resetAllMocks();
+	foreground.id = 'minako';
+	foreground.preview = null;
+	foreground.switching = false;
+	sessionStore.setSessions([]);
+	sessionVisitHistory.reset();
+	localStorage.clear();
+	settingsStore.apply({ ...settingsStore.settings, app: { ...settingsStore.settings.app, personaId: 'minako' } });
+});
+
+describe('TestSidebarSwipeRestoresRecentSession', () => {
+	it('previews without navigating, then restores each space’s own last visit', async () => {
+		sessionStore.setSessions([morning]);
+		sessionVisitHistory.recordVisit('morning');
+		list.mockResolvedValue({ sessions: [review, morning] });
+		await previewSpace('souma');
+		expect(activeSpaceId()).toBe('minako');
+		expect(spaceSessions('souma')).toEqual([review]);
+		expect(navigateToSession).not.toHaveBeenCalled();
+		expect(await switchSpace('souma')).toBe(true);
+		expect(navigateToSession).toHaveBeenCalledWith(review);
+		list.mockResolvedValue({ sessions: [session('newer', 'minako', 3), morning] });
+		expect(await switchSpace('minako')).toBe(true);
+		expect(navigateToSession).toHaveBeenLastCalledWith(morning);
+	});
+
+	it('navigates to the empty home without creating a session', async () => {
+		list.mockResolvedValue({ sessions: [] });
+		await switchSpace('souma');
+		expect(goto).toHaveBeenCalledWith('/');
+		expect(sessionStore.current).toBeNull();
+		expect(navigateToSession).not.toHaveBeenCalled();
+	});
+
+	it('retains the route and selection if loading fails', async () => {
+		sessionStore.appendSession(morning);
+		list.mockRejectedValue(new Error('offline'));
+		expect(await switchSpace('souma')).toBe(false);
+		expect(sessionStore.current?.id).toBe('morning');
+		expect(activeSpaceId()).toBe('minako');
+		expect(goto).not.toHaveBeenCalled();
+	});
+
+	it('does not allow a stale preview to replace the active list', async () => {
+		let finish!: (result: {sessions: Session[]}) => void;
+		list.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+		const pending = previewSpace('souma');
+		list.mockResolvedValue({ sessions: [review] });
+		await switchSpace('souma', 'review');
+		finish({ sessions: [] });
+		await pending;
+		expect(spaceSessions('souma')).toEqual([review]);
+	});
+});

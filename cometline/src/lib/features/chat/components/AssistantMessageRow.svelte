@@ -8,6 +8,7 @@
 	} from '#lib/features/chat/assistant-stack-props.js';
 	import { startsSpeakerRun } from '#lib/features/chat/thread-view-helpers.js';
 	import type { ChatItem } from '#lib/stores/chat.svelte.js';
+	import type { FaceExpressionId } from '#lib/personas/face-token.js';
 
 	type AssistantItem = Extract<ChatItem, { type: 'assistant' }>;
 
@@ -19,6 +20,8 @@
 		avatarSrcset,
 		avatarToken = '',
 		seed = '',
+		active = false,
+		expression = 'calm',
 		stackContext,
 		showActivitySpinner,
 		hideAvatarForFirstTurn = false,
@@ -31,6 +34,8 @@
 		avatarSrcset?: string;
 		avatarToken?: string;
 		seed?: string;
+		active?: boolean;
+		expression?: FaceExpressionId;
 		stackContext: AssistantStackContext;
 		showActivitySpinner: (item: AssistantItem) => boolean;
 		hideAvatarForFirstTurn?: boolean;
@@ -49,13 +54,14 @@
 			{avatarSrcset}
 			{avatarToken}
 			{seed}
-			follow
+			{active}
+			{expression}
 			flightHidden={hideAvatarForFirstTurn}
 		/>
 	{:else}
 		<ThreadAvatar variant="gutter" {avatarSrc} {avatarSrcset} />
 	{/if}
-	<div class="assistant-column" class:first-turn-destination-hidden={hideAvatarForFirstTurn}>
+	<div class={['assistant-column', { 'first-turn-destination-hidden': hideAvatarForFirstTurn }]}>
 		<AssistantStack
 			{...assistantStackBindings(
 				stackContext,

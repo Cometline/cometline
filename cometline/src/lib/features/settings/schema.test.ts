@@ -507,4 +507,59 @@ describe('provider manual models', () => {
 			normalizeProvider({ ...stored, models: ['a'], manualModels: ['hand'] })
 		).not.toHaveProperty('manualModels');
 	});
+
+	it('gives each space its own hero composer glow and defaults Souma to blue', () => {
+		const settings = defaultSettings();
+		expect(settings.appearance.heroComposer.presetId).toBe('clay');
+		expect(settings.appearance.heroComposerByPersona.minako.presetId).toBe('clay');
+		expect(settings.appearance.heroComposerByPersona.souma.presetId).toBe('blue');
+		expect(settings.appearance.heroComposerByPersona.souma.glowColor).toBe('#64b6f4');
+	});
+
+	it('migrates a legacy global glow onto Minako and keeps Souma on blue', () => {
+		const settings = normalizeSettings({
+			...defaultSettings(),
+			appearance: {
+				...defaultSettings().appearance,
+				heroComposer: {
+					presetId: 'rose',
+					glowColor: '#f43f5e',
+					ringColor: '#fb7185'
+				},
+				heroComposerByPersona: undefined as never
+			},
+			app: { ...defaultSettings().app, personaId: 'souma' }
+		});
+
+		expect(settings.appearance.heroComposerByPersona.minako.presetId).toBe('rose');
+		expect(settings.appearance.heroComposerByPersona.souma.presetId).toBe('blue');
+		expect(settings.appearance.heroComposer.presetId).toBe('blue');
+		expect(() => validateSettings(settings)).not.toThrow();
+	});
+
+	it('applies the active space glow after a persona switch', () => {
+		const base = defaultSettings();
+		const settings = normalizeSettings({
+			...base,
+			appearance: {
+				...base.appearance,
+				heroComposerByPersona: {
+					minako: {
+						presetId: 'rose',
+						glowColor: '#f43f5e',
+						ringColor: '#fb7185'
+					},
+					souma: {
+						presetId: 'blue',
+						glowColor: '#64b6f4',
+						ringColor: '#4a9de8'
+					}
+				}
+			},
+			app: { ...base.app, personaId: 'souma' }
+		});
+
+		expect(settings.appearance.heroComposer.glowColor).toBe('#64b6f4');
+		expect(settings.appearance.heroComposerByPersona.minako.glowColor).toBe('#f43f5e');
+	});
 });

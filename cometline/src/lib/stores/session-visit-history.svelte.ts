@@ -1,5 +1,12 @@
+import { activeSpaceId } from '#lib/space-id.js';
+
 const MAX_VISIT_HISTORY = 50;
 export const LAST_VISITED_SESSION_STORAGE_KEY = 'cometline:last-active-session-id';
+
+function storageKey() {
+	const space = activeSpaceId();
+	return space === 'minako' ? LAST_VISITED_SESSION_STORAGE_KEY : `${LAST_VISITED_SESSION_STORAGE_KEY}:${space}`;
+}
 
 function browserStorage(): Storage | null {
 	if (typeof window === 'undefined') return null;
@@ -12,7 +19,7 @@ function browserStorage(): Storage | null {
 
 function readPersistedSessionId(): string | null {
 	try {
-		const sessionId = browserStorage()?.getItem(LAST_VISITED_SESSION_STORAGE_KEY)?.trim();
+		const sessionId = browserStorage()?.getItem(storageKey())?.trim();
 		return sessionId || null;
 	} catch {
 		return null;
@@ -21,7 +28,7 @@ function readPersistedSessionId(): string | null {
 
 function persistSessionId(sessionId: string) {
 	try {
-		browserStorage()?.setItem(LAST_VISITED_SESSION_STORAGE_KEY, sessionId);
+		browserStorage()?.setItem(storageKey(), sessionId);
 	} catch {
 		/* ignore */
 	}
@@ -30,7 +37,7 @@ function persistSessionId(sessionId: string) {
 
 function clearPersistedSessionId() {
 	try {
-		browserStorage()?.removeItem(LAST_VISITED_SESSION_STORAGE_KEY);
+		browserStorage()?.removeItem(storageKey());
 	} catch {
 		// A stale value is harmless when browser storage is unavailable.
 	}
@@ -122,4 +129,27 @@ function createSessionVisitHistoryStore() {
 	};
 }
 
-export const sessionVisitHistory = createSessionVisitHistoryStore();
+const histories = new Map<string, ReturnType<typeof createSessionVisitHistoryStore>>();
+
+function currentHistory() {
+	const id = activeSpaceId();
+	let history = histories.get(id);
+	if (!history) {
+		history = createSessionVisitHistoryStore();
+		histories.set(id, history);
+	}
+	return history;
+}
+
+export const sessionVisitHistory = {
+	get stack() { return currentHistory().stack; },
+	get index() { return currentHistory().index; },
+	get canGoBack() { return currentHistory().canGoBack; },
+	get canGoForward() { return currentHistory().canGoForward; },
+	get markActive() { return currentHistory().markActive; },
+	get recordVisit() { return currentHistory().recordVisit; },
+	get goBack() { return currentHistory().goBack; },
+	get goForward() { return currentHistory().goForward; },
+	get mostRecent() { return currentHistory().mostRecent; },
+	reset() { histories.clear(); }
+};

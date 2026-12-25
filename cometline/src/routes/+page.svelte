@@ -10,13 +10,44 @@
 	import { chatStore } from '#lib/stores/chat.svelte.js';
 	import { openSettings } from '#lib/actions/open-settings.js';
 	import { bootstrapHomeSession } from '#lib/actions/bootstrap-home-session.js';
+	import { createNewSession } from '#lib/actions/create-new-session.js';
+	import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+	import { foreground } from '#lib/stores/foreground.svelte.js';
+	import { composerHistoryStore } from '#lib/stores/composer-history.svelte.js';
+	import { gotoSession } from '#lib/routes/session-route.js';
 	import { FolderOpen } from '@lucide/svelte';
 
-	let composerRef = $state<{ focus: () => void } | null>(null);
+	let composerRef = $state<ReturnType<typeof Composer> | null>(null);
 	let composerFocusRequest = $derived(shellStore.composerFocusRequest);
 	let bootMessage = $derived(shellStore.bootMessage);
 	let bootstrapError = $state<string | null>(null);
 	let bootstrapping = $state(false);
+	const draftId = $derived(`home:${foreground.id}`);
+	const ready = $derived(connectionState.status === 'ready' && sessionStore.loaded &&
+		!foreground.switching && !bootstrapping && !!shellStore.workspacePath && shellStore.workspacePath !== '/');
+
+	async function sendFirstMessage(input: ChatTurnPayload | string) {
+		if (!ready) return;
+		const ownerDraft = draftId;
+		const payload = typeof input === 'string' ? { text: input } : input;
+		bootstrapping = true;
+		bootstrapError = null;
+		try {
+			const session = await createNewSession(shellStore.workspacePath, true);
+			sessionStore.queuePendingMessage(session.id, payload.text, payload.images, payload.filePaths,
+				payload.displayText, payload.webContexts, payload.agentMode, payload.reasoningEffort);
+			await gotoSession(session.id);
+		} catch (error) {
+			const draft = { text: payload.displayText ?? payload.text, images: payload.images };
+			composerHistoryStore.stashUnsent(ownerDraft, draft);
+			if (draftId === ownerDraft) {
+				bootstrapError = error instanceof Error ? error.message : 'Failed to start a new chat';
+				composerRef?.restoreDraft(draft);
+			}
+		} finally {
+			bootstrapping = false;
+		}
+	}
 
 	$effect(() => {
 		if (
@@ -36,36 +67,23 @@
 		modelStore.selectDefault();
 
 		let cancelled = false;
-		let attempted = false;
-
-		const tryBootstrap = () => {
-			if (cancelled || attempted || bootstrapping) return;
-			if (connectionState.status !== 'ready') return;
-			if (!sessionStore.loaded) return;
-			const workspace = shellStore.defaultWorkspacePath || shellStore.workspacePath;
-			if (!workspace || workspace === '/') return;
-
-			attempted = true;
+		function tryBootstrap() {
+			if (!ready) return;
+			clearInterval(timer);
+			if (!sessionStore.sessions.length) {
+				composerRef?.focus();
+				return;
+			}
 			bootstrapping = true;
-			bootstrapError = null;
-			void bootstrapHomeSession()
-				.then((started) => {
-					if (cancelled) return;
-					if (!started) {
-						attempted = false;
-						bootstrapping = false;
-					}
-				})
-				.catch((err) => {
-					if (cancelled) return;
-					bootstrapping = false;
-					bootstrapError =
-						err instanceof Error ? err.message : 'Failed to start a new chat';
-				});
-		};
+			void bootstrapHomeSession().catch((err) => {
+				if (cancelled) return;
+				bootstrapping = false;
+				bootstrapError = err instanceof Error ? err.message : 'Failed to open chat';
+			});
+		}
 
-		tryBootstrap();
 		const timer = setInterval(tryBootstrap, 150);
+		tryBootstrap();
 		return () => {
 			cancelled = true;
 			clearInterval(timer);
@@ -91,7 +109,9 @@
 
 	<div class="composer-wrapper centered">
 		<HeroComposerFrame>
-			<Composer bind:this={composerRef} onSend={() => {}} disabled={true} variant="hero" />
+			{#key draftId}
+				<Composer bind:this={composerRef} {draftId} onSend={sendFirstMessage} disabled={!ready} variant="hero" />
+			{/key}
 		</HeroComposerFrame>
 	</div>
 </div>

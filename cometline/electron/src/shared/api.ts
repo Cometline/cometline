@@ -109,6 +109,7 @@ export interface ElectronAPI {
 	loadComposerHistory(): Promise<ComposerHistoryEntry[]>;
 	appendComposerHistory(entry: ComposerHistoryEntry): Promise<ComposerHistoryResult>;
 	listCustomPersonas(): Promise<CustomPersona[]>;
+	selectSpace(id: string): Promise<ProviderSettings>;
 	saveCustomPersona(payload: {
 		id?: string;
 		name: string;

@@ -22,6 +22,9 @@
 	import { createAppShellShortcuts } from '#lib/features/shell/app-shell-shortcuts.svelte.js';
 	import ShellInboxHost from './ShellInboxHost.svelte';
 	import { currentRuntimePlatform } from '#lib/platform.js';
+	import { foreground } from '#lib/stores/foreground.svelte.js';
+	import { settingsStore } from '#lib/stores/settings.svelte.js';
+	import { spaceTint } from '#lib/space-id.js';
 	import ShellPanelResizer from './ShellPanelResizer.svelte';
 	import ShellTitlebar from './ShellTitlebar.svelte';
 	import WorkspacePanelLoading from './WorkspacePanelLoading.svelte';
@@ -37,6 +40,7 @@
 	const panels = createAppShellLazyPanels();
 
 	let activeSessionId = $derived(sessionStore.current?.id ?? null);
+	let tint = $derived(spaceTint(foreground.id, settingsStore.settings.appearance));
 	let titlebarSessionTitle = $derived.by(() => {
 		const session = sessionStore.current;
 		if (!session) return '';
@@ -155,10 +159,15 @@
 </script>
 
 <div
-	class="app-shell"
-	class:sidebar-collapsed={!shellStore.sidebarOpen}
-	class:is-fullscreen={shellStore.fullscreen}
-	class:utility-page={isUtilityPage}
+	class={[
+		'app-shell',
+		{
+			'sidebar-collapsed': !shellStore.sidebarOpen,
+			'is-fullscreen': shellStore.fullscreen,
+			'utility-page': isUtilityPage
+		}
+	]}
+	style:--space-tint={tint}
 >
 	<Sidebar bind:this={sidebarRef} collapsed={!shellStore.sidebarOpen} />
 	<div
@@ -170,10 +179,14 @@
 		onmousedown={handleMainMouseDown}
 	>
 		<main
-			class="main content-panel-surface max-[900px]:shadow-none"
-			class:utility-page={isUtilityPage}
-			class:pane-focus-active={shellStore.focusedPane === 'chat' &&
-				shellStore.workspacePanelOpen}
+			class={[
+				'main content-panel-surface max-[900px]:shadow-none',
+				{
+					'utility-page': isUtilityPage,
+					'pane-focus-active':
+						shellStore.focusedPane === 'chat' && shellStore.workspacePanelOpen
+				}
+			]}
 		>
 			{#if showShellTitlebar}
 				<ShellTitlebar
@@ -184,7 +197,11 @@
 					onRename={shortcuts.startRenameFromTitlebar}
 				/>
 			{/if}
-			{@render children()}
+			<div class="space-stage">
+				<div class="space-stage-page">
+					{@render children()}
+				</div>
+			</div>
 			<RuntimeOverlay />
 		</main>
 		{#if shellStore.workspacePanelOpen}
@@ -269,7 +286,9 @@
 		display: flex;
 		width: 100vw;
 		height: 100vh;
-		background: var(--sidebar-bg);
+		background:
+			linear-gradient(180deg, color-mix(in srgb, var(--space-tint) 11%, transparent), transparent 180px),
+			var(--sidebar-bg);
 		box-sizing: border-box;
 	}
 
@@ -293,6 +312,21 @@
 		min-width: 0;
 		display: flex;
 		position: relative;
+	}
+
+	.space-stage {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+
+	.space-stage-page {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
 	}
 
 	.main {

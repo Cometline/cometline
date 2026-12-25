@@ -1,30 +1,38 @@
 <script lang="ts">
 	import FaceAvatar from './FaceAvatar.svelte';
-	import { resolveAvatarToken } from './face-token';
+	import { resolveAvatarToken, type FaceExpressionId } from './face-token';
 
 	let {
 		avatarSrc,
 		avatarSrcset,
+		sizes,
 		avatarToken = '',
 		seed = '',
-		follow = false
+		animated = false,
+		active = false,
+		follow = false,
+		expression = 'calm'
 	}: {
 		avatarSrc: string;
 		avatarSrcset?: string;
+		sizes?: string;
 		avatarToken?: string;
 		seed?: string;
+		animated?: boolean;
+		active?: boolean;
 		follow?: boolean;
+		expression?: FaceExpressionId;
 	} = $props();
 
 	const spec = $derived(resolveAvatarToken(avatarToken, seed));
 </script>
 
 {#if spec.kind === 'face'}
-	<FaceAvatar {spec} {seed} {follow} />
+	<FaceAvatar {spec} {seed} {animated} {active} {follow} {expression} />
 {:else if spec.kind === 'glyph'}
-	<span class="glyph">{spec.glyph}</span>
-{:else}
-	<img src={avatarSrc} srcset={avatarSrcset} alt="" />
+	<span class="glyph" aria-hidden="true"><span>{spec.glyph}</span></span>
+{:else if avatarSrc}
+	<img src={avatarSrc} srcset={avatarSrcset} {sizes} alt="" />
 {/if}
 
 <style>
@@ -33,12 +41,16 @@
 		width: 100%;
 		height: 100%;
 		place-items: center;
-		font-size: 0.62em;
+		container-type: size;
+		overflow: hidden;
+	}
+
+	.glyph span {
+		font-size: 62cqmin;
 		line-height: 1;
 	}
 
-	img,
-	:global(.face) {
+	img {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;

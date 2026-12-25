@@ -3,35 +3,26 @@
 	import type { createSettingsPanelPersonaEditor } from '../../settings-panel-persona-editor.svelte';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import {
-		FACE_EXPRESSIONS,
+		FACE_COLORS,
 		FACE_SHAPES,
 		faceToken,
 		resolveAvatarToken,
-		type FaceExpressionId,
+		type FaceColorId,
 		type FaceShapeId
 	} from '#lib/personas/face-token.js';
 
 	let { editor }: { editor: ReturnType<typeof createSettingsPanelPersonaEditor> } = $props();
 
-	let personaAvatarFileInput = $state<HTMLInputElement | undefined>(undefined);
+	let personaAvatarFileInput: HTMLInputElement | undefined;
 	const spec = $derived(
 		resolveAvatarToken(editor.personaEditorAvatarToken, editor.personaEditorId ?? '')
 	);
 	const faceShape = $derived<FaceShapeId>(spec.kind === 'face' ? spec.shape : 'orb');
-	const faceExpression = $derived<FaceExpressionId>(
-		spec.kind === 'face' ? spec.expression : 'calm'
-	);
-	const glyph = $derived(spec.kind === 'glyph' ? spec.glyph : '');
+	const faceColor = $derived<FaceColorId>(spec.kind === 'face' ? (spec.color ?? 'slate') : 'slate');
 
-	function setFace(shape: string, expression: string) {
-		editor.personaEditorAvatarToken = faceToken(
-			shape as FaceShapeId,
-			expression as FaceExpressionId
-		);
-	}
-
-	function setGlyph(value: string) {
-		editor.personaEditorAvatarToken = value.trim();
+	function setFace(shape: FaceShapeId, color: FaceColorId) {
+		editor.setPersonaAvatarMode('face');
+		editor.personaEditorAvatarToken = faceToken(shape, 'calm', color);
 	}
 </script>
 
@@ -93,82 +84,100 @@
 					<span>Name</span>
 					<input type="text" bind:value={editor.personaEditorName} />
 				</label>
-				<label class="settings-field">
-					<span>Face</span>
-					<div class="persona-editor-avatar-row">
-						<PersonaMark
-							avatarSrc={editor.personaEditorAvatarDataUrl ?? ''}
-							avatarToken={editor.personaEditorAvatarToken}
-							seed={editor.personaEditorId ?? editor.personaEditorName}
-							follow
-						/>
-						<select
-							aria-label="Face shape"
-							value={faceShape}
-							onchange={(event) =>
-								setFace(
-									(event.currentTarget as HTMLSelectElement).value,
-									faceExpression
-								)}
-						>
-							{#each FACE_SHAPES as shape (shape.id)}
-								<option value={shape.id}>{shape.label}</option>
-							{/each}
-						</select>
-						<select
-							aria-label="Face expression"
-							value={faceExpression}
-							onchange={(event) =>
-								setFace(
-									faceShape,
-									(event.currentTarget as HTMLSelectElement).value
-								)}
-						>
-							{#each FACE_EXPRESSIONS as expression (expression.id)}
-								<option value={expression.id}>{expression.label}</option>
-							{/each}
-						</select>
-					</div>
-				</label>
-				<label class="settings-field">
-					<span>Or an emoji</span>
-					<input
-						type="text"
-						maxlength="16"
-						placeholder="🌙"
-						value={glyph}
-						oninput={(event) =>
-							setGlyph((event.currentTarget as HTMLInputElement).value)}
-					/>
-				</label>
-				<label class="settings-field">
-					<span>Or an image</span>
-					<div class="persona-editor-avatar-row">
-						{#if editor.personaEditorAvatarDataUrl}
-							<img
-								class="persona-editor-avatar-preview"
-								src={editor.personaEditorAvatarDataUrl}
-								alt=""
-								width="64"
-								height="64"
-							/>
-						{/if}
+				<div class="settings-field">
+					<span>Avatar</span>
+					<div class="persona-editor-modes">
 						<button
 							type="button"
 							class="secondary"
-							onclick={() => personaAvatarFileInput?.click()}
+							aria-pressed={editor.personaEditorAvatarMode === 'face'}
+							onclick={() => editor.setPersonaAvatarMode('face')}
 						>
-							Choose image
+							Face
 						</button>
-						<input
-							bind:this={personaAvatarFileInput}
-							type="file"
-							class="persona-editor-file-input"
-							accept="image/png,image/jpeg,image/webp"
-							onchange={editor.onPersonaAvatarFileChange}
-						/>
+						<button
+							type="button"
+							class="secondary"
+							aria-pressed={editor.personaEditorAvatarMode === 'image'}
+							onclick={() => editor.setPersonaAvatarMode('image')}
+						>
+							Image
+						</button>
 					</div>
-				</label>
+					<div class="persona-editor-avatar-row">
+						<span class="persona-editor-preview" aria-label="Avatar preview">
+							<PersonaMark
+								avatarSrc={editor.personaEditorAvatarDataUrl ?? ''}
+								avatarToken={editor.personaEditorAvatarToken}
+								seed={editor.personaEditorId ?? editor.personaEditorName}
+								animated
+								follow
+							/>
+						</span>
+						<button type="button" class="secondary" onclick={editor.shufflePersonaAvatar}
+							>Shuffle</button
+						>
+						<button
+							type="button"
+							class="secondary"
+							disabled={!editor.personaEditorCanUndo}
+							onclick={editor.undoPersonaAvatar}>Undo</button
+						>
+					</div>
+					{#if editor.personaEditorAvatarMode === 'face'}
+						<div class="persona-editor-tiles" role="group" aria-label="Face shape">
+							{#each FACE_SHAPES as shape (shape.id)}
+								<button
+									type="button"
+									aria-pressed={faceShape === shape.id}
+									onclick={() => setFace(shape.id, faceColor)}
+								>
+									{shape.label}
+								</button>
+							{/each}
+						</div>
+						<div class="persona-editor-tiles" role="group" aria-label="Face color">
+							{#each FACE_COLORS as color (color.id)}
+								<button
+									type="button"
+									aria-pressed={faceColor === color.id}
+									style:--swatch={color.fill}
+									onclick={() => setFace(faceShape, color.id)}
+								>
+									{color.label}
+								</button>
+							{/each}
+						</div>
+					{:else}
+						<div class="persona-editor-avatar-row">
+							{#if editor.personaEditorAvatarDataUrl}
+								<img
+									class="persona-editor-avatar-preview"
+									src={editor.personaEditorAvatarDataUrl}
+									alt=""
+									width="64"
+									height="64"
+								/>
+							{/if}
+							<button
+								type="button"
+								class="secondary"
+								onclick={() => personaAvatarFileInput?.click()}
+							>
+								Choose image
+							</button>
+							<input
+								{@attach (input) => {
+									personaAvatarFileInput = input;
+								}}
+								type="file"
+								class="persona-editor-file-input"
+								accept="image/png,image/jpeg,image/webp"
+								onchange={editor.onPersonaAvatarFileChange}
+							/>
+						</div>
+					{/if}
+				</div>
 				<label class="settings-field">
 					<span>SOUL.md content</span>
 					<textarea rows="10" bind:value={editor.personaEditorSoul}></textarea>
@@ -286,12 +295,33 @@
 		gap: 12px;
 	}
 
+	.persona-editor-modes,
+	.persona-editor-tiles {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	.persona-editor-tiles button {
+		border: 1px solid var(--border-soft);
+		background: var(--panel-bg);
+		color: var(--text-main);
+		border-radius: 999px;
+		padding: 4px 10px;
+		font-size: 12px;
+		cursor: pointer;
+	}
+
+	.persona-editor-tiles button[aria-pressed='true'] {
+		border-color: var(--swatch, var(--accent));
+		background: color-mix(in srgb, var(--swatch, var(--accent)) 18%, transparent);
+	}
+
+	.persona-editor-preview,
 	.persona-editor-avatar-row :global(.face),
 	.persona-editor-avatar-row :global(.glyph) {
 		width: 64px;
 		height: 64px;
-		border-radius: 999px;
-		overflow: hidden;
 		flex-shrink: 0;
 	}
 
@@ -300,7 +330,6 @@
 		height: 64px;
 		border-radius: 999px;
 		object-fit: cover;
-		border: 1px solid rgba(15, 23, 42, 0.08);
 		flex-shrink: 0;
 	}
 

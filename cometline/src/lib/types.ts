@@ -97,6 +97,7 @@ export interface ResponseCompleteSoundSettings {
 
 export interface AppearanceSettings {
 	heroComposer: HeroComposerAppearance;
+	heroComposerByPersona: Record<string, HeroComposerAppearance>;
 	caretTrail: CaretTrailSettings;
 	terminal: TerminalAppearanceSettings;
 	responseCompleteSound: ResponseCompleteSoundSettings;

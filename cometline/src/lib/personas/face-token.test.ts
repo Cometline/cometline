@@ -6,7 +6,8 @@ import {
 	blinkWindow,
 	faceToken,
 	resolveAvatarToken,
-	sanitizeAvatarToken
+	sanitizeAvatarToken,
+	validAvatarToken
 } from './face-token';
 
 describe('resolveAvatarToken', () => {
@@ -42,6 +43,20 @@ describe('resolveAvatarToken', () => {
 			kind: 'glyph',
 			glyph: '/tmp/avatar.png'
 		});
+	});
+
+	it('keeps a palette on the token and treats slate as the default paint', () => {
+		expect(faceToken('orb', 'calm', 'berry')).toBe('f:orb:calm:berry');
+		expect(resolveAvatarToken('f:drop:calm:berry', 'seed')).toEqual({
+			kind: 'face',
+			shape: 'drop',
+			expression: 'calm',
+			color: 'berry',
+			token: 'f:drop:calm:berry'
+		});
+		expect(sanitizeAvatarToken('f:orb:calm:berry')).toBe('f:orb:calm:berry');
+		expect(sanitizeAvatarToken('f:orb:calm:nope')).toBe('');
+		expect(validAvatarToken('f:cloud:curio:berry')).toBe(true);
 	});
 
 	it('stores blink as a paint substitute, not an expression', () => {

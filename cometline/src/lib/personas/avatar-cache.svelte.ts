@@ -1,5 +1,4 @@
-import { builtinPersonaAvatarSrc } from './builtins';
-import type { ResolvedPersona } from './index';
+import { personaAvatarSrc, type ResolvedPersona } from './index';
 
 /**
  * Reactive cache for custom persona avatar images. Builtin persona avatars
@@ -10,38 +9,35 @@ import type { ResolvedPersona } from './index';
  */
 function createPersonaAvatarCache() {
 	let cache = $state<Record<string, string>>({});
-	const pending = new Set<string>();
+	const pending: Record<string, symbol> = Object.create(null);
 
 	async function ensureCustomAvatar(id: string) {
-		if (cache[id] || pending.has(id)) return;
-		if (!window.electronAPI?.readPersonaAvatar) return;
-		pending.add(id);
+		if (Object.hasOwn(cache, id) || pending[id]) return;
+		if (typeof window === 'undefined' || !window.electronAPI?.readPersonaAvatar) return;
+		const request = Symbol();
+		pending[id] = request;
 		try {
 			const result = await window.electronAPI.readPersonaAvatar(id);
-			if (result.ok) {
+			if (result.ok && pending[id] === request) {
 				cache = { ...cache, [id]: result.dataUrl };
 			}
 		} catch {
 			/* ignore */
 		} finally {
-			pending.delete(id);
+			if (pending[id] === request) delete pending[id];
 		}
 	}
 
 	function avatarSrcFor(resolved: ResolvedPersona, size: 96 | 192 | 384 = 192): string {
-		const cached = cache[resolved.id];
-		if (cached) return cached;
-		if (resolved.kind === 'custom' || resolved.kind === 'builtin') {
+		if (resolved.kind === 'custom' && resolved.persona.avatarPath && !resolved.persona.avatarToken) {
+			if (Object.hasOwn(cache, resolved.id)) return cache[resolved.id];
 			void ensureCustomAvatar(resolved.id);
 		}
-		if (resolved.kind === 'builtin') {
-			return builtinPersonaAvatarSrc(resolved.id, size);
-		}
-		return builtinPersonaAvatarSrc('minako', size);
+		return personaAvatarSrc(resolved, size);
 	}
 
 	function invalidate(id: string) {
-		if (!(id in cache)) return;
+		delete pending[id];
 		const next = { ...cache };
 		delete next[id];
 		cache = next;

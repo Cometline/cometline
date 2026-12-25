@@ -2,6 +2,7 @@ import type {
 	MemoryChangeWire,
 	MemoryCompactionCompletedEvent
 } from '#lib/generated/cometmind-api/index.js';
+import { foreground } from './foreground.svelte.js';
 
 export type MemoryToastAction = MemoryChangeWire['action'] | 'compact';
 
@@ -10,6 +11,8 @@ export interface MemoryToast {
 	action: MemoryToastAction;
 	label: string;
 	preview: string;
+	kind?: string;
+	personaId?: string;
 }
 
 const TOAST_DURATION_MS = 5000;
@@ -46,7 +49,9 @@ function createMemoryToastStore() {
 				id: `memory-toast-${Date.now()}-${Math.random().toString(36).slice(2)}`,
 				action: change.action,
 				label: LABELS[change.action],
-				preview: previewContent(change.content)
+				preview: previewContent(change.content),
+				kind: change.kind,
+				personaId: change.persona_id
 			};
 			toasts = [...toasts, toast].slice(-MAX_TOASTS);
 			timers.set(
@@ -77,7 +82,9 @@ function createMemoryToastStore() {
 
 	return {
 		get toasts() {
-			return toasts;
+			return toasts.filter(
+				(toast) => toast.action === 'compact' || (toast.personaId?.trim() || 'minako') === foreground.id
+			);
 		},
 		add,
 		addCompaction,

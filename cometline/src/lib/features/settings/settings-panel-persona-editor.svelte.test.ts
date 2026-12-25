@@ -1,0 +1,76 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/svelte';
+import { createSettingsPanelPersonaEditor } from './settings-panel-persona-editor.svelte';
+import Dialogs from './components/settings-panel/SettingsPanelPersonaDialogs.svelte';
+
+const ren = { id: 'souma', name: 'Ren', avatarPath: '', avatarToken: 'f:orb:calm:berry', soulPath: '/soul', createdAt: 1 };
+
+function setup() {
+	const saveCustomPersona = vi.fn().mockResolvedValue({ ok: true, persona: ren });
+	const deleteCustomPersona = vi.fn().mockResolvedValue({ ok: true });
+	const editor = createSettingsPanelPersonaEditor({ saveCustomPersona, deleteCustomPersona });
+	vi.stubGlobal('electronAPI', {
+		listCustomPersonas: async () => [ren],
+		readBuiltinSoul: async () => ({ ok: true, content: 'SOUL' })
+	});
+	return { editor, saveCustomPersona, deleteCustomPersona };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('persona avatar editor', () => {
+	it('previews a built-in override, edits shape and color, and undoes shuffle before saving', async () => {
+		const { editor, saveCustomPersona } = setup();
+		await editor.refreshCustomPersonas();
+		await editor.openBuiltinPersonaEditor('souma', 'Souma');
+		const { container } = render(Dialogs, { props: { editor } });
+		expect(screen.getByLabelText('Name')).toHaveValue('Ren');
+		const button = (name: string) => screen.getByRole('button', { name });
+		expect(screen.queryByRole('button', { name: 'Emoji' })).toBeNull();
+		expect(screen.queryByRole('group', { name: 'Face expression' })).toBeNull();
+		expect(button('Berry')).toHaveAttribute('aria-pressed', 'true');
+		await fireEvent.click(button('Cloud'));
+		expect(container.querySelectorAll('[aria-label="Avatar preview"] svg')).toHaveLength(1);
+		await fireEvent.click(button('Shuffle'));
+		expect(editor.personaEditorAvatarToken).not.toBe('f:cloud:calm:berry');
+		await fireEvent.click(button('Undo'));
+		await fireEvent.click(button('Save persona'));
+		expect(saveCustomPersona).toHaveBeenCalledWith(expect.objectContaining({
+			id: 'souma', name: 'Ren', avatarToken: 'f:cloud:calm:berry', avatarDataUrl: undefined
+		}));
+	});
+
+	it('ignores delayed uploads after mode changes or cancel', async () => {
+		const { editor, saveCustomPersona } = setup();
+		const readers: FileReader[] = [];
+		vi.stubGlobal('FileReader', class {
+			result = 'data:image/png;base64,YQ==';
+			readAsDataURL() { readers.push(this as unknown as FileReader); }
+			abort() {}
+		});
+		editor.openPersonaEditorForCreate();
+		editor.personaEditorName = 'New';
+		editor.personaEditorSoul = 'Hi';
+		const { container } = render(Dialogs, { props: { editor } });
+		const choose = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+		const upload = async () => {
+			await choose('Image');
+			await fireEvent.change(container.querySelector('input[type=file]')!, {
+				target: { files: [new File(['a'], 'avatar.png', { type: 'image/png' })] }
+			});
+		};
+		await upload();
+		await editor.submitPersonaEditor();
+		expect(saveCustomPersona).not.toHaveBeenCalled();
+		await choose('Face');
+		readers[0].onload?.call(readers[0], new ProgressEvent('load') as ProgressEvent<FileReader>);
+		expect(editor.personaEditorAvatarToken).toBe('f:orb:calm');
+		await upload();
+		editor.closePersonaEditor();
+		editor.openPersonaEditorForCreate();
+		readers[1].onload?.call(readers[1], new ProgressEvent('load') as ProgressEvent<FileReader>);
+		expect(editor.personaEditorAvatarToken).toBe('f:orb:calm');
+		expect(saveCustomPersona).not.toHaveBeenCalled();
+	});
+});

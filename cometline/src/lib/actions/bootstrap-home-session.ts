@@ -1,4 +1,3 @@
-import { startNewChat } from '#lib/actions/new-chat.js';
 import { navigateToSession } from '#lib/actions/navigate-to-session.js';
 import { connectionState } from '#lib/stores/runtime.svelte.js';
 import { sessionStore } from '#lib/stores/session.svelte.js';
@@ -13,7 +12,6 @@ export type BootstrapHomeSessionDeps = {
 	sessions: () => readonly Session[];
 	mostRecentSessionId: (exists: (sessionId: string) => boolean) => string | null;
 	navigateToSession: (session: Session) => Promise<unknown>;
-	startNewChat: () => Promise<unknown>;
 };
 
 const defaultDeps: BootstrapHomeSessionDeps = {
@@ -22,9 +20,18 @@ const defaultDeps: BootstrapHomeSessionDeps = {
 	sessionsLoaded: () => sessionStore.loaded,
 	sessions: () => sessionStore.sessions,
 	mostRecentSessionId: (exists) => sessionVisitHistory.mostRecent(exists),
-	navigateToSession,
-	startNewChat
+	navigateToSession
 };
+
+export function recentSession(
+	sessions: readonly Session[],
+	mostRecentSessionId = defaultDeps.mostRecentSessionId
+) {
+	const recentId = mostRecentSessionId((id) => sessions.some((session) => session.id === id));
+	return sessions.find((session) => session.id === recentId) ??
+		sessions.reduce<Session | undefined>((latest, session) =>
+			!latest || session.updated_at > latest.updated_at ? session : latest, undefined);
+}
 
 export async function bootstrapHomeSession(
 	deps: BootstrapHomeSessionDeps = defaultDeps
@@ -34,23 +41,8 @@ export async function bootstrapHomeSession(
 	if (!workspace || workspace === '/') return false;
 	if (!deps.sessionsLoaded()) return false;
 
-	const sessions = deps.sessions();
-	const sessionExists = (sessionId: string) =>
-		sessions.some((session) => session.id === sessionId);
-	const recentSessionId = deps.mostRecentSessionId(sessionExists);
-	const recentSession = recentSessionId
-		? sessions.find((session) => session.id === recentSessionId)
-		: undefined;
-	const fallbackSession = sessions.reduce<Session | undefined>((latest, session) => {
-		if (!latest || session.updated_at > latest.updated_at) return session;
-		return latest;
-	}, undefined);
-
-	if (recentSession ?? fallbackSession) {
-		await deps.navigateToSession(recentSession ?? fallbackSession!);
-		return true;
-	}
-
-	await deps.startNewChat();
+	const session = recentSession(deps.sessions(), deps.mostRecentSessionId);
+	if (!session) return false;
+	await deps.navigateToSession(session);
 	return true;
 }

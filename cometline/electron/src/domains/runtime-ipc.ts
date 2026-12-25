@@ -189,6 +189,18 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			dependencies.terminals.requireInput(event, sessionId);
 			return dependencies.terminals.terminate(sessionId as string, true);
 		},
+		selectSpace: (_event: IpcMainInvokeEvent, id: unknown) => {
+			const current = dependencies.settings.readSavedProviderSettings();
+			if (typeof id !== 'string' || !id ||
+				(id !== 'minako' && id !== 'souma' && !current.app.personas.custom.some((p) => p.id === id))) {
+				throw new Error('Space no longer exists.');
+			}
+			// Only change the foreground preference. Active runs keep their own persona.
+			dependencies.settings.writeProviderSettings({ app: { ...current.app, personaId: id } });
+			const saved = dependencies.settings.readProviderSettings();
+			dependencies.broadcastProviderSettingsChanged(saved);
+			return saved;
+		},
 		listCustomPersonas: () =>
 			dependencies.personas.customPersonasFromSettings(
 				dependencies.settings.readProviderSettings()

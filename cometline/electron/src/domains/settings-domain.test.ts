@@ -212,6 +212,44 @@ describe('recent workspace paths', () => {
 });
 
 describe('settings domain factory', () => {
+	it('keeps the legacy prompt stable and desktop SOUL paths keyed by owner on switch', () => {
+		const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cometline-domain-'));
+		temporaryDirectories.push(home);
+		const domain = createTestDomain(home);
+		const settings = settingsWithProviders([provider('openai')]);
+		settings.app.personas = {
+			custom: [
+				{
+					id: 'nova',
+					name: 'Nova',
+					avatarPath: '',
+					avatarToken: '',
+					soulPath: '/souls/nova.md',
+					createdAt: 1
+				}
+			]
+		};
+		const initial = domain.writeProviderSettings(settings);
+		const switched = domain.writeProviderSettings({
+			app: { ...initial.app, personaId: 'souma' }
+		});
+		expect(switched.cometmind.systemPromptPath).toBe(initial.cometmind.systemPromptPath);
+		const read = (file: string) =>
+			JSON.parse(fs.readFileSync(path.join(home, '.cometmind', file), 'utf8'));
+		expect(read('cometline-desktop.json')).toMatchObject({
+			app: { personaId: 'souma' },
+			systemPromptPaths: {
+				minako: '/souls/minako.md',
+				souma: '/souls/souma.md',
+				nova: '/souls/nova.md'
+			}
+		});
+		const runtime = read('cometline-settings.json');
+		expect(runtime).not.toHaveProperty('app');
+		expect(runtime).not.toHaveProperty('systemPromptPaths');
+		expect(runtime.cometmind.systemPromptPath).toBe('/souls/minako.md');
+	});
+
 	it('browses for a workspace without changing the stored default', async () => {
 		const homeDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'cometline-domain-'));
 		temporaryDirectories.push(homeDirectory);

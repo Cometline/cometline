@@ -162,7 +162,6 @@
 		height: 40px;
 		border-radius: 999px;
 		object-fit: cover;
-		border: 1px solid rgba(15, 23, 42, 0.08);
 	}
 
 	.icon-variant-chip.selected {
@@ -206,9 +205,11 @@
 	.custom-persona-select :global(.glyph) {
 		width: 40px;
 		height: 40px;
-		border-radius: 999px;
 		object-fit: cover;
-		border: 1px solid rgba(15, 23, 42, 0.08);
+	}
+
+	.custom-persona-select :global(img) {
+		border-radius: 999px;
 	}
 
 	.custom-persona-select.selected {

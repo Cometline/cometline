@@ -28,6 +28,7 @@ export function pendingSettingsSnapshot(settings: ProviderSettings): string {
 		defaultProviderId: settings.defaultProviderId ?? '',
 		appearance: {
 			heroComposer: { ...settings.appearance.heroComposer },
+			heroComposerByPersona: settings.appearance.heroComposerByPersona,
 			caretTrail: { ...settings.appearance.caretTrail },
 			terminal: { ...settings.appearance.terminal },
 			responseCompleteSound: { ...settings.appearance.responseCompleteSound }
@@ -86,6 +87,7 @@ function appearanceSectionSnapshot(settings: ProviderSettings): string {
 	return JSON.stringify({
 		appearance: {
 			heroComposer: { ...settings.appearance.heroComposer },
+			heroComposerByPersona: settings.appearance.heroComposerByPersona,
 			caretTrail: { ...settings.appearance.caretTrail },
 			terminal: { ...settings.appearance.terminal },
 			responseCompleteSound: { ...settings.appearance.responseCompleteSound }

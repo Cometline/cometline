@@ -4,6 +4,7 @@ import {
 	parseAndNormalizeSettings,
 	validateSettings
 } from '../../../src/lib/features/settings/schema.js';
+import { BUILTIN_PERSONAS } from '../../../src/lib/personas/builtins.js';
 import type { ProviderSettings } from '../../../src/lib/types.js';
 import type {
 	ComposerHistoryEntry,
@@ -213,10 +214,11 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 		return chooseWorkspacePath();
 	}
 
-	function normalizeOptions(personaId = 'minako', settings: unknown = undefined) {
+	function normalizeOptions(settings: unknown) {
 		return {
 			fallbackWorkspacePath: readStoredWorkspacePath() || defaultWorkspacePath(),
-			systemPromptPath: dependencies.resolveSystemPromptPath(personaId, settings)
+			// Keep the legacy path stable: changing the active space must not reload the runtime.
+			systemPromptPath: dependencies.resolveSystemPromptPath('minako', settings)
 		};
 	}
 
@@ -225,8 +227,7 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 			readJsonFileIfExists(settingsPath()) ?? {},
 			readJsonFileIfExists(desktopSettingsPath()) ?? {}
 		);
-		const personaId = dependencies.readSavedPersonaId(saved);
-		return parseAndNormalizeSettings(saved, normalizeOptions(personaId, saved));
+		return parseAndNormalizeSettings(saved, normalizeOptions(saved));
 	}
 
 	function readProviderSettings() {
@@ -264,16 +265,17 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 					defaultModelId,
 					appearance: settings.appearance ?? current.appearance,
 					shortcuts: settings.shortcuts ?? current.shortcuts,
-					cometmind: {
-						...(settings.cometmind ?? current.cometmind),
-						systemPromptPath: dependencies.resolveSystemPromptPath(personaId, { app })
-					},
+					cometmind: settings.cometmind ?? current.cometmind,
 					app
 				},
-				normalizeOptions(personaId, { app })
+				normalizeOptions({ app })
 			)
 		);
 		const split = splitSettingsDocument(next as unknown as JsonRecord);
+		const personas = [...BUILTIN_PERSONAS, ...(next.app.personas?.custom ?? [])];
+		split.desktop.systemPromptPaths = Object.fromEntries(
+			personas.map(({ id }) => [id, dependencies.resolveSystemPromptPath(id, next)])
+		);
 		writeJsonFileAtomic(fs, settingsPath(), split.settings, 0o600, dependencies.processId);
 		writeJsonFileAtomic(
 			fs,

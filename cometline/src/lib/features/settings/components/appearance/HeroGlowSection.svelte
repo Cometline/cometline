@@ -29,7 +29,7 @@
 	<div class="settings-section-heading">
 		<div>
 			<h3>Hero composer glow</h3>
-			<p>Customize the rising glow and border on the new-chat composer.</p>
+			<p>This space's rising glow and border on the new-chat composer.</p>
 		</div>
 		<button class="secondary" type="button" onclick={onReset}>Reset defaults</button>
 	</div>

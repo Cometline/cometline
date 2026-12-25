@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-
 	import {
-		FACE_BODY,
-		type FaceExpressionPaint,
+		FACE_EYE,
+		faceColor,
+		type FaceExpressionId,
 		type FaceSpec,
 		blinkWindow,
 		shapeById
@@ -12,69 +11,78 @@
 	let {
 		spec,
 		seed,
-		follow = false
+		animated,
+		active,
+		follow = false,
+		expression = 'calm'
 	}: {
 		spec: FaceSpec;
 		seed: string;
+		animated: boolean;
+		active: boolean;
 		follow?: boolean;
+		expression?: FaceExpressionId;
 	} = $props();
 
-	let blink = $state(false);
-	let gaze = $state({ x: 0, y: 0 });
-	let root = $state<SVGSVGElement | null>(null);
-	let reduced = false;
-
 	const shape = $derived(shapeById(spec.shape) ?? shapeById('orb')!);
-	const paint = $derived<FaceExpressionPaint>(blink ? 'blink' : spec.expression);
+	const paint = $derived(expression);
 
-	function gazeTarget(event: PointerEvent) {
-		if (!root) return { x: 0, y: 0 };
-		const box = root.getBoundingClientRect();
-		const dx = event.clientX - (box.left + box.width / 2);
-		const dy = event.clientY - (box.top + box.height / 2);
-		const distance = Math.hypot(dx, dy);
-		if (distance < 0.5) return { x: 0, y: 0 };
-		const reach = distance / (distance + 1.5 * box.width);
-		return { x: (dx / distance) * 1.7 * reach, y: (dy / distance) * 1.3 * reach };
-	}
+	function motion(node: SVGGElement) {
+		if (!animated) return;
+		const root = node.ownerSVGElement!;
+		const track = follow;
+		const key = seed;
+		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+		let timer: number | undefined;
 
-	onMount(() => {
-		reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		if (reduced) return;
-		let timer = 0;
-		const arm = () => {
-			const next = blinkWindow(seed);
-			blink = next.blink;
-			timer = window.setTimeout(arm, Math.max(16, next.waitMs));
+		function look(event: PointerEvent) {
+			const box = root.getBoundingClientRect();
+			const dx = event.clientX - (box.left + box.width / 2);
+			const dy = event.clientY - (box.top + box.height / 2);
+			const reach = Math.max(1, Math.hypot(dx, dy) + 1.5 * box.width);
+			node.style.transform = `translate(${1.7 * dx / reach}px, ${1.3 * dy / reach}px)`;
+		}
+		function center() {
+			node.style.removeProperty('transform');
+		}
+		function blink() {
+			const next = blinkWindow(key);
+			node.style.setProperty('--lid', next.blink ? '0.16' : '1');
+			timer = window.setTimeout(blink, Math.max(16, next.waitMs));
+		}
+		function stop() {
+			window.clearTimeout(timer);
+			node.style.removeProperty('--lid');
+			window.removeEventListener('pointermove', look);
+			window.removeEventListener('blur', center);
+			center();
+		}
+		function update() {
+			stop();
+			if (reduced.matches || document.hidden) return;
+			blink();
+			if (track) {
+				window.addEventListener('pointermove', look);
+				window.addEventListener('blur', center);
+			}
+		}
+		update();
+		reduced.addEventListener('change', update);
+		document.addEventListener('visibilitychange', update);
+		return () => {
+			stop();
+			reduced.removeEventListener('change', update);
+			document.removeEventListener('visibilitychange', update);
 		};
-		arm();
-		return () => window.clearTimeout(timer);
-	});
-
-	function onPointerMove(event: PointerEvent) {
-		if (!follow || reduced) return;
-		gaze = gazeTarget(event);
-	}
-
-	function onPointerLeave() {
-		gaze = { x: 0, y: 0 };
 	}
 </script>
 
-<svg
-	bind:this={root}
-	class="face"
-	viewBox="0 0 32 32"
-	aria-hidden="true"
-	onpointermove={onPointerMove}
-	onpointerleave={onPointerLeave}
->
-	<path d={shape.path} fill={FACE_BODY} />
-	<g
-		class="eyes"
-		style:transform="translate({gaze.x}px, {gaze.y}px)"
-		transform="translate(16 {shape.eyeY}) scale({shape.eyeScale})"
-	>
+<svg class={['face', { animated, active }]} viewBox="0 0 32 32" aria-hidden="true">
+	<g class="body">
+	<path d={shape.path} fill={faceColor(spec.color).fill} />
+	<g transform="translate(16 {shape.eyeY}) scale({shape.eyeScale})">
+	<g class="gaze" {@attach motion}>
+	<g class="eyes" fill={FACE_EYE} stroke={FACE_EYE}>
 		{#if paint === 'happy'}
 			<path d="M-6.4 1.1 C-5.4 -1.9 -3.0 -1.9 -2.0 1.1" />
 			<path d="M2.0 1.1 C3.0 -1.9 5.4 -1.9 6.4 1.1" />
@@ -96,13 +104,13 @@
 		{:else if paint === 'curio'}
 			<rect x="-5.6" y="-3.8" width="2.7" height="7.2" rx="1.35" />
 			<circle cx="4.35" cy="0.4" r="1.95" />
-		{:else if paint === 'blink'}
-			<rect x="-6.0" y="-0.65" width="3.8" height="1.3" rx="0.65" />
-			<rect x="2.2" y="-0.65" width="3.8" height="1.3" rx="0.65" />
 		{:else}
 			<rect x="-5.55" y="-3.1" width="2.7" height="6.2" rx="1.35" />
 			<rect x="2.85" y="-3.1" width="2.7" height="6.2" rx="1.35" />
 		{/if}
+	</g>
+	</g>
+	</g>
 	</g>
 </svg>
 
@@ -114,10 +122,35 @@
 	}
 
 	.eyes {
-		fill: #faf9f6;
-		stroke: #faf9f6;
+		transform-origin: 0 0;
+		transform: scaleY(var(--lid, 1));
 		stroke-width: 2.2;
 		stroke-linecap: round;
+	}
+
+	.eyes path {
+		fill: none;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.animated .gaze { transition: transform 110ms ease-out; }
+		.animated .eyes { transition: transform 55ms ease-in-out; }
+		.animated .body {
+			transform-origin: center;
+			animation: welcome 580ms ease-out;
+		}
+		.animated.active .body {
+			animation: welcome 580ms ease-out, thinking 1.9s 580ms ease-in-out infinite;
+		}
+	}
+
+	@keyframes welcome {
+		35% { transform: translateY(-1.7px) rotate(-7deg); }
+		70% { transform: rotate(3deg); }
+	}
+
+	@keyframes thinking {
+		50% { transform: translateY(-0.85px) rotate(2deg); }
 	}
 
 	.eyes rect,

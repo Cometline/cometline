@@ -6,6 +6,7 @@
 	} from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
+	import { resolveAvatarToken } from '#lib/personas/face-token.js';
 
 	let resolvedPersona = $derived(
 		resolvePersona(
@@ -20,11 +21,12 @@
 	let avatarSrcset = $derived(
 		resolvedPersona.kind === 'builtin' ? builtinAvatarSrcset(resolvedPersona) : undefined
 	);
+	let face = $derived(resolveAvatarToken(avatarToken, resolvedPersona.id).kind !== 'image');
 </script>
 
 <div class="empty-state">
-	<div class="avatar rounded-full border border-gray-400" aria-hidden="true">
-		<PersonaMark {avatarSrc} {avatarSrcset} {avatarToken} seed={resolvedPersona.id} follow />
+	<div class={['avatar', { face }]} aria-hidden="true">
+		<PersonaMark {avatarSrc} {avatarSrcset} {avatarToken} seed={resolvedPersona.id} animated follow />
 	</div>
 	<p class="subtitle">A thought, a task, a file — Cometline continues.</p>
 </div>
@@ -41,8 +43,12 @@
 	.avatar {
 		width: 82px;
 		height: 82px;
-		background: var(--panel-bg);
 		margin-bottom: 24px;
+	}
+
+	.avatar:not(.face) {
+		background: var(--panel-bg);
+		border-radius: 50%;
 		box-shadow: var(--shadow-card);
 		overflow: hidden;
 	}
@@ -52,8 +58,11 @@
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		border-radius: 50%;
 		display: block;
+	}
+
+	.avatar:not(.face) :global(img) {
+		border-radius: 50%;
 	}
 
 	.subtitle {

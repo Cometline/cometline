@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { CustomPersona } from '../../../src/lib/types.js';
 
 import {
 	createPersonas,
 	decodePersonaAvatarDataUrl,
 	nextCustomPersonaId,
-	normalizePersonaSlug
+	normalizePersonaSlug,
+	type PersonaDependencies
 } from './personas.js';
 
 describe('persona input validation', () => {
@@ -55,7 +57,7 @@ const memoryPersonaPath = {
 	},
 	join: (...parts: string[]) => parts.join('/'),
 	resolve: (...parts: string[]) => parts.join('/'),
-	sep: '/'
+	sep: '/' as const
 };
 
 function memoryPersonaFs(files: Map<string, string>, shipped: Map<string, string> = files) {
@@ -86,7 +88,7 @@ function memoryPersonaFs(files: Map<string, string>, shipped: Map<string, string
 			},
 			rm: async () => undefined
 		}
-	} as never;
+	} as unknown as PersonaDependencies['fs'];
 }
 
 describe('TestEditingBuiltinPersonaDoesNotChangeAnotherSpace', () => {
@@ -97,7 +99,7 @@ describe('TestEditingBuiltinPersonaDoesNotChangeAnotherSpace', () => {
 		]);
 		const files = new Map<string, string>();
 		let settings = {
-			app: { personaId: 'minako', personas: { custom: [] as never[] } }
+			app: { personaId: 'minako', personas: { custom: [] as CustomPersona[] } }
 		};
 		const personas = createPersonas({
 			fs: memoryPersonaFs(files, shipped),
@@ -147,7 +149,7 @@ describe('TestResetBuiltinPersonaRestoresShippedSoul', () => {
 		]);
 		const files = new Map<string, string>();
 		let settings = {
-			app: { personaId: 'souma', personas: { custom: [] as never[] } }
+			app: { personaId: 'souma', personas: { custom: [] as CustomPersona[] } }
 		};
 		const personas = createPersonas({
 			fs: memoryPersonaFs(files, shipped),
@@ -196,7 +198,7 @@ describe('TestPersonaSaveDoesNotChangeProductIcon', () => {
 		const tray = { setImage: vi.fn() };
 		const files = new Map<string, string>();
 		let settings = {
-			app: { personaId: 'souma', personas: { custom: [] as never[] } }
+			app: { personaId: 'souma', personas: { custom: [] as CustomPersona[] } }
 		};
 		const personas = createPersonas({
 			fs: {
@@ -253,9 +255,9 @@ describe('TestPersonaSaveDoesNotChangeProductIcon', () => {
 });
 
 describe('custom persona avatar token', () => {
-	it('stores f: as a token and does not read it as a file', async () => {
+	function setup() {
 		const files = new Map<string, string>();
-		const settings = { app: { personaId: 'minako', personas: { custom: [] } } };
+		const settings = { app: { personaId: 'minako', personas: { custom: [] as CustomPersona[] } } };
 		const stat = vi.fn();
 		const fs = memoryPersonaFs(files);
 		const personas = createPersonas({
@@ -276,20 +278,42 @@ describe('custom persona avatar token', () => {
 			getMiniWindow: () => null,
 			getTray: () => null,
 			getSettings: () => settings as never,
-			writeSettings: (next) => next,
+			writeSettings: (next) => Object.assign(settings, next),
 			reloadCometMind: vi.fn(),
 			broadcastProviderSettingsChanged: vi.fn(),
 			broadcastPersonaAvatarChanged: vi.fn()
 		});
 
+		return { personas, settings, files, stat };
+	}
+
+	it('rejects invalid avatars before writing SOUL or settings', async () => {
+		const { personas, files, settings } = setup();
+		for (const avatar of [
+			{ avatarToken: 'f:orb:calm:fake' },
+			{ avatarToken: 'f:missing:wink' },
+			{ avatarToken: 'path/to/avatar' },
+			{ avatarDataUrl: 'data:image/png;base64,=' },
+			{ avatarDataUrl: 'data:image/gif;base64,YQ==' }
+		]) {
+			const result = await personas.saveCustomPersona({ name: 'Blob', soulMarkdown: 'new', ...avatar });
+			expect(result.ok).toBe(false);
+			expect(files.size).toBe(0);
+			expect(settings.app.personas.custom).toHaveLength(0);
+		}
+	});
+
+	it('stores f: as a token and does not read it as a file or switch persona', async () => {
+		const { personas, settings, stat } = setup();
 		const saved = await personas.saveCustomPersona({
 			name: 'Blob',
 			soulMarkdown: 'hello',
-			avatarToken: 'f:orb:calm'
+			avatarToken: 'f:squircle:curio:berry'
 		});
 		expect(saved.ok).toBe(true);
 		if (!saved.ok) return;
-		expect(saved.persona.avatarToken).toBe('f:orb:calm');
+		expect(saved.persona.avatarToken).toBe('f:squircle:curio:berry');
+		expect(settings.app.personaId).toBe('minako');
 		expect(saved.persona.avatarPath).toBe('');
 		expect(stat).not.toHaveBeenCalled();
 

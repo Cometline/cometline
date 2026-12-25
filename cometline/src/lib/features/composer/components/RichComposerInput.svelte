@@ -14,7 +14,8 @@
 		mentionsEnabled = true,
 		onkeydown,
 		onfiles,
-		onmentionquery
+		onmentionquery,
+		onpersonaquery
 	}: {
 		value?: string;
 		placeholder?: string;
@@ -26,6 +27,7 @@
 		onkeydown?: (e: KeyboardEvent) => void;
 		onfiles?: (files: File[]) => void;
 		onmentionquery?: (payload: { query: string; active: boolean }) => void;
+		onpersonaquery?: (payload: { query: string; active: boolean }) => void;
 	} = $props();
 
 	let wrap = $state<HTMLDivElement | null>(null);
@@ -44,7 +46,8 @@
 		getMentionsEnabled: () => mentionsEnabled,
 		onkeydown: (e) => onkeydown?.(e),
 		onfiles: (files) => onfiles?.(files),
-		onmentionquery: (payload) => onmentionquery?.(payload)
+		onmentionquery: (payload) => onmentionquery?.(payload),
+		onpersonaquery: (payload) => onpersonaquery?.(payload)
 	});
 
 	export function focus(options?: { position?: 'start' | 'end' }) {
@@ -61,6 +64,10 @@
 
 	export function insertFileMention(path: string) {
 		rich.insertFileMention(path);
+	}
+
+	export function insertPersonaTag(name: string) {
+		rich.insertPersonaTag(name);
 	}
 
 	export function getFilePaths(): string[] {
