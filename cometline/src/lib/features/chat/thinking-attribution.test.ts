@@ -464,6 +464,29 @@ describe('shouldGroupAssistantTimeline', () => {
 	});
 });
 
+describe('handoff_space pinning', () => {
+	it('keeps only a usable reply outside the collapsed assistant activity', () => {
+		const handoff: Extract<ChatItem, { type: 'tool' }> = {
+			id: 'handoff',
+			type: 'tool',
+			toolName: 'handoff_space',
+			input: { to_persona_id: 'souma', text: 'Check the plan' },
+			output: '{"session_id":"destination","reply":"Looks good."}'
+		};
+		const items: ChatItem[] = [
+			{ id: 'a1', type: 'assistant', text: 'I checked with Souma.' },
+			handoff,
+			{ ...handoff, id: 'pending', pending: true },
+			{ ...handoff, id: 'failed', error: 'Handoff failed' },
+			{ ...handoff, id: 'malformed', output: 'not JSON' }
+		];
+		expect(pinnedJobProposalsForAssistant('a1', items)).toEqual([handoff]);
+		expect(buildThinkingAttribution(items).toolIdsInBuffer).toEqual(
+			new Set(['pending', 'failed', 'malformed'])
+		);
+	});
+});
+
 describe('propose_job pinning', () => {
 	const proposeTool: Extract<ChatItem, { type: 'tool' }> = {
 		id: 'pj1',

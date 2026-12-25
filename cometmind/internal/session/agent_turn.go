@@ -3,6 +3,7 @@ package session
 // AgentTurn identifies which persisted session and model the agent runner should use.
 type AgentTurn struct {
 	ID         string
+	PersonaID  string
 	ModelID    string
 	ProviderID string
 	// ReasoningEffort is an optional per-turn reasoning effort override
@@ -14,6 +15,7 @@ type AgentTurn struct {
 func AgentTurnFromSession(sess Session) AgentTurn {
 	return AgentTurn{
 		ID:         sess.ID,
+		PersonaID:  sess.PersonaID,
 		ModelID:    sess.ModelID,
 		ProviderID: sess.ProviderID,
 	}

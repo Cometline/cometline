@@ -18,10 +18,11 @@ INSERT INTO jobs (
     last_failure_reason,
     deleted_at,
     scheduled_job_id,
+    persona_id,
     created_at,
     updated_at
 ) VALUES (
-    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 );
 
 -- name: HasOpenJobForScheduledJob :one
@@ -51,6 +52,11 @@ FROM jobs
 WHERE (sqlc.narg('include_deleted') = 1 OR deleted_at IS NULL)
   AND (sqlc.narg('include_archived') = 1 OR archived_at IS NULL)
   AND (sqlc.narg('status') IS NULL OR status = sqlc.narg('status'))
+  AND (
+    sqlc.narg('persona_id') IS NULL
+    OR persona_id = sqlc.narg('persona_id')
+    OR (sqlc.narg('persona_id') = 'minako' AND persona_id = '')
+  )
 ORDER BY updated_at ASC;
 
 -- name: ListReadyJobs :many

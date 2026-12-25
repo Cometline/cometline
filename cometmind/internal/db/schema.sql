@@ -44,6 +44,7 @@ CREATE TABLE sessions (
     skill_review_mutating_count INTEGER NOT NULL DEFAULT 0,
     skill_review_tool_iterations INTEGER NOT NULL DEFAULT 0,
     skill_review_count_reset_at INTEGER NOT NULL DEFAULT 0,
+    persona_id         TEXT NOT NULL DEFAULT 'minako',
     created_at         INTEGER NOT NULL DEFAULT (unixepoch ('now', 'subsec') * 1000),
     updated_at         INTEGER NOT NULL DEFAULT (unixepoch ('now', 'subsec') * 1000)
 );
@@ -75,6 +76,8 @@ CREATE TABLE tool_calls (
 );
 
 CREATE INDEX idx_sessions_workspace ON sessions (workspace_id);
+
+CREATE INDEX idx_sessions_workspace_persona ON sessions (workspace_id, persona_id);
 
 CREATE INDEX idx_sessions_updated ON sessions (updated_at DESC);
 
@@ -159,6 +162,7 @@ CREATE TABLE memories (
     origin_id           TEXT NOT NULL DEFAULT '',
     summary_json        TEXT NOT NULL DEFAULT '{}',
     source_session_id   TEXT,
+    persona_id          TEXT NOT NULL DEFAULT 'minako',
     superseded_by       TEXT,
     archived            INTEGER NOT NULL DEFAULT 0,
     archived_reason     TEXT,
@@ -168,6 +172,8 @@ CREATE TABLE memories (
 );
 
 CREATE INDEX idx_memories_active ON memories (archived, scope);
+
+CREATE INDEX idx_memories_persona ON memories (archived, persona_id);
 
 CREATE INDEX idx_memories_weight ON memories (archived, base_weight);
 
@@ -239,9 +245,12 @@ CREATE TABLE jobs (
     last_failure_reason TEXT,
     deleted_at          INTEGER,
     scheduled_job_id    TEXT REFERENCES scheduled_jobs (id) ON DELETE SET NULL,
+    persona_id          TEXT NOT NULL DEFAULT 'minako',
     created_at          INTEGER NOT NULL DEFAULT (unixepoch ('now', 'subsec') * 1000),
     updated_at          INTEGER NOT NULL DEFAULT (unixepoch ('now', 'subsec') * 1000)
 );
+
+CREATE INDEX idx_jobs_persona ON jobs (persona_id);
 
 CREATE INDEX idx_jobs_status_updated ON jobs (status, updated_at ASC);
 
@@ -272,9 +281,12 @@ CREATE TABLE scheduled_jobs (
     next_run_at        INTEGER NOT NULL,
     last_run_at        INTEGER,
     enabled            INTEGER NOT NULL DEFAULT 1,
+    persona_id         TEXT NOT NULL DEFAULT 'minako',
     created_at         INTEGER NOT NULL DEFAULT (unixepoch ('now', 'subsec') * 1000),
     updated_at         INTEGER NOT NULL DEFAULT (unixepoch ('now', 'subsec') * 1000)
 );
+
+CREATE INDEX idx_scheduled_jobs_persona ON scheduled_jobs (persona_id);
 
 CREATE INDEX idx_scheduled_jobs_due ON scheduled_jobs (enabled, next_run_at);
 
@@ -387,6 +399,7 @@ CREATE TABLE session_media (
                         )
                     ),
     source_media_id TEXT NOT NULL DEFAULT '',
+    persona_id      TEXT NOT NULL DEFAULT 'minako',
     status          TEXT NOT NULL DEFAULT 'ready'
                     CHECK (status IN ('ready', 'deleted')),
     byte_size       INTEGER NOT NULL DEFAULT 0,
@@ -400,6 +413,8 @@ CREATE INDEX idx_session_media_gallery ON session_media (status, created_at DESC
 CREATE INDEX idx_session_media_workspace ON session_media (workspace_id, status, created_at DESC);
 
 CREATE INDEX idx_session_media_session ON session_media (session_id, status, created_at DESC);
+
+CREATE INDEX idx_session_media_persona ON session_media (persona_id, status, created_at DESC);
 
 CREATE INDEX idx_session_media_kind ON session_media (kind, status, created_at DESC);
 

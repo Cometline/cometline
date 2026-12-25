@@ -3,7 +3,6 @@ import type { Session } from '#lib/types.js';
 import { bootstrapHomeSession, type BootstrapHomeSessionDeps } from './bootstrap-home-session';
 
 describe('bootstrapHomeSession', () => {
-	const startNewChat = vi.fn();
 	const navigateToSession = vi.fn();
 	const mostRecentSessionId = vi.fn();
 
@@ -34,14 +33,12 @@ describe('bootstrapHomeSession', () => {
 			sessions: () => [],
 			mostRecentSessionId,
 			navigateToSession,
-			startNewChat,
 			...overrides
 		};
 	}
 
 	beforeEach(() => {
 		vi.clearAllMocks();
-		startNewChat.mockResolvedValue(undefined);
 		navigateToSession.mockResolvedValue(undefined);
 		mostRecentSessionId.mockReturnValue(null);
 	});
@@ -54,7 +51,6 @@ describe('bootstrapHomeSession', () => {
 				})
 			)
 		).resolves.toBe(false);
-		expect(startNewChat).not.toHaveBeenCalled();
 	});
 
 	it('skips when workspace is unset', async () => {
@@ -65,20 +61,18 @@ describe('bootstrapHomeSession', () => {
 				})
 			)
 		).resolves.toBe(false);
-		expect(startNewChat).not.toHaveBeenCalled();
 	});
 
 	it('waits for the session list before choosing a session', async () => {
 		await expect(bootstrapHomeSession(deps({ sessionsLoaded: () => false }))).resolves.toBe(
 			false
 		);
-		expect(startNewChat).not.toHaveBeenCalled();
 		expect(navigateToSession).not.toHaveBeenCalled();
 	});
 
-	it('creates a session when no sessions exist', async () => {
-		await expect(bootstrapHomeSession(deps())).resolves.toBe(true);
-		expect(startNewChat).toHaveBeenCalledOnce();
+	it('leaves an empty space on the composer without creating a chat', async () => {
+		await expect(bootstrapHomeSession(deps())).resolves.toBe(false);
+		expect(navigateToSession).not.toHaveBeenCalled();
 	});
 
 	it('restores the persisted most recently visited session', async () => {
@@ -90,7 +84,6 @@ describe('bootstrapHomeSession', () => {
 		await expect(bootstrapHomeSession(deps({ sessions: () => sessions }))).resolves.toBe(true);
 
 		expect(navigateToSession).toHaveBeenCalledWith(sessions[1]);
-		expect(startNewChat).not.toHaveBeenCalled();
 	});
 
 	it('falls back to the most recently active existing session', async () => {
@@ -99,11 +92,13 @@ describe('bootstrapHomeSession', () => {
 		await expect(bootstrapHomeSession(deps({ sessions: () => sessions }))).resolves.toBe(true);
 
 		expect(navigateToSession).toHaveBeenCalledWith(sessions[0]);
-		expect(startNewChat).not.toHaveBeenCalled();
 	});
 
-	it('propagates create failures', async () => {
-		startNewChat.mockRejectedValueOnce(new Error('no model'));
-		await expect(bootstrapHomeSession(deps())).rejects.toThrow('no model');
+	it('does not prefer an old pin over the newest remaining conversation', async () => {
+		const older = { ...session('pinned', 1), pinned: true };
+		const newer = session('new', 2);
+		mostRecentSessionId.mockReturnValue('deleted');
+		await bootstrapHomeSession(deps({ sessions: () => [older, newer] }));
+		expect(navigateToSession).toHaveBeenCalledWith(newer);
 	});
 });

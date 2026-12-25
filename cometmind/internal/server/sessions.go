@@ -49,7 +49,11 @@ func (a *App) handleCreateSession(c *gin.Context) {
 		providerID = a.config.DefaultProviderID
 	}
 
-	sess, err := a.sessions.NewSession(c.Request.Context(), ws.ID, modelID, providerID)
+	personaID := ""
+	if req.PersonaId != nil {
+		personaID = *req.PersonaId
+	}
+	sess, err := a.sessions.NewSessionInSpace(c.Request.Context(), ws.ID, modelID, providerID, "user", personaID)
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "internal_error", err.Error())
 		return
@@ -74,7 +78,7 @@ func (a *App) handleListSessions(c *gin.Context) {
 		return
 	}
 
-	list, err := a.sessions.ListSessions(c.Request.Context(), ws.ID)
+	list, err := a.sessions.ListSessionsInSpace(c.Request.Context(), ws.ID, c.Query("persona_id"))
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "internal_error", err.Error())
 		return
@@ -105,7 +109,12 @@ func (a *App) listAllSessions(c *gin.Context) {
 		pathByID[ws.ID] = ws.Path
 	}
 
-	list, err := a.sessions.ListAllSessions(ctx)
+	var list []session.Session
+	if personaID := strings.TrimSpace(c.Query("persona_id")); personaID != "" {
+		list, err = a.sessions.ListSessionsInSpace(ctx, "", personaID)
+	} else {
+		list, err = a.sessions.ListAllSessions(ctx)
+	}
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "internal_error", err.Error())
 		return
@@ -124,8 +133,17 @@ func (a *App) listAllSessions(c *gin.Context) {
 	c.JSON(http.StatusOK, listSessionsResponse{Sessions: items})
 }
 
+func (a *App) loadScopedSession(c *gin.Context, id string) (session.Session, string, bool) {
+	sess, path, ok := a.loadSessionWithWorkspace(c, id)
+	if personaID := strings.TrimSpace(c.Query("persona_id")); ok && personaID != "" && personaID != sess.PersonaID {
+		writeError(c, http.StatusNotFound, "session_not_found", "session was not found")
+		return session.Session{}, "", false
+	}
+	return sess, path, ok
+}
+
 func (a *App) handleGetSession(c *gin.Context) {
-	sess, wsPath, ok := a.loadSessionWithWorkspace(c, c.Param("id"))
+	sess, wsPath, ok := a.loadScopedSession(c, c.Param("id"))
 	if !ok {
 		return
 	}
@@ -140,7 +158,7 @@ func (a *App) handleGetSession(c *gin.Context) {
 
 func (a *App) handleListChildSessions(c *gin.Context) {
 	parentID := c.Param("id")
-	_, wsPath, ok := a.loadSessionWithWorkspace(c, parentID)
+	_, wsPath, ok := a.loadScopedSession(c, parentID)
 	if !ok {
 		return
 	}
@@ -164,6 +182,11 @@ func (a *App) handleListChildSessions(c *gin.Context) {
 }
 
 func (a *App) handlePatchSession(c *gin.Context) {
+	if c.Query("persona_id") != "" {
+		if _, _, ok := a.loadScopedSession(c, c.Param("id")); !ok {
+			return
+		}
+	}
 	req, agentMode, ok := bindPatchSession(c)
 	if !ok {
 		return
@@ -263,6 +286,11 @@ func (a *App) writeSessionJSON(c *gin.Context, sess session.Session) {
 }
 
 func (a *App) handleForkSession(c *gin.Context) {
+	if c.Query("persona_id") != "" {
+		if _, _, ok := a.loadScopedSession(c, c.Param("id")); !ok {
+			return
+		}
+	}
 	var req apigen.ForkSessionRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		writeError(c, http.StatusBadRequest, "bad_request", "invalid JSON body")
@@ -304,7 +332,7 @@ func (a *App) handleForkSession(c *gin.Context) {
 
 func (a *App) handleDeleteSession(c *gin.Context) {
 	sessID := c.Param("id")
-	if _, _, ok := a.loadSessionWithWorkspace(c, sessID); !ok {
+	if _, _, ok := a.loadScopedSession(c, sessID); !ok {
 		return
 	}
 
@@ -319,7 +347,7 @@ func (a *App) handleDeleteSession(c *gin.Context) {
 
 func (a *App) handleClearSession(c *gin.Context) {
 	sessID := c.Param("id")
-	if _, _, ok := a.loadSessionWithWorkspace(c, sessID); !ok {
+	if _, _, ok := a.loadScopedSession(c, sessID); !ok {
 		return
 	}
 	if a.runs.Running(sessID) {
@@ -348,7 +376,7 @@ func (a *App) handleClearSession(c *gin.Context) {
 
 func (a *App) handleGetMessages(c *gin.Context) {
 	sessID := c.Param("id")
-	if _, _, ok := a.loadSessionWithWorkspace(c, sessID); !ok {
+	if _, _, ok := a.loadScopedSession(c, sessID); !ok {
 		return
 	}
 
@@ -389,7 +417,16 @@ func (a *App) handleGetMessages(c *gin.Context) {
 func (a *App) handleGetSessionMedia(c *gin.Context) {
 	sessID := c.Param("id")
 	mediaID := c.Param("mediaId")
-	if _, _, ok := a.loadSessionWithWorkspace(c, sessID); !ok {
+	if _, _, ok := a.loadScopedSession(c, sessID); !ok {
+		return
+	}
+	if owner := a.sessions.MediaReadOwner(sessID, mediaID); owner != "" {
+		item, err := a.sessions.GetMedia(c.Request.Context(), mediaID)
+		if err != nil || item.SessionID != owner || item.Status != "ready" {
+			writeError(c, http.StatusNotFound, "not_found", "media not found")
+			return
+		}
+		writeMediaContent(c, item.StorageSessionID, mediaID)
 		return
 	}
 	writeMediaContent(c, sessID, mediaID)

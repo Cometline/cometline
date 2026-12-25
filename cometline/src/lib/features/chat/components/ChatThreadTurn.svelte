@@ -22,11 +22,15 @@
 	import ToolMessageRow from '#lib/features/chat/components/ToolMessageRow.svelte';
 	import SubagentMessageRow from '#lib/features/chat/components/SubagentMessageRow.svelte';
 	import ErrorEventRow from '#lib/features/chat/components/ErrorEventRow.svelte';
+	import type { FaceExpressionId } from '#lib/personas/face-token.js';
 
 	let {
 		entry,
 		avatarSrc = '',
 		avatarSrcset = '',
+		avatarToken = '',
+		seed = '',
+		expression = 'calm',
 		visibilityContext,
 		stackContext,
 		lastUserId,
@@ -39,6 +43,9 @@
 		entry: VisibleTurnEntry;
 		avatarSrc?: string;
 		avatarSrcset?: string;
+		avatarToken?: string;
+		seed?: string;
+		expression?: FaceExpressionId;
 		visibilityContext: ThreadVisibilityContext;
 		stackContext: AssistantStackContext;
 		lastUserId: string | null;
@@ -72,8 +79,7 @@
 </script>
 
 <div
-	class="thread-turn"
-	class:thread-turn-active={isActiveTurn}
+	class={['thread-turn', { 'thread-turn-active': isActiveTurn }]}
 	data-turn-id={turn.id}
 	style:top="{entry.offset}px"
 	style:min-height={isActiveTurn ? `${activeTurnMinHeight}px` : undefined}
@@ -97,6 +103,9 @@
 			<FirstTurnAssistantSlot
 				{avatarSrc}
 				{avatarSrcset}
+				{avatarToken}
+				{seed}
+				{expression}
 				firstTurnHandoffPending={visibilityContext.firstTurnHandoffPending}
 				firstAssistantItem={visibilityContext.firstAssistantItem}
 				sessionStreaming={visibilityContext.sessionStreaming}
@@ -112,10 +121,14 @@
 		{#if item.type === 'assistant' && showAssistantRow(item) && shouldShowAssistantInNormalList(item, visibilityContext)}
 			<AssistantMessageRow
 				{item}
+				active={visibilityContext.sessionStreaming && turn.id === lastUserId}
 				threadItems={visibilityContext.threadItems}
 				{index}
 				{avatarSrc}
 				{avatarSrcset}
+				{avatarToken}
+				{seed}
+				{expression}
 				{stackContext}
 				{showActivitySpinner}
 				hideAvatarForFirstTurn={hideAssistantAvatarForFirstTurn(

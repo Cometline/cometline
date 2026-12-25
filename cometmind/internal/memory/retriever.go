@@ -23,7 +23,7 @@ func (r *retriever) retrieve(ctx context.Context, query string, maxN int, thresh
 	if query == "" {
 		return nil, nil
 	}
-	memories, err := r.store.listActive(ctx)
+	memories, err := r.store.listVisible(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +58,7 @@ func (r *retriever) retrievePools(ctx context.Context, query string, tokenAllowa
 	if query == "" {
 		return PromptMemories{}, nil
 	}
-	memories, err := r.store.listActive(ctx)
+	memories, err := r.store.listVisible(ctx)
 	if err != nil {
 		return PromptMemories{}, err
 	}
@@ -219,7 +219,7 @@ func (r *retriever) searchTaskMemories(ctx context.Context, query string, maxN i
 	if query == "" {
 		return nil, nil
 	}
-	memories, err := r.store.listActive(ctx)
+	memories, err := r.store.listVisible(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +248,7 @@ func (r *retriever) searchTaskMemories(ctx context.Context, query string, maxN i
 }
 
 func (r *retriever) bestMatch(ctx context.Context, vec []float32, kind, scope, preferenceCategory string) (Record, float64, error) {
-	memories, err := r.store.listActive(ctx)
+	memories, err := r.store.listVisible(ctx)
 	if err != nil {
 		return Record{}, 0, err
 	}

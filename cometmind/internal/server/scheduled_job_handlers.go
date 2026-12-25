@@ -22,6 +22,7 @@ type scheduledJobResource struct {
 	NextRunAt        int64  `json:"next_run_at"`
 	LastRunAt        *int64 `json:"last_run_at,omitempty"`
 	Enabled          bool   `json:"enabled"`
+	PersonaID        string `json:"persona_id,omitempty"`
 	CreatedAt        int64  `json:"created_at"`
 	UpdatedAt        int64  `json:"updated_at"`
 }
@@ -36,6 +37,7 @@ type createScheduledJobRequest struct {
 	SourceChannelID  string `json:"source_channel_id"`
 	CronExpr         string `json:"cron_expr"`
 	RunAt            int64  `json:"run_at"`
+	PersonaID        string `json:"persona_id"`
 }
 
 type updateScheduledJobRequest struct {
@@ -62,6 +64,7 @@ func scheduledJobToResource(j scheduler.ScheduledJob) scheduledJobResource {
 		NextRunAt:        j.NextRunAt,
 		LastRunAt:        j.LastRunAt,
 		Enabled:          j.Enabled,
+		PersonaID:        j.PersonaID,
 		CreatedAt:        j.CreatedAt,
 		UpdatedAt:        j.UpdatedAt,
 	}
@@ -85,7 +88,7 @@ func (a *App) handleListScheduledJobs(c *gin.Context) {
 		writeError(c, http.StatusInternalServerError, "internal_error", "scheduler service unavailable")
 		return
 	}
-	items, err := a.scheduler.List(c.Request.Context())
+	items, err := a.scheduler.ListInSpace(c.Request.Context(), c.Query("persona_id"))
 	if err != nil {
 		writeScheduledJobError(c, err)
 		return
@@ -107,7 +110,18 @@ func (a *App) handleCreateScheduledJob(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, "bad_request", err.Error())
 		return
 	}
-	item, err := a.scheduler.Create(c.Request.Context(), scheduler.CreateInput(req))
+	item, err := a.scheduler.Create(c.Request.Context(), scheduler.CreateInput{
+		Description:      req.Description,
+		DefinitionOfDone: req.DefinitionOfDone,
+		WorkspacePath:    req.WorkspacePath,
+		CreatedBy:        req.CreatedBy,
+		SourceSessionID:  req.SourceSessionID,
+		SourcePlatform:   req.SourcePlatform,
+		SourceChannelID:  req.SourceChannelID,
+		CronExpr:         req.CronExpr,
+		RunAt:            req.RunAt,
+		PersonaID:        req.PersonaID,
+	})
 	if err != nil {
 		writeScheduledJobError(c, err)
 		return

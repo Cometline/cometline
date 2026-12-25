@@ -15,6 +15,7 @@ type JobsDeps struct {
 	Service              *jobs.Service
 	Scheduler            *scheduler.Service
 	SessionID            string
+	PersonaID            string
 	SessionWorkspacePath string
 	SourcePlatform       string
 	SourceChannelID      string
@@ -25,7 +26,7 @@ type listJobsTool struct{ deps JobsDeps }
 func (listJobsTool) Spec() ToolSpec {
 	return ToolSpec{
 		Name:        "list_jobs",
-		Description: "List global jobs. By default returns ready todo jobs.",
+		Description: "List jobs in this space. By default returns ready todo jobs.",
 		Parameters: json.RawMessage(`{
 			"type":"object",
 			"properties":{
@@ -49,7 +50,7 @@ func (t listJobsTool) Execute(ctx context.Context, input json.RawMessage) (Resul
 	if in.ReadyOnly != nil {
 		readyOnly = *in.ReadyOnly
 	}
-	filter := jobs.ListFilter{Status: in.Status, ReadyOnly: readyOnly}
+	filter := jobs.ListFilter{Status: in.Status, ReadyOnly: readyOnly, PersonaID: t.deps.PersonaID}
 	items, err := t.deps.Service.List(ctx, filter)
 	if err != nil {
 		return Result{OK: false, Output: err.Error()}, nil
@@ -74,7 +75,7 @@ type createJobTool struct {
 func (createJobTool) Spec() ToolSpec {
 	return ToolSpec{
 		Name: "create_job",
-		Description: "Create an immediate todo job on the global queue for soon or manual claim. " +
+		Description: "Create an immediate todo job in this space for soon or manual claim. " +
 			"Do not use for delayed, tomorrow, or recurring work — use create_scheduled_job with cron_expr or run_at/run_at_iso instead. " +
 			"Never put schedule/time/cron only in description or definition_of_done.",
 		Parameters: json.RawMessage(`{
@@ -115,6 +116,7 @@ func (t createJobTool) Execute(ctx context.Context, input json.RawMessage) (Resu
 		WorkspacePath:    workspacePath,
 		CreatedBy:        jobs.CreatedByAgent,
 		SourceSessionID:  t.deps.SessionID,
+		PersonaID:        t.deps.PersonaID,
 		SourcePlatform:   platform,
 		SourceChannelID:  t.deps.SourceChannelID,
 	})
@@ -144,7 +146,11 @@ func (t claimJobTool) Execute(ctx context.Context, input json.RawMessage) (Resul
 	if err := json.Unmarshal(input, &in); err != nil {
 		return Result{}, err
 	}
-	job, err := t.deps.Service.Claim(ctx, strings.TrimSpace(in.JobID), t.deps.SessionID)
+	jobID := strings.TrimSpace(in.JobID)
+	if _, err := t.deps.Service.GetInSpace(ctx, jobID, t.deps.PersonaID); err != nil {
+		return Result{OK: false, Output: err.Error()}, nil
+	}
+	job, err := t.deps.Service.Claim(ctx, jobID, t.deps.SessionID)
 	if err != nil {
 		return Result{OK: false, Output: err.Error()}, nil
 	}
@@ -187,16 +193,16 @@ func (t updateJobTool) Execute(ctx context.Context, input json.RawMessage) (Resu
 		return Result{}, err
 	}
 	jobID := strings.TrimSpace(in.JobID)
+	current, err := t.deps.Service.GetInSpace(ctx, jobID, t.deps.PersonaID)
+	if err != nil {
+		return Result{OK: false, Output: err.Error()}, nil
+	}
 	if in.Progress != "" {
 		job, err := t.deps.Service.UpdateProgress(ctx, jobID, in.Progress, t.deps.SessionID)
 		if err != nil {
 			return Result{OK: false, Output: err.Error()}, nil
 		}
 		return Result{OK: true, Output: fmt.Sprintf("Updated progress for job %s", job.ID)}, nil
-	}
-	current, err := t.deps.Service.Get(ctx, jobID)
-	if err != nil {
-		return Result{OK: false, Output: err.Error()}, nil
 	}
 	desc := current.Description
 	if strings.TrimSpace(in.Description) != "" {
@@ -249,7 +255,11 @@ func (t completeJobTool) Execute(ctx context.Context, input json.RawMessage) (Re
 	if err := json.Unmarshal(input, &in); err != nil {
 		return Result{}, err
 	}
-	job, err := t.deps.Service.Complete(ctx, strings.TrimSpace(in.JobID), t.deps.SessionID, in.Progress)
+	jobID := strings.TrimSpace(in.JobID)
+	if _, err := t.deps.Service.GetInSpace(ctx, jobID, t.deps.PersonaID); err != nil {
+		return Result{OK: false, Output: err.Error()}, nil
+	}
+	job, err := t.deps.Service.Complete(ctx, jobID, t.deps.SessionID, in.Progress)
 	if err != nil {
 		return Result{OK: false, Output: err.Error()}, nil
 	}
@@ -284,7 +294,11 @@ func (t releaseJobTool) Execute(ctx context.Context, input json.RawMessage) (Res
 	if err := json.Unmarshal(input, &in); err != nil {
 		return Result{}, err
 	}
-	job, err := t.deps.Service.Release(ctx, strings.TrimSpace(in.JobID), t.deps.SessionID, in.Reason)
+	jobID := strings.TrimSpace(in.JobID)
+	if _, err := t.deps.Service.GetInSpace(ctx, jobID, t.deps.PersonaID); err != nil {
+		return Result{OK: false, Output: err.Error()}, nil
+	}
+	job, err := t.deps.Service.Release(ctx, jobID, t.deps.SessionID, in.Reason)
 	if err != nil {
 		return Result{OK: false, Output: err.Error()}, nil
 	}
@@ -298,7 +312,7 @@ type proposeJobTool struct {
 func (proposeJobTool) Spec() ToolSpec {
 	return ToolSpec{
 		Name:        "propose_job",
-		Description: "Propose a global todo job for the user to confirm in chat. Does not create the job until the user picks a workspace in the UI.",
+		Description: "Propose a todo job in this space for the user to confirm in chat. Does not create the job until the user picks a workspace in the UI.",
 		Parameters: json.RawMessage(`{
 			"type":"object",
 			"properties":{
@@ -326,6 +340,7 @@ func (t proposeJobTool) Execute(_ context.Context, input json.RawMessage) (Resul
 		"description":        strings.TrimSpace(in.Description),
 		"definition_of_done": strings.TrimSpace(in.DefinitionOfDone),
 		"default_workspace":  strings.TrimSpace(t.deps.SessionWorkspacePath),
+		"persona_id":         t.deps.PersonaID,
 	}
 	out, err := json.Marshal(payload)
 	if err != nil {
@@ -349,13 +364,13 @@ func JobPromptIndex(sessionWorkspace, platform string) string {
 		"- `definition_of_done` is success criteria for the work, not the schedule."
 	if platform == jobs.PlatformDiscord {
 		return fmt.Sprintf(
-			"\n\n## Global Jobs\nUse `list_jobs` when the user asks about pending work. When the user wants to create a job, call `propose_job` first — Discord will post a workspace selection message with a dropdown and Confirm/Cancel buttons. Tell the user to use that message (or `/create-job`) to pick a workspace. Use `create_job` directly only when the user already named the workspace in the same message.%s To execute a job, `claim_job` first or use `/jobs`. While working a claimed job, call `update_job` with `progress` after each meaningful milestone. Call `complete_job` when done or `release_job` to abandon.%s",
+			"\n\n## Jobs in this space\nUse `list_jobs` when the user asks about pending work. When the user wants to create a job, call `propose_job` first — Discord will post a workspace selection message with a dropdown and Confirm/Cancel buttons. Tell the user to use that message (or `/create-job`) to pick a workspace. Use `create_job` directly only when the user already named the workspace in the same message.%s To execute a job, `claim_job` first or use `/jobs`. While working a claimed job, call `update_job` with `progress` after each meaningful milestone. Call `complete_job` when done or `release_job` to abandon.%s",
 			wsLine,
 			scheduleGuide,
 		)
 	}
 	return fmt.Sprintf(
-		"\n\n## Global Jobs\nUse `list_jobs` when the user asks about pending work. When the user wants to create a job, call `propose_job` first so they can confirm the workspace in chat — do not call `create_job` directly unless the user already specified the workspace in the same message. Use `create_job` only after workspace is confirmed or explicitly stated.%s The chat UI pre-fills the current session workspace. To execute a job, `claim_job` first. While working a claimed job, call `update_job` with `progress` after each meaningful milestone so another session can resume. Call `complete_job` when done or `release_job` to abandon.%s",
+		"\n\n## Jobs in this space\nUse `list_jobs` when the user asks about pending work. When the user wants to create a job, call `propose_job` first so they can confirm the workspace in chat — do not call `create_job` directly unless the user already specified the workspace in the same message. Use `create_job` only after workspace is confirmed or explicitly stated.%s The chat UI pre-fills the current session workspace. To execute a job, `claim_job` first. While working a claimed job, call `update_job` with `progress` after each meaningful milestone so another session can resume. Call `complete_job` when done or `release_job` to abandon.%s",
 		wsLine,
 		scheduleGuide,
 	)
@@ -391,7 +406,7 @@ func (t getJobTool) Execute(ctx context.Context, input json.RawMessage) (Result,
 	if jobID == "" {
 		return Result{OK: false, Output: "job_id is required"}, nil
 	}
-	job, err := t.deps.Service.Get(ctx, jobID)
+	job, err := t.deps.Service.GetInSpace(ctx, jobID, t.deps.PersonaID)
 	if err != nil {
 		return Result{OK: false, Output: err.Error()}, nil
 	}

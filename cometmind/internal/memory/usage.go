@@ -5,27 +5,9 @@ import (
 
 	cometsdk "github.com/Cometline/cometline/comet-sdk"
 	"github.com/Cometline/cometline/cometmind/internal/logging"
-	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/usage"
 	"go.uber.org/zap"
 )
-
-func workspaceForSession(ctx context.Context, reader session.TranscriptReader, sessionID string) string {
-	if reader == nil || sessionID == "" {
-		return ""
-	}
-	lookup, ok := reader.(interface {
-		GetSession(context.Context, string) (session.Session, error)
-	})
-	if !ok {
-		return ""
-	}
-	sess, err := lookup.GetSession(ctx, sessionID)
-	if err != nil {
-		return ""
-	}
-	return sess.WorkspaceID
-}
 
 func recordUsage(ctx context.Context, rec usage.Recorder, provider cometsdk.Provider, model, kind, sessionID string, u cometsdk.TokenUsage) {
 	if rec == nil {

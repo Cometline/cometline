@@ -6,12 +6,16 @@
 	import AssistantThinkingWait from '#lib/features/chat/components/AssistantThinkingWait.svelte';
 	import ThreadAvatar from '#lib/features/chat/components/ThreadAvatar.svelte';
 	import type { ChatItem } from '#lib/stores/chat.svelte.js';
+	import type { FaceExpressionId } from '#lib/personas/face-token.js';
 
 	type AssistantItem = Extract<ChatItem, { type: 'assistant' }>;
 
 	let {
 		avatarSrc,
 		avatarSrcset,
+		avatarToken = '',
+		seed = '',
+		expression = 'calm',
 		firstTurnHandoffPending,
 		firstAssistantItem,
 		sessionStreaming,
@@ -23,6 +27,9 @@
 	}: {
 		avatarSrc: string;
 		avatarSrcset?: string;
+		avatarToken?: string;
+		seed?: string;
+		expression?: FaceExpressionId;
 		firstTurnHandoffPending: boolean;
 		firstAssistantItem: AssistantItem | undefined;
 		sessionStreaming: boolean;
@@ -37,19 +44,22 @@
 </script>
 
 <div
-	class="row assistant-row"
-	class:flight-placeholder={flightPlaceholder}
+	class={['row assistant-row', { 'flight-placeholder': flightPlaceholder }]}
 	aria-hidden={ariaHidden || undefined}
 >
 	<ThreadAvatar
 		variant="avatar"
 		{avatarSrc}
 		{avatarSrcset}
+		{avatarToken}
+		{seed}
+		{expression}
+		active={sessionStreaming}
 		flightHidden={firstTurnHandoffPending}
 		flightTarget="avatar"
 	/>
 	{#if firstAssistantItem && showAssistantRow(firstAssistantItem)}
-		<div class="assistant-column" class:first-turn-destination-hidden={hideDestination}>
+		<div class={['assistant-column', { 'first-turn-destination-hidden': hideDestination }]}>
 			<AssistantStack
 				{...assistantStackBindings(
 					stackContext,
@@ -59,7 +69,7 @@
 			/>
 		</div>
 	{:else if sessionStreaming}
-		<div class="assistant-stack" class:first-turn-destination-hidden={hideDestination}>
+		<div class={['assistant-stack', { 'first-turn-destination-hidden': hideDestination }]}>
 			<AssistantThinkingWait
 				label={assistantThinkingWait(undefined, stackContext.now).label}
 				detail={assistantThinkingWait(undefined, stackContext.now).detail}
@@ -68,7 +78,9 @@
 			/>
 		</div>
 	{:else}
-		<div class="assistant-stack" class:first-turn-destination-hidden={hideDestination}></div>
+		<div
+			class={['assistant-stack', { 'first-turn-destination-hidden': hideDestination }]}
+		></div>
 	{/if}
 </div>
 

@@ -2,6 +2,7 @@ import type { MemorySettings } from '#lib/client/cometmind.js';
 import type { RuntimeReloadOutcome } from '#lib/electron-api.js';
 import { runStorageRetentionAndSyncSessions } from '#lib/retention/storage-retention-sync.js';
 import { normalizeSettings, validateSettings } from '#lib/features/settings/schema.js';
+import { saveHeroComposerForPersona } from '#lib/hero-composer-appearance.js';
 import type { RuntimeApplyAction } from '#lib/features/settings/settings-save.js';
 import type { ProviderSettings } from '#lib/types.js';
 import { putMemorySettings } from '#lib/client/cometmind.js';
@@ -25,7 +26,12 @@ export async function persistSettings(
 ): Promise<PersistSettingsResult> {
 	const runtimeAction =
 		options.runtimeAction ?? (options.restartCometMind === false ? 'none' : 'restart');
-	const normalized = validateSettings(normalizeSettings(draft));
+	const normalized = validateSettings(
+		normalizeSettings({
+			...draft,
+			appearance: saveHeroComposerForPersona(draft.appearance, draft.app.personaId)
+		})
+	);
 
 	let saved: ProviderSettings;
 	let reload: RuntimeReloadOutcome | null | undefined;

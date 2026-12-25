@@ -102,7 +102,7 @@ func (q *Queries) CompleteJob(ctx context.Context, arg CompleteJobParams) (int64
 }
 
 const getJob = `-- name: GetJob :one
-SELECT id, description, definition_of_done, progress, status, workspace_path, assigned_session_id, lease_expires_at, created_by, source_session_id, source_platform, source_channel_id, archived_at, failure_count, next_retry_at, last_failure_reason, deleted_at, scheduled_job_id, created_at, updated_at
+SELECT id, description, definition_of_done, progress, status, workspace_path, assigned_session_id, lease_expires_at, created_by, source_session_id, source_platform, source_channel_id, archived_at, failure_count, next_retry_at, last_failure_reason, deleted_at, scheduled_job_id, persona_id, created_at, updated_at
 FROM jobs
 WHERE id = ?
 `
@@ -129,6 +129,7 @@ func (q *Queries) GetJob(ctx context.Context, id string) (Job, error) {
 		&i.LastFailureReason,
 		&i.DeletedAt,
 		&i.ScheduledJobID,
+		&i.PersonaID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -136,7 +137,7 @@ func (q *Queries) GetJob(ctx context.Context, id string) (Job, error) {
 }
 
 const getJobByAssignedSession = `-- name: GetJobByAssignedSession :one
-SELECT id, description, definition_of_done, progress, status, workspace_path, assigned_session_id, lease_expires_at, created_by, source_session_id, source_platform, source_channel_id, archived_at, failure_count, next_retry_at, last_failure_reason, deleted_at, scheduled_job_id, created_at, updated_at
+SELECT id, description, definition_of_done, progress, status, workspace_path, assigned_session_id, lease_expires_at, created_by, source_session_id, source_platform, source_channel_id, archived_at, failure_count, next_retry_at, last_failure_reason, deleted_at, scheduled_job_id, persona_id, created_at, updated_at
 FROM jobs
 WHERE assigned_session_id = ?
   AND status = 'ongoing'
@@ -167,6 +168,7 @@ func (q *Queries) GetJobByAssignedSession(ctx context.Context, assignedSessionID
 		&i.LastFailureReason,
 		&i.DeletedAt,
 		&i.ScheduledJobID,
+		&i.PersonaID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -252,10 +254,11 @@ INSERT INTO jobs (
     last_failure_reason,
     deleted_at,
     scheduled_job_id,
+    persona_id,
     created_at,
     updated_at
 ) VALUES (
-    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 )
 `
 
@@ -278,6 +281,7 @@ type InsertJobParams struct {
 	LastFailureReason sql.NullString `json:"last_failure_reason"`
 	DeletedAt         sql.NullInt64  `json:"deleted_at"`
 	ScheduledJobID    sql.NullString `json:"scheduled_job_id"`
+	PersonaID         string         `json:"persona_id"`
 	CreatedAt         int64          `json:"created_at"`
 	UpdatedAt         int64          `json:"updated_at"`
 }
@@ -302,6 +306,7 @@ func (q *Queries) InsertJob(ctx context.Context, arg InsertJobParams) error {
 		arg.LastFailureReason,
 		arg.DeletedAt,
 		arg.ScheduledJobID,
+		arg.PersonaID,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -471,11 +476,16 @@ func (q *Queries) ListJobEvents(ctx context.Context, jobID string) ([]JobEvent, 
 }
 
 const listJobs = `-- name: ListJobs :many
-SELECT id, description, definition_of_done, progress, status, workspace_path, assigned_session_id, lease_expires_at, created_by, source_session_id, source_platform, source_channel_id, archived_at, failure_count, next_retry_at, last_failure_reason, deleted_at, scheduled_job_id, created_at, updated_at
+SELECT id, description, definition_of_done, progress, status, workspace_path, assigned_session_id, lease_expires_at, created_by, source_session_id, source_platform, source_channel_id, archived_at, failure_count, next_retry_at, last_failure_reason, deleted_at, scheduled_job_id, persona_id, created_at, updated_at
 FROM jobs
 WHERE (?1 = 1 OR deleted_at IS NULL)
   AND (?2 = 1 OR archived_at IS NULL)
   AND (?3 IS NULL OR status = ?3)
+  AND (
+    ?4 IS NULL
+    OR persona_id = ?4
+    OR (?4 = 'minako' AND persona_id = '')
+  )
 ORDER BY updated_at ASC
 `
 
@@ -483,10 +493,16 @@ type ListJobsParams struct {
 	IncludeDeleted  interface{} `json:"include_deleted"`
 	IncludeArchived interface{} `json:"include_archived"`
 	Status          interface{} `json:"status"`
+	PersonaID       interface{} `json:"persona_id"`
 }
 
 func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]Job, error) {
-	rows, err := q.db.QueryContext(ctx, listJobs, arg.IncludeDeleted, arg.IncludeArchived, arg.Status)
+	rows, err := q.db.QueryContext(ctx, listJobs,
+		arg.IncludeDeleted,
+		arg.IncludeArchived,
+		arg.Status,
+		arg.PersonaID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -513,6 +529,7 @@ func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]Job, erro
 			&i.LastFailureReason,
 			&i.DeletedAt,
 			&i.ScheduledJobID,
+			&i.PersonaID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -530,7 +547,7 @@ func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]Job, erro
 }
 
 const listOngoingJobs = `-- name: ListOngoingJobs :many
-SELECT id, description, definition_of_done, progress, status, workspace_path, assigned_session_id, lease_expires_at, created_by, source_session_id, source_platform, source_channel_id, archived_at, failure_count, next_retry_at, last_failure_reason, deleted_at, scheduled_job_id, created_at, updated_at
+SELECT id, description, definition_of_done, progress, status, workspace_path, assigned_session_id, lease_expires_at, created_by, source_session_id, source_platform, source_channel_id, archived_at, failure_count, next_retry_at, last_failure_reason, deleted_at, scheduled_job_id, persona_id, created_at, updated_at
 FROM jobs
 WHERE deleted_at IS NULL
   AND archived_at IS NULL
@@ -565,6 +582,7 @@ func (q *Queries) ListOngoingJobs(ctx context.Context) ([]Job, error) {
 			&i.LastFailureReason,
 			&i.DeletedAt,
 			&i.ScheduledJobID,
+			&i.PersonaID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -613,7 +631,7 @@ func (q *Queries) ListOpenJobIDsForScheduledJob(ctx context.Context, scheduledJo
 }
 
 const listReadyJobs = `-- name: ListReadyJobs :many
-SELECT id, description, definition_of_done, progress, status, workspace_path, assigned_session_id, lease_expires_at, created_by, source_session_id, source_platform, source_channel_id, archived_at, failure_count, next_retry_at, last_failure_reason, deleted_at, scheduled_job_id, created_at, updated_at
+SELECT id, description, definition_of_done, progress, status, workspace_path, assigned_session_id, lease_expires_at, created_by, source_session_id, source_platform, source_channel_id, archived_at, failure_count, next_retry_at, last_failure_reason, deleted_at, scheduled_job_id, persona_id, created_at, updated_at
 FROM jobs
 WHERE deleted_at IS NULL
   AND archived_at IS NULL
@@ -650,6 +668,7 @@ func (q *Queries) ListReadyJobs(ctx context.Context, nextRetryAt sql.NullInt64) 
 			&i.LastFailureReason,
 			&i.DeletedAt,
 			&i.ScheduledJobID,
+			&i.PersonaID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {

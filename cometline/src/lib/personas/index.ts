@@ -1,4 +1,5 @@
 import type { CustomPersona } from '#lib/types.js';
+import { sanitizeAvatarToken } from './face-token';
 import {
 	BUILTIN_PERSONAS,
 	isBuiltinPersonaId,
@@ -26,29 +27,23 @@ export function resolvePersona(
 	personaId: string | undefined,
 	customPersonas: CustomPersona[] | undefined
 ): ResolvedPersona {
+	const custom = customPersonas?.find((persona) => persona.id === personaId);
+	if (custom) {
+		return { kind: 'custom', id: custom.id, label: custom.name, persona: custom };
+	}
 	if (isBuiltinPersonaId(personaId)) {
 		const builtin = BUILTIN_PERSONAS.find((persona) => persona.id === personaId)!;
 		return { kind: 'builtin', id: builtin.id, label: builtin.label };
-	}
-	const custom = (customPersonas ?? []).find((persona) => persona.id === personaId);
-	if (custom) {
-		return { kind: 'custom', id: custom.id, label: custom.name, persona: custom };
 	}
 	return { kind: 'builtin', id: 'minako', label: 'Minako' };
 }
 
 export function personaAvatarSrc(resolved: ResolvedPersona, size: 96 | 192 | 384 = 192): string {
-	if (resolved.kind === 'builtin') {
-		return builtinPersonaAvatarSrc(resolved.id, size);
-	}
-	return builtinPersonaAvatarSrc('minako', size);
+	return builtinPersonaAvatarSrc(isBuiltinPersonaId(resolved.id) ? resolved.id : 'minako', size);
 }
 
 export function personaAvatarSrcset(resolved: ResolvedPersona): string {
-	if (resolved.kind === 'builtin') {
-		return builtinPersonaAvatarSrcset(resolved.id);
-	}
-	return builtinPersonaAvatarSrcset('minako');
+	return builtinPersonaAvatarSrcset(isBuiltinPersonaId(resolved.id) ? resolved.id : 'minako');
 }
 
 export function normalizeCustomPersona(value: unknown): CustomPersona | null {
@@ -57,10 +52,11 @@ export function normalizeCustomPersona(value: unknown): CustomPersona | null {
 	const id = typeof raw.id === 'string' ? raw.id.trim() : '';
 	const name = typeof raw.name === 'string' ? raw.name.trim() : '';
 	const avatarPath = typeof raw.avatarPath === 'string' ? raw.avatarPath : '';
+	const avatarToken = sanitizeAvatarToken(raw.avatarToken);
 	const soulPath = typeof raw.soulPath === 'string' ? raw.soulPath : '';
 	const createdAt = typeof raw.createdAt === 'number' ? raw.createdAt : Date.now();
 	if (!id || !name || !soulPath) return null;
-	return { id, name, avatarPath, soulPath, createdAt };
+	return { id, name, avatarPath, avatarToken, soulPath, createdAt };
 }
 
 export function normalizeCustomPersonas(value: unknown): CustomPersona[] {

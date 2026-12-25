@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { CustomPersona } from '../../../src/lib/types.js';
 
 import {
 	createPersonas,
 	decodePersonaAvatarDataUrl,
 	nextCustomPersonaId,
-	normalizePersonaSlug
+	normalizePersonaSlug,
+	type PersonaDependencies
 } from './personas.js';
 
 describe('persona input validation', () => {
@@ -44,6 +46,285 @@ describe('persona input validation', () => {
 		expect(nextCustomPersonaId('preferred', 'My Persona', [{ id: 'preferred' }])).toBe(
 			'preferred'
 		);
+	});
+});
+
+const memoryPersonaPath = {
+	dirname: (value: string) => value.slice(0, value.lastIndexOf('/')) || '/',
+	extname: (value: string) => {
+		const index = value.lastIndexOf('.');
+		return index >= 0 ? value.slice(index) : '';
+	},
+	join: (...parts: string[]) => parts.join('/'),
+	resolve: (...parts: string[]) => parts.join('/'),
+	sep: '/' as const
+};
+
+function memoryPersonaFs(files: Map<string, string>, shipped: Map<string, string> = files) {
+	const all = () => new Map([...shipped, ...files]);
+	return {
+		existsSync: (candidate: string) => all().has(candidate),
+		mkdirSync: () => undefined,
+		readFileSync: (candidate: string) => {
+			const content = all().get(candidate);
+			if (content === undefined) throw new Error('missing');
+			return content;
+		},
+		statSync: () => ({ isFile: () => true, size: 1 }),
+		writeFileSync: () => undefined,
+		promises: {
+			mkdir: async () => undefined,
+			stat: async (candidate: string) => {
+				if (!all().has(candidate)) throw new Error('missing');
+				return { isFile: () => true, size: 1 };
+			},
+			readFile: async (candidate: string) => {
+				const content = all().get(candidate);
+				if (content === undefined) throw new Error('missing');
+				return content;
+			},
+			writeFile: async (candidate: string, content: string) => {
+				files.set(candidate, String(content).replace(/\n$/, ''));
+			},
+			rm: async () => undefined
+		}
+	} as unknown as PersonaDependencies['fs'];
+}
+
+describe('TestEditingBuiltinPersonaDoesNotChangeAnotherSpace', () => {
+	it('saving Souma as Ren leaves Minako named Minako', async () => {
+		const shipped = new Map<string, string>([
+			['/runtime/../SOUL.md', 'minako shipped soul'],
+			['/runtime/../SOUL_MAN.md', 'souma shipped soul']
+		]);
+		const files = new Map<string, string>();
+		let settings = {
+			app: { personaId: 'minako', personas: { custom: [] as CustomPersona[] } }
+		};
+		const personas = createPersonas({
+			fs: memoryPersonaFs(files, shipped),
+			path: memoryPersonaPath,
+			homedir: () => '/home',
+			environment: {},
+			platform: 'darwin',
+			app: { getAppPath: () => '/app', isPackaged: false, dock: null } as never,
+			resourcesPath: '/resources',
+			nativeImage: { createFromPath: () => ({ isEmpty: () => true }) } as never,
+			runtimeDirectory: '/runtime',
+			getMainWindow: () => null,
+			getMiniWindow: () => null,
+			getTray: () => null,
+			getSettings: () => settings as never,
+			writeSettings: (next) => {
+				settings = next as typeof settings;
+				return next;
+			},
+			reloadCometMind: async () => undefined,
+			broadcastProviderSettingsChanged: () => undefined,
+			broadcastPersonaAvatarChanged: () => undefined,
+			now: () => 10
+		});
+
+		const saved = await personas.saveCustomPersona({
+			id: 'souma',
+			name: 'Ren',
+			soulMarkdown: 'souma shipped soul'
+		});
+		expect(saved.ok).toBe(true);
+
+		expect(personas.personaDisplayName('souma')).toBe('Ren');
+		expect(personas.personaDisplayName('minako')).toBe('Minako');
+		const minako = await personas.readPersonaSoul('minako');
+		expect(minako.ok && minako.content).toBe('minako shipped soul');
+		const souma = await personas.readPersonaSoul('souma');
+		expect(souma.ok && souma.content).toBe('souma shipped soul');
+	});
+});
+
+describe('TestResetBuiltinPersonaRestoresShippedSoul', () => {
+	it('resetting Souma reads the shipped SOUL, not custom line', async () => {
+		const shipped = new Map<string, string>([
+			['/runtime/../SOUL.md', 'minako shipped soul'],
+			['/runtime/../SOUL_MAN.md', 'souma shipped soul']
+		]);
+		const files = new Map<string, string>();
+		let settings = {
+			app: { personaId: 'souma', personas: { custom: [] as CustomPersona[] } }
+		};
+		const personas = createPersonas({
+			fs: memoryPersonaFs(files, shipped),
+			path: memoryPersonaPath,
+			homedir: () => '/home',
+			environment: {},
+			platform: 'darwin',
+			app: { getAppPath: () => '/app', isPackaged: false, dock: null } as never,
+			resourcesPath: '/resources',
+			nativeImage: { createFromPath: () => ({ isEmpty: () => true }) } as never,
+			runtimeDirectory: '/runtime',
+			getMainWindow: () => null,
+			getMiniWindow: () => null,
+			getTray: () => null,
+			getSettings: () => settings as never,
+			writeSettings: (next) => {
+				settings = next as typeof settings;
+				return next;
+			},
+			reloadCometMind: async () => undefined,
+			broadcastProviderSettingsChanged: () => undefined,
+			broadcastPersonaAvatarChanged: () => undefined,
+			now: () => 10
+		});
+
+		await personas.saveCustomPersona({
+			id: 'souma',
+			name: 'Souma',
+			soulMarkdown: 'custom line'
+		});
+		const edited = await personas.readPersonaSoul('souma');
+		expect(edited.ok && edited.content).toBe('custom line');
+
+		const reset = await personas.resetBuiltinPersona('souma');
+		expect(reset.ok).toBe(true);
+		const restored = await personas.readPersonaSoul('souma');
+		expect(restored.ok && restored.content).toBe('souma shipped soul');
+		expect(restored.ok && restored.content).not.toBe('custom line');
+	});
+});
+
+describe('TestPersonaSaveDoesNotChangeProductIcon', () => {
+	it('saving while Souma is in front still resolves Dock and tray to the product icon', async () => {
+		const productIcon = { isEmpty: () => false };
+		const dock = { setIcon: vi.fn() };
+		const tray = { setImage: vi.fn() };
+		const files = new Map<string, string>();
+		let settings = {
+			app: { personaId: 'souma', personas: { custom: [] as CustomPersona[] } }
+		};
+		const personas = createPersonas({
+			fs: {
+				...memoryPersonaFs(files),
+				existsSync: (candidate: string) =>
+					candidate.endsWith('/icon.png') ||
+					candidate.endsWith('/trayIcon.png') ||
+					files.has(candidate)
+			} as never,
+			path: memoryPersonaPath,
+			homedir: () => '/home',
+			environment: {},
+			platform: 'darwin',
+			app: {
+				getAppPath: () => '/app',
+				isPackaged: true,
+				dock
+			} as never,
+			resourcesPath: '/resources',
+			nativeImage: {
+				createFromPath: vi.fn((candidate: string) =>
+					candidate.endsWith('/icon.png') ? productIcon : { isEmpty: () => true }
+				)
+			} as never,
+			runtimeDirectory: '/runtime',
+			getMainWindow: () => null,
+			getMiniWindow: () => null,
+			getTray: () => tray as never,
+			getSettings: () => settings as never,
+			writeSettings: (next) => {
+				settings = next as typeof settings;
+				return next;
+			},
+			reloadCometMind: async () => undefined,
+			broadcastProviderSettingsChanged: () => undefined,
+			broadcastPersonaAvatarChanged: () => undefined,
+			now: () => 10
+		});
+
+		const saved = await personas.saveCustomPersona({
+			id: 'souma',
+			name: 'Ren',
+			soulMarkdown: 'custom line',
+			avatarDataUrl: 'data:image/png;base64,YQ=='
+		});
+		expect(saved.ok).toBe(true);
+		expect(settings.app.personaId).toBe('souma');
+		personas.applyProductIcon();
+		expect(personas.getAppIconImage()).toBe(productIcon);
+		expect(dock.setIcon).toHaveBeenCalledWith(productIcon);
+		expect(tray.setImage).toHaveBeenCalledWith('/resources/trayIcon.png');
+		expect(personas.resolveTrayResourcePath('trayIcon.png')).toBe('/resources/trayIcon.png');
+	});
+});
+
+describe('custom persona avatar token', () => {
+	function setup() {
+		const files = new Map<string, string>();
+		const settings = {
+			app: { personaId: 'minako', personas: { custom: [] as CustomPersona[] } }
+		};
+		const stat = vi.fn();
+		const fs = memoryPersonaFs(files);
+		const personas = createPersonas({
+			fs: { ...fs, promises: { ...fs.promises, stat } } as never,
+			path: memoryPersonaPath,
+			homedir: () => '/home',
+			environment: {},
+			platform: 'darwin',
+			app: {
+				getAppPath: () => '/app',
+				isPackaged: true,
+				dock: { setIcon: vi.fn() }
+			} as never,
+			resourcesPath: '/resources',
+			nativeImage: { createFromPath: vi.fn() } as never,
+			runtimeDirectory: '/runtime',
+			getMainWindow: () => null,
+			getMiniWindow: () => null,
+			getTray: () => null,
+			getSettings: () => settings as never,
+			writeSettings: (next) => Object.assign(settings, next),
+			reloadCometMind: vi.fn(),
+			broadcastProviderSettingsChanged: vi.fn(),
+			broadcastPersonaAvatarChanged: vi.fn()
+		});
+
+		return { personas, settings, files, stat };
+	}
+
+	it('rejects invalid avatars before writing SOUL or settings', async () => {
+		const { personas, files, settings } = setup();
+		for (const avatar of [
+			{ avatarToken: 'f:orb:calm:fake' },
+			{ avatarToken: 'f:missing:wink' },
+			{ avatarToken: 'path/to/avatar' },
+			{ avatarDataUrl: 'data:image/png;base64,=' },
+			{ avatarDataUrl: 'data:image/gif;base64,YQ==' }
+		]) {
+			const result = await personas.saveCustomPersona({
+				name: 'Blob',
+				soulMarkdown: 'new',
+				...avatar
+			});
+			expect(result.ok).toBe(false);
+			expect(files.size).toBe(0);
+			expect(settings.app.personas.custom).toHaveLength(0);
+		}
+	});
+
+	it('stores f: as a token and does not read it as a file or switch persona', async () => {
+		const { personas, settings, stat } = setup();
+		const saved = await personas.saveCustomPersona({
+			name: 'Blob',
+			soulMarkdown: 'hello',
+			avatarToken: 'f:squircle:curio:berry'
+		});
+		expect(saved.ok).toBe(true);
+		if (!saved.ok) return;
+		expect(saved.persona.avatarToken).toBe('f:squircle:curio:berry');
+		expect(settings.app.personaId).toBe('minako');
+		expect(saved.persona.avatarPath).toBe('');
+		expect(stat).not.toHaveBeenCalled();
+
+		const read = await personas.readPersonaAvatar(saved.persona.id);
+		expect(read).toEqual({ ok: false, error: 'Avatar image not found' });
 	});
 });
 

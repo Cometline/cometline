@@ -22,6 +22,7 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/skillcurator"
 	"github.com/Cometline/cometline/cometmind/internal/subagent"
+	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
 	"github.com/Cometline/cometline/cometmind/internal/usage"
 	"github.com/gin-gonic/gin"
 )
@@ -60,6 +61,7 @@ type Deps struct {
 	Curator      *skillcurator.Service
 	Questions    *interact.Gate
 	Todos        *interact.TodoStore
+	BindHandoff  func(spaces.HandoffFunc)
 }
 
 type App struct {
@@ -136,6 +138,9 @@ func New(deps Deps) (*gin.Engine, error) {
 		questions:      deps.Questions,
 		todos:          deps.Todos,
 	}
+	if deps.BindHandoff != nil {
+		deps.BindHandoff(app.Handoff)
+	}
 	if deps.Memory != nil && deps.Events != nil {
 		deps.Memory.SetCompactionCompletedNotifier(func(result memory.CompactionResult) {
 			deps.Events.Publish(event.MemoryCompactionCompleted(result.Before, result.After, result.Trigger))
@@ -190,6 +195,7 @@ type sessionResource struct {
 	Gateway          *gatewayResource   `json:"gateway,omitempty"`
 	Running          bool               `json:"running"`
 	Compacting       bool               `json:"compacting,omitempty"`
+	PersonaID        string             `json:"persona_id"`
 	Pinned           bool               `json:"pinned"`
 	CreatedAt        int64              `json:"created_at"`
 	UpdatedAt        int64              `json:"updated_at"`
@@ -286,6 +292,7 @@ func sessionResourceFromAPISession(w session.WireSession) sessionResource {
 			CacheWrite:   w.TokenUsage.CacheWrite,
 		},
 		AgentMode: string(w.AgentMode),
+		PersonaID: w.PersonaID,
 		Pinned:    w.Pinned,
 		CreatedAt: w.CreatedAt,
 		UpdatedAt: w.UpdatedAt,

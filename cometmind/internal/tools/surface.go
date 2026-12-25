@@ -16,6 +16,7 @@ type ToolSurface struct {
 	Delegate   bool // delegate_coding_task (external harness)
 	Jobs       bool
 	Memory     bool
+	Spaces     bool // session history and hosted handoffs
 	MCP        bool
 	Settings   bool // list/get/patch_settings (parent only)
 	SkillDraft bool // list/read/write skill drafts without promoting them
@@ -29,7 +30,7 @@ func ParentSurface(delegateEnabled bool) ToolSurface {
 	return ToolSurface{
 		Read: true, Edit: true, Run: true, Skills: true, SkillDraft: true, SkillMut: true,
 		Spawn: true, Delegate: delegateEnabled,
-		Jobs: true, Memory: true, MCP: true, Settings: true, Inbox: true, Generate: true,
+		Jobs: true, Memory: true, Spaces: true, MCP: true, Settings: true, Inbox: true, Generate: true,
 	}
 }
 
@@ -52,6 +53,7 @@ func InboxProcessSurface() ToolSurface {
 	surface.Spawn = false
 	surface.Delegate = false
 	surface.SkillMut = false
+	surface.Spaces = false
 	return surface
 }
 

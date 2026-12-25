@@ -66,9 +66,32 @@ func (c *compactor) preview(ctx context.Context) (CompactPreview, error) {
 	}, nil
 }
 
+func (c *compactor) personas(ctx context.Context) ([]string, error) {
+	if personaBound(ctx) {
+		return []string{currentPersona(ctx)}, nil
+	}
+	return c.store.activePersonas(ctx)
+}
+
 func (c *compactor) run(ctx context.Context) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	personas, err := c.personas(ctx)
+	if err != nil {
+		return err
+	}
+	if len(personas) == 0 {
+		personas = []string{currentPersona(ctx)}
+	}
+	for _, personaID := range personas {
+		if err := c.runPersona(WithPersona(ctx, personaID)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *compactor) runPersona(ctx context.Context) error {
 	lc := c.settings.Lifecycle
 	target := int(float64(lc.MaxMemories) * lc.CompactionTargetRatio)
 	if target <= 0 {
@@ -80,7 +103,7 @@ func (c *compactor) run(ctx context.Context) error {
 	}
 
 	for {
-		count, err := c.store.countActive(ctx)
+		count, err := c.store.countVisible(ctx)
 		if err != nil {
 			return err
 		}
@@ -92,7 +115,7 @@ func (c *compactor) run(ctx context.Context) error {
 		if err := c.mergePass(ctx); err != nil {
 			return err
 		}
-		count, err = c.store.countActive(ctx)
+		count, err = c.store.countVisible(ctx)
 		if err != nil {
 			return err
 		}
@@ -102,7 +125,7 @@ func (c *compactor) run(ctx context.Context) error {
 		if err := c.forceForget(ctx, int(count)-target); err != nil {
 			return err
 		}
-		count, err = c.store.countActive(ctx)
+		count, err = c.store.countVisible(ctx)
 		if err != nil {
 			return err
 		}
@@ -278,6 +301,7 @@ func (c *compactor) mergeCluster(ctx context.Context, cluster []Record) error {
 		OriginType:         cluster[0].OriginType,
 		OriginID:           cluster[0].OriginID,
 		SummaryJSON:        cluster[0].SummaryJSON,
+		PersonaID:          memoryOwner(cluster[0]),
 		LastAccessedAt:     &now,
 		CreatedAt:          now,
 		UpdatedAt:          now,
@@ -362,7 +386,8 @@ func mergeable(m Record) bool {
 func compatibleForMerge(a, b Record) bool {
 	if !mergeable(a) || !mergeable(b) || a.Kind != b.Kind || a.Scope != b.Scope ||
 		a.ApplicationPolicy != b.ApplicationPolicy || a.RetentionPolicy != b.RetentionPolicy ||
-		a.OriginType != b.OriginType || a.OriginID != b.OriginID {
+		a.OriginType != b.OriginType || a.OriginID != b.OriginID ||
+		memoryOwner(a) != memoryOwner(b) {
 		return false
 	}
 	if a.Kind == "preference" {

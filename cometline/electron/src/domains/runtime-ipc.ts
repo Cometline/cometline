@@ -189,6 +189,23 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			dependencies.terminals.requireInput(event, sessionId);
 			return dependencies.terminals.terminate(sessionId as string, true);
 		},
+		selectSpace: (_event: IpcMainInvokeEvent, id: unknown) => {
+			const current = dependencies.settings.readSavedProviderSettings();
+			if (
+				typeof id !== 'string' ||
+				!id ||
+				(id !== 'minako' &&
+					id !== 'souma' &&
+					!current.app.personas.custom.some((p) => p.id === id))
+			) {
+				throw new Error('Space no longer exists.');
+			}
+			// Only change the foreground preference. Active runs keep their own persona.
+			dependencies.settings.writeProviderSettings({ app: { ...current.app, personaId: id } });
+			const saved = dependencies.settings.readProviderSettings();
+			dependencies.broadcastProviderSettingsChanged(saved);
+			return saved;
+		},
 		listCustomPersonas: () =>
 			dependencies.personas.customPersonasFromSettings(
 				dependencies.settings.readProviderSettings()
@@ -197,6 +214,8 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			dependencies.personas.readPersonaAvatar(id),
 		readBuiltinSoul: (_event: IpcMainInvokeEvent, personaId: unknown) =>
 			dependencies.personas.readPersonaSoul(personaId),
+		resetBuiltinPersona: (_event: IpcMainInvokeEvent, id: unknown) =>
+			dependencies.personas.resetBuiltinPersona(id),
 		saveCustomPersona: (_event: IpcMainInvokeEvent, payload: unknown) =>
 			dependencies.personas.saveCustomPersona(record(payload)),
 		deleteCustomPersona: (_event: IpcMainInvokeEvent, id: unknown) =>

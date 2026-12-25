@@ -15,6 +15,67 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
 )
 
+func TestSpaceJobListHidesAnotherSpacesJob(t *testing.T) {
+	ctx := context.Background()
+	sqlDB, err := sqlite.Open(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqlDB.Close()
+
+	engine, err := New(Deps{
+		Config:    config.Defaults(),
+		Sessions:  session.New(sqlDB),
+		Jobs:      jobs.NewService(sqlDB, nil, nil),
+		Runs:      NewRunManager(runstate.New(sqlDB)),
+		NewRunner: func(session.Session, string, session.AgentMode) (Runner, error) { return nil, nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	createBody := `{"description":"souma only","persona_id":"souma"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/jobs", bytes.NewBufferString(createBody))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	engine.ServeHTTP(w, req)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("create status=%d body=%s", w.Code, w.Body.String())
+	}
+	var created struct {
+		ID          string `json:"id"`
+		Description string `json:"description"`
+		PersonaID   string `json:"persona_id"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	if created.PersonaID != "souma" || created.Description != "souma only" {
+		t.Fatalf("created = %+v, want souma job", created)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/jobs?persona_id=minako", nil)
+	w = httptest.NewRecorder()
+	engine.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("list status=%d body=%s", w.Code, w.Body.String())
+	}
+	var listed struct {
+		Jobs []struct {
+			ID          string `json:"id"`
+			Description string `json:"description"`
+		} `json:"jobs"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &listed); err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range listed.Jobs {
+		if item.ID == created.ID || item.Description == "souma only" {
+			t.Fatalf("minako list included souma job %+v", listed.Jobs)
+		}
+	}
+}
+
 func TestJobHandlersCreateListClaim(t *testing.T) {
 	ctx := context.Background()
 	sqlDB, err := sqlite.Open(ctx, ":memory:")

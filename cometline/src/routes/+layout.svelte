@@ -8,6 +8,8 @@
 	import { connectionState } from '#lib/stores/runtime.svelte.js';
 	import { settingsStore, readHasDismissedSetupWizardSync } from '#lib/stores/settings.svelte.js';
 	import { sessionStore } from '#lib/stores/session.svelte.js';
+	import { foreground } from '#lib/stores/foreground.svelte.js';
+	import { switchSpace } from '#lib/actions/switch-space.js';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import { heroComposerCssVars } from '#lib/hero-composer-appearance.js';
@@ -78,6 +80,14 @@
 		};
 		const stopRuntimeEvents = startRuntimeEventStream(
 			(event) => {
+				if (
+					(event.type === 'session_cleared' ||
+						event.type === 'run_started' ||
+						event.type === 'run_finished') &&
+					!sessionStore.sessions.some((session) => session.id === event.session_id) &&
+					event.session_id !== chatStore.sessionID
+				)
+					return;
 				void applySessionRuntimeEvent(event, runtimeEventDeps);
 				if (event.type === 'memory_updated') {
 					memoryToastStore.add(event.changes);
@@ -157,6 +167,16 @@
 					});
 		const unsubscribeSettingsChanged = window.electronAPI?.onProviderSettingsChanged?.(
 			(settings) => {
+				const id = settings.app.personaId;
+				if (id !== foreground.id) {
+					if (foreground.switching) return;
+					if (settingsLoaded && !isMiniRoute && !isSettingsRoute) {
+						void switchSpace(id, undefined, settings);
+						return;
+					}
+					foreground.id = id;
+					if (settingsLoaded) void loadSessions();
+				}
 				settingsStore.apply(settings);
 			}
 		);
@@ -173,6 +193,7 @@
 		};
 		window.addEventListener('focus', refreshOnFocus);
 		void settingsStore.load().then(() => {
+			foreground.id = settingsStore.settings.app.personaId;
 			settingsLoaded = true;
 			stopStorageRetentionSync = startStorageRetentionSync(
 				() => settingsStore.settings.cometmind.storage
@@ -228,7 +249,7 @@
 
 	$effect(() => {
 		boot.sync({
-			connectionReady: connectionState.status === 'ready',
+			connectionReady: settingsLoaded && connectionState.status === 'ready',
 			settingsLoaded,
 			introOpen: shellStore.introOpen,
 			setupOpen: shellStore.setupOpen,
@@ -252,11 +273,14 @@
 	}
 
 	async function loadSessions() {
+		const space = foreground.id;
 		try {
-			const result = await listAllSessions();
+			const result = await listAllSessions(space);
+			if (space !== foreground.id) return;
 			sessionStore.setSessions(result.sessions);
 			shellStore.setBootMessage('');
 		} catch (err) {
+			if (space !== foreground.id) return;
 			if (connectionState.status === 'connecting') {
 				boot.sessionsFailed();
 				return;
@@ -271,9 +295,11 @@
 
 <AssistantMarkdownProse />
 {#if isMiniRoute}
-	<MiniShell>
-		{@render children()}
-	</MiniShell>
+	{#if settingsLoaded}
+		<MiniShell>
+			{@render children()}
+		</MiniShell>
+	{/if}
 {:else if isSettingsRoute}
 	{@render children()}
 {:else}

@@ -58,7 +58,7 @@ func (n *skillSynthesisNotifier) OnJobEvent(ctx context.Context, job jobs.Job, a
 		var outcomes []memory.ScoredMemory
 		if n.memory != nil {
 			var err error
-			outcomes, err = n.memory.RecentTaskOutcomes(synthCtx, 0)
+			outcomes, err = n.memory.RecentTaskOutcomes(memory.WithPersona(synthCtx, job.PersonaID), 0)
 			if err != nil {
 				logging.L().Warn("skills.synthesis.outcomes_failed", zap.String("job_id", job.ID), zap.Error(err))
 			}

@@ -127,6 +127,7 @@ func (u *updater) supersede(ctx context.Context, existing Record, content string
 		OriginID:           existing.OriginID,
 		SummaryJSON:        existing.SummaryJSON,
 		SourceSessionID:    sessionID,
+		PersonaID:          memoryOwner(existing),
 		LastAccessedAt:     &now,
 		CreatedAt:          now,
 		UpdatedAt:          now,

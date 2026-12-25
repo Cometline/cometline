@@ -1,6 +1,12 @@
 import { isHttpUrl, fileMentionText } from '#lib/markdown/embed.js';
-import { makeChip, makeSkillChip } from '#lib/features/composer/rich-composer-chips.js';
+import {
+	currentPersonaChoices,
+	makeChip,
+	makeSkillChip,
+	personaChipForLabel
+} from '#lib/features/composer/rich-composer-chips.js';
 import { pastedDisplayToken } from '#lib/features/composer/rich-composer-paste.js';
+import { personaMentionRegex } from '#lib/personas/people.js';
 
 export type DecorateOptions = { allowCaretEnd?: boolean };
 
@@ -22,6 +28,8 @@ export function serialize(root: HTMLElement, display = false): string {
 					out += child.dataset.skillCommand;
 				} else if (child.dataset.filePath) {
 					out += fileMentionText(child.dataset.filePath);
+				} else if (child.dataset.personaName) {
+					out += `#${child.dataset.personaName}`;
 				} else if (child.tagName === 'BR') {
 					out += '\n';
 				} else {
@@ -209,12 +217,77 @@ export function skillifyEditor(
 	return didChange;
 }
 
+export function personifyEditor(editor: HTMLElement | null, opts?: DecorateOptions) {
+	const re = personaMentionRegex(currentPersonaChoices());
+	if (!editor || !re) return;
+	const allowCaretEnd = opts?.allowCaretEnd ?? false;
+	const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+	const textNodes: Text[] = [];
+	let n = walker.nextNode();
+	while (n) {
+		if (!(n.parentElement && n.parentElement.closest('.rce-chip'))) {
+			textNodes.push(n as Text);
+		}
+		n = walker.nextNode();
+	}
+
+	const sel = window.getSelection();
+	const caretNode = sel && sel.rangeCount > 0 ? sel.focusNode : null;
+	const caretOffset = sel && sel.rangeCount > 0 ? sel.focusOffset : 0;
+
+	let didChange = false;
+	for (const textNode of textNodes) {
+		const text = textNode.textContent ?? '';
+		re.lastIndex = 0;
+		if (!re.test(text)) continue;
+
+		const frag = document.createDocumentFragment();
+		let cursor = 0;
+		let replaced = false;
+		re.lastIndex = 0;
+		let match: RegExpExecArray | null;
+		while ((match = re.exec(text)) !== null) {
+			const prefix = match[1] ?? '';
+			const label = match[2] ?? '';
+			const mentionStart = match.index + prefix.length;
+			const mentionEnd = mentionStart + label.length + 1;
+			const caretInThisNode = caretNode === textNode;
+			const caretAtMentionEnd = caretInThisNode && caretOffset === mentionEnd;
+			const hasTrailingBoundary = mentionEnd < text.length && /\s/.test(text[mentionEnd]);
+			if (caretAtMentionEnd && !allowCaretEnd && !hasTrailingBoundary) continue;
+			const chip = personaChipForLabel(label);
+			if (!chip) continue;
+
+			if (mentionStart > cursor) {
+				frag.appendChild(document.createTextNode(text.slice(cursor, mentionStart)));
+			}
+			frag.appendChild(chip);
+			cursor = mentionEnd;
+			replaced = true;
+		}
+		if (!replaced) continue;
+		if (cursor < text.length) frag.appendChild(document.createTextNode(text.slice(cursor)));
+
+		textNode.replaceWith(frag);
+		didChange = true;
+	}
+	if (didChange) {
+		const range = document.createRange();
+		range.selectNodeContents(editor);
+		range.collapse(false);
+		sel?.removeAllRanges();
+		sel?.addRange(range);
+	}
+	return didChange;
+}
+
 export function decorateEditor(
 	editor: HTMLElement | null,
 	skillNames: string[],
 	opts?: DecorateOptions
 ) {
 	const didSkillify = skillifyEditor(editor, skillNames, opts);
+	const didPersonify = personifyEditor(editor, opts);
 	const didLinkify = linkifyEditor(editor, opts);
-	return didSkillify || didLinkify;
+	return didSkillify || didPersonify || didLinkify;
 }

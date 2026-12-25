@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
 	DEFAULT_HERO_COMPOSER_APPEARANCE,
+	cloneHeroComposerAppearance,
+	defaultHeroComposerForPersona,
 	normalizeHeroComposerAppearance
 } from '#lib/hero-composer-appearance.js';
 import { defaultKeyboardShortcuts, normalizeKeyboardShortcuts } from '#lib/keyboard-shortcuts.js';
@@ -15,6 +17,7 @@ import type {
 	ResponseCompleteSoundSettings
 } from '#lib/types.js';
 import {
+	BUILTIN_PERSONAS,
 	normalizeCustomPersonas as normalizeCustomPersonaList,
 	normalizePersonaId as resolveNormalizedPersonaId
 } from '#lib/personas/index.js';
@@ -987,13 +990,45 @@ export function normalizeResponseCompleteSoundSettings(
 	};
 }
 
+function defaultHeroComposerByPersona(
+	personaIds: string[] = BUILTIN_PERSONAS.map(({ id }) => id)
+): Record<string, ReturnType<typeof defaultHeroComposerForPersona>> {
+	return Object.fromEntries(personaIds.map((id) => [id, defaultHeroComposerForPersona(id)]));
+}
+
 function defaultAppearance(): AppearanceSettings {
 	return {
 		heroComposer: { ...DEFAULT_HERO_COMPOSER_APPEARANCE },
+		heroComposerByPersona: defaultHeroComposerByPersona(),
 		caretTrail: defaultCaretTrailSettings(),
 		terminal: { ...DEFAULT_TERMINAL_APPEARANCE },
 		responseCompleteSound: defaultResponseCompleteSoundSettings()
 	};
+}
+
+function normalizeHeroComposerByPersona(
+	raw: unknown,
+	legacy: Partial<AppearanceSettings['heroComposer']> | undefined,
+	personaIds: string[]
+): AppearanceSettings['heroComposerByPersona'] {
+	const incoming =
+		raw && typeof raw === 'object' && !Array.isArray(raw)
+			? (raw as Record<string, unknown>)
+			: null;
+	const map: AppearanceSettings['heroComposerByPersona'] = {};
+	for (const id of personaIds) {
+		const stored = incoming?.[id];
+		if (stored && typeof stored === 'object') {
+			map[id] = normalizeHeroComposerAppearance(
+				stored as Partial<AppearanceSettings['heroComposer']>
+			);
+		} else if (!incoming && id === 'minako') {
+			map[id] = normalizeHeroComposerAppearance(legacy);
+		} else {
+			map[id] = defaultHeroComposerForPersona(id);
+		}
+	}
+	return map;
 }
 
 function defaultAppSettings(): AppSettings {
@@ -1186,12 +1221,24 @@ export function normalizeSettings(
 		cometmind.systemPromptPath = options.systemPromptPath;
 	}
 	const customPersonas = normalizeCustomPersonaList(next.app?.personas?.custom);
+	const personaId = normalizeAppPersonaId(next.app, customPersonas);
+	const personaIds = Array.from(
+		new Set([...BUILTIN_PERSONAS.map(({ id }) => id), ...customPersonas.map(({ id }) => id)])
+	);
+	const heroComposerByPersona = normalizeHeroComposerByPersona(
+		next.appearance?.heroComposerByPersona,
+		next.appearance?.heroComposer,
+		personaIds
+	);
 	return {
 		providers,
 		defaultModelId,
 		defaultProviderId,
 		appearance: {
-			heroComposer: normalizeHeroComposerAppearance(next.appearance?.heroComposer),
+			heroComposer: cloneHeroComposerAppearance(
+				heroComposerByPersona[personaId] ?? defaultHeroComposerForPersona(personaId)
+			),
+			heroComposerByPersona,
 			caretTrail: normalizeCaretTrailSettings(next.appearance?.caretTrail),
 			terminal: normalizeTerminalAppearance(next.appearance?.terminal),
 			responseCompleteSound: normalizeResponseCompleteSoundSettings(
@@ -1216,7 +1263,7 @@ export function normalizeSettings(
 				typeof next.app?.hasDismissedSetupWizard === 'boolean'
 					? next.app.hasDismissedSetupWizard
 					: defaultAppSettings().hasDismissedSetupWizard,
-			personaId: normalizeAppPersonaId(next.app, customPersonas),
+			personaId,
 			personas: { custom: customPersonas },
 			miniWindowSessionId: String(next.app?.miniWindowSessionId ?? '').trim(),
 			miniWindowLastActiveAt: normalizeMiniWindowLastActiveAt(
@@ -1320,6 +1367,20 @@ const providerSettingsSchema = z.object({
 				})
 				.optional()
 		}),
+		heroComposerByPersona: z.record(
+			z.string(),
+			z.object({
+				presetId: z.enum(['clay', 'blue', 'rose', 'custom']),
+				glowColor: z.string(),
+				ringColor: z.string(),
+				customPreset: z
+					.object({
+						glowColor: z.string(),
+						ringColor: z.string()
+					})
+					.optional()
+			})
+		),
 		caretTrail: z.object({
 			enabled: z.boolean(),
 			intensity: z.number().min(0).max(1),
@@ -1347,6 +1408,7 @@ const providerSettingsSchema = z.object({
 					id: z.string().min(1),
 					name: z.string().min(1),
 					avatarPath: z.string(),
+					avatarToken: z.string().optional().default(''),
 					soulPath: z.string().min(1),
 					createdAt: z.number()
 				})

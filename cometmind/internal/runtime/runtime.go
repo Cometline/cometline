@@ -36,6 +36,7 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/skills"
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
 	"github.com/Cometline/cometline/cometmind/internal/subagent"
+	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
 	"github.com/Cometline/cometline/cometmind/internal/usage"
 	"github.com/Cometline/cometline/cometmind/internal/wakeup"
 	"go.uber.org/zap"
@@ -68,6 +69,7 @@ type Runtime struct {
 	subagentOrch     *subagent.Orchestrator
 	todos            *interact.TodoStore
 	questions        *interact.Gate
+	Handoff          spaces.HandoffFunc
 	packFetch        chan struct{}
 	cancelPack       context.CancelFunc
 	memorySem        chan struct{} // bounds concurrent memory-extraction goroutines

@@ -13,15 +13,21 @@ INSERT INTO scheduled_jobs (
   next_run_at,
   last_run_at,
   enabled,
+  persona_id,
   created_at,
   updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: GetScheduledJob :one
 SELECT * FROM scheduled_jobs WHERE id = ?;
 
 -- name: ListScheduledJobs :many
 SELECT * FROM scheduled_jobs
+WHERE (
+  sqlc.narg('persona_id') IS NULL
+  OR persona_id = sqlc.narg('persona_id')
+  OR (sqlc.narg('persona_id') = 'minako' AND persona_id = '')
+)
 ORDER BY enabled DESC, next_run_at ASC, updated_at DESC;
 
 -- name: ListDueScheduledJobs :many

@@ -97,6 +97,7 @@ export interface ResponseCompleteSoundSettings {
 
 export interface AppearanceSettings {
 	heroComposer: HeroComposerAppearance;
+	heroComposerByPersona: Record<string, HeroComposerAppearance>;
 	caretTrail: CaretTrailSettings;
 	terminal: TerminalAppearanceSettings;
 	responseCompleteSound: ResponseCompleteSoundSettings;
@@ -115,6 +116,7 @@ export interface CustomPersona {
 	id: string;
 	name: string;
 	avatarPath: string;
+	avatarToken: string;
 	soulPath: string;
 	createdAt: number;
 }

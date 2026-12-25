@@ -81,7 +81,7 @@ func (q *Queries) DeleteMemoryEventsOlderThan(ctx context.Context, createdAt int
 }
 
 const getMemory = `-- name: GetMemory :one
-SELECT id, scope, kind, preference_category, content, embedding, embedding_model, source, base_weight, access_count, application_policy, retention_policy, origin_type, origin_id, summary_json, source_session_id, superseded_by, archived, archived_reason, last_accessed_at, created_at, updated_at
+SELECT id, scope, kind, preference_category, content, embedding, embedding_model, source, base_weight, access_count, application_policy, retention_policy, origin_type, origin_id, summary_json, source_session_id, persona_id, superseded_by, archived, archived_reason, last_accessed_at, created_at, updated_at
 FROM memories
 WHERE id = ?
 `
@@ -106,6 +106,7 @@ func (q *Queries) GetMemory(ctx context.Context, id string) (Memory, error) {
 		&i.OriginID,
 		&i.SummaryJson,
 		&i.SourceSessionID,
+		&i.PersonaID,
 		&i.SupersededBy,
 		&i.Archived,
 		&i.ArchivedReason,
@@ -134,6 +135,7 @@ INSERT INTO memories (
     origin_id,
     summary_json,
     source_session_id,
+    persona_id,
     superseded_by,
     archived,
     archived_reason,
@@ -141,6 +143,7 @@ INSERT INTO memories (
     created_at,
     updated_at
 ) VALUES (
+    ?,
     ?,
     ?,
     ?,
@@ -183,6 +186,7 @@ type InsertMemoryParams struct {
 	OriginID           string         `json:"origin_id"`
 	SummaryJson        string         `json:"summary_json"`
 	SourceSessionID    sql.NullString `json:"source_session_id"`
+	PersonaID          string         `json:"persona_id"`
 	SupersededBy       sql.NullString `json:"superseded_by"`
 	Archived           int64          `json:"archived"`
 	ArchivedReason     sql.NullString `json:"archived_reason"`
@@ -209,6 +213,7 @@ func (q *Queries) InsertMemory(ctx context.Context, arg InsertMemoryParams) erro
 		arg.OriginID,
 		arg.SummaryJson,
 		arg.SourceSessionID,
+		arg.PersonaID,
 		arg.SupersededBy,
 		arg.Archived,
 		arg.ArchivedReason,
@@ -244,7 +249,7 @@ func (q *Queries) InsertMemoryEvent(ctx context.Context, arg InsertMemoryEventPa
 }
 
 const listActiveMemories = `-- name: ListActiveMemories :many
-SELECT id, scope, kind, preference_category, content, embedding, embedding_model, source, base_weight, access_count, application_policy, retention_policy, origin_type, origin_id, summary_json, source_session_id, superseded_by, archived, archived_reason, last_accessed_at, created_at, updated_at
+SELECT id, scope, kind, preference_category, content, embedding, embedding_model, source, base_weight, access_count, application_policy, retention_policy, origin_type, origin_id, summary_json, source_session_id, persona_id, superseded_by, archived, archived_reason, last_accessed_at, created_at, updated_at
 FROM memories
 WHERE archived = 0
 ORDER BY created_at DESC
@@ -276,6 +281,7 @@ func (q *Queries) ListActiveMemories(ctx context.Context) ([]Memory, error) {
 			&i.OriginID,
 			&i.SummaryJson,
 			&i.SourceSessionID,
+			&i.PersonaID,
 			&i.SupersededBy,
 			&i.Archived,
 			&i.ArchivedReason,
@@ -297,7 +303,7 @@ func (q *Queries) ListActiveMemories(ctx context.Context) ([]Memory, error) {
 }
 
 const listActiveMemoriesByKinds = `-- name: ListActiveMemoriesByKinds :many
-SELECT id, scope, kind, preference_category, content, embedding, embedding_model, source, base_weight, access_count, application_policy, retention_policy, origin_type, origin_id, summary_json, source_session_id, superseded_by, archived, archived_reason, last_accessed_at, created_at, updated_at
+SELECT id, scope, kind, preference_category, content, embedding, embedding_model, source, base_weight, access_count, application_policy, retention_policy, origin_type, origin_id, summary_json, source_session_id, persona_id, superseded_by, archived, archived_reason, last_accessed_at, created_at, updated_at
 FROM memories
 WHERE archived = 0
   AND kind IN (?1, ?2)
@@ -337,6 +343,7 @@ func (q *Queries) ListActiveMemoriesByKinds(ctx context.Context, arg ListActiveM
 			&i.OriginID,
 			&i.SummaryJson,
 			&i.SourceSessionID,
+			&i.PersonaID,
 			&i.SupersededBy,
 			&i.Archived,
 			&i.ArchivedReason,
@@ -358,7 +365,7 @@ func (q *Queries) ListActiveMemoriesByKinds(ctx context.Context, arg ListActiveM
 }
 
 const listActivePreferencesByCategory = `-- name: ListActivePreferencesByCategory :many
-SELECT id, scope, kind, preference_category, content, embedding, embedding_model, source, base_weight, access_count, application_policy, retention_policy, origin_type, origin_id, summary_json, source_session_id, superseded_by, archived, archived_reason, last_accessed_at, created_at, updated_at
+SELECT id, scope, kind, preference_category, content, embedding, embedding_model, source, base_weight, access_count, application_policy, retention_policy, origin_type, origin_id, summary_json, source_session_id, persona_id, superseded_by, archived, archived_reason, last_accessed_at, created_at, updated_at
 FROM memories
 WHERE archived = 0
   AND kind = 'preference'
@@ -393,6 +400,7 @@ func (q *Queries) ListActivePreferencesByCategory(ctx context.Context, preferenc
 			&i.OriginID,
 			&i.SummaryJson,
 			&i.SourceSessionID,
+			&i.PersonaID,
 			&i.SupersededBy,
 			&i.Archived,
 			&i.ArchivedReason,
@@ -444,7 +452,7 @@ func (q *Queries) ListArchivedMemoryIDsOlderThan(ctx context.Context, updatedAt 
 }
 
 const listBaselinePreferences = `-- name: ListBaselinePreferences :many
-SELECT id, scope, kind, preference_category, content, embedding, embedding_model, source, base_weight, access_count, application_policy, retention_policy, origin_type, origin_id, summary_json, source_session_id, superseded_by, archived, archived_reason, last_accessed_at, created_at, updated_at
+SELECT id, scope, kind, preference_category, content, embedding, embedding_model, source, base_weight, access_count, application_policy, retention_policy, origin_type, origin_id, summary_json, source_session_id, persona_id, superseded_by, archived, archived_reason, last_accessed_at, created_at, updated_at
 FROM memories
 WHERE archived = 0
   AND kind = 'preference'
@@ -479,6 +487,7 @@ func (q *Queries) ListBaselinePreferences(ctx context.Context, limit int64) ([]M
 			&i.OriginID,
 			&i.SummaryJson,
 			&i.SourceSessionID,
+			&i.PersonaID,
 			&i.SupersededBy,
 			&i.Archived,
 			&i.ArchivedReason,
@@ -500,7 +509,7 @@ func (q *Queries) ListBaselinePreferences(ctx context.Context, limit int64) ([]M
 }
 
 const listCompactionCandidates = `-- name: ListCompactionCandidates :many
-SELECT id, scope, kind, preference_category, content, embedding, embedding_model, source, base_weight, access_count, application_policy, retention_policy, origin_type, origin_id, summary_json, source_session_id, superseded_by, archived, archived_reason, last_accessed_at, created_at, updated_at
+SELECT id, scope, kind, preference_category, content, embedding, embedding_model, source, base_weight, access_count, application_policy, retention_policy, origin_type, origin_id, summary_json, source_session_id, persona_id, superseded_by, archived, archived_reason, last_accessed_at, created_at, updated_at
 FROM memories
 WHERE archived = 0
   AND retention_policy = 'decaying'
@@ -536,6 +545,7 @@ func (q *Queries) ListCompactionCandidates(ctx context.Context, limit int64) ([]
 			&i.OriginID,
 			&i.SummaryJson,
 			&i.SourceSessionID,
+			&i.PersonaID,
 			&i.SupersededBy,
 			&i.Archived,
 			&i.ArchivedReason,
@@ -593,7 +603,7 @@ func (q *Queries) ListMemoryEvents(ctx context.Context, limit int64) ([]MemoryEv
 }
 
 const listRecentMemoriesByKind = `-- name: ListRecentMemoriesByKind :many
-SELECT id, scope, kind, preference_category, content, embedding, embedding_model, source, base_weight, access_count, application_policy, retention_policy, origin_type, origin_id, summary_json, source_session_id, superseded_by, archived, archived_reason, last_accessed_at, created_at, updated_at
+SELECT id, scope, kind, preference_category, content, embedding, embedding_model, source, base_weight, access_count, application_policy, retention_policy, origin_type, origin_id, summary_json, source_session_id, persona_id, superseded_by, archived, archived_reason, last_accessed_at, created_at, updated_at
 FROM memories
 WHERE archived = 0
   AND kind = ?
@@ -632,6 +642,7 @@ func (q *Queries) ListRecentMemoriesByKind(ctx context.Context, arg ListRecentMe
 			&i.OriginID,
 			&i.SummaryJson,
 			&i.SourceSessionID,
+			&i.PersonaID,
 			&i.SupersededBy,
 			&i.Archived,
 			&i.ArchivedReason,
@@ -653,7 +664,7 @@ func (q *Queries) ListRecentMemoriesByKind(ctx context.Context, arg ListRecentMe
 }
 
 const listTaskMemoriesByLineage = `-- name: ListTaskMemoriesByLineage :many
-SELECT id, scope, kind, preference_category, content, embedding, embedding_model, source, base_weight, access_count, application_policy, retention_policy, origin_type, origin_id, summary_json, source_session_id, superseded_by, archived, archived_reason, last_accessed_at, created_at, updated_at
+SELECT id, scope, kind, preference_category, content, embedding, embedding_model, source, base_weight, access_count, application_policy, retention_policy, origin_type, origin_id, summary_json, source_session_id, persona_id, superseded_by, archived, archived_reason, last_accessed_at, created_at, updated_at
 FROM memories
 WHERE archived = 0
   AND origin_type = ?
@@ -695,6 +706,7 @@ func (q *Queries) ListTaskMemoriesByLineage(ctx context.Context, arg ListTaskMem
 			&i.OriginID,
 			&i.SummaryJson,
 			&i.SourceSessionID,
+			&i.PersonaID,
 			&i.SupersededBy,
 			&i.Archived,
 			&i.ArchivedReason,

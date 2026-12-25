@@ -3,6 +3,7 @@ package inboxworker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -148,8 +149,15 @@ func (w *Worker) processOne(ctx context.Context, msg inbox.Message) {
 		return
 	}
 
-	cfg := w.configSnapshot()
-	sess, err := w.Sessions.NewInboxSession(ctx, workspaceID, w.DefaultModelID, w.DefaultProviderID)
+	owner, err := w.messageOwner(ctx, claimed)
+	if err != nil {
+		_ = w.finishWithError(ctx, claimed, fmt.Sprintf("resolve inbox owner: %v", err))
+		return
+	}
+	w.mu.RLock()
+	cfg, modelID, providerID := w.Config, w.DefaultModelID, w.DefaultProviderID
+	w.mu.RUnlock()
+	sess, err := w.Sessions.NewSessionInSpace(ctx, workspaceID, modelID, providerID, "inbox", owner)
 	if err != nil {
 		_ = w.finishWithError(ctx, claimed, fmt.Sprintf("create inbox session: %v", err))
 		return
@@ -190,6 +198,24 @@ func (w *Worker) processOne(ctx context.Context, msg inbox.Message) {
 
 	runErr := agent.RunHostedTurn(runCtx, runner, session.AgentTurnFromSession(sess), func(_ event.Event) {})
 	w.finishRun(ctx, claimed, sess.ID, runErr)
+}
+
+// A finished autonomy session may have been discarded before the user replied.
+func (w *Worker) messageOwner(ctx context.Context, msg inbox.Message) (string, error) {
+	if msg.SessionID != "" {
+		sess, err := w.Sessions.GetSession(ctx, msg.SessionID)
+		if err == nil {
+			return sess.PersonaID, nil
+		}
+		if !errors.Is(err, session.ErrSessionNotFound) || msg.JobID == "" || w.Jobs == nil {
+			return "", err
+		}
+	}
+	if msg.JobID != "" && w.Jobs != nil {
+		job, err := w.Jobs.Get(ctx, msg.JobID)
+		return job.PersonaID, err
+	}
+	return "", nil
 }
 
 // resolveWorkspace returns the message's workspace, or the first registered

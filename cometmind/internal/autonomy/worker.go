@@ -157,7 +157,7 @@ func (w *Worker) configSnapshot() config.AutonomousJobsConfig {
 // pollOnce lists ready jobs and attempts to claim+run as many as the
 // concurrency cap allows without blocking the poll loop itself.
 func (w *Worker) pollOnce(ctx context.Context) {
-	ready, err := w.Jobs.ListReady(ctx)
+	ready, err := w.Jobs.ListReadyAllSpaces(ctx)
 	if err != nil {
 		log.Printf("autonomy: list ready jobs: %v", err)
 		return
@@ -206,7 +206,10 @@ func (w *Worker) runJob(ctx context.Context, job jobs.Job) {
 		return
 	}
 
-	sess, err := w.Sessions.NewAutonomySession(ctx, ws.ID, w.DefaultModelID, w.DefaultProviderID)
+	w.mu.RLock()
+	modelID, providerID := w.DefaultModelID, w.DefaultProviderID
+	w.mu.RUnlock()
+	sess, err := w.Sessions.NewSessionInSpace(ctx, ws.ID, modelID, providerID, "autonomy", job.PersonaID)
 	if err != nil {
 		log.Printf("autonomy: create session for job %s: %v", job.ID, err)
 		return
@@ -341,7 +344,7 @@ func (w *Worker) recordOutcome(ctx context.Context, job jobs.Job, runErr error) 
 	if _, err := w.Memory.RecordTaskOutcome(w.scopeUsage(ctx, job), memory.TaskOutcomeInput{
 		OriginType: originType, OriginID: originID, Status: status,
 		Description: job.Description, Progress: job.Progress, Failures: failures,
-		OpenItems: openItems, LastCompletedAt: time.Now(),
+		OpenItems: openItems, LastCompletedAt: time.Now(), PersonaID: job.PersonaID,
 	}); err != nil {
 		log.Printf("autonomy: record task_outcome memory for job %s: %v", job.ID, err)
 	}

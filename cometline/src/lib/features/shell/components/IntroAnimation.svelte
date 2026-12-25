@@ -8,6 +8,8 @@
 		personaAvatarSrcset as builtinAvatarSrcset
 	} from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+	import PersonaMark from '#lib/personas/PersonaMark.svelte';
+	import { resolveAvatarToken } from '#lib/personas/face-token.js';
 	import { rectStyle } from '#lib/features/chat/first-turn-flight.js';
 	import { normalizeHeroComposerAppearance } from '#lib/hero-composer-appearance.js';
 	import { INTRO_BEATS as T } from '#lib/features/shell/intro-timeline.js';
@@ -22,7 +24,7 @@
 	let canvasRun: IntroCanvasRun | null = null;
 	let finished = false;
 
-	let projectIconRef = $state<HTMLImageElement | null>(null);
+	let projectIconRef = $state<HTMLElement | null>(null);
 	let showFlyIcon = $state(false);
 	let flyIconStyle = $state('');
 
@@ -33,9 +35,13 @@
 		)
 	);
 	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona, 192));
+	let avatarToken = $derived(
+		resolvedPersona.kind === 'custom' ? resolvedPersona.persona.avatarToken : ''
+	);
 	let avatarSrcset = $derived(
 		resolvedPersona.kind === 'builtin' ? builtinAvatarSrcset(resolvedPersona) : undefined
 	);
+	let face = $derived(resolveAvatarToken(avatarToken, resolvedPersona.id).kind !== 'image');
 
 	let heroGlowColor = $derived(
 		normalizeHeroComposerAppearance(settingsStore.settings.appearance.heroComposer).glowColor
@@ -116,8 +122,8 @@
 </script>
 
 {#if showFlyIcon}
-	<div class="fly-icon" style={flyIconStyle} aria-hidden="true">
-		<img src={avatarSrc} srcset={avatarSrcset} sizes="82px" alt="" />
+	<div class={['fly-icon', { face }]} style={flyIconStyle} aria-hidden="true">
+		<PersonaMark {avatarSrc} {avatarSrcset} {avatarToken} seed={resolvedPersona.id} />
 	</div>
 {/if}
 
@@ -139,6 +145,8 @@
 		bind:projectIconRef
 		{avatarSrc}
 		{avatarSrcset}
+		{avatarToken}
+		seed={resolvedPersona.id}
 		{showWordmark}
 		{showTagline}
 		{showFlyIcon}
@@ -243,19 +251,26 @@
 		z-index: 100;
 		pointer-events: none;
 		transform-origin: top left;
+		animation: intro-icon-flight 560ms var(--ease-smooth) forwards;
+	}
+
+	.fly-icon:not(.face) {
 		border-radius: 50%;
 		overflow: hidden;
 		background: linear-gradient(145deg, var(--panel-bg), var(--color-eef2f6));
 		box-shadow: 0 5px 14px rgba(15, 23, 42, 0.06);
-		animation: intro-icon-flight 560ms var(--ease-smooth) forwards;
 	}
 
-	.fly-icon img {
+	.fly-icon :global(img),
+	.fly-icon :global(.face) {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		border-radius: 50%;
 		display: block;
+	}
+
+	.fly-icon:not(.face) :global(img) {
+		border-radius: 50%;
 	}
 
 	@keyframes intro-icon-flight {

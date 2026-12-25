@@ -21,6 +21,7 @@ type WireSession struct {
 	Origin           string         `json:"origin"`
 	OutputSummary    *string        `json:"output_summary,omitempty"`
 	ParentSessionID  *string        `json:"parent_session_id,omitempty"`
+	PersonaID        string         `json:"persona_id"`
 	Pinned           bool           `json:"pinned"`
 	ProviderID       string         `json:"provider_id"`
 	Purpose          *string        `json:"purpose,omitempty"`
@@ -67,6 +68,7 @@ func APISession(sess Session, workspacePath string) (WireSession, error) {
 		Origin:        sess.Origin,
 		TokenUsage:    usage,
 		AgentMode:     sess.AgentMode,
+		PersonaID:     sess.PersonaID,
 		Pinned:        sess.Pinned,
 		CreatedAt:     sess.CreatedAt,
 		UpdatedAt:     sess.UpdatedAt,

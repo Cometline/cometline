@@ -3,6 +3,7 @@ package autonomy
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"sync"
@@ -151,6 +152,25 @@ func newWorker(t *testing.T, fx workerFixture, provider cometsdk.Provider, cfg c
 	}
 }
 
+func TestWorkerRunsJobInOwningSpace(t *testing.T) {
+	fx := newWorkerFixture(t)
+	ctx := t.Context()
+	job, err := fx.jobs.Create(ctx, jobs.CreateInput{Description: "owned", WorkspacePath: fx.root, PersonaID: "souma"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := newWorker(t, fx, &staticProvider{}, config.AutonomousJobsConfig{})
+	var owner string
+	w.NewRunner = func(sess session.Session, _ string, _ int) (*agent.Runner, error) {
+		owner = sess.PersonaID
+		return nil, fmt.Errorf("stop before provider")
+	}
+	w.runJob(ctx, job)
+	if owner != "souma" {
+		t.Fatalf("runner persona = %q, want souma", owner)
+	}
+}
+
 func TestWorkerRunDisabledReturnsWithoutPolling(t *testing.T) {
 	fx := newWorkerFixture(t)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -241,9 +261,11 @@ func TestWorkerRunJobReleasesWhenAgentDoesNotCompleteJob(t *testing.T) {
 		MaxStepsPerRun:      10,
 	})
 	var runnerMaxSteps int
+	var runSessionID string
 	newRunner := w.NewRunner
 	w.NewRunner = func(sess session.Session, workspacePath string, maxSteps int) (*agent.Runner, error) {
 		runnerMaxSteps = maxSteps
+		runSessionID = sess.ID
 		return newRunner(sess, workspacePath, maxSteps)
 	}
 
@@ -259,19 +281,12 @@ func TestWorkerRunJobReleasesWhenAgentDoesNotCompleteJob(t *testing.T) {
 	if got.Status != jobs.StatusTodo || got.AssignedSessionID != "" || got.FailureCount != 1 || got.NextRetryAt == nil {
 		t.Fatalf("job=%+v, want failed todo job with retry metadata", got)
 	}
-	ws, err := fx.sessions.LookupWorkspaceByPath(ctx, fx.root)
+	kept, err := fx.sessions.GetSession(ctx, runSessionID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	allSessions, err := fx.sessions.ListSessions(ctx, ws.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(allSessions) != 1 {
-		t.Fatalf("ListSessions() len = %d want 1", len(allSessions))
-	}
-	if allSessions[0].Origin != "autonomy" {
-		t.Fatalf("worker session origin = %q want autonomy", allSessions[0].Origin)
+	if kept.Origin != "autonomy" {
+		t.Fatalf("worker session origin = %q want autonomy", kept.Origin)
 	}
 	events, err := fx.jobs.ListEvents(ctx, job.ID)
 	if err != nil {
@@ -333,6 +348,12 @@ func TestWorkerRunJobDiscardsSessionWhenJobCompletes(t *testing.T) {
 		PollIntervalSeconds: 1,
 		MaxStepsPerRun:      4,
 	})
+	var runSessionID string
+	newRunner := w.NewRunner
+	w.NewRunner = func(sess session.Session, workspacePath string, maxSteps int) (*agent.Runner, error) {
+		runSessionID = sess.ID
+		return newRunner(sess, workspacePath, maxSteps)
+	}
 
 	w.runJob(ctx, job)
 
@@ -343,16 +364,8 @@ func TestWorkerRunJobDiscardsSessionWhenJobCompletes(t *testing.T) {
 	if got.Status != jobs.StatusDone {
 		t.Fatalf("job status = %q, want done", got.Status)
 	}
-	ws, err := fx.sessions.LookupWorkspaceByPath(ctx, fx.root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	allSessions, err := fx.sessions.ListSessions(ctx, ws.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(allSessions) != 0 {
-		t.Fatalf("finished autonomy session still exists: %+v", allSessions)
+	if _, err := fx.sessions.GetSession(ctx, runSessionID); !errors.Is(err, session.ErrSessionNotFound) {
+		t.Fatalf("finished autonomy session still exists: %v", err)
 	}
 }
 

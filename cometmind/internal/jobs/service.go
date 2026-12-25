@@ -103,6 +103,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (Job, error) {
 		LastFailureReason: sql.NullString{},
 		DeletedAt:         sql.NullInt64{},
 		ScheduledJobID:    optionalNullString(in.ScheduledJobID),
+		PersonaID:         spacePersonaID(in.PersonaID),
 		CreatedAt:         ts,
 		UpdatedAt:         ts,
 	}
@@ -158,10 +159,20 @@ func (s *Service) Get(ctx context.Context, jobID string) (Job, error) {
 	return jobFromRow(row), nil
 }
 
+// GetInSpace checks the immutable owner before exposing or changing a job.
+func (s *Service) GetInSpace(ctx context.Context, jobID, personaID string) (Job, error) {
+	job, err := s.Get(ctx, jobID)
+	if err == nil && job.PersonaID != spacePersonaID(personaID) {
+		return Job{}, ErrNotFound
+	}
+	return job, err
+}
+
 // List returns jobs matching the filter.
 func (s *Service) List(ctx context.Context, filter ListFilter) ([]Job, error) {
+	owner := spacePersonaID(filter.PersonaID)
 	if filter.ReadyOnly {
-		return s.ListReady(ctx)
+		return s.listReady(ctx, owner)
 	}
 	var status sql.NullString
 	if strings.TrimSpace(filter.Status) != "" {
@@ -179,6 +190,7 @@ func (s *Service) List(ctx context.Context, filter ListFilter) ([]Job, error) {
 		Status:          status,
 		IncludeDeleted:  includeDeleted,
 		IncludeArchived: includeArchived,
+		PersonaID:       owner,
 	})
 	if err != nil {
 		return nil, err
@@ -235,8 +247,17 @@ func (s *Service) Unarchive(ctx context.Context, jobID string) (Job, error) {
 	return s.Get(ctx, jobID)
 }
 
-// ListReady returns todo jobs that are ready to be claimed.
+// ListReady is the default-space view for callers without a persona.
 func (s *Service) ListReady(ctx context.Context) ([]Job, error) {
+	return s.listReady(ctx, spacePersonaID(""))
+}
+
+// ListReadyAllSpaces supplies the autonomous worker, which runs as each owner.
+func (s *Service) ListReadyAllSpaces(ctx context.Context) ([]Job, error) {
+	return s.listReady(ctx, "")
+}
+
+func (s *Service) listReady(ctx context.Context, owner string) ([]Job, error) {
 	_, _ = s.Reconcile(ctx, nil)
 	rows, err := s.q.ListReadyJobs(ctx, sql.NullInt64{Int64: nowMillis(), Valid: true})
 	if err != nil {
@@ -244,7 +265,10 @@ func (s *Service) ListReady(ctx context.Context) ([]Job, error) {
 	}
 	out := make([]Job, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, jobFromRow(row))
+		job := jobFromRow(row)
+		if owner == "" || job.PersonaID == owner {
+			out = append(out, job)
+		}
 	}
 	return out, nil
 }
@@ -314,4 +338,12 @@ func (s *Service) UpdateProgress(ctx context.Context, jobID, progress, sessionID
 	}
 	_ = s.recordEvent(ctx, jobID, EventUpdated, "progress", sessionID)
 	return s.Get(ctx, jobID)
+}
+
+func spacePersonaID(personaID string) string {
+	personaID = strings.TrimSpace(personaID)
+	if personaID == "" {
+		return "minako"
+	}
+	return personaID
 }

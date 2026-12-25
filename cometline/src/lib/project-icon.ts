@@ -1,3 +1,5 @@
+export const PRODUCT_ICON_PATH = '/app_icon.png';
+
 export type IconVariant = 'default' | 'man';
 
 export const ICON_VARIANT_OPTIONS: { id: IconVariant; label: string }[] = [

@@ -67,10 +67,11 @@ type MemoryWire struct {
 
 // MemoryChangeWire is the SSE payload for an agent or extractor memory change.
 type MemoryChangeWire struct {
-	Action  string `json:"action"`
-	Kind    string `json:"kind"`
-	Content string `json:"content"`
-	ID      string `json:"id,omitempty"`
+	PersonaID string `json:"persona_id,omitempty"`
+	Action    string `json:"action"`
+	Kind      string `json:"kind"`
+	Content   string `json:"content"`
+	ID        string `json:"id,omitempty"`
 }
 
 // SkillReviewChange is one skill a hidden review fork created or updated.

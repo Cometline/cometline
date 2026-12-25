@@ -24,6 +24,38 @@ export type CreateSessionRequest = {
      * Optional provider override; defaults to current config.
      */
     provider_id?: string;
+    /**
+     * Persona that owns the new session. Defaults to minako.
+     */
+    persona_id?: string;
+};
+
+export type SpaceSearchHit = {
+    session_id: string;
+    title: string;
+    excerpt: string;
+};
+
+export type SpaceSearchResponse = {
+    hits: Array<SpaceSearchHit>;
+};
+
+export type CreateHandoffRequest = {
+    to_persona_id: string;
+    /**
+     * Continue this session in the target space instead of creating one.
+     */
+    target_session_id?: string;
+    text: string;
+    /**
+     * Owned files the target session may read without copying them.
+     */
+    file_ids?: Array<string>;
+};
+
+export type HandoffCard = {
+    session_id: string;
+    reply: string;
 };
 
 /**
@@ -591,6 +623,10 @@ export type MediaAttachment = {
 export type Session = {
     id: string;
     workspace_id: string;
+    /**
+     * Persona that owns this session. Defaults to minako.
+     */
+    persona_id?: string;
     workspace_path: string;
     title: string;
     model_id: string;
@@ -942,6 +978,10 @@ export type MemoryWire = {
 };
 
 export type MemoryChangeWire = {
+    /**
+     * Originating space. Unstamped memories belong to Minako.
+     */
+    persona_id?: string;
     action: 'create' | 'update' | 'delete' | 'supersede';
     kind: string;
     content: string;
@@ -1245,11 +1285,19 @@ export type CreateMemoryRequest = {
     application_policy?: 'always' | 'relevant';
     retention_policy?: 'protected' | 'decaying';
     base_weight?: number;
+    /**
+     * Space that owns the memory.
+     */
+    persona_id?: string;
 };
 
 export type SearchMemoryRequest = {
     query: string;
     limit?: number;
+    /**
+     * Retrieval space. Memories from another space are omitted.
+     */
+    persona_id?: string;
 };
 
 export type MemoryLifecycleSettings = {
@@ -1386,6 +1434,7 @@ export type JobResource = {
     source_session_id?: string;
     source_platform?: string;
     source_channel_id?: string;
+    persona_id?: string;
     archived_at?: number;
     failure_count: number;
     next_retry_at?: number;
@@ -1421,6 +1470,7 @@ export type ScheduledJobResource = {
     source_session_id?: string;
     source_platform: '' | 'desktop' | 'discord';
     source_channel_id?: string;
+    persona_id?: string;
     /**
      * Standard 5-field cron expression for recurring schedules. Mutually exclusive with run_at.
      */
@@ -1478,6 +1528,7 @@ export type CreateScheduledJobRequest = {
     source_session_id?: string;
     source_platform?: '' | 'desktop' | 'discord';
     source_channel_id?: string;
+    persona_id?: string;
     /**
      * Standard 5-field cron expression for recurring schedules. Mutually exclusive with run_at.
      */
@@ -1511,6 +1562,7 @@ export type CreateJobRequest = {
     source_session_id?: string;
     source_platform?: string;
     source_channel_id?: string;
+    persona_id?: string;
 };
 
 export type UpdateJobRequest = {
@@ -1571,6 +1623,10 @@ export type MediaResource = {
     storage_session_id: string;
     session_deleted: boolean;
     workspace_id?: string;
+    /**
+     * Space that owns this gallery item.
+     */
+    persona_id?: string;
     kind: 'image' | 'video';
     media_type: string;
     alt?: string;
@@ -1683,6 +1739,11 @@ export type UsageEventsResponse = {
  * Persisted CometMind session identifier.
  */
 export type SessionId = string;
+
+/**
+ * If provided, the requested session or gallery item must belong to this space.
+ */
+export type PersonaScope = string;
 
 export type GetHealthData = {
     body?: never;
@@ -2900,6 +2961,10 @@ export type ListSessionsData = {
          * When true, returns top-level sessions across all workspaces and ignores workspace scope.
          */
         all?: boolean;
+        /**
+         * Persona whose sessions to list. Without it, `all=true` includes all spaces and a single workspace defaults to minako.
+         */
+        persona_id?: string;
     };
     url: '/api/v1/sessions';
 };
@@ -2923,7 +2988,7 @@ export type ListSessionsError = ListSessionsErrors[keyof ListSessionsErrors];
 
 export type ListSessionsResponses = {
     /**
-     * Sessions for the requested workspace
+     * Sessions for the requested space and workspace scope
      */
     200: SessionListResponse;
 };
@@ -2963,6 +3028,46 @@ export type CreateSessionResponses = {
 
 export type CreateSessionResponse = CreateSessionResponses[keyof CreateSessionResponses];
 
+export type SearchSpaceData = {
+    body?: never;
+    path?: never;
+    query: {
+        q: string;
+        persona_id: string;
+        /**
+         * Calling session in this space, excluded from the results.
+         */
+        from_session_id?: string;
+    };
+    url: '/api/v1/spaces/search';
+};
+
+export type SearchSpaceErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type SearchSpaceError = SearchSpaceErrors[keyof SearchSpaceErrors];
+
+export type SearchSpaceResponses = {
+    /**
+     * Matching sessions with excerpts
+     */
+    200: SpaceSearchResponse;
+};
+
+export type SearchSpaceResponse = SearchSpaceResponses[keyof SearchSpaceResponses];
+
 export type DeleteSessionData = {
     body?: never;
     path: {
@@ -2971,7 +3076,12 @@ export type DeleteSessionData = {
          */
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * If provided, the requested session or gallery item must belong to this space.
+         */
+        persona_id?: string;
+    };
     url: '/api/v1/sessions/{id}';
 };
 
@@ -3005,7 +3115,12 @@ export type GetSessionData = {
          */
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * If provided, the requested session or gallery item must belong to this space.
+         */
+        persona_id?: string;
+    };
     url: '/api/v1/sessions/{id}';
 };
 
@@ -3039,7 +3154,12 @@ export type PatchSessionData = {
          */
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * If provided, the requested session or gallery item must belong to this space.
+         */
+        persona_id?: string;
+    };
     url: '/api/v1/sessions/{id}';
 };
 
@@ -3077,7 +3197,12 @@ export type ForkSessionData = {
          */
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * If provided, the requested session or gallery item must belong to this space.
+         */
+        persona_id?: string;
+    };
     url: '/api/v1/sessions/{id}/forks';
 };
 
@@ -3107,6 +3232,48 @@ export type ForkSessionResponses = {
 
 export type ForkSessionResponse = ForkSessionResponses[keyof ForkSessionResponses];
 
+export type CreateHandoffData = {
+    body: CreateHandoffRequest;
+    path: {
+        /**
+         * Persisted CometMind session identifier.
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/sessions/{id}/handoffs';
+};
+
+export type CreateHandoffErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * State conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type CreateHandoffError = CreateHandoffErrors[keyof CreateHandoffErrors];
+
+export type CreateHandoffResponses = {
+    /**
+     * Target session and reply, without its transcript
+     */
+    201: HandoffCard;
+};
+
+export type CreateHandoffResponse = CreateHandoffResponses[keyof CreateHandoffResponses];
+
 export type ClearSessionData = {
     body?: never;
     path: {
@@ -3115,7 +3282,12 @@ export type ClearSessionData = {
          */
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * If provided, the requested session or gallery item must belong to this space.
+         */
+        persona_id?: string;
+    };
     url: '/api/v1/sessions/{id}/messages';
 };
 
@@ -3154,6 +3326,10 @@ export type GetSessionMessagesData = {
         id: string;
     };
     query?: {
+        /**
+         * If provided, the requested session or gallery item must belong to this space.
+         */
+        persona_id?: string;
         /**
          * Maximum number of persisted user/assistant/system messages to include.
          * One message may expand to multiple transcript items (reasoning, tools, …).
@@ -3204,7 +3380,12 @@ export type PostSessionMessageData = {
          */
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * If provided, the requested session or gallery item must belong to this space.
+         */
+        persona_id?: string;
+    };
     url: '/api/v1/sessions/{id}/messages';
 };
 
@@ -3319,7 +3500,12 @@ export type GetSessionMediaData = {
         id: string;
         mediaId: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * If provided, the requested session or gallery item must belong to this space.
+         */
+        persona_id?: string;
+    };
     url: '/api/v1/sessions/{id}/media/{mediaId}';
 };
 
@@ -3356,6 +3542,10 @@ export type ListMediaData = {
         workspace_id?: string;
         session_id?: string;
         kind?: 'image' | 'video';
+        /**
+         * Upload list for one space. Another space's files stay on disk but are omitted.
+         */
+        persona_id?: string;
     };
     url: '/api/v1/media';
 };
@@ -3387,7 +3577,12 @@ export type GetMediaContentData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * If provided, the requested session or gallery item must belong to this space.
+         */
+        persona_id?: string;
+    };
     url: '/api/v1/media/{id}/content';
 };
 
@@ -3422,7 +3617,12 @@ export type ImportMediaData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * If provided, the requested session or gallery item must belong to this space.
+         */
+        persona_id?: string;
+    };
     url: '/api/v1/media/{id}/imports';
 };
 
@@ -3461,7 +3661,12 @@ export type DeleteMediaData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * If provided, the requested session or gallery item must belong to this space.
+         */
+        persona_id?: string;
+    };
     url: '/api/v1/media/{id}';
 };
 
@@ -3520,7 +3725,12 @@ export type ListChildSessionsData = {
          */
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * If provided, the requested session or gallery item must belong to this space.
+         */
+        persona_id?: string;
+    };
     url: '/api/v1/sessions/{id}/children';
 };
 
@@ -4169,7 +4379,12 @@ export type StartMcpOAuthResponse = StartMcpOAuthResponses[keyof StartMcpOAuthRe
 export type ListMemoriesData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Include memories owned by this space.
+         */
+        persona_id?: string;
+    };
     url: '/api/v1/memories';
 };
 
@@ -4258,7 +4473,12 @@ export type DeleteMemoryData = {
     path: {
         id: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Restrict deletion to memories owned by this space.
+         */
+        persona_id?: string;
+    };
     url: '/api/v1/memories/{id}';
 };
 
@@ -4267,6 +4487,10 @@ export type DeleteMemoryErrors = {
      * Invalid request
      */
     400: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
     /**
      * Unexpected server error
      */
@@ -4619,6 +4843,10 @@ export type ListJobsData = {
         ready_only?: boolean;
         include_deleted?: boolean;
         include_archived?: boolean;
+        /**
+         * Persona whose jobs to list. Defaults to minako.
+         */
+        persona_id?: string;
     };
     url: '/api/v1/jobs';
 };
@@ -5104,7 +5332,12 @@ export type CompleteJobResponse = CompleteJobResponses[keyof CompleteJobResponse
 export type ListScheduledJobsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Persona whose schedules to list. Defaults to minako.
+         */
+        persona_id?: string;
+    };
     url: '/api/v1/scheduled-jobs';
 };
 

@@ -1,5 +1,15 @@
+import { mount, unmount } from 'svelte';
 import { faviconUrl, domainFromUrl, fileMentionText } from '#lib/markdown/embed.js';
 import { pastedTextLabel } from '#lib/features/composer/rich-composer-paste.js';
+import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+import { resolvePersona } from '#lib/personas/index.js';
+import { findPersonaChoice, listPersonaChoices, type PersonaChoice } from '#lib/personas/people.js';
+import PersonaMark from '#lib/personas/PersonaMark.svelte';
+import { settingsStore } from '#lib/stores/settings.svelte.js';
+
+type MountedPersonaMark = ReturnType<typeof mount>;
+
+const personaMarks = new WeakMap<HTMLElement, MountedPersonaMark>();
 
 export function makeChip(url: string): HTMLElement {
 	const chip = document.createElement('span');
@@ -66,6 +76,60 @@ export function makeDirChip(path: string): HTMLElement {
 	label.textContent = fileMentionText(normalized);
 	chip.appendChild(label);
 	return chip;
+}
+
+export function currentPersonaChoices(): PersonaChoice[] {
+	return listPersonaChoices(settingsStore.settings.app.personas.custom);
+}
+
+export function unmountPersonaChips(root: ParentNode) {
+	for (const chip of root.querySelectorAll('.rce-persona-chip')) {
+		if (!(chip instanceof HTMLElement)) continue;
+		const mounted = personaMarks.get(chip);
+		if (!mounted) continue;
+		unmount(mounted);
+		personaMarks.delete(chip);
+	}
+}
+
+export function makePersonaChip(choice: PersonaChoice): HTMLElement {
+	const custom = settingsStore.settings.app.personas.custom;
+	const resolved = resolvePersona(choice.id, custom);
+	const chip = document.createElement('span');
+	chip.className = 'rce-chip rce-persona-chip';
+	chip.contentEditable = 'false';
+	chip.dataset.personaName = choice.name;
+	chip.dataset.personaId = choice.id;
+	chip.title = choice.name;
+	chip.setAttribute('role', 'img');
+	chip.setAttribute('aria-label', choice.name);
+
+	const avatar = document.createElement('span');
+	avatar.className = 'rce-chip-icon rce-persona-avatar';
+	avatar.setAttribute('aria-hidden', 'true');
+	personaMarks.set(
+		chip,
+		mount(PersonaMark, {
+			target: avatar,
+			props: {
+				avatarSrc: personaAvatarCache.avatarSrcFor(resolved, 96),
+				avatarToken: resolved.kind === 'custom' ? resolved.persona.avatarToken : '',
+				seed: choice.id,
+				animated: false
+			}
+		})
+	);
+
+	const label = document.createElement('span');
+	label.className = 'rce-chip-label';
+	label.textContent = choice.name;
+	chip.append(avatar, label);
+	return chip;
+}
+
+export function personaChipForLabel(label: string): HTMLElement | null {
+	const choice = findPersonaChoice(currentPersonaChoices(), label);
+	return choice ? makePersonaChip(choice) : null;
 }
 
 export function makePasteChip(text: string): HTMLElement {
