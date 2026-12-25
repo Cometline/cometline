@@ -16,16 +16,19 @@ export { activeSpaceId };
 
 let previewGeneration = 0;
 let switchGeneration = 0;
+const spaceLists = new Map<string, Session[]>();
 
 export function spaceSessions(id: string): Session[] {
 	if (id === foreground.id) return sessionStore.sessions;
-	return foreground.preview?.id === id ? foreground.preview.sessions : [];
+	if (foreground.preview?.id === id) return foreground.preview.sessions;
+	return spaceLists.get(id) ?? [];
 }
 
 async function loadSpace(id: string) {
 	const { sessions } = await listAllSessions(id);
 	const owned = sessions.filter((session) => (session.persona_id || 'minako') === id);
 	unreadSessionOutputStore.rememberSessions(owned);
+	spaceLists.set(id, owned);
 	return owned;
 }
 
@@ -81,6 +84,7 @@ export async function switchSpace(
 		if (sessionId && !requested) throw new Error('This conversation is no longer available.');
 		const saved = external ?? (previous === id ? settings : await keep(persistSelection(id)));
 		if (!saved) return false;
+		spaceLists.set(previous, oldList);
 		foreground.preview = { id: previous, sessions: oldList };
 		foreground.id = id;
 		settingsStore.apply(saved);

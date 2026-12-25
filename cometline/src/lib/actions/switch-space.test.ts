@@ -55,6 +55,32 @@ describe('TestSidebarSwipeRestoresRecentSession', () => {
 		expect(navigateToSession).toHaveBeenLastCalledWith(morning);
 	});
 
+	it('keeps every visited space title list', async () => {
+		const custom = {
+			id: 'nova',
+			name: 'Nova',
+			avatarPath: '',
+			avatarToken: '',
+			soulPath: '/nova.md',
+			createdAt: 0
+		};
+		settingsStore.apply({
+			...settingsStore.settings,
+			app: {
+				...settingsStore.settings.app,
+				personas: { custom: [custom] }
+			}
+		});
+		const later = session('later', 'nova');
+		sessionStore.setSessions([morning]);
+		list.mockResolvedValueOnce({ sessions: [review] });
+		expect(await switchSpace('souma')).toBe(true);
+		list.mockResolvedValueOnce({ sessions: [later] });
+		expect(await switchSpace('nova')).toBe(true);
+		expect(spaceSessions('minako').map((item) => item.id)).toEqual(['morning']);
+		expect(spaceSessions('souma').map((item) => item.id)).toEqual(['review']);
+	});
+
 	it('navigates to the empty home without creating a session', async () => {
 		list.mockResolvedValue({ sessions: [] });
 		await switchSpace('souma');
