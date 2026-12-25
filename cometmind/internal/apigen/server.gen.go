@@ -99,13 +99,13 @@ type ServerInterface interface {
 	ListMedia(c *gin.Context, params ListMediaParams)
 	// Hard-delete gallery media and leave a tombstone
 	// (DELETE /api/v1/media/{id})
-	DeleteMedia(c *gin.Context, id string)
+	DeleteMedia(c *gin.Context, id string, params DeleteMediaParams)
 	// Copy gallery media into another session
 	// (POST /api/v1/media/{id}/imports)
-	ImportMedia(c *gin.Context, id string)
+	ImportMedia(c *gin.Context, id string, params ImportMediaParams)
 	// List active memories
 	// (GET /api/v1/memories)
-	ListMemories(c *gin.Context)
+	ListMemories(c *gin.Context, params ListMemoriesParams)
 	// Create a manual memory
 	// (POST /api/v1/memories)
 	CreateMemory(c *gin.Context)
@@ -141,13 +141,13 @@ type ServerInterface interface {
 	PutMemorySettings(c *gin.Context)
 	// Delete a memory
 	// (DELETE /api/v1/memories/{id})
-	DeleteMemory(c *gin.Context, id string)
+	DeleteMemory(c *gin.Context, id string, params DeleteMemoryParams)
 	// Resolve catalog limits for model ids
 	// (POST /api/v1/models/catalog-lookups)
 	LookupModelCatalog(c *gin.Context)
 	// List scheduled jobs
 	// (GET /api/v1/scheduled-jobs)
-	ListScheduledJobs(c *gin.Context)
+	ListScheduledJobs(c *gin.Context, params ListScheduledJobsParams)
 	// Schedule a one-shot job
 	// (POST /api/v1/scheduled-jobs)
 	CreateScheduledJob(c *gin.Context)
@@ -163,7 +163,7 @@ type ServerInterface interface {
 	// Run a scheduled job now
 	// (POST /api/v1/scheduled-jobs/{id}/runs)
 	RunScheduledJobNow(c *gin.Context, id string)
-	// List sessions for one workspace
+	// List sessions in a space
 	// (GET /api/v1/sessions)
 	ListSessions(c *gin.Context, params ListSessionsParams)
 	// Create a session
@@ -171,16 +171,16 @@ type ServerInterface interface {
 	CreateSession(c *gin.Context)
 	// Delete one session
 	// (DELETE /api/v1/sessions/{id})
-	DeleteSession(c *gin.Context, id SessionId)
+	DeleteSession(c *gin.Context, id SessionId, params DeleteSessionParams)
 	// Get one session
 	// (GET /api/v1/sessions/{id})
-	GetSession(c *gin.Context, id SessionId)
+	GetSession(c *gin.Context, id SessionId, params GetSessionParams)
 	// Update session fields
 	// (PATCH /api/v1/sessions/{id})
-	PatchSession(c *gin.Context, id SessionId)
+	PatchSession(c *gin.Context, id SessionId, params PatchSessionParams)
 	// List delegated child sessions
 	// (GET /api/v1/sessions/{id}/children)
-	ListChildSessions(c *gin.Context, id SessionId)
+	ListChildSessions(c *gin.Context, id SessionId, params ListChildSessionsParams)
 	// Compact session context
 	// (POST /api/v1/sessions/{id}/context-compactions)
 	CompactSessionContext(c *gin.Context, id SessionId)
@@ -189,10 +189,13 @@ type ServerInterface interface {
 	IngestSessionEvent(c *gin.Context, id SessionId)
 	// Fork a session into a different workspace
 	// (POST /api/v1/sessions/{id}/forks)
-	ForkSession(c *gin.Context, id SessionId)
+	ForkSession(c *gin.Context, id SessionId, params ForkSessionParams)
+	// Ask another space one question on this runtime
+	// (POST /api/v1/sessions/{id}/handoffs)
+	CreateHandoff(c *gin.Context, id SessionId)
 	// Clear session transcript
 	// (DELETE /api/v1/sessions/{id}/messages)
-	ClearSession(c *gin.Context, id SessionId)
+	ClearSession(c *gin.Context, id SessionId, params ClearSessionParams)
 	// Get transcript-style session messages
 	// (GET /api/v1/sessions/{id}/messages)
 	GetSessionMessages(c *gin.Context, id SessionId, params GetSessionMessagesParams)
@@ -229,6 +232,9 @@ type ServerInterface interface {
 	// Update one discovered Agent Skill SKILL.md in place
 	// (PUT /api/v1/skills/{name})
 	UpdateSkill(c *gin.Context, name string, params UpdateSkillParams)
+	// Search session titles and messages in one space
+	// (GET /api/v1/spaces/search)
+	SearchSpace(c *gin.Context, params SearchSpaceParams)
 	// Run CometMind data backup
 	// (POST /api/v1/storage/backup/runs)
 	RunStorageBackup(c *gin.Context)
@@ -498,6 +504,14 @@ func (siw *ServerInterfaceWrapper) ListJobs(c *gin.Context) {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_archived", c.Request.URL.Query(), &params.IncludeArchived, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter include_archived: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -972,6 +986,14 @@ func (siw *ServerInterfaceWrapper) ListMedia(c *gin.Context) {
 		return
 	}
 
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -997,6 +1019,17 @@ func (siw *ServerInterfaceWrapper) DeleteMedia(c *gin.Context) {
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteMediaParams
+
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -1004,7 +1037,7 @@ func (siw *ServerInterfaceWrapper) DeleteMedia(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.DeleteMedia(c, id)
+	siw.Handler.DeleteMedia(c, id, params)
 }
 
 // ImportMedia operation middleware
@@ -1022,6 +1055,17 @@ func (siw *ServerInterfaceWrapper) ImportMedia(c *gin.Context) {
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ImportMediaParams
+
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -1029,12 +1073,26 @@ func (siw *ServerInterfaceWrapper) ImportMedia(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.ImportMedia(c, id)
+	siw.Handler.ImportMedia(c, id, params)
 }
 
 // ListMemories operation middleware
 func (siw *ServerInterfaceWrapper) ListMemories(c *gin.Context) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMemoriesParams
+
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -1042,7 +1100,7 @@ func (siw *ServerInterfaceWrapper) ListMemories(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.ListMemories(c)
+	siw.Handler.ListMemories(c, params)
 }
 
 // CreateMemory operation middleware
@@ -1203,6 +1261,17 @@ func (siw *ServerInterfaceWrapper) DeleteMemory(c *gin.Context) {
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteMemoryParams
+
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -1210,7 +1279,7 @@ func (siw *ServerInterfaceWrapper) DeleteMemory(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.DeleteMemory(c, id)
+	siw.Handler.DeleteMemory(c, id, params)
 }
 
 // LookupModelCatalog operation middleware
@@ -1229,6 +1298,20 @@ func (siw *ServerInterfaceWrapper) LookupModelCatalog(c *gin.Context) {
 // ListScheduledJobs operation middleware
 func (siw *ServerInterfaceWrapper) ListScheduledJobs(c *gin.Context) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListScheduledJobsParams
+
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -1236,7 +1319,7 @@ func (siw *ServerInterfaceWrapper) ListScheduledJobs(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.ListScheduledJobs(c)
+	siw.Handler.ListScheduledJobs(c, params)
 }
 
 // CreateScheduledJob operation middleware
@@ -1385,6 +1468,14 @@ func (siw *ServerInterfaceWrapper) ListSessions(c *gin.Context) {
 		return
 	}
 
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -1423,6 +1514,17 @@ func (siw *ServerInterfaceWrapper) DeleteSession(c *gin.Context) {
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteSessionParams
+
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -1430,7 +1532,7 @@ func (siw *ServerInterfaceWrapper) DeleteSession(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.DeleteSession(c, id)
+	siw.Handler.DeleteSession(c, id, params)
 }
 
 // GetSession operation middleware
@@ -1448,6 +1550,17 @@ func (siw *ServerInterfaceWrapper) GetSession(c *gin.Context) {
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetSessionParams
+
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -1455,7 +1568,7 @@ func (siw *ServerInterfaceWrapper) GetSession(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.GetSession(c, id)
+	siw.Handler.GetSession(c, id, params)
 }
 
 // PatchSession operation middleware
@@ -1473,6 +1586,17 @@ func (siw *ServerInterfaceWrapper) PatchSession(c *gin.Context) {
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PatchSessionParams
+
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -1480,7 +1604,7 @@ func (siw *ServerInterfaceWrapper) PatchSession(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.PatchSession(c, id)
+	siw.Handler.PatchSession(c, id, params)
 }
 
 // ListChildSessions operation middleware
@@ -1498,6 +1622,17 @@ func (siw *ServerInterfaceWrapper) ListChildSessions(c *gin.Context) {
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListChildSessionsParams
+
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -1505,7 +1640,7 @@ func (siw *ServerInterfaceWrapper) ListChildSessions(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.ListChildSessions(c, id)
+	siw.Handler.ListChildSessions(c, id, params)
 }
 
 // CompactSessionContext operation middleware
@@ -1573,6 +1708,17 @@ func (siw *ServerInterfaceWrapper) ForkSession(c *gin.Context) {
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ForkSessionParams
+
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -1580,11 +1726,11 @@ func (siw *ServerInterfaceWrapper) ForkSession(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.ForkSession(c, id)
+	siw.Handler.ForkSession(c, id, params)
 }
 
-// ClearSession operation middleware
-func (siw *ServerInterfaceWrapper) ClearSession(c *gin.Context) {
+// CreateHandoff operation middleware
+func (siw *ServerInterfaceWrapper) CreateHandoff(c *gin.Context) {
 
 	var err error
 	_ = err
@@ -1605,7 +1751,43 @@ func (siw *ServerInterfaceWrapper) ClearSession(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.ClearSession(c, id)
+	siw.Handler.CreateHandoff(c, id)
+}
+
+// ClearSession operation middleware
+func (siw *ServerInterfaceWrapper) ClearSession(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id SessionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ClearSessionParams
+
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ClearSession(c, id, params)
 }
 
 // GetSessionMessages operation middleware
@@ -1625,6 +1807,14 @@ func (siw *ServerInterfaceWrapper) GetSessionMessages(c *gin.Context) {
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params GetSessionMessagesParams
+
+	// ------------- Optional query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
+		return
+	}
 
 	// ------------- Optional query parameter "limit" -------------
 
@@ -1950,6 +2140,49 @@ func (siw *ServerInterfaceWrapper) UpdateSkill(c *gin.Context) {
 	}
 
 	siw.Handler.UpdateSkill(c, name, params)
+}
+
+// SearchSpace operation middleware
+func (siw *ServerInterfaceWrapper) SearchSpace(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchSpaceParams
+
+	// ------------- Required query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "q", c.Request.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter q: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "persona_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "persona_id", c.Request.URL.Query(), &params.PersonaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter persona_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "from_session_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from_session_id", c.Request.URL.Query(), &params.FromSessionId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from_session_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SearchSpace(c, params)
 }
 
 // RunStorageBackup operation middleware
@@ -3092,6 +3325,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/api/v1/sessions/:id/context-compactions", wrapper.CompactSessionContext)
 	router.POST(options.BaseURL+"/api/v1/sessions/:id/events", wrapper.IngestSessionEvent)
 	router.POST(options.BaseURL+"/api/v1/sessions/:id/forks", wrapper.ForkSession)
+	router.POST(options.BaseURL+"/api/v1/sessions/:id/handoffs", wrapper.CreateHandoff)
 	router.DELETE(options.BaseURL+"/api/v1/sessions/:id/messages", wrapper.ClearSession)
 	router.GET(options.BaseURL+"/api/v1/sessions/:id/messages", wrapper.GetSessionMessages)
 	router.DELETE(options.BaseURL+"/api/v1/sessions/:id/runs/current", wrapper.AbortSession)
@@ -3105,6 +3339,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.DELETE(options.BaseURL+"/api/v1/skills/:name", wrapper.DeleteSkill)
 	router.GET(options.BaseURL+"/api/v1/skills/:name", wrapper.GetSkill)
 	router.PUT(options.BaseURL+"/api/v1/skills/:name", wrapper.UpdateSkill)
+	router.GET(options.BaseURL+"/api/v1/spaces/search", wrapper.SearchSpace)
 	router.POST(options.BaseURL+"/api/v1/storage/backup/runs", wrapper.RunStorageBackup)
 	router.POST(options.BaseURL+"/api/v1/storage/retention/runs", wrapper.RunStorageRetention)
 	router.GET(options.BaseURL+"/api/v1/usage/events", wrapper.ListUsageEvents)
@@ -4581,7 +4816,8 @@ func (response ListMedia500JSONResponse) VisitListMediaResponse(w http.ResponseW
 }
 
 type DeleteMediaRequestObject struct {
-	Id string `json:"id"`
+	Id     string `json:"id"`
+	Params DeleteMediaParams
 }
 
 type DeleteMediaResponseObject interface {
@@ -4631,8 +4867,9 @@ func (response DeleteMedia500JSONResponse) VisitDeleteMediaResponse(w http.Respo
 }
 
 type ImportMediaRequestObject struct {
-	Id   string `json:"id"`
-	Body *ImportMediaJSONRequestBody
+	Id     string `json:"id"`
+	Params ImportMediaParams
+	Body   *ImportMediaJSONRequestBody
 }
 
 type ImportMediaResponseObject interface {
@@ -4710,6 +4947,7 @@ func (response ImportMedia500JSONResponse) VisitImportMediaResponse(w http.Respo
 }
 
 type ListMemoriesRequestObject struct {
+	Params ListMemoriesParams
 }
 
 type ListMemoriesResponseObject interface {
@@ -5318,7 +5556,8 @@ func (response PutMemorySettings500JSONResponse) VisitPutMemorySettingsResponse(
 }
 
 type DeleteMemoryRequestObject struct {
-	Id string `json:"id"`
+	Id     string `json:"id"`
+	Params DeleteMemoryParams
 }
 
 type DeleteMemoryResponseObject interface {
@@ -5343,6 +5582,20 @@ func (response DeleteMemory400JSONResponse) VisitDeleteMemoryResponse(w http.Res
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteMemory404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeleteMemory404JSONResponse) VisitDeleteMemoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5426,6 +5679,7 @@ func (response LookupModelCatalog500JSONResponse) VisitLookupModelCatalogRespons
 }
 
 type ListScheduledJobsRequestObject struct {
+	Params ListScheduledJobsParams
 }
 
 type ListScheduledJobsResponseObject interface {
@@ -5876,7 +6130,8 @@ func (response CreateSession500JSONResponse) VisitCreateSessionResponse(w http.R
 }
 
 type DeleteSessionRequestObject struct {
-	Id SessionId `json:"id"`
+	Id     SessionId `json:"id"`
+	Params DeleteSessionParams
 }
 
 type DeleteSessionResponseObject interface {
@@ -5920,7 +6175,8 @@ func (response DeleteSession500JSONResponse) VisitDeleteSessionResponse(w http.R
 }
 
 type GetSessionRequestObject struct {
-	Id SessionId `json:"id"`
+	Id     SessionId `json:"id"`
+	Params GetSessionParams
 }
 
 type GetSessionResponseObject interface {
@@ -5970,8 +6226,9 @@ func (response GetSession500JSONResponse) VisitGetSessionResponse(w http.Respons
 }
 
 type PatchSessionRequestObject struct {
-	Id   SessionId `json:"id"`
-	Body *PatchSessionJSONRequestBody
+	Id     SessionId `json:"id"`
+	Params PatchSessionParams
+	Body   *PatchSessionJSONRequestBody
 }
 
 type PatchSessionResponseObject interface {
@@ -6035,7 +6292,8 @@ func (response PatchSession500JSONResponse) VisitPatchSessionResponse(w http.Res
 }
 
 type ListChildSessionsRequestObject struct {
-	Id SessionId `json:"id"`
+	Id     SessionId `json:"id"`
+	Params ListChildSessionsParams
 }
 
 type ListChildSessionsResponseObject interface {
@@ -6208,8 +6466,9 @@ func (response IngestSessionEvent409JSONResponse) VisitIngestSessionEventRespons
 }
 
 type ForkSessionRequestObject struct {
-	Id   SessionId `json:"id"`
-	Body *ForkSessionJSONRequestBody
+	Id     SessionId `json:"id"`
+	Params ForkSessionParams
+	Body   *ForkSessionJSONRequestBody
 }
 
 type ForkSessionResponseObject interface {
@@ -6272,8 +6531,88 @@ func (response ForkSession500JSONResponse) VisitForkSessionResponse(w http.Respo
 	return err
 }
 
+type CreateHandoffRequestObject struct {
+	Id   SessionId `json:"id"`
+	Body *CreateHandoffJSONRequestBody
+}
+
+type CreateHandoffResponseObject interface {
+	VisitCreateHandoffResponse(w http.ResponseWriter) error
+}
+
+type CreateHandoff201JSONResponse HandoffCard
+
+func (response CreateHandoff201JSONResponse) VisitCreateHandoffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateHandoff400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateHandoff400JSONResponse) VisitCreateHandoffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateHandoff404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CreateHandoff404JSONResponse) VisitCreateHandoffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateHandoff409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CreateHandoff409JSONResponse) VisitCreateHandoffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateHandoff500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response CreateHandoff500JSONResponse) VisitCreateHandoffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ClearSessionRequestObject struct {
-	Id SessionId `json:"id"`
+	Id     SessionId `json:"id"`
+	Params ClearSessionParams
 }
 
 type ClearSessionResponseObject interface {
@@ -6980,6 +7319,70 @@ func (response UpdateSkill409JSONResponse) VisitUpdateSkillResponse(w http.Respo
 type UpdateSkill500JSONResponse struct{ InternalErrorJSONResponse }
 
 func (response UpdateSkill500JSONResponse) VisitUpdateSkillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchSpaceRequestObject struct {
+	Params SearchSpaceParams
+}
+
+type SearchSpaceResponseObject interface {
+	VisitSearchSpaceResponse(w http.ResponseWriter) error
+}
+
+type SearchSpace200JSONResponse SpaceSearchResponse
+
+func (response SearchSpace200JSONResponse) VisitSearchSpaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchSpace400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SearchSpace400JSONResponse) VisitSearchSpaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchSpace404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SearchSpace404JSONResponse) VisitSearchSpaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchSpace500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response SearchSpace500JSONResponse) VisitSearchSpaceResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -9196,7 +9599,7 @@ type StrictServerInterface interface {
 	// Run a scheduled job now
 	// (POST /api/v1/scheduled-jobs/{id}/runs)
 	RunScheduledJobNow(ctx context.Context, request RunScheduledJobNowRequestObject) (RunScheduledJobNowResponseObject, error)
-	// List sessions for one workspace
+	// List sessions in a space
 	// (GET /api/v1/sessions)
 	ListSessions(ctx context.Context, request ListSessionsRequestObject) (ListSessionsResponseObject, error)
 	// Create a session
@@ -9223,6 +9626,9 @@ type StrictServerInterface interface {
 	// Fork a session into a different workspace
 	// (POST /api/v1/sessions/{id}/forks)
 	ForkSession(ctx context.Context, request ForkSessionRequestObject) (ForkSessionResponseObject, error)
+	// Ask another space one question on this runtime
+	// (POST /api/v1/sessions/{id}/handoffs)
+	CreateHandoff(ctx context.Context, request CreateHandoffRequestObject) (CreateHandoffResponseObject, error)
 	// Clear session transcript
 	// (DELETE /api/v1/sessions/{id}/messages)
 	ClearSession(ctx context.Context, request ClearSessionRequestObject) (ClearSessionResponseObject, error)
@@ -9262,6 +9668,9 @@ type StrictServerInterface interface {
 	// Update one discovered Agent Skill SKILL.md in place
 	// (PUT /api/v1/skills/{name})
 	UpdateSkill(ctx context.Context, request UpdateSkillRequestObject) (UpdateSkillResponseObject, error)
+	// Search session titles and messages in one space
+	// (GET /api/v1/spaces/search)
+	SearchSpace(ctx context.Context, request SearchSpaceRequestObject) (SearchSpaceResponseObject, error)
 	// Run CometMind data backup
 	// (POST /api/v1/storage/backup/runs)
 	RunStorageBackup(ctx context.Context, request RunStorageBackupRequestObject) (RunStorageBackupResponseObject, error)
@@ -10181,10 +10590,11 @@ func (sh *strictHandler) ListMedia(ctx *gin.Context, params ListMediaParams) {
 }
 
 // DeleteMedia operation middleware
-func (sh *strictHandler) DeleteMedia(ctx *gin.Context, id string) {
+func (sh *strictHandler) DeleteMedia(ctx *gin.Context, id string, params DeleteMediaParams) {
 	var request DeleteMediaRequestObject
 
 	request.Id = id
+	request.Params = params
 
 	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
 		return sh.ssi.DeleteMedia(ctx, request.(DeleteMediaRequestObject))
@@ -10207,10 +10617,11 @@ func (sh *strictHandler) DeleteMedia(ctx *gin.Context, id string) {
 }
 
 // ImportMedia operation middleware
-func (sh *strictHandler) ImportMedia(ctx *gin.Context, id string) {
+func (sh *strictHandler) ImportMedia(ctx *gin.Context, id string, params ImportMediaParams) {
 	var request ImportMediaRequestObject
 
 	request.Id = id
+	request.Params = params
 
 	var body ImportMediaJSONRequestBody
 	if err := ctx.ShouldBindJSON(&body); err != nil {
@@ -10240,8 +10651,10 @@ func (sh *strictHandler) ImportMedia(ctx *gin.Context, id string) {
 }
 
 // ListMemories operation middleware
-func (sh *strictHandler) ListMemories(ctx *gin.Context) {
+func (sh *strictHandler) ListMemories(ctx *gin.Context, params ListMemoriesParams) {
 	var request ListMemoriesRequestObject
+
+	request.Params = params
 
 	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
 		return sh.ssi.ListMemories(ctx, request.(ListMemoriesRequestObject))
@@ -10570,10 +10983,11 @@ func (sh *strictHandler) PutMemorySettings(ctx *gin.Context) {
 }
 
 // DeleteMemory operation middleware
-func (sh *strictHandler) DeleteMemory(ctx *gin.Context, id string) {
+func (sh *strictHandler) DeleteMemory(ctx *gin.Context, id string, params DeleteMemoryParams) {
 	var request DeleteMemoryRequestObject
 
 	request.Id = id
+	request.Params = params
 
 	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
 		return sh.ssi.DeleteMemory(ctx, request.(DeleteMemoryRequestObject))
@@ -10627,8 +11041,10 @@ func (sh *strictHandler) LookupModelCatalog(ctx *gin.Context) {
 }
 
 // ListScheduledJobs operation middleware
-func (sh *strictHandler) ListScheduledJobs(ctx *gin.Context) {
+func (sh *strictHandler) ListScheduledJobs(ctx *gin.Context, params ListScheduledJobsParams) {
 	var request ListScheduledJobsRequestObject
+
+	request.Params = params
 
 	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
 		return sh.ssi.ListScheduledJobs(ctx, request.(ListScheduledJobsRequestObject))
@@ -10850,10 +11266,11 @@ func (sh *strictHandler) CreateSession(ctx *gin.Context) {
 }
 
 // DeleteSession operation middleware
-func (sh *strictHandler) DeleteSession(ctx *gin.Context, id SessionId) {
+func (sh *strictHandler) DeleteSession(ctx *gin.Context, id SessionId, params DeleteSessionParams) {
 	var request DeleteSessionRequestObject
 
 	request.Id = id
+	request.Params = params
 
 	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
 		return sh.ssi.DeleteSession(ctx, request.(DeleteSessionRequestObject))
@@ -10876,10 +11293,11 @@ func (sh *strictHandler) DeleteSession(ctx *gin.Context, id SessionId) {
 }
 
 // GetSession operation middleware
-func (sh *strictHandler) GetSession(ctx *gin.Context, id SessionId) {
+func (sh *strictHandler) GetSession(ctx *gin.Context, id SessionId, params GetSessionParams) {
 	var request GetSessionRequestObject
 
 	request.Id = id
+	request.Params = params
 
 	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
 		return sh.ssi.GetSession(ctx, request.(GetSessionRequestObject))
@@ -10902,10 +11320,11 @@ func (sh *strictHandler) GetSession(ctx *gin.Context, id SessionId) {
 }
 
 // PatchSession operation middleware
-func (sh *strictHandler) PatchSession(ctx *gin.Context, id SessionId) {
+func (sh *strictHandler) PatchSession(ctx *gin.Context, id SessionId, params PatchSessionParams) {
 	var request PatchSessionRequestObject
 
 	request.Id = id
+	request.Params = params
 
 	var body PatchSessionJSONRequestBody
 	if err := ctx.ShouldBindJSON(&body); err != nil {
@@ -10935,10 +11354,11 @@ func (sh *strictHandler) PatchSession(ctx *gin.Context, id SessionId) {
 }
 
 // ListChildSessions operation middleware
-func (sh *strictHandler) ListChildSessions(ctx *gin.Context, id SessionId) {
+func (sh *strictHandler) ListChildSessions(ctx *gin.Context, id SessionId, params ListChildSessionsParams) {
 	var request ListChildSessionsRequestObject
 
 	request.Id = id
+	request.Params = params
 
 	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
 		return sh.ssi.ListChildSessions(ctx, request.(ListChildSessionsRequestObject))
@@ -11020,10 +11440,11 @@ func (sh *strictHandler) IngestSessionEvent(ctx *gin.Context, id SessionId) {
 }
 
 // ForkSession operation middleware
-func (sh *strictHandler) ForkSession(ctx *gin.Context, id SessionId) {
+func (sh *strictHandler) ForkSession(ctx *gin.Context, id SessionId, params ForkSessionParams) {
 	var request ForkSessionRequestObject
 
 	request.Id = id
+	request.Params = params
 
 	var body ForkSessionJSONRequestBody
 	if err := ctx.ShouldBindJSON(&body); err != nil {
@@ -11052,11 +11473,45 @@ func (sh *strictHandler) ForkSession(ctx *gin.Context, id SessionId) {
 	}
 }
 
+// CreateHandoff operation middleware
+func (sh *strictHandler) CreateHandoff(ctx *gin.Context, id SessionId) {
+	var request CreateHandoffRequestObject
+
+	request.Id = id
+
+	var body CreateHandoffJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateHandoff(ctx, request.(CreateHandoffRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateHandoff")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(CreateHandoffResponseObject); ok {
+		if err := validResponse.VisitCreateHandoffResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ClearSession operation middleware
-func (sh *strictHandler) ClearSession(ctx *gin.Context, id SessionId) {
+func (sh *strictHandler) ClearSession(ctx *gin.Context, id SessionId, params ClearSessionParams) {
 	var request ClearSessionRequestObject
 
 	request.Id = id
+	request.Params = params
 
 	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
 		return sh.ssi.ClearSession(ctx, request.(ClearSessionRequestObject))
@@ -11399,6 +11854,32 @@ func (sh *strictHandler) UpdateSkill(ctx *gin.Context, name string, params Updat
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(UpdateSkillResponseObject); ok {
 		if err := validResponse.VisitUpdateSkillResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchSpace operation middleware
+func (sh *strictHandler) SearchSpace(ctx *gin.Context, params SearchSpaceParams) {
+	var request SearchSpaceRequestObject
+
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.SearchSpace(ctx, request.(SearchSpaceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchSpace")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(SearchSpaceResponseObject); ok {
+		if err := validResponse.VisitSearchSpaceResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

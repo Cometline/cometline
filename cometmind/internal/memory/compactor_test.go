@@ -133,6 +133,13 @@ func TestCompactorOnlyClustersCompatiblePools(t *testing.T) {
 	if compatibleForMerge(withOrigin, otherOrigin) {
 		t.Fatal("different lineages must not merge")
 	}
+	minako := fact
+	minako.PersonaID = "minako"
+	souma := fact
+	souma.PersonaID = "souma"
+	if compatibleForMerge(minako, souma) {
+		t.Fatal("different personas must not merge")
+	}
 	if mergeable(Record{Kind: "task_outcome", Scope: "global", RetentionPolicy: RetentionDecaying}) {
 		t.Fatal("task outcomes must not generic-merge")
 	}

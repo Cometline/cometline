@@ -11,7 +11,9 @@ import { isSelectionAtEditorEdge } from '#lib/features/composer/composer-caret.j
 import {
 	makeDirChip,
 	makeFileChip,
-	makePasteChip
+	makePasteChip,
+	personaChipForLabel,
+	unmountPersonaChips
 } from '#lib/features/composer/rich-composer-chips.js';
 import {
 	decorateEditor,
@@ -27,6 +29,7 @@ import {
 	type PastedDisplayPart
 } from '#lib/features/composer/rich-composer-paste.js';
 import {
+	findActiveHash,
 	findActiveMention,
 	replaceRangeWithNodes,
 	setCaretPosition
@@ -40,6 +43,7 @@ export function createRichComposerInputController(deps: {
 	onkeydown: (e: KeyboardEvent) => void;
 	onfiles: (files: File[]) => void;
 	onmentionquery: (payload: { query: string; active: boolean }) => void;
+	onpersonaquery?: (payload: { query: string; active: boolean }) => void;
 }) {
 	let focused = $state(false);
 	let caretReady = $state(false);
@@ -49,6 +53,8 @@ export function createRichComposerInputController(deps: {
 	let composing = false;
 	let lastMentionActive = $state(false);
 	let lastMentionQuery = $state('');
+	let lastPersonaActive = $state(false);
+	let lastPersonaQuery = $state('');
 
 	function readValue() {
 		const editor = deps.getEditor();
@@ -96,6 +102,14 @@ export function createRichComposerInputController(deps: {
 			lastMentionActive = active;
 			lastMentionQuery = query;
 			deps.onmentionquery({ query, active });
+		}
+		const persona = findActiveHash(deps.getEditor(), true);
+		const personaActive = persona !== null && !active;
+		const personaQuery = personaActive ? (persona?.query ?? '') : '';
+		if (personaActive !== lastPersonaActive || personaQuery !== lastPersonaQuery) {
+			lastPersonaActive = personaActive;
+			lastPersonaQuery = personaQuery;
+			deps.onpersonaquery?.({ query: personaQuery, active: personaActive });
 		}
 	}
 
@@ -212,7 +226,7 @@ export function createRichComposerInputController(deps: {
 		if (!(target instanceof Element)) return;
 		const chip = target.closest('.rce-chip');
 		if (!(chip instanceof HTMLElement)) return;
-		if (chip.dataset.pastedText != null) {
+		if (chip.dataset.pastedText != null || chip.dataset.personaName) {
 			e.preventDefault();
 			return;
 		}
@@ -254,6 +268,26 @@ export function createRichComposerInputController(deps: {
 		document.execCommand('insertText', false, text);
 		readValue();
 		scheduleCaretMeasure();
+	}
+
+	function insertPersonaTag(name: string) {
+		const editor = deps.getEditor();
+		if (!editor) return;
+		const hash = findActiveHash(editor, true);
+		const chip = personaChipForLabel(name);
+		const nodes = chip
+			? [chip, document.createTextNode(' ')]
+			: [document.createTextNode(`#${name} `)];
+		syncing = true;
+		if (hash) {
+			replaceRangeWithNodes(hash.range, nodes);
+		} else {
+			insertNodesAtCaret(nodes);
+		}
+		syncing = false;
+		readValue();
+		scheduleCaretMeasure();
+		updateMentionState();
 	}
 
 	function insertFileMention(path: string) {
@@ -324,6 +358,7 @@ export function createRichComposerInputController(deps: {
 			deps.setValue(text);
 			return;
 		}
+		unmountPersonaChips(editor);
 		const restored = pastes?.length ? restorePastedDisplay(display ?? text, pastes) : null;
 		if (restored) {
 			syncing = true;
@@ -341,6 +376,7 @@ export function createRichComposerInputController(deps: {
 			editor.replaceChildren(fragment);
 			syncing = false;
 			deps.setValue(expandedRecallText(restored));
+			syncDecorations({ allowCaretEnd: true });
 			focus({ position: 'end' });
 			return;
 		}
@@ -362,7 +398,10 @@ export function createRichComposerInputController(deps: {
 
 	function clear() {
 		const editor = deps.getEditor();
-		if (editor) editor.innerHTML = '';
+		if (editor) {
+			unmountPersonaChips(editor);
+			editor.innerHTML = '';
+		}
 		deps.setValue('');
 		resetCaretTrail();
 		if (focused && editor) {
@@ -402,6 +441,7 @@ export function createRichComposerInputController(deps: {
 		focusAsync,
 		insertText,
 		insertFileMention,
+		insertPersonaTag,
 		getFilePaths,
 		getPasteBodies,
 		getPasteDisplayText,

@@ -2,8 +2,10 @@ package runtime
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -251,6 +253,71 @@ func TestRuntimeReloadUpdatesSystemPromptFromSettings(t *testing.T) {
 	}
 	if runner.SystemPrompt != "persona B soul" {
 		t.Fatalf("runner.SystemPrompt = %q, want persona B soul", runner.SystemPrompt)
+	}
+}
+
+func TestRunnerUsesOwningSpacePromptPerRun(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("COMETMIND_DATA_DIR", dir)
+	t.Setenv("COMETMIND_SYSTEM_PROMPT_PATH", "")
+	t.Setenv("ANTHROPIC_API_KEY", "test-key")
+	ctx := t.Context()
+	rt, err := New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+	paths := map[string]string{}
+	for _, id := range []string{"minako", "souma", "nova"} {
+		paths[id] = filepath.Join(dir, id+".md")
+		if err := os.WriteFile(paths[id], []byte(id+" soul"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save := func(foreground string) {
+		t.Helper()
+		data, err := json.Marshal(map[string]any{
+			"app":               map[string]string{"personaId": foreground},
+			"systemPromptPath":  paths[foreground],
+			"systemPromptPaths": paths,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "cometline-desktop.json"), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save("minako")
+	ws, err := rt.WorkspaceForCommand(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess, err := rt.Sessions.NewSessionInSpace(ctx, ws.ID, rt.Config.DefaultModelID, rt.Config.DefaultProviderID, "autonomy", "nova")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := rt.RunnerFor(sess, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths["nova"] = filepath.Join(dir, "edited.md")
+	if err := os.WriteFile(paths["nova"], []byte("edited nova soul"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	save("souma")
+	next, err := rt.RunnerForInbox(sess, dir, nil, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.SystemPrompt != "nova soul" || !strings.Contains(next.SystemPrompt, "edited nova soul") || !strings.Contains(next.SystemPrompt, "inbox note") {
+		t.Fatalf("prompts before/after switch = %q / %q", first.SystemPrompt, next.SystemPrompt)
+	}
+	sess.PersonaID = ""
+	legacy, err := rt.RunnerFor(sess, dir)
+	if err != nil || legacy.SystemPrompt != "minako soul" {
+		t.Fatalf("legacy runner = %+v, err = %v", legacy, err)
 	}
 }
 

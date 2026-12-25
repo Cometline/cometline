@@ -114,7 +114,7 @@ func (a *App) bindPostMessage(c *gin.Context) (postMessageRequest, session.Sessi
 		return postMessageRequest{}, session.Session{}, "", false
 	}
 	req.Text = strings.TrimSpace(req.Text)
-	sess, wsPath, ok := a.loadSessionWithWorkspace(c, c.Param("id"))
+	sess, wsPath, ok := a.loadScopedSession(c, c.Param("id"))
 	if !ok {
 		return postMessageRequest{}, session.Session{}, "", false
 	}
@@ -163,7 +163,11 @@ func (a *App) beginMessageRun(c *gin.Context, prepared preparedPostMessage) (Run
 			writeError(c, http.StatusConflict, "session_compacting", "session is compacting context")
 			return nil, nil, "", nil, false
 		}
-		writeError(c, http.StatusConflict, "session_running", err.Error())
+		message := err.Error()
+		if !strings.Contains(message, "session busy") {
+			message = "session busy"
+		}
+		writeError(c, http.StatusConflict, "session_busy", message)
 		return nil, nil, "", nil, false
 	}
 	runFinished := false

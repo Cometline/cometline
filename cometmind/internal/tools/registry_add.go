@@ -1,8 +1,11 @@
 package tools
 
 import (
+	"context"
+
 	"github.com/Cometline/cometline/cometmind/internal/generation"
 	interacttool "github.com/Cometline/cometline/cometmind/internal/tools/interact"
+	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
 )
 
 // addFileTools registers file tools in the stable CometSDK spec order:
@@ -92,14 +95,26 @@ func (r *Registry) addServiceTools(workspaceRoot string, surface ToolSurface, op
 		AddMCPTools(r.Add, opt.MCP)
 	}
 	if surface.Jobs && (opt.Jobs != nil || opt.Scheduler != nil) {
+		personaID := ""
+		if opt.Sessions != nil && opt.SessionID != "" {
+			if sess, err := opt.Sessions.GetSession(context.Background(), opt.SessionID); err == nil {
+				personaID = sess.PersonaID
+			}
+		}
 		RegisterJobTools(r, JobsDeps{
 			Service:              opt.Jobs,
 			Scheduler:            opt.Scheduler,
 			SessionID:            opt.SessionID,
+			PersonaID:            personaID,
 			SessionWorkspacePath: workspaceRoot,
 			SourcePlatform:       opt.JobPlatform,
 			SourceChannelID:      opt.JobSourceChannelID,
 		})
+	}
+	if surface.Spaces && opt.SpaceSessions != nil && opt.SessionID != "" {
+		r.Add(spaces.SearchSpace{Sessions: opt.SpaceSessions, SessionID: opt.SessionID})
+		r.Add(spaces.ReadSpaceSession{Sessions: opt.SpaceSessions, SessionID: opt.SessionID})
+		r.Add(spaces.HandoffSpace{SessionID: opt.SessionID, Handoff: opt.Handoff})
 	}
 	if surface.Memory && opt.Memory != nil {
 		r.Add(RecallTaskOutcome{Memory: opt.Memory})

@@ -35,6 +35,35 @@ func testJobsServiceWithDB(t *testing.T, settingsFn func() jobs.Settings) (*jobs
 	return jobs.NewService(conn, settingsFn, nil), conn
 }
 
+func TestJobListsScopeReadyAndLegacyRows(t *testing.T) {
+	svc, conn := testJobsServiceWithDB(t, nil)
+	defer conn.Close()
+	ctx := t.Context()
+	old, err := svc.Create(ctx, jobs.CreateInput{Description: "old"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.ExecContext(ctx, `UPDATE jobs SET persona_id = '' WHERE id = ?`, old.ID); err != nil {
+		t.Fatal(err)
+	}
+	newJob, err := svc.Create(ctx, jobs.CreateInput{Description: "new", PersonaID: "souma"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ready := range []bool{false, true} {
+		for _, tc := range []struct{ persona, owner, id string }{
+			{"", "minako", old.ID},
+			{"minako", "minako", old.ID},
+			{"souma", "souma", newJob.ID},
+		} {
+			list, err := svc.List(ctx, jobs.ListFilter{PersonaID: tc.persona, ReadyOnly: ready})
+			if err != nil || len(list) != 1 || list[0].ID != tc.id || list[0].PersonaID != tc.owner {
+				t.Errorf("space %q, ready %t: jobs = %+v, err = %v", tc.persona, ready, list, err)
+			}
+		}
+	}
+}
+
 func TestCreateClaimComplete(t *testing.T) {
 	svc := testJobsService(t)
 	ctx := context.Background()

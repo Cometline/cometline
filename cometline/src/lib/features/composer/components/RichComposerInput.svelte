@@ -2,6 +2,7 @@
 	import { fly } from 'svelte/transition';
 	import type { CaretTrailSettings } from '#lib/types.js';
 	import { customCaret } from '#lib/dom/custom-caret.js';
+	import { unmountPersonaChips } from '#lib/features/composer/rich-composer-chips.js';
 	import { createRichComposerInputController } from '#lib/features/composer/rich-composer-input.svelte.js';
 
 	let {
@@ -14,7 +15,8 @@
 		mentionsEnabled = true,
 		onkeydown,
 		onfiles,
-		onmentionquery
+		onmentionquery,
+		onpersonaquery
 	}: {
 		value?: string;
 		placeholder?: string;
@@ -26,6 +28,7 @@
 		onkeydown?: (e: KeyboardEvent) => void;
 		onfiles?: (files: File[]) => void;
 		onmentionquery?: (payload: { query: string; active: boolean }) => void;
+		onpersonaquery?: (payload: { query: string; active: boolean }) => void;
 	} = $props();
 
 	let wrap = $state<HTMLDivElement | null>(null);
@@ -44,7 +47,8 @@
 		getMentionsEnabled: () => mentionsEnabled,
 		onkeydown: (e) => onkeydown?.(e),
 		onfiles: (files) => onfiles?.(files),
-		onmentionquery: (payload) => onmentionquery?.(payload)
+		onmentionquery: (payload) => onmentionquery?.(payload),
+		onpersonaquery: (payload) => onpersonaquery?.(payload)
 	});
 
 	export function focus(options?: { position?: 'start' | 'end' }) {
@@ -61,6 +65,10 @@
 
 	export function insertFileMention(path: string) {
 		rich.insertFileMention(path);
+	}
+
+	export function insertPersonaTag(name: string) {
+		rich.insertPersonaTag(name);
 	}
 
 	export function getFilePaths(): string[] {
@@ -93,6 +101,7 @@
 
 	$effect(() => {
 		if (value === '' && editor && editor.textContent !== '') {
+			unmountPersonaChips(editor);
 			// eslint-disable-next-line svelte/no-dom-manipulating -- contenteditable children are owned by the editor, not Svelte
 			editor.innerHTML = '';
 		}
@@ -311,6 +320,25 @@
 		color: var(--text-muted);
 		font-weight: 650;
 		cursor: default;
+	}
+
+	.rce-editor :global(.rce-persona-chip) {
+		gap: 0.28em;
+		padding: 0.08em 0.5em 0.08em 0.12em;
+		border-color: transparent;
+		border-radius: 999px;
+		background: rgba(180, 132, 72, 0.16);
+		color: #8a5a28;
+		font-weight: 650;
+		cursor: default;
+	}
+
+	.rce-editor :global(.rce-persona-avatar) {
+		display: grid;
+		width: 1.15em;
+		height: 1.15em;
+		overflow: hidden;
+		border-radius: 4px;
 	}
 
 	.rce-editor :global(.rce-chip-icon) {

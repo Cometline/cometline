@@ -35,6 +35,7 @@ func (s *Service) ForkSession(ctx context.Context, sessionID, absPath string) (S
 		ProviderID:  src.ProviderID,
 		Status:      "active",
 		Origin:      "user",
+		PersonaID:   src.PersonaID,
 		AgentMode:   string(AgentModeAuto),
 	})
 	if err != nil {
@@ -185,6 +186,7 @@ func (s *Service) copySessionMedia(ctx context.Context, src Session, destSession
 			ProviderID:       row.ProviderID,
 			Source:           row.Source,
 			SourceMediaID:    row.ID,
+			PersonaID:        src.PersonaID,
 			Status:           "ready",
 			ByteSize:         copied.ByteSize,
 			DurationMs:       row.DurationMs,

@@ -10,8 +10,19 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/logging"
 	"github.com/Cometline/cometline/cometmind/internal/memory"
+	"github.com/Cometline/cometline/cometmind/internal/tools/toolkit"
 	"go.uber.org/zap"
 )
+
+func scopedMemoryContext(ctx context.Context, svc *memory.Service) (context.Context, error) {
+	if svc == nil {
+		return ctx, nil
+	}
+	if id := toolkit.ToolSessionFrom(ctx); id != "" {
+		return svc.ContextForSession(ctx, id)
+	}
+	return ctx, nil
+}
 
 const (
 	defaultMemoryListLimit   = 20
@@ -43,10 +54,11 @@ func (p memoryWritePublisher) publish(rec memory.Record) {
 		return
 	}
 	p.events.Publish(event.MemoryUpdated([]event.MemoryChangeWire{{
-		Action:  p.operation,
-		Kind:    rec.Kind,
-		Content: rec.Content,
-		ID:      rec.ID,
+		PersonaID: rec.PersonaID,
+		Action:    p.operation,
+		Kind:      rec.Kind,
+		Content:   rec.Content,
+		ID:        rec.ID,
 	}}))
 }
 
@@ -55,10 +67,11 @@ func publishDeleted(events *event.Hub, rec memory.Record) {
 		return
 	}
 	events.Publish(event.MemoryUpdated([]event.MemoryChangeWire{{
-		Action:  "delete",
-		Kind:    rec.Kind,
-		Content: rec.Content,
-		ID:      rec.ID,
+		PersonaID: rec.PersonaID,
+		Action:    "delete",
+		Kind:      rec.Kind,
+		Content:   rec.Content,
+		ID:        rec.ID,
 	}}))
 }
 
@@ -139,6 +152,10 @@ func (t ListMemories) Execute(ctx context.Context, input json.RawMessage) (Resul
 	}
 	limit := clampMemoryLimit(in.Limit, defaultMemoryListLimit, maxMemoryListLimit)
 	kind := strings.TrimSpace(in.Kind)
+	ctx, err := scopedMemoryContext(ctx, t.Memory)
+	if err != nil {
+		return Result{OK: false, Output: err.Error()}, nil
+	}
 	items, err := t.Memory.ListActive(ctx)
 	if err != nil {
 		return Result{OK: false, Output: err.Error()}, nil
@@ -195,6 +212,10 @@ func (t SearchMemories) Execute(ctx context.Context, input json.RawMessage) (Res
 		return Result{OK: false, Output: "query is required"}, nil
 	}
 	limit := clampMemoryLimit(in.Limit, defaultMemorySearchLimit, maxMemorySearchLimit)
+	ctx, err := scopedMemoryContext(ctx, t.Memory)
+	if err != nil {
+		return Result{OK: false, Output: err.Error()}, nil
+	}
 	items, err := t.Memory.Search(ctx, query, limit)
 	if err != nil {
 		return Result{OK: false, Output: err.Error()}, nil
@@ -229,7 +250,7 @@ func (CreateMemory) Spec() ToolSpec {
 			"type":"object",
 			"properties":{
 				"content":{"type":"string","description":"A concise fact, preference, or project detail to remember"},
-				"kind":{"type":"string","enum":["preference","fact","project"],"description":"Memory kind. Task outcomes are created only by durable jobs."},
+				"kind":{"type":"string","enum":["preference","fact","project","note"],"description":"Memory kind. Every memory stays in this space. Task outcomes are created only by durable jobs."},
 				"application_policy":{"type":"string","enum":["always","relevant"],"description":"Always applies only to preferences; otherwise defaults to relevant"},
 				"retention_policy":{"type":"string","enum":["protected","decaying"],"description":"Protected memories do not decay"},
 				"base_weight":{"type":"number","minimum":0,"description":"Optional importance weight; defaults to 1"}
@@ -252,6 +273,10 @@ func (t CreateMemory) Execute(ctx context.Context, input json.RawMessage) (Resul
 		return Result{OK: false, Output: "content is required"}, nil
 	}
 	id := memory.NewID()
+	ctx, err := scopedMemoryContext(ctx, t.Memory)
+	if err != nil {
+		return Result{OK: false, Output: err.Error()}, nil
+	}
 	go func() {
 		writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), memoryWriteTimeout)
 		defer cancel()
@@ -315,6 +340,10 @@ func (t UpdateMemory) Execute(ctx context.Context, input json.RawMessage) (Resul
 	if in.ID == "" {
 		return Result{OK: false, Output: "id is required"}, nil
 	}
+	ctx, err := scopedMemoryContext(ctx, t.Memory)
+	if err != nil {
+		return Result{OK: false, Output: err.Error()}, nil
+	}
 	go func() {
 		writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), memoryWriteTimeout)
 		defer cancel()
@@ -362,6 +391,10 @@ func (t DeleteMemory) Execute(ctx context.Context, input json.RawMessage) (Resul
 	in.ID = strings.TrimSpace(in.ID)
 	if in.ID == "" {
 		return Result{OK: false, Output: "id is required"}, nil
+	}
+	ctx, err := scopedMemoryContext(ctx, t.Memory)
+	if err != nil {
+		return Result{OK: false, Output: err.Error()}, nil
 	}
 	go func() {
 		writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), memoryWriteTimeout)

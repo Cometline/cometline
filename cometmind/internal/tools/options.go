@@ -13,6 +13,7 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/skills"
 	"github.com/Cometline/cometline/cometmind/internal/subagent"
+	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
 	childagent "github.com/Cometline/cometline/cometmind/internal/tools/subagent"
 )
 
@@ -64,4 +65,6 @@ type RegistryOptions struct {
 	GenerationResolver func(kind string) generation.Binding
 	Todos              *interact.TodoStore
 	Questions          *interact.Gate
+	SpaceSessions      spaces.Reader
+	Handoff            spaces.HandoffFunc
 }

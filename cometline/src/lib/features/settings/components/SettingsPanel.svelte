@@ -229,6 +229,7 @@
 					<div class="settings-panel-stack">
 						<SettingsTabPersistence section="appearance" />
 						<SettingsAppearancePanel
+							personaId={draft.app.personaId}
 							bind:appearance={draft.appearance.heroComposer}
 							bind:caretTrail={draft.appearance.caretTrail}
 							bind:terminal={draft.appearance.terminal}

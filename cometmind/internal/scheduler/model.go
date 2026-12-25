@@ -24,6 +24,7 @@ type ScheduledJob struct {
 	NextRunAt        int64
 	LastRunAt        *int64
 	Enabled          bool
+	PersonaID        string
 	CreatedAt        int64
 	UpdatedAt        int64
 }
@@ -38,6 +39,7 @@ type CreateInput struct {
 	SourceChannelID  string
 	CronExpr         string
 	RunAt            int64
+	PersonaID        string
 }
 
 type UpdateInput struct {

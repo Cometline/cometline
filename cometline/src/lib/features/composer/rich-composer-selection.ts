@@ -42,6 +42,38 @@ export function findActiveMention(
 	return { query, range };
 }
 
+export function findActiveHash(editor: HTMLElement | null, enabled: boolean): ActiveMention | null {
+	if (!editor || !enabled) return null;
+	const sel = window.getSelection();
+	if (!sel || sel.rangeCount === 0) return null;
+	const focusNode = sel.focusNode;
+	if (!focusNode || focusNode.nodeType !== Node.TEXT_NODE) return null;
+	if (!editor.contains(focusNode)) return null;
+
+	const text = focusNode.textContent ?? '';
+	const offset = sel.focusOffset;
+
+	let hashIndex = -1;
+	for (let i = offset - 1; i >= 0; i--) {
+		const ch = text[i];
+		if (ch === '#') {
+			hashIndex = i;
+			break;
+		}
+		if (/\s/.test(ch)) break;
+	}
+	if (hashIndex < 0) return null;
+	if (hashIndex > 0 && !/\s/.test(text[hashIndex - 1])) return null;
+
+	const query = text.slice(hashIndex + 1, offset);
+	if (query.includes('#')) return null;
+
+	const range = document.createRange();
+	range.setStart(focusNode, hashIndex);
+	range.setEnd(focusNode, offset);
+	return { query, range };
+}
+
 export function replaceRangeWithNodes(range: Range, nodes: Node[]) {
 	range.deleteContents();
 	const frag = document.createDocumentFragment();

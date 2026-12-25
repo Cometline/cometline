@@ -27,6 +27,7 @@ type jobResource struct {
 	NextRetryAt       *int64 `json:"next_retry_at,omitempty"`
 	LastFailureReason string `json:"last_failure_reason,omitempty"`
 	DeletedAt         *int64 `json:"deleted_at,omitempty"`
+	PersonaID         string `json:"persona_id,omitempty"`
 	CreatedAt         int64  `json:"created_at"`
 	UpdatedAt         int64  `json:"updated_at"`
 }
@@ -48,6 +49,7 @@ type createJobRequest struct {
 	SourceSessionID  string `json:"source_session_id"`
 	SourcePlatform   string `json:"source_platform"`
 	SourceChannelID  string `json:"source_channel_id"`
+	PersonaID        string `json:"persona_id"`
 }
 
 type updateJobRequest struct {
@@ -106,6 +108,7 @@ func jobToResource(j jobs.Job) jobResource {
 		NextRetryAt:       j.NextRetryAt,
 		LastFailureReason: j.LastFailureReason,
 		DeletedAt:         j.DeletedAt,
+		PersonaID:         j.PersonaID,
 		CreatedAt:         j.CreatedAt,
 		UpdatedAt:         j.UpdatedAt,
 	}
@@ -166,6 +169,7 @@ func (a *App) handleListJobs(c *gin.Context) {
 		ReadyOnly:       c.Query("ready_only") == "true",
 		IncludeDeleted:  c.Query("include_deleted") == "true",
 		IncludeArchived: c.Query("include_archived") == "true",
+		PersonaID:       c.Query("persona_id"),
 	}
 	items, err := a.jobs.List(c.Request.Context(), filter)
 	if err != nil {
@@ -236,6 +240,7 @@ func (a *App) handleCreateJob(c *gin.Context) {
 		SourceSessionID:  req.SourceSessionID,
 		SourcePlatform:   req.SourcePlatform,
 		SourceChannelID:  req.SourceChannelID,
+		PersonaID:        req.PersonaID,
 	})
 	if err != nil {
 		if err.Error() == "description is required" {

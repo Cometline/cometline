@@ -1,6 +1,11 @@
 import type { App, BrowserWindow, Tray } from 'electron';
 
 import type { CustomPersona, ProviderSettings } from '../../../src/lib/types.js';
+import {
+	PERSONA_AVATAR_MAX_BYTES,
+	sanitizeAvatarToken,
+	validAvatarToken
+} from '../../../src/lib/personas/face-token.js';
 import type {
 	DeleteCustomPersonaResult,
 	ReadPersonaAvatarResult,
@@ -25,7 +30,6 @@ const PERSONA_IMAGE_MIME_BY_EXT: Record<string, string> = {
 	'.jpeg': 'image/jpeg',
 	'.webp': 'image/webp'
 };
-const PERSONA_AVATAR_MAX_BYTES = 20 * 1024 * 1024;
 
 export interface PersonaDependencies {
 	fs: PersonaFileSystem;
@@ -58,15 +62,18 @@ export function normalizePersonaSlug(value: unknown) {
 }
 
 export function decodePersonaAvatarDataUrl(dataUrl: unknown) {
-	const match = String(dataUrl || '').match(
-		/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/
-	);
+	if (typeof dataUrl !== 'string') return null;
+	const match = dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/);
 	if (!match) return null;
 	const ext = match[1] === 'image/jpeg' ? '.jpg' : match[1] === 'image/webp' ? '.webp' : '.png';
+	if (match[2].length > Math.ceil(PERSONA_AVATAR_MAX_BYTES / 3) * 4) {
+		throw new Error('Avatar image exceeds 20 MB limit');
+	}
 	const buffer = Buffer.from(match[2], 'base64');
 	if (buffer.length > PERSONA_AVATAR_MAX_BYTES) {
 		throw new Error('Avatar image exceeds 20 MB limit');
 	}
+	if (!buffer.length || buffer.toString('base64') !== match[2]) return null;
 	return { ext, buffer };
 }
 
@@ -76,7 +83,10 @@ export function nextCustomPersonaId(
 	existingPersonas: Pick<CustomPersona, 'id'>[],
 	now: () => number = Date.now
 ) {
-	const existing = new Set(existingPersonas.map((persona) => persona.id));
+	const existing = new Set([
+		...BUILTIN_PERSONA_IDS,
+		...existingPersonas.map((persona) => persona.id)
+	]);
 	const base = normalizePersonaSlug(requestedId) || normalizePersonaSlug(name) || 'persona';
 	if (requestedId || !existing.has(base)) return base;
 	for (let i = 2; i < 1000; i += 1) {
@@ -138,10 +148,12 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		const avatarPath = String(entry.avatarPath || '').trim()
 			? path.resolve(expandHomePath(entry.avatarPath))
 			: '';
+		const avatarToken = sanitizeAvatarToken(entry.avatarToken);
 		return {
 			id,
 			name,
 			avatarPath,
+			avatarToken,
 			soulPath,
 			createdAt: Number.isFinite(entry.createdAt) ? Number(entry.createdAt) : now()
 		};
@@ -153,6 +165,20 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		return custom
 			.map(normalizeCustomPersonaEntry)
 			.filter((persona): persona is CustomPersona => Boolean(persona));
+	}
+
+	function builtinPersonaLabel(personaId: unknown) {
+		return personaId === 'souma' ? 'Souma' : 'Minako';
+	}
+
+	function personaDisplayName(
+		personaId: unknown,
+		settings: unknown = dependencies.getSettings()
+	) {
+		const override = findCustomPersona(settings, personaId);
+		if (override?.name) return override.name;
+		if (isBuiltinPersonaId(personaId)) return builtinPersonaLabel(personaId);
+		return '';
 	}
 
 	function findCustomPersona(settings: unknown, personaId: unknown) {
@@ -332,24 +358,19 @@ export function createPersonas(dependencies: PersonaDependencies) {
 			name?: unknown;
 			soulMarkdown?: unknown;
 			avatarDataUrl?: unknown;
+			avatarToken?: unknown;
 		} = {}
 	): Promise<SaveCustomPersonaResult> {
 		const name = String(payload.name || '').trim();
 		const soulMarkdown = String(payload.soulMarkdown || '').trim();
 		if (!name) return { ok: false, error: 'Persona name is required.' };
 		if (!soulMarkdown) return { ok: false, error: 'SOUL.md content is required.' };
-		const settings = dependencies.getSettings();
-		const customPersonas = customPersonasFromSettings(settings);
-		const id = nextCustomPersonaId(payload.id, name, customPersonas, now);
-		const personaDir = getPersonaDir(id);
-		if (!personaDir) return { ok: false, error: 'Invalid persona id.' };
-		await fs.promises.mkdir(personaDir, { recursive: true });
-		const existing = customPersonas.find((persona) => persona.id === id);
-		const soulPath = path.join(personaDir, 'SOUL.md');
-		await fs.promises.writeFile(soulPath, `${soulMarkdown}\n`, { mode: 0o600 });
-		let avatarPath = existing?.avatarPath ?? '';
-		if (payload.avatarDataUrl) {
-			let decoded: ReturnType<typeof decodePersonaAvatarDataUrl>;
+		if (payload.avatarToken !== undefined && !validAvatarToken(payload.avatarToken)) {
+			return { ok: false, error: 'Invalid avatar token.' };
+		}
+		let decoded: ReturnType<typeof decodePersonaAvatarDataUrl> = null;
+		if (payload.avatarDataUrl !== undefined) {
+			if (payload.avatarToken) return { ok: false, error: 'Choose one avatar type.' };
 			try {
 				decoded = decodePersonaAvatarDataUrl(payload.avatarDataUrl);
 			} catch (error) {
@@ -359,27 +380,71 @@ export function createPersonas(dependencies: PersonaDependencies) {
 				};
 			}
 			if (!decoded) return { ok: false, error: 'Avatar image must be PNG, JPEG, or WebP.' };
+		}
+		const settings = dependencies.getSettings();
+		const customPersonas = customPersonasFromSettings(settings);
+		const requestedId = normalizePersonaSlug(payload.id);
+		const id = isBuiltinPersonaId(requestedId)
+			? requestedId
+			: nextCustomPersonaId(payload.id, name, customPersonas, now);
+		const personaDir = getPersonaDir(id);
+		if (!personaDir) return { ok: false, error: 'Invalid persona id.' };
+		await fs.promises.mkdir(personaDir, { recursive: true });
+		const existing = customPersonas.find((persona) => persona.id === id);
+		const soulPath = path.join(personaDir, 'SOUL.md');
+		await fs.promises.writeFile(soulPath, `${soulMarkdown}\n`, { mode: 0o600 });
+		let avatarToken =
+			payload.avatarToken === undefined
+				? (existing?.avatarToken ?? '')
+				: sanitizeAvatarToken(payload.avatarToken);
+		let avatarPath = avatarToken ? '' : (existing?.avatarPath ?? '');
+		if (decoded) {
 			avatarPath = path.join(personaDir, `avatar${decoded.ext}`);
 			await fs.promises.writeFile(avatarPath, decoded.buffer, { mode: 0o600 });
+			avatarToken = '';
 		}
 		const persona: CustomPersona = {
 			id,
 			name,
 			avatarPath,
+			avatarToken,
 			soulPath,
 			createdAt: existing?.createdAt ?? now()
 		};
-		const nextCustomPersonas = [...customPersonas.filter((item) => item.id !== id), persona];
-		settings.app = {
-			...settings.app,
-			personaId: id,
+		const latest = dependencies.getSettings();
+		const nextCustomPersonas = [
+			...customPersonasFromSettings(latest).filter((item) => item.id !== id),
+			persona
+		];
+		latest.app = {
+			...latest.app,
 			personas: { custom: nextCustomPersonas }
 		};
-		const saved = dependencies.writeSettings(settings);
+		const saved = dependencies.writeSettings(latest);
 		await dependencies.reloadCometMind();
 		dependencies.broadcastProviderSettingsChanged(saved);
-		if (payload.avatarDataUrl) dependencies.broadcastPersonaAvatarChanged(persona.id);
+		if (payload.avatarDataUrl || payload.avatarToken !== undefined) {
+			dependencies.broadcastPersonaAvatarChanged(persona.id);
+		}
 		return { ok: true, persona };
+	}
+
+	async function resetBuiltinPersona(id: unknown): Promise<DeleteCustomPersonaResult> {
+		const cleanId = normalizePersonaSlug(id);
+		if (!isBuiltinPersonaId(cleanId)) return { ok: false, error: 'Persona is not built in.' };
+		const settings = dependencies.getSettings();
+		const customPersonas = customPersonasFromSettings(settings);
+		settings.app = {
+			...settings.app,
+			personas: { custom: customPersonas.filter((persona) => persona.id !== cleanId) }
+		};
+		const saved = dependencies.writeSettings(settings);
+		const personaDir = getPersonaDir(cleanId);
+		if (personaDir) await fs.promises.rm(personaDir, { recursive: true, force: true });
+		await dependencies.reloadCometMind();
+		dependencies.broadcastProviderSettingsChanged(saved);
+		dependencies.broadcastPersonaAvatarChanged(cleanId);
+		return { ok: true };
 	}
 
 	async function deleteCustomPersona(id: unknown): Promise<DeleteCustomPersonaResult> {
@@ -405,10 +470,12 @@ export function createPersonas(dependencies: PersonaDependencies) {
 	return {
 		applyProductIcon,
 		customPersonasFromSettings,
+		personaDisplayName,
 		deleteCustomPersona,
 		getAppIconImage,
 		readPersonaAvatar,
 		readPersonaSoul,
+		resetBuiltinPersona,
 		readSavedPersonaId,
 		resolveNextPersonaId,
 		resolveSystemPromptPath,

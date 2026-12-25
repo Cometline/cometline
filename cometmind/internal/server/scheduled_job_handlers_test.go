@@ -41,6 +41,39 @@ func newScheduledJobTestServer(t *testing.T) *gin.Engine {
 	return engine
 }
 
+func TestSpaceScheduleListHidesAnotherSpacesSchedule(t *testing.T) {
+	engine := newScheduledJobTestServer(t)
+	createBody := `{"description":"souma schedule","run_at":3000000,"persona_id":"souma"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/scheduled-jobs", bytes.NewBufferString(createBody))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	engine.ServeHTTP(w, req)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("create status=%d body=%s", w.Code, w.Body.String())
+	}
+	var created struct {
+		ID          string `json:"id"`
+		Description string `json:"description"`
+		PersonaID   string `json:"persona_id"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	if created.PersonaID != "souma" || created.Description != "souma schedule" {
+		t.Fatalf("created = %+v, want souma schedule", created)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/scheduled-jobs?persona_id=minako", nil)
+	w = httptest.NewRecorder()
+	engine.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("list status=%d body=%s", w.Code, w.Body.String())
+	}
+	if strings.Contains(w.Body.String(), created.ID) || strings.Contains(w.Body.String(), "souma schedule") {
+		t.Fatalf("minako list included souma schedule: %s", w.Body.String())
+	}
+}
+
 func TestScheduledJobHandlersCRUD(t *testing.T) {
 	engine := newScheduledJobTestServer(t)
 	runAt := int64(3_000_000)

@@ -1,4 +1,5 @@
 import type { ChatItem } from '#lib/types.js';
+import { parseHandoffReply } from './parse-handoff-reply';
 import { getReasoningSegments } from './reasoning';
 
 export type InjectedMemory = Extract<ChatItem, { type: 'memory' }>['memories'][number];
@@ -43,6 +44,10 @@ export function isPinnedAskUserTool(item: ToolChatItem): boolean {
 	return item.toolName === 'ask_user' && Boolean(item.pending) && !item.error;
 }
 
+function isPinnedTool(item: ToolChatItem): boolean {
+	return isPinnedJobProposalTool(item) || isPinnedAskUserTool(item) || !!parseHandoffReply(item);
+}
+
 function stopsPinnedJobScan(item: ChatItem): boolean {
 	return (
 		item.type === 'user' ||
@@ -66,7 +71,7 @@ export function pinnedJobProposalsForAssistant(
 		const item = items[i];
 		if (stopsPinnedJobScan(item)) break;
 		if (item.type === 'memory') continue;
-		if (item.type === 'tool' && (isPinnedJobProposalTool(item) || isPinnedAskUserTool(item))) {
+		if (item.type === 'tool' && isPinnedTool(item)) {
 			pinned.push(item);
 			continue;
 		}
@@ -150,7 +155,7 @@ export function buildThinkingAttribution(items: readonly ChatItem[]): ThinkingAt
 			pendingMemories = [];
 			pendingMemoryId = null;
 		} else if (item.type === 'tool' && currentAssistantId) {
-			if (isPinnedJobProposalTool(item) || isPinnedAskUserTool(item)) {
+			if (isPinnedTool(item)) {
 				continue;
 			}
 			const block = map.get(currentAssistantId);

@@ -1,4 +1,5 @@
 import { browser } from '$app/env';
+import { activeSpaceId } from '#lib/space-id.js';
 import type { AgentMode, ImageAttachment, Session } from '#lib/types.js';
 import type { WebContext } from '#lib/actions/start-chat.js';
 import { publishWindowSync, subscribeWindowSync } from '#lib/window-sync.js';
@@ -13,6 +14,7 @@ export interface PendingMessage {
 	filePaths?: string[];
 	webContexts?: WebContext[];
 	agentMode?: AgentMode;
+	reasoningEffort?: string;
 }
 
 function createSessionStore() {
@@ -27,6 +29,9 @@ function createSessionStore() {
 		session: Session,
 		options: { selectCurrent?: boolean; prepend?: boolean; broadcast?: boolean } = {}
 	) {
+		unreadSessionOutputStore.rememberSessions([session]);
+		// Other windows and background turns can finish after we changed space.
+		if ((session.persona_id || 'minako') !== activeSpaceId()) return;
 		const { selectCurrent = false, prepend = false, broadcast = true } = options;
 		const existingIndex = sessions.findIndex((item) => item.id === session.id);
 		if (existingIndex === -1) {
@@ -54,9 +59,16 @@ function createSessionStore() {
 	}
 
 	function setSessions(list: Session[]) {
+		list = list.filter((session) => (session.persona_id || 'minako') === activeSpaceId());
+		unreadSessionOutputStore.rememberSessions(list);
+		const visible = new Set(list.map((session) => session.id));
+		for (const session of sessions) {
+			if ((session.persona_id || 'minako') === activeSpaceId() && !visible.has(session.id)) {
+				unreadSessionOutputStore.remove(session.id);
+			}
+		}
 		sessions = list;
 		loaded = true;
-		unreadSessionOutputStore.prune(list.map((session) => session.id));
 		if (current && !list.some((session) => session.id === current?.id)) {
 			current = null;
 		} else if (current) {
@@ -115,7 +127,8 @@ function createSessionStore() {
 		filePaths?: string[],
 		displayText?: string,
 		webContexts?: WebContext[],
-		agentMode?: AgentMode
+		agentMode?: AgentMode,
+		reasoningEffort?: string
 	) {
 		pendingMessages = new Map(pendingMessages).set(sessionId, {
 			text,
@@ -123,7 +136,8 @@ function createSessionStore() {
 			filePaths,
 			displayText,
 			webContexts,
-			agentMode
+			agentMode,
+			reasoningEffort
 		});
 	}
 

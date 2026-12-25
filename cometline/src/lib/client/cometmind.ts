@@ -4,6 +4,7 @@ import {
 	compactMemoryPreview as compactMemoryPreviewApi,
 	compactSessionContext as compactSessionContextApi,
 	clearSession as clearSessionApi,
+	createHandoff as createHandoffApi,
 	createMemory as createMemoryApi,
 	createSession as createSessionApi,
 	createWorkspace as createWorkspaceApi,
@@ -69,6 +70,7 @@ import {
 	promoteSkillDraft as promoteSkillDraftApi,
 	startMcpOAuth as startMcpOAuthApi,
 	searchMemories as searchMemoriesApi,
+	searchSpace as searchSpaceApi,
 	syncSkills as syncSkillsApi,
 	listJobs as listJobsApi,
 	createJob as createJobApi,
@@ -99,8 +101,12 @@ import type {
 	CompactMemoryPreviewResponse,
 	ContextCompactionResult,
 	MemoryCompactionResult,
+	CreateHandoffRequest,
 	CreateMemoryRequest,
 	CreateSessionRequest,
+	HandoffCard,
+	ListJobsData,
+	ListMediaData,
 	ListMemoriesResponse,
 	ListSkillsResponse,
 	McpReconnectResponse,
@@ -118,6 +124,7 @@ import type {
 	RunStorageBackupResponse,
 	Session,
 	SessionListResponse,
+	SpaceSearchResponse,
 	StreamEvent,
 	SyncSkillsResponse,
 	TranscriptResponse,
@@ -149,6 +156,7 @@ import type {
 	UsageEventsResponse
 } from '#lib/generated/cometmind-api/index.js';
 import { client } from '#lib/generated/cometmind-api/client.gen.js';
+import { activeSpaceId } from '#lib/space-id.js';
 import { createSSEParser } from '#lib/sse/parser.js';
 import {
 	buildJobExecutionPrompt as buildJobExecutionPromptImpl,
@@ -158,7 +166,11 @@ import {
 export type {
 	CompactMemoryPreviewResponse,
 	MemoryCompactionResult,
+	CreateHandoffRequest,
 	CreateMemoryRequest,
+	HandoffCard,
+	SpaceSearchHit,
+	SpaceSearchResponse,
 	McpServerStatus,
 	McpToolInfo,
 	MemoryResource,
@@ -885,15 +897,31 @@ export async function deleteSkill(name: string, workspacePath = ''): Promise<voi
 	});
 }
 
-export function createSession(req: CreateSessionRequest): Promise<Session> {
-	return callApi(createSessionApi, { body: req });
+function inSpace<T extends { persona_id?: string }>(input: T) {
+	return { ...input, persona_id: input.persona_id ?? activeSpaceId() };
 }
 
-export function listAllSessions(): Promise<SessionListResponse> {
+export function createSession(req: CreateSessionRequest): Promise<Session> {
+	return callApi(createSessionApi, { body: inSpace(req) });
+}
+
+export function listAllSessions(personaId = activeSpaceId()): Promise<SessionListResponse> {
 	return listSessionsApi({
-		query: { all: true },
+		query: { all: true, persona_id: personaId },
 		throwOnError: true
 	}).then(({ data }) => data);
+}
+
+export function searchSpace(query: {
+	q: string;
+	persona_id?: string;
+	from_session_id?: string;
+}): Promise<SpaceSearchResponse> {
+	return callApi(searchSpaceApi, { query: inSpace(query) });
+}
+
+export function createHandoff(id: string, body: CreateHandoffRequest): Promise<HandoffCard> {
+	return callApi(createHandoffApi, { path: { id }, body });
 }
 
 export function lookupModelCatalog(input: {
@@ -1172,23 +1200,28 @@ async function* readTurnStream(
 	}
 }
 
-export function listMemories(): Promise<ListMemoriesResponse> {
-	return listMemoriesApi({ throwOnError: true }).then(({ data }) => data);
+export function listMemories(personaId = activeSpaceId()): Promise<ListMemoriesResponse> {
+	return callApi(listMemoriesApi, { query: { persona_id: personaId } });
 }
 
 export function createMemory(body: CreateMemoryRequest): Promise<MemoryResource> {
-	return callApi(createMemoryApi, { body });
+	return callApi(createMemoryApi, { body: inSpace(body) });
 }
 
-export function deleteMemory(id: string): Promise<void> {
+export function deleteMemory(id: string, personaId = activeSpaceId()): Promise<void> {
 	return deleteMemoryApi({
 		path: { id },
+		query: { persona_id: personaId },
 		throwOnError: true
 	}).then(() => undefined);
 }
 
-export function searchMemories(query: string, limit = 10): Promise<ListMemoriesResponse> {
-	return callApi(searchMemoriesApi, { body: { query, limit } });
+export function searchMemories(
+	query: string,
+	limit = 10,
+	personaId = activeSpaceId()
+): Promise<ListMemoriesResponse> {
+	return callApi(searchMemoriesApi, { body: { query, limit, persona_id: personaId } });
 }
 
 export function defaultMemorySettings(): MemorySettings {
@@ -1341,19 +1374,14 @@ export function compactMemoryPreview(): Promise<CompactMemoryPreviewResponse> {
 	return compactMemoryPreviewApi({ throwOnError: true }).then(({ data }) => data);
 }
 
-export type JobListQuery = {
-	status?: 'todo' | 'ongoing' | 'done' | 'blocked';
-	ready_only?: boolean;
-	include_deleted?: boolean;
-	include_archived?: boolean;
-};
+export type JobListQuery = NonNullable<ListJobsData['query']>;
 
 export function listJobs(query: JobListQuery = {}): Promise<ListJobsResponse> {
-	return listJobsApi({ query, throwOnError: true }).then(({ data }) => data);
+	return callApi(listJobsApi, { query: inSpace(query) });
 }
 
 export function createJob(body: CreateJobRequest): Promise<JobResource> {
-	return callApi(createJobApi, { body });
+	return callApi(createJobApi, { body: inSpace(body) });
 }
 
 export function getJob(id: string): Promise<JobResource> {
@@ -1395,12 +1423,12 @@ export function buildJobExecutionPrompt(
 	return buildJobExecutionPromptImpl(job, sessionWorkspace);
 }
 
-export function listScheduledJobs(): Promise<ListScheduledJobsResponse> {
-	return listScheduledJobsApi({ throwOnError: true }).then(({ data }) => data);
+export function listScheduledJobs(personaId = activeSpaceId()): Promise<ListScheduledJobsResponse> {
+	return callApi(listScheduledJobsApi, { query: { persona_id: personaId } });
 }
 
 export function createScheduledJob(body: CreateScheduledJobRequest): Promise<ScheduledJobResource> {
-	return callApi(createScheduledJobApi, { body });
+	return callApi(createScheduledJobApi, { body: inSpace(body) });
 }
 
 export function updateScheduledJob(
@@ -1436,18 +1464,20 @@ export function dismissInboxMessage(id: string): Promise<InboxMessageResource> {
 	return dismissInboxMessageApi({ path: { id }, throwOnError: true }).then(({ data }) => data);
 }
 
-export function listMedia(
-	query: {
-		workspace_id?: string;
-		session_id?: string;
-		kind?: 'image' | 'video';
-	} = {}
-): Promise<MediaListResponse> {
-	return listMediaApi({ query, throwOnError: true }).then(({ data }) => data);
+export function mediaContentURL(mediaId: string, personaId = activeSpaceId()): string {
+	return `${BASE_URL}/api/v1/media/${encodeURIComponent(mediaId)}/content?persona_id=${encodeURIComponent(personaId)}`;
 }
 
-export function deleteMedia(id: string): Promise<MediaResource> {
-	return deleteMediaApi({ path: { id }, throwOnError: true }).then(({ data }) => data);
+export async function listMedia(query: ListMediaData['query'] = {}): Promise<MediaListResponse> {
+	const scoped = inSpace(query);
+	const { items } = await callApi(listMediaApi, { query: scoped });
+	return {
+		items: items.map((item) => ({ ...item, url: mediaContentURL(item.id, scoped.persona_id) }))
+	};
+}
+
+export function deleteMedia(id: string, personaId = activeSpaceId()): Promise<MediaResource> {
+	return callApi(deleteMediaApi, { path: { id }, query: { persona_id: personaId } });
 }
 
 export function getUsageSummary(

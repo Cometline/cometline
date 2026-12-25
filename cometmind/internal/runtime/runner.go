@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"os"
+	"strings"
 
 	cometsdk "github.com/Cometline/cometline/comet-sdk"
 	"github.com/Cometline/cometline/cometmind/internal/agent"
@@ -65,8 +66,24 @@ func (r *Runtime) RunnerForGatewayMode(sess session.Session, workspacePath, plat
 	return r.runnerFor(sess, workspacePath, RunnerOptions{Platform: platform, SourceChannelID: sourceChannelID, AgentMode: mode})
 }
 
+func (r *Runtime) sessionPrompt(sess session.Session, instructions string) (string, error) {
+	path, err := r.Config.SystemPromptPathForSpace(sess.PersonaID)
+	if err != nil {
+		return "", err
+	}
+	soul, err := loadSystemPrompt(path)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(soul + "\n\n" + instructions), nil
+}
+
 func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts RunnerOptions) (*agent.Runner, error) {
 	p, err := r.ProviderForSession(sess)
+	if err != nil {
+		return nil, err
+	}
+	prompt, err := r.sessionPrompt(sess, "")
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +126,7 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 		Registry:             registry,
 		Jobs:                 r.Jobs,
 		MaxSteps:             maxSteps,
-		SystemPrompt:         r.SystemPrompt,
+		SystemPrompt:         prompt,
 		AgentMode:            agentMode,
 		SkillIndex:           skillIndexForMode(skillRegistry, agentMode),
 		SubagentOrchestrator: r.subagentOrchestratorForRunner(opts.Subagent),
@@ -188,6 +205,8 @@ func (r *Runtime) toolRegistryOptions(skillRegistry skills.Registry, sessionID, 
 		Memory:             r.Memory,
 		MemoryEvents:       r.Events,
 		SessionID:          sessionID,
+		SpaceSessions:      r.Sessions,
+		Handoff:            r.Handoff,
 		JobPlatform:        platform,
 		JobSourceChannelID: sourceChannelID,
 		AgentMode:          mode,
@@ -216,13 +235,17 @@ func (r *Runtime) runHiddenChild(ctx context.Context, child session.Session, reg
 	if err != nil {
 		return err
 	}
+	prompt, err := r.sessionPrompt(child, systemPrompt)
+	if err != nil {
+		return err
+	}
 	runner := &agent.Runner{
 		Config:       r.Config,
 		Provider:     p,
 		Sessions:     r.Sessions,
 		Registry:     registry,
 		MaxSteps:     maxSteps,
-		SystemPrompt: systemPrompt,
+		SystemPrompt: prompt,
 	}
 	return runRunnerQuiet(ctx, runner, session.AgentTurnFromSession(child))
 }
@@ -249,6 +272,10 @@ func (r *Runtime) RunnerForInbox(sess session.Session, workspacePath string, reg
 	if maxSteps <= 0 {
 		maxSteps = 8
 	}
+	prompt, err := r.sessionPrompt(sess, "You process a user reply to an inbox note. Save durable memory when the reply states a lasting preference or fact. Do real work the reply asks for with the tools you have. Draft reusable workflows with write_skill_draft and leave them for human review. This session cannot spawn subagents or write or promote live skills. Prefer no-op over noisy memories or invented work.")
+	if err != nil {
+		return nil, err
+	}
 	return &agent.Runner{
 		Config:       r.Config,
 		Provider:     p,
@@ -257,7 +284,7 @@ func (r *Runtime) RunnerForInbox(sess session.Session, workspacePath string, reg
 		Registry:     registry,
 		Jobs:         r.Jobs,
 		MaxSteps:     maxSteps,
-		SystemPrompt: "You process a user reply to an inbox note. Save durable memory when the reply states a lasting preference or fact. Do real work the reply asks for with the tools you have. Draft reusable workflows with write_skill_draft and leave them for human review. This session cannot spawn subagents or write or promote live skills. Prefer no-op over noisy memories or invented work.",
+		SystemPrompt: prompt,
 		SkillIndex:   r.SkillsForWorkspace(workspacePath).PromptIndex(),
 		JobIndex:     tools.JobPromptIndex(workspacePath, jobs.PlatformDesktop),
 		MemorySem:    r.memorySem,

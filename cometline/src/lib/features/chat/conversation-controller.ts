@@ -229,14 +229,7 @@ export function createConversationController(
 			const queue = ensureQueue(sessionId, deps);
 			const pending = sessionStore.takePendingMessage(sessionId);
 			if (pending) {
-				void queue.enqueue({
-					text: pending.text,
-					displayText: pending.displayText,
-					images: pending.images,
-					filePaths: pending.filePaths,
-					webContexts: pending.webContexts,
-					agentMode: pending.agentMode
-				});
+				void queue.enqueue(pending);
 				return;
 			}
 			const activation = (async () => {

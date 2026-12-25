@@ -1,4 +1,5 @@
 import { browser } from '$app/env';
+import { activeSpaceId } from '#lib/space-id.js';
 import {
 	CometMindApiError,
 	listAllSessions,
@@ -24,9 +25,12 @@ export async function runStorageRetentionAndSyncSessions(): Promise<
 > {
 	if (connectionState.status !== 'ready') return undefined;
 	try {
+		const space = activeSpaceId();
 		const previous = sessionStore.sessions;
 		const result = await runStorageRetention();
+		if (space !== activeSpaceId()) return result;
 		const sessions = await listAllSessions();
+		if (space !== activeSpaceId()) return result;
 		await syncSessionsAfterRetention(previous, sessions.sessions);
 		return result;
 	} catch (err) {

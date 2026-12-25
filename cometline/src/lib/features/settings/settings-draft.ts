@@ -2,6 +2,11 @@ import { cloneCometMindSettings, normalizeCometMindSettings } from '#lib/cometmi
 import type { MemorySettings } from '#lib/client/cometmind.js';
 import { findProviderForSaved } from '#lib/embedding-models.js';
 import { resolveDefaultModelPair } from '#lib/features/settings/schema.js';
+import {
+	cloneHeroComposerAppearance,
+	cloneHeroComposerByPersona,
+	saveHeroComposerForPersona
+} from '#lib/hero-composer-appearance.js';
 import type { ProviderConfig, ProviderSettings } from '#lib/types.js';
 
 export function cloneProvider(provider: ProviderConfig): ProviderConfig {
@@ -27,12 +32,10 @@ export function cloneSettings(settings: ProviderSettings): ProviderSettings {
 		defaultModelId: settings.defaultModelId ?? '',
 		defaultProviderId: settings.defaultProviderId ?? '',
 		appearance: {
-			heroComposer: {
-				...settings.appearance.heroComposer,
-				customPreset: settings.appearance.heroComposer.customPreset
-					? { ...settings.appearance.heroComposer.customPreset }
-					: undefined
-			},
+			heroComposer: cloneHeroComposerAppearance(settings.appearance.heroComposer),
+			heroComposerByPersona: cloneHeroComposerByPersona(
+				settings.appearance.heroComposerByPersona
+			),
 			caretTrail: { ...settings.appearance.caretTrail },
 			terminal: { ...settings.appearance.terminal },
 			responseCompleteSound: { ...settings.appearance.responseCompleteSound }
@@ -75,17 +78,18 @@ export function providerPayloadFromDraft(draft: ProviderSettings): ProviderSetti
 		providers: draft.providers.map(cloneProvider),
 		defaultModelId,
 		defaultProviderId,
-		appearance: {
-			heroComposer: {
-				...draft.appearance.heroComposer,
-				customPreset: draft.appearance.heroComposer.customPreset
-					? { ...draft.appearance.heroComposer.customPreset }
-					: undefined
+		appearance: saveHeroComposerForPersona(
+			{
+				heroComposer: cloneHeroComposerAppearance(draft.appearance.heroComposer),
+				heroComposerByPersona: cloneHeroComposerByPersona(
+					draft.appearance.heroComposerByPersona
+				),
+				caretTrail: { ...draft.appearance.caretTrail },
+				terminal: { ...draft.appearance.terminal },
+				responseCompleteSound: { ...draft.appearance.responseCompleteSound }
 			},
-			caretTrail: { ...draft.appearance.caretTrail },
-			terminal: { ...draft.appearance.terminal },
-			responseCompleteSound: { ...draft.appearance.responseCompleteSound }
-		},
+			draft.app.personaId
+		),
 		shortcuts: cloneShortcuts(draft),
 		app: { ...draft.app },
 		cometmind: cloneCometMindSettings(draft.cometmind)

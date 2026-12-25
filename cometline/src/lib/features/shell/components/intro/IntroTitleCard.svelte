@@ -1,7 +1,12 @@
 <script lang="ts">
+	import PersonaMark from '#lib/personas/PersonaMark.svelte';
+	import { resolveAvatarToken } from '#lib/personas/face-token.js';
+
 	let {
 		avatarSrc,
 		avatarSrcset,
+		avatarToken = '',
+		seed = '',
 		showWordmark,
 		showTagline,
 		showFlyIcon,
@@ -9,28 +14,41 @@
 	}: {
 		avatarSrc: string;
 		avatarSrcset: string | undefined;
+		avatarToken?: string;
+		seed?: string;
 		showWordmark: boolean;
 		showTagline: boolean;
 		showFlyIcon: boolean;
-		projectIconRef?: HTMLImageElement | null;
+		projectIconRef?: HTMLElement | null;
 	} = $props();
+
+	const face = $derived(resolveAvatarToken(avatarToken, seed).kind !== 'image');
+
+	function registerIcon(element: HTMLElement) {
+		projectIconRef = element;
+		return () => {
+			projectIconRef = null;
+		};
+	}
 </script>
 
 <div class="card">
-	<img
-		bind:this={projectIconRef}
-		class="project-icon"
-		class:in={showWordmark}
-		class:is-flying={showFlyIcon}
-		src={avatarSrc}
-		srcset={avatarSrcset}
-		sizes="82px"
-		alt=""
-	/>
-	<h1 class="wordmark" class:in={showWordmark}>
+	<div
+		{@attach registerIcon}
+		class={['project-icon', { in: showWordmark, 'is-flying': showFlyIcon, face }]}
+	>
+		<PersonaMark
+			{avatarSrc}
+			{avatarSrcset}
+			{avatarToken}
+			{seed}
+			animated={showWordmark && !showFlyIcon}
+		/>
+	</div>
+	<h1 class={['wordmark', { in: showWordmark }]}>
 		<span class="lead">Comet</span><span class="trail">line</span>
 	</h1>
-	<p class="tagline" class:in={showTagline}>A thought, a task, a file — Cometline continues.</p>
+	<p class={['tagline', { in: showTagline }]}>A thought, a task, a file — Cometline continues.</p>
 </div>
 
 <style>
@@ -48,13 +66,17 @@
 		width: 120px;
 		height: 120px;
 		margin: 0 auto 22px;
-		border-radius: 50%;
-		box-shadow: var(--shadow-card);
 		opacity: 0;
 		transform: scale(0.92);
 		transition:
 			opacity 0.9s var(--ease-intro, ease),
 			transform 0.9s var(--ease-intro, ease);
+	}
+
+	.project-icon:not(.face) {
+		overflow: hidden;
+		border-radius: 50%;
+		box-shadow: var(--shadow-card);
 	}
 
 	.project-icon.in {
@@ -131,11 +153,13 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
+		.project-icon,
 		.wordmark,
 		.tagline {
 			animation: none !important;
 			transition: opacity 0.3s linear !important;
 		}
+		.project-icon,
 		.wordmark,
 		.tagline {
 			filter: none;

@@ -1,6 +1,16 @@
 -- name: CreateSession :one
-INSERT INTO sessions (id, workspace_id, title, model_id, provider_id, status, origin, agent_mode)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO sessions (
+    id,
+    workspace_id,
+    title,
+    model_id,
+    provider_id,
+    status,
+    origin,
+    agent_mode,
+    persona_id
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: CreateChildSession :one
@@ -26,6 +36,11 @@ SELECT *
 FROM sessions
 WHERE parent_session_id = ?
 ORDER BY created_at ASC;
+
+-- name: MarkSessionHandoff :exec
+UPDATE sessions
+SET purpose = 'handoff', updated_at = unixepoch ('now', 'subsec') * 1000
+WHERE id = ?;
 
 -- name: UpdateSessionDelegation :exec
 UPDATE sessions
@@ -98,10 +113,29 @@ WHERE
     )
 ORDER BY updated_at ASC;
 
+-- name: ClearSessionPersona :exec
+UPDATE sessions
+SET persona_id = ''
+WHERE id = ?;
+
+-- name: ListUnstampedSessionsByWorkspace :many
+SELECT *
+FROM sessions
+WHERE workspace_id = ?
+  AND persona_id = ''
+ORDER BY pinned DESC, updated_at DESC;
+
+-- name: ListSessionsByPersona :many
+SELECT *
+FROM sessions
+WHERE persona_id = ?
+ORDER BY pinned DESC, updated_at DESC;
+
 -- name: ListSessionsByWorkspace :many
 SELECT *
 FROM sessions
 WHERE workspace_id = ?
+  AND persona_id = ?
 ORDER BY pinned DESC, updated_at DESC;
 
 -- name: ListAllSessionIDs :many

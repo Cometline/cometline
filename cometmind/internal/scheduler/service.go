@@ -71,6 +71,7 @@ func scheduledJobFromRow(row db.ScheduledJob) ScheduledJob {
 		NextRunAt:        row.NextRunAt,
 		LastRunAt:        nullInt64Ptr(row.LastRunAt),
 		Enabled:          row.Enabled != 0,
+		PersonaID:        spacePersonaID(row.PersonaID),
 		CreatedAt:        row.CreatedAt,
 		UpdatedAt:        row.UpdatedAt,
 	}
@@ -93,6 +94,14 @@ func validateSchedule(description, cronExpr string, runAt int64) error {
 		}
 	}
 	return nil
+}
+
+func spacePersonaID(personaID string) string {
+	personaID = strings.TrimSpace(personaID)
+	if personaID == "" {
+		return "minako"
+	}
+	return personaID
 }
 
 func nextCronRun(cronExpr string, from time.Time) (int64, error) {
@@ -165,6 +174,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (ScheduledJob, err
 		NextRunAt:        nextRunAt,
 		LastRunAt:        sql.NullInt64{},
 		Enabled:          1,
+		PersonaID:        spacePersonaID(in.PersonaID),
 		CreatedAt:        ts,
 		UpdatedAt:        ts,
 	}); err != nil {
@@ -184,8 +194,21 @@ func (s *Service) Get(ctx context.Context, scheduleID string) (ScheduledJob, err
 	return scheduledJobFromRow(row), nil
 }
 
+// GetInSpace checks the immutable owner before exposing or changing a schedule.
+func (s *Service) GetInSpace(ctx context.Context, scheduleID, personaID string) (ScheduledJob, error) {
+	item, err := s.Get(ctx, scheduleID)
+	if err == nil && item.PersonaID != spacePersonaID(personaID) {
+		return ScheduledJob{}, ErrNotFound
+	}
+	return item, err
+}
+
 func (s *Service) List(ctx context.Context) ([]ScheduledJob, error) {
-	rows, err := s.q.ListScheduledJobs(ctx)
+	return s.ListInSpace(ctx, "")
+}
+
+func (s *Service) ListInSpace(ctx context.Context, personaID string) ([]ScheduledJob, error) {
+	rows, err := s.q.ListScheduledJobs(ctx, spacePersonaID(personaID))
 	if err != nil {
 		return nil, err
 	}
@@ -300,6 +323,20 @@ func (s *Service) AdvanceRecurring(ctx context.Context, scheduleID string, fired
 	return nil
 }
 
+func (item ScheduledJob) jobInput() jobs.CreateInput {
+	return jobs.CreateInput{
+		Description:      item.Description,
+		DefinitionOfDone: item.DefinitionOfDone,
+		WorkspacePath:    item.WorkspacePath,
+		CreatedBy:        item.CreatedBy,
+		SourceSessionID:  item.SourceSessionID,
+		SourcePlatform:   item.SourcePlatform,
+		SourceChannelID:  item.SourceChannelID,
+		ScheduledJobID:   item.ID,
+		PersonaID:        item.PersonaID,
+	}
+}
+
 // MaterializeDue creates a job for each due schedule, skipping any schedule
 // that already has an outstanding (todo/ongoing/blocked) job so a recurring
 // schedule never accumulates more than one open job at a time. A skipped
@@ -344,16 +381,7 @@ func (s *Service) MaterializeDue(ctx context.Context, jobSvc *jobs.Service, atMi
 			}
 		}
 
-		if _, err := jobSvc.Create(ctx, jobs.CreateInput{
-			Description:      item.Description,
-			DefinitionOfDone: item.DefinitionOfDone,
-			WorkspacePath:    item.WorkspacePath,
-			CreatedBy:        item.CreatedBy,
-			SourceSessionID:  item.SourceSessionID,
-			SourcePlatform:   item.SourcePlatform,
-			SourceChannelID:  item.SourceChannelID,
-			ScheduledJobID:   item.ID,
-		}); err != nil {
+		if _, err := jobSvc.Create(ctx, item.jobInput()); err != nil {
 			return created, err
 		}
 		created++
@@ -403,16 +431,7 @@ func (s *Service) RunNow(ctx context.Context, jobSvc *jobs.Service, scheduleID s
 		return ScheduledJob{}, err
 	}
 	atMillis := nowMillis()
-	if _, err := jobSvc.Create(ctx, jobs.CreateInput{
-		Description:      item.Description,
-		DefinitionOfDone: item.DefinitionOfDone,
-		WorkspacePath:    item.WorkspacePath,
-		CreatedBy:        item.CreatedBy,
-		SourceSessionID:  item.SourceSessionID,
-		SourcePlatform:   item.SourcePlatform,
-		SourceChannelID:  item.SourceChannelID,
-		ScheduledJobID:   item.ID,
-	}); err != nil {
+	if _, err := jobSvc.Create(ctx, item.jobInput()); err != nil {
 		return ScheduledJob{}, err
 	}
 	if item.CronExpr != "" {

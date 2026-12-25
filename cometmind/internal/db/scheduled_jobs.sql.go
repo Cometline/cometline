@@ -51,7 +51,7 @@ func (q *Queries) DeleteScheduledJob(ctx context.Context, id string) (int64, err
 }
 
 const getScheduledJob = `-- name: GetScheduledJob :one
-SELECT id, description, definition_of_done, workspace_path, created_by, source_session_id, source_platform, source_channel_id, cron_expr, run_at, next_run_at, last_run_at, enabled, created_at, updated_at FROM scheduled_jobs WHERE id = ?
+SELECT id, description, definition_of_done, workspace_path, created_by, source_session_id, source_platform, source_channel_id, cron_expr, run_at, next_run_at, last_run_at, enabled, persona_id, created_at, updated_at FROM scheduled_jobs WHERE id = ?
 `
 
 func (q *Queries) GetScheduledJob(ctx context.Context, id string) (ScheduledJob, error) {
@@ -71,6 +71,7 @@ func (q *Queries) GetScheduledJob(ctx context.Context, id string) (ScheduledJob,
 		&i.NextRunAt,
 		&i.LastRunAt,
 		&i.Enabled,
+		&i.PersonaID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -92,9 +93,10 @@ INSERT INTO scheduled_jobs (
   next_run_at,
   last_run_at,
   enabled,
+  persona_id,
   created_at,
   updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertScheduledJobParams struct {
@@ -111,6 +113,7 @@ type InsertScheduledJobParams struct {
 	NextRunAt        int64          `json:"next_run_at"`
 	LastRunAt        sql.NullInt64  `json:"last_run_at"`
 	Enabled          int64          `json:"enabled"`
+	PersonaID        string         `json:"persona_id"`
 	CreatedAt        int64          `json:"created_at"`
 	UpdatedAt        int64          `json:"updated_at"`
 }
@@ -130,6 +133,7 @@ func (q *Queries) InsertScheduledJob(ctx context.Context, arg InsertScheduledJob
 		arg.NextRunAt,
 		arg.LastRunAt,
 		arg.Enabled,
+		arg.PersonaID,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -137,7 +141,7 @@ func (q *Queries) InsertScheduledJob(ctx context.Context, arg InsertScheduledJob
 }
 
 const listDueScheduledJobs = `-- name: ListDueScheduledJobs :many
-SELECT id, description, definition_of_done, workspace_path, created_by, source_session_id, source_platform, source_channel_id, cron_expr, run_at, next_run_at, last_run_at, enabled, created_at, updated_at FROM scheduled_jobs
+SELECT id, description, definition_of_done, workspace_path, created_by, source_session_id, source_platform, source_channel_id, cron_expr, run_at, next_run_at, last_run_at, enabled, persona_id, created_at, updated_at FROM scheduled_jobs
 WHERE enabled = 1 AND next_run_at <= ?
 ORDER BY next_run_at ASC
 `
@@ -165,6 +169,7 @@ func (q *Queries) ListDueScheduledJobs(ctx context.Context, nextRunAt int64) ([]
 			&i.NextRunAt,
 			&i.LastRunAt,
 			&i.Enabled,
+			&i.PersonaID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -182,12 +187,17 @@ func (q *Queries) ListDueScheduledJobs(ctx context.Context, nextRunAt int64) ([]
 }
 
 const listScheduledJobs = `-- name: ListScheduledJobs :many
-SELECT id, description, definition_of_done, workspace_path, created_by, source_session_id, source_platform, source_channel_id, cron_expr, run_at, next_run_at, last_run_at, enabled, created_at, updated_at FROM scheduled_jobs
+SELECT id, description, definition_of_done, workspace_path, created_by, source_session_id, source_platform, source_channel_id, cron_expr, run_at, next_run_at, last_run_at, enabled, persona_id, created_at, updated_at FROM scheduled_jobs
+WHERE (
+  ?1 IS NULL
+  OR persona_id = ?1
+  OR (?1 = 'minako' AND persona_id = '')
+)
 ORDER BY enabled DESC, next_run_at ASC, updated_at DESC
 `
 
-func (q *Queries) ListScheduledJobs(ctx context.Context) ([]ScheduledJob, error) {
-	rows, err := q.db.QueryContext(ctx, listScheduledJobs)
+func (q *Queries) ListScheduledJobs(ctx context.Context, personaID interface{}) ([]ScheduledJob, error) {
+	rows, err := q.db.QueryContext(ctx, listScheduledJobs, personaID)
 	if err != nil {
 		return nil, err
 	}
@@ -209,6 +219,7 @@ func (q *Queries) ListScheduledJobs(ctx context.Context) ([]ScheduledJob, error)
 			&i.NextRunAt,
 			&i.LastRunAt,
 			&i.Enabled,
+			&i.PersonaID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {

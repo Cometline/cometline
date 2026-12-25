@@ -65,6 +65,7 @@ type Job struct {
 	LastFailureReason sql.NullString `json:"last_failure_reason"`
 	DeletedAt         sql.NullInt64  `json:"deleted_at"`
 	ScheduledJobID    sql.NullString `json:"scheduled_job_id"`
+	PersonaID         string         `json:"persona_id"`
 	CreatedAt         int64          `json:"created_at"`
 	UpdatedAt         int64          `json:"updated_at"`
 }
@@ -100,6 +101,7 @@ type Memory struct {
 	OriginID           string         `json:"origin_id"`
 	SummaryJson        string         `json:"summary_json"`
 	SourceSessionID    sql.NullString `json:"source_session_id"`
+	PersonaID          string         `json:"persona_id"`
 	SupersededBy       sql.NullString `json:"superseded_by"`
 	Archived           int64          `json:"archived"`
 	ArchivedReason     sql.NullString `json:"archived_reason"`
@@ -165,6 +167,7 @@ type ScheduledJob struct {
 	NextRunAt        int64          `json:"next_run_at"`
 	LastRunAt        sql.NullInt64  `json:"last_run_at"`
 	Enabled          int64          `json:"enabled"`
+	PersonaID        string         `json:"persona_id"`
 	CreatedAt        int64          `json:"created_at"`
 	UpdatedAt        int64          `json:"updated_at"`
 }
@@ -192,6 +195,7 @@ type Session struct {
 	SkillReviewMutatingCount  int64          `json:"skill_review_mutating_count"`
 	SkillReviewToolIterations int64          `json:"skill_review_tool_iterations"`
 	SkillReviewCountResetAt   int64          `json:"skill_review_count_reset_at"`
+	PersonaID                 string         `json:"persona_id"`
 	CreatedAt                 int64          `json:"created_at"`
 	UpdatedAt                 int64          `json:"updated_at"`
 }
@@ -209,6 +213,7 @@ type SessionMedia struct {
 	ProviderID       string         `json:"provider_id"`
 	Source           string         `json:"source"`
 	SourceMediaID    string         `json:"source_media_id"`
+	PersonaID        string         `json:"persona_id"`
 	Status           string         `json:"status"`
 	ByteSize         int64          `json:"byte_size"`
 	DurationMs       sql.NullInt64  `json:"duration_ms"`

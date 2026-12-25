@@ -207,6 +207,7 @@ func (e *extractor) create(ctx context.Context, sessionID string, pm proposedMem
 		ApplicationPolicy:  ApplicationRelevant,
 		RetentionPolicy:    RetentionDecaying,
 		SourceSessionID:    sessionID,
+		PersonaID:          currentPersona(ctx),
 		LastAccessedAt:     &now,
 		CreatedAt:          now,
 		UpdatedAt:          now,
@@ -269,11 +270,27 @@ func messageText(m cometsdk.Message) string {
 
 func normalizeKind(kind string) string {
 	switch strings.ToLower(strings.TrimSpace(kind)) {
-	case "preference", "project", "task_outcome", "task_summary":
-		return strings.ToLower(kind)
+	case "preference", "project", "task_outcome", "task_summary", "note":
+		return strings.ToLower(strings.TrimSpace(kind))
 	default:
 		return "fact"
 	}
+}
+
+func notePersona(_, personaID string) string {
+	personaID = strings.TrimSpace(personaID)
+	if personaID == "" {
+		return "minako"
+	}
+	return personaID
+}
+
+func memoryOwner(rec Record) string {
+	return notePersona("", rec.PersonaID)
+}
+
+func visibleToPersona(rec Record, personaID string) bool {
+	return memoryOwner(rec) == notePersona("", personaID)
 }
 
 func encodeDetail(v any) string {

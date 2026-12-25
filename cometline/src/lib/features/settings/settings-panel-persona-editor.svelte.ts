@@ -1,10 +1,21 @@
 import type { DeleteCustomPersonaResult, SaveCustomPersonaResult } from '#lib/electron-api.js';
 import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+import {
+	FACE_COLORS,
+	FACE_SHAPES,
+	faceToken,
+	resolveAvatarToken,
+	type FaceColorId,
+	type FaceShapeId
+} from '#lib/personas/face-token.js';
+
+export type PersonaAvatarMode = 'face' | 'image';
 
 export interface CustomPersonaLike {
 	id: string;
 	name: string;
 	avatarPath: string;
+	avatarToken: string;
 	soulPath: string;
 	createdAt: number;
 }
@@ -15,6 +26,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		name: string;
 		soulMarkdown: string;
 		avatarDataUrl?: string;
+		avatarToken?: string;
 	}) => Promise<SaveCustomPersonaResult>;
 	deleteCustomPersona: (id: string) => Promise<DeleteCustomPersonaResult>;
 }) {
@@ -28,12 +40,46 @@ export function createSettingsPanelPersonaEditor(deps: {
 	let personaEditorName = $state('');
 	let personaEditorSoul = $state('');
 	let personaEditorAvatarDataUrl = $state<string | undefined>(undefined);
+	let personaEditorAvatarToken = $state('');
+	let personaEditorAvatarMode = $state<PersonaAvatarMode>('face');
+	let personaEditorSavedToken = $state('');
+	let personaEditorUndoToken = $state('');
 	let personaEditorError = $state('');
 	let personaEditorBusy = $state(false);
+	let personaEditorBuiltin = $state(false);
+	let personaOverrides = $state<CustomPersonaLike[]>([]);
+	let uploadGeneration = 0;
+
+	function faceFromToken(token: string, seed: string): string {
+		const spec = resolveAvatarToken(token, seed);
+		if (spec.kind === 'face') return faceToken(spec.shape, 'calm', spec.color);
+		return faceToken('orb', 'calm');
+	}
+
+	function modeForToken(token: string, dataUrl?: string): PersonaAvatarMode {
+		if (dataUrl && !token) return 'image';
+		return 'face';
+	}
+
+	function rememberAvatar(token: string) {
+		personaEditorSavedToken = token;
+		personaEditorUndoToken = '';
+		personaEditorAvatarMode = modeForToken(token);
+	}
+
+	function pick<T>(items: readonly T[]): T {
+		return items[Math.floor(Math.random() * items.length)]!;
+	}
 
 	async function refreshCustomPersonas() {
 		if (!window.electronAPI?.listCustomPersonas) return;
-		customPersonas = await window.electronAPI.listCustomPersonas();
+		const listed = await window.electronAPI.listCustomPersonas();
+		personaOverrides = listed.filter(
+			(persona) => persona.id === 'minako' || persona.id === 'souma'
+		);
+		customPersonas = listed.filter(
+			(persona) => persona.id !== 'minako' && persona.id !== 'souma'
+		);
 	}
 
 	async function openBuiltinSoulPreview(personaId: string, label: string) {
@@ -64,24 +110,84 @@ export function createSettingsPanelPersonaEditor(deps: {
 		soulPreviewOpen = false;
 	}
 
+	function personaLabel(id: string, fallback: string) {
+		return personaOverrides.find((persona) => persona.id === id)?.name || fallback;
+	}
+
+	async function openBuiltinPersonaEditor(id: string, label: string) {
+		personaEditorBuiltin = true;
+		personaEditorId = id;
+		personaEditorName = personaLabel(id, label);
+		personaEditorAvatarDataUrl = undefined;
+		personaEditorAvatarToken =
+			personaOverrides.find((persona) => persona.id === id)?.avatarToken ?? '';
+		if (personaEditorAvatarToken) {
+			personaEditorAvatarToken = faceFromToken(personaEditorAvatarToken, id);
+		}
+		rememberAvatar(personaEditorAvatarToken);
+		personaEditorError = '';
+		personaEditorSoul = '';
+		personaEditorOpen = true;
+		uploadGeneration += 1;
+		if (!personaEditorAvatarToken && window.electronAPI?.readPersonaAvatar) {
+			const avatar = await window.electronAPI.readPersonaAvatar(id);
+			if (avatar.ok) {
+				personaEditorAvatarDataUrl = avatar.dataUrl;
+				personaEditorAvatarMode = 'image';
+			}
+		}
+		if (window.electronAPI?.readBuiltinSoul) {
+			const soul = await window.electronAPI.readBuiltinSoul(id);
+			if (soul.ok) personaEditorSoul = soul.content;
+		}
+	}
+
+	async function resetBuiltinPersona(id: string) {
+		if (!window.electronAPI?.resetBuiltinPersona) return;
+		const result = await window.electronAPI.resetBuiltinPersona(id);
+		if (!result.ok) return;
+		personaOverrides = personaOverrides.filter((persona) => persona.id !== id);
+		personaAvatarCache.invalidate(id);
+	}
+
+	async function resetOpenBuiltinPersona() {
+		if (!personaEditorId) return;
+		await resetBuiltinPersona(personaEditorId);
+		personaEditorOpen = false;
+	}
+
 	function openPersonaEditorForCreate() {
+		personaEditorBuiltin = false;
 		personaEditorId = undefined;
 		personaEditorName = '';
 		personaEditorSoul = '';
 		personaEditorAvatarDataUrl = undefined;
+		personaEditorAvatarToken = 'f:orb:calm';
+		rememberAvatar(personaEditorAvatarToken);
 		personaEditorError = '';
 		personaEditorOpen = true;
+		uploadGeneration += 1;
 	}
 
 	async function openPersonaEditorForEdit(persona: CustomPersonaLike) {
+		personaEditorBuiltin = false;
 		personaEditorId = persona.id;
 		personaEditorName = persona.name;
 		personaEditorAvatarDataUrl = undefined;
+		personaEditorAvatarToken = persona.avatarToken;
+		if (personaEditorAvatarToken) {
+			personaEditorAvatarToken = faceFromToken(personaEditorAvatarToken, persona.id);
+		}
+		rememberAvatar(personaEditorAvatarToken);
 		personaEditorError = '';
 		personaEditorSoul = '';
-		if (window.electronAPI?.readPersonaAvatar) {
+		uploadGeneration += 1;
+		if (!persona.avatarToken && window.electronAPI?.readPersonaAvatar) {
 			const avatar = await window.electronAPI.readPersonaAvatar(persona.id);
-			if (avatar.ok) personaEditorAvatarDataUrl = avatar.dataUrl;
+			if (avatar.ok) {
+				personaEditorAvatarDataUrl = avatar.dataUrl;
+				personaEditorAvatarMode = 'image';
+			}
 		}
 		personaEditorOpen = true;
 		if (window.electronAPI?.readBuiltinSoul) {
@@ -92,15 +198,57 @@ export function createSettingsPanelPersonaEditor(deps: {
 
 	function closePersonaEditor() {
 		personaEditorOpen = false;
+		uploadGeneration += 1;
+	}
+
+	function setPersonaAvatarMode(mode: PersonaAvatarMode) {
+		uploadGeneration += 1;
+		personaEditorAvatarMode = mode;
+		if (mode === 'face') {
+			personaEditorAvatarToken = faceFromToken(
+				personaEditorAvatarToken,
+				personaEditorId ?? personaEditorName
+			);
+			personaEditorAvatarDataUrl = undefined;
+			return;
+		}
+		personaEditorAvatarToken = '';
+	}
+
+	function shufflePersonaAvatar() {
+		personaEditorUndoToken = personaEditorAvatarToken;
+		personaEditorAvatarMode = 'face';
+		personaEditorAvatarDataUrl = undefined;
+		personaEditorAvatarToken = faceToken(
+			pick(FACE_SHAPES).id as FaceShapeId,
+			'calm',
+			pick(FACE_COLORS).id as FaceColorId
+		);
+	}
+
+	function undoPersonaAvatar() {
+		if (!personaEditorUndoToken) return;
+		personaEditorAvatarToken = personaEditorUndoToken;
+		personaEditorUndoToken = '';
+		personaEditorAvatarMode = modeForToken(personaEditorAvatarToken);
+		personaEditorAvatarDataUrl = undefined;
 	}
 
 	function onPersonaAvatarFileChange(event: Event) {
 		const input = event.target as HTMLInputElement;
 		const file = input.files?.[0];
 		if (!file) return;
+		const generation = ++uploadGeneration;
 		const reader = new FileReader();
 		reader.onload = () => {
+			if (
+				generation !== uploadGeneration ||
+				!personaEditorOpen ||
+				personaEditorAvatarMode !== 'image'
+			)
+				return;
 			personaEditorAvatarDataUrl = String(reader.result);
+			personaEditorAvatarToken = '';
 		};
 		reader.readAsDataURL(file);
 	}
@@ -115,19 +263,36 @@ export function createSettingsPanelPersonaEditor(deps: {
 			personaEditorError = 'SOUL content cannot be empty.';
 			return;
 		}
+		if (personaEditorAvatarMode === 'image' && !personaEditorAvatarDataUrl) {
+			personaEditorError = 'Choose an image for this persona.';
+			return;
+		}
+		if (personaEditorAvatarMode === 'face') {
+			personaEditorAvatarToken = faceFromToken(
+				personaEditorAvatarToken,
+				personaEditorId ?? personaEditorName
+			);
+		}
 		personaEditorBusy = true;
 		try {
 			const result = await deps.saveCustomPersona({
 				id: personaEditorId,
 				name: personaEditorName.trim(),
 				soulMarkdown: personaEditorSoul,
-				avatarDataUrl: personaEditorAvatarDataUrl
+				avatarDataUrl: personaEditorAvatarToken ? undefined : personaEditorAvatarDataUrl,
+				avatarToken: personaEditorAvatarToken
 			});
 			if (!result.ok) {
 				personaEditorError = result.error;
 				return;
 			}
 			personaEditorOpen = false;
+			if (personaEditorBuiltin) {
+				personaOverrides = [
+					...personaOverrides.filter((persona) => persona.id !== result.persona.id),
+					result.persona
+				];
+			}
 			await refreshCustomPersonas();
 			personaAvatarCache.invalidate(result.persona.id);
 		} finally {
@@ -179,12 +344,35 @@ export function createSettingsPanelPersonaEditor(deps: {
 		get personaEditorAvatarDataUrl() {
 			return personaEditorAvatarDataUrl;
 		},
+		get personaEditorAvatarToken() {
+			return personaEditorAvatarToken;
+		},
+		set personaEditorAvatarToken(value: string) {
+			personaEditorAvatarToken = value;
+			if (value.trim()) personaEditorAvatarDataUrl = undefined;
+		},
+		get personaEditorAvatarMode() {
+			return personaEditorAvatarMode;
+		},
+		get personaEditorSavedToken() {
+			return personaEditorSavedToken;
+		},
+		get personaEditorCanUndo() {
+			return Boolean(personaEditorUndoToken);
+		},
 		get personaEditorError() {
 			return personaEditorError;
 		},
 		get personaEditorBusy() {
 			return personaEditorBusy;
 		},
+		get personaEditorBuiltin() {
+			return personaEditorBuiltin;
+		},
+		personaLabel,
+		openBuiltinPersonaEditor,
+		resetBuiltinPersona,
+		resetOpenBuiltinPersona,
 		refreshCustomPersonas,
 		openBuiltinSoulPreview,
 		copySoulPreview,
@@ -192,6 +380,9 @@ export function createSettingsPanelPersonaEditor(deps: {
 		openPersonaEditorForCreate,
 		openPersonaEditorForEdit,
 		closePersonaEditor,
+		setPersonaAvatarMode,
+		shufflePersonaAvatar,
+		undoPersonaAvatar,
 		onPersonaAvatarFileChange,
 		submitPersonaEditor,
 		removeCustomPersona

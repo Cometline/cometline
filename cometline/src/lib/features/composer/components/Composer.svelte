@@ -11,6 +11,7 @@
 	import AskUserDock from '#lib/features/chat/components/AskUserDock.svelte';
 	import ComposerSlashMenus from '#lib/features/composer/components/ComposerSlashMenus.svelte';
 	import ComposerMentionMenu from '#lib/features/composer/components/ComposerMentionMenu.svelte';
+	import ComposerPersonaMenu from '#lib/features/composer/components/ComposerPersonaMenu.svelte';
 	import ComposerToolbar from '#lib/features/composer/components/ComposerToolbar.svelte';
 	import ComposerDropFeedback from '#lib/features/composer/components/composer/ComposerDropFeedback.svelte';
 	import AssistantThinkingWait from '#lib/features/chat/components/AssistantThinkingWait.svelte';
@@ -28,6 +29,7 @@
 	import { createComposerInputController } from '#lib/features/composer/composer-controller.svelte.js';
 	import { createComposerAttachmentsController } from '#lib/features/composer/composer-attachments.svelte.js';
 	import { createComposerMentionsController } from '#lib/features/composer/composer-mentions.svelte.js';
+	import { createComposerPersonasController } from '#lib/features/composer/composer-personas.svelte.js';
 	import { createComposerSlashController } from '#lib/features/composer/composer-slash.svelte.js';
 	import { createComposerAgentModeController } from '#lib/features/composer/composer-agent-mode.svelte.js';
 	import { createComposerDraftHistoryController } from '#lib/features/composer/composer-draft-history.svelte.js';
@@ -45,6 +47,7 @@
 		onCompact,
 		activityLabel = '',
 		sessionId = '',
+		draftId,
 		disabled = false,
 		streaming = false,
 		queuedCount = 0,
@@ -60,6 +63,7 @@
 		onCompact?: () => void;
 		activityLabel?: string;
 		sessionId?: string;
+		draftId?: string;
 		disabled?: boolean;
 		streaming?: boolean;
 		queuedCount?: number;
@@ -72,6 +76,7 @@
 	let input = $state<RichComposerInput | null>(null);
 	let skillMenu = $state<HTMLDivElement | null>(null);
 	let mentionMenu = $state<HTMLDivElement | null>(null);
+	let personaMenu = $state<HTMLDivElement | null>(null);
 	const agentModes = createComposerAgentModeController({ getSessionId: () => sessionId });
 	const agentMode = $derived(agentModes.agentMode);
 	const heroPlaceholders = [
@@ -87,6 +92,8 @@
 
 	onMount(() => {
 		void composerHistoryStore.ensureLoaded();
+		const pending = draftId && composerHistoryStore.getPending(draftId);
+		if (pending) restoreDraft(pending);
 	});
 
 	$effect(() => {
@@ -116,7 +123,7 @@
 		getImages: () => images,
 		setImages,
 		getInput,
-		getSessionId: () => sessionId,
+		getSessionId: () => draftId ?? sessionId,
 		onSessionChanged: () => agentModes.resetStoreBinding()
 	});
 
@@ -149,6 +156,10 @@
 		getInput,
 		getMentionMenuRef: () => mentionMenu
 	});
+	const personas = createComposerPersonasController({
+		getInput,
+		getMenuRef: () => personaMenu
+	});
 
 	async function focusInput(options?: { position?: 'start' | 'end' }) {
 		await tick();
@@ -167,7 +178,8 @@
 		getStreaming: () => streaming,
 		getCanSubmit: () => inputController.canSubmit(),
 		getSlash: () => slash,
-		getMentionKeydown: () => mentions.handleMentionMenuKeydown,
+		getMentionKeydown: () => (event) =>
+			personas.handlePersonaMenuKeydown(event) || mentions.handleMentionMenuKeydown(event),
 		cycleAgentMode: agentModes.cycleAgentMode,
 		isBrowsingHistory: () => draftHistory.browsing,
 		navigateHistory: draftHistory.navigateHistory,
@@ -287,6 +299,7 @@
 
 		<ComposerSlashMenus {slash} bind:menuRef={skillMenu} />
 		<ComposerMentionMenu {mentions} bind:menuRef={mentionMenu} />
+		<ComposerPersonaMenu {personas} bind:menuRef={personaMenu} />
 
 		{#if activityLabel}
 			<div class="composer-activity">
@@ -326,6 +339,7 @@
 					: 'Type something…'}
 			onfiles={(files) => void attachments.addImageFiles(files)}
 			onmentionquery={mentions.onMentionQuery}
+			onpersonaquery={personas.onPersonaQuery}
 		/>
 
 		{#if images.length > 0 && modelStore.selected?.visionKnown && modelStore.selected?.vision === false}

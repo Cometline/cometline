@@ -19,6 +19,7 @@ type MediaRecord struct {
 	SessionID        string
 	StorageSessionID string
 	WorkspaceID      string
+	PersonaID        string
 	Kind             string
 	MediaType        string
 	Alt              string
@@ -124,8 +125,50 @@ func normalizeAssistantMediaBlock(item ContentBlock) (ContentBlock, error) {
 	}, nil
 }
 
-// ReadySessionImage loads a ready still that belongs to sessionID.
+type mediaGrant struct {
+	readerID string
+	mediaID  string
+}
+
+// GrantMediaRead lends a single owned item to the receiving session for
+// this runtime. A grant is not ownership and cannot be handed on.
+func (s *Service) GrantMediaRead(readerID, ownerID, mediaID string) error {
+	if readerID == "" || ownerID == "" || mediaID == "" {
+		return errors.New("file id is required")
+	}
+	ctx := context.Background()
+	if _, err := s.GetSession(ctx, readerID); err != nil {
+		return err
+	}
+	row, err := s.q.GetReadySessionMedia(ctx, db.GetReadySessionMediaParams{
+		ID: mediaID, SessionID: nullSessionID(ownerID),
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return errors.New("media not found")
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := media.AbsolutePath(row.StorageSessionID, row.ID); err != nil {
+		return err
+	}
+	s.grantMu.Lock()
+	s.mediaGrants[mediaGrant{readerID, mediaID}] = row.SessionID.String
+	s.grantMu.Unlock()
+	return nil
+}
+
+func (s *Service) MediaReadOwner(readerID, mediaID string) string {
+	s.grantMu.RLock()
+	defer s.grantMu.RUnlock()
+	return s.mediaGrants[mediaGrant{readerID, mediaID}]
+}
+
+// ReadySessionImage loads a ready still owned by or lent to sessionID.
 func (s *Service) ReadySessionImage(ctx context.Context, sessionID, mediaID string) (ReadyImage, error) {
+	if owner := s.MediaReadOwner(sessionID, mediaID); owner != "" {
+		sessionID = owner
+	}
 	row, err := s.q.GetReadySessionMedia(ctx, db.GetReadySessionMediaParams{
 		ID:        strings.TrimSpace(mediaID),
 		SessionID: nullSessionID(sessionID),
@@ -154,6 +197,7 @@ type MediaListFilter struct {
 	WorkspaceID string
 	SessionID   string
 	Kind        string
+	PersonaID   string
 }
 
 // ListMedia returns ready catalog items newest first.
@@ -169,6 +213,7 @@ func (s *Service) ListMedia(ctx context.Context, filter MediaListFilter) ([]Medi
 		WorkspaceID: nullableText(filter.WorkspaceID),
 		SessionID:   nullableText(filter.SessionID),
 		Kind:        nullableText(kind),
+		PersonaID:   nullableText(filter.PersonaID),
 	})
 	if err != nil {
 		return nil, err
@@ -225,6 +270,9 @@ func (s *Service) ImportMedia(ctx context.Context, destSessionID, mediaID string
 		}
 		return MediaRecord{}, err
 	}
+	if sessionPersona(src.PersonaID) != dest.PersonaID {
+		return MediaRecord{}, fmt.Errorf("media not found")
+	}
 	if src.Status != "ready" {
 		return MediaRecord{}, fmt.Errorf("media %s is not available", mediaID)
 	}
@@ -249,6 +297,7 @@ func (s *Service) ImportMedia(ctx context.Context, destSessionID, mediaID string
 		ProviderID:       src.ProviderID,
 		Source:           "imported",
 		SourceMediaID:    src.ID,
+		PersonaID:        dest.PersonaID,
 		Status:           "ready",
 		ByteSize:         copied.ByteSize,
 		DurationMs:       src.DurationMs,
@@ -341,6 +390,7 @@ func mediaRecordFromDB(row db.SessionMedia) MediaRecord {
 		SessionID:        mediaSessionID(row.SessionID),
 		StorageSessionID: row.StorageSessionID,
 		WorkspaceID:      mediaSessionID(row.WorkspaceID),
+		PersonaID:        sessionPersona(row.PersonaID),
 		Kind:             row.Kind,
 		MediaType:        row.MediaType,
 		Alt:              row.Alt,
@@ -354,6 +404,20 @@ func mediaRecordFromDB(row db.SessionMedia) MediaRecord {
 		DurationMs:       duration,
 		CreatedAt:        row.CreatedAt,
 	}
+}
+
+// AppendUserUpload records one user-uploaded file on the owning session's space.
+// The bytes stay in the shared media directory. Only the catalog stamp changes.
+func (s *Service) AppendUserUpload(ctx context.Context, sessionID string, block ContentBlock) (MediaRecord, error) {
+	sess, err := s.GetSession(ctx, sessionID)
+	if err != nil {
+		return MediaRecord{}, err
+	}
+	block.Type = media.KindImage
+	if _, err := s.ensureSessionMedia(ctx, sess, block, MediaMeta{Source: "user"}); err != nil {
+		return MediaRecord{}, err
+	}
+	return s.GetMedia(ctx, block.ID)
 }
 
 func mediaSessionID(value sql.NullString) string {
@@ -409,6 +473,7 @@ func (s *Service) ensureSessionMedia(ctx context.Context, sess Session, block Co
 		ProviderID:       strings.TrimSpace(meta.ProviderID),
 		Source:           source,
 		SourceMediaID:    strings.TrimSpace(meta.SourceMediaID),
+		PersonaID:        sess.PersonaID,
 		Status:           "ready",
 		ByteSize:         meta.ByteSize,
 		DurationMs:       duration,

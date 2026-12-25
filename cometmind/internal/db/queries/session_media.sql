@@ -12,11 +12,12 @@ INSERT INTO session_media (
     provider_id,
     source,
     source_media_id,
+    persona_id,
     status,
     byte_size,
     duration_ms
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: GetSessionMedia :one
@@ -48,6 +49,11 @@ WHERE status = 'ready'
   AND (
     sqlc.narg ('kind') IS NULL
     OR kind = sqlc.narg ('kind')
+  )
+  AND (
+    sqlc.narg ('persona_id') IS NULL
+    OR persona_id = sqlc.narg ('persona_id')
+    OR (sqlc.narg ('persona_id') = 'minako' AND persona_id = '')
   )
 ORDER BY created_at DESC;
 

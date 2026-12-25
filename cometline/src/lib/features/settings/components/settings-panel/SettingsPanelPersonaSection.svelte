@@ -6,6 +6,7 @@
 		personaAvatarSrc as builtinPersonaThumbSrc
 	} from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import SettingsButton from '../SettingsButton.svelte';
 	import type { createSettingsPanelPersonaEditor } from '../../settings-panel-persona-editor.svelte';
 
@@ -33,29 +34,49 @@
 		</div>
 		<div class="icon-variant-options" role="radiogroup" aria-label="Persona">
 			{#each BUILTIN_PERSONAS as option (option.id)}
-				<button
-					type="button"
-					class="icon-variant-chip"
+				<div
+					class="icon-variant-chip custom-persona-chip"
 					class:selected={app.personaId === option.id}
-					role="radio"
-					aria-checked={app.personaId === option.id}
-					onclick={() => onSelectPersona(option.id)}
 				>
-					<img
-						src={builtinPersonaThumbSrc(
-							{
-								kind: 'builtin',
-								id: option.id,
-								label: option.label
-							},
-							96
-						)}
-						alt=""
-						width="40"
-						height="40"
-					/>
-					<span>{option.label}</span>
-				</button>
+					<button
+						type="button"
+						class="custom-persona-select"
+						class:selected={app.personaId === option.id}
+						role="radio"
+						aria-checked={app.personaId === option.id}
+						onclick={() => onSelectPersona(option.id)}
+					>
+						<img
+							src={builtinPersonaThumbSrc(
+								{
+									kind: 'builtin',
+									id: option.id,
+									label: option.label
+								},
+								96
+							)}
+							alt=""
+							width="40"
+							height="40"
+						/>
+						<span>{editor.personaLabel(option.id, option.label)}</span>
+					</button>
+					<div class="custom-persona-actions">
+						<button
+							type="button"
+							class="persona-action-edit"
+							aria-label={`Edit ${option.label}`}
+							onclick={() => editor.openBuiltinPersonaEditor(option.id, option.label)}
+							>Edit</button
+						>
+						<button
+							type="button"
+							class="persona-action-delete"
+							aria-label={`Reset ${option.label}`}
+							onclick={() => editor.resetBuiltinPersona(option.id)}>Reset</button
+						>
+					</div>
+				</div>
 			{/each}
 			{#each editor.customPersonas as persona (persona.id)}
 				<div
@@ -70,8 +91,8 @@
 						aria-checked={app.personaId === persona.id}
 						onclick={() => onSelectPersona(persona.id)}
 					>
-						<img
-							src={personaAvatarCache.avatarSrcFor(
+						<PersonaMark
+							avatarSrc={personaAvatarCache.avatarSrcFor(
 								{
 									kind: 'custom',
 									id: persona.id,
@@ -80,9 +101,8 @@
 								},
 								96
 							)}
-							alt=""
-							width="40"
-							height="40"
+							avatarToken={persona.avatarToken}
+							seed={persona.id}
 						/>
 						<span>{persona.name}</span>
 					</button>
@@ -143,7 +163,6 @@
 		height: 40px;
 		border-radius: 999px;
 		object-fit: cover;
-		border: 1px solid rgba(15, 23, 42, 0.08);
 	}
 
 	.icon-variant-chip.selected {
@@ -182,12 +201,16 @@
 		box-shadow: 0 0 0 3px var(--pane-focus-glow);
 	}
 
-	.custom-persona-select img {
+	.custom-persona-select :global(img),
+	.custom-persona-select :global(.face),
+	.custom-persona-select :global(.glyph) {
 		width: 40px;
 		height: 40px;
-		border-radius: 999px;
 		object-fit: cover;
-		border: 1px solid rgba(15, 23, 42, 0.08);
+	}
+
+	.custom-persona-select :global(img) {
+		border-radius: 999px;
 	}
 
 	.custom-persona-select.selected {

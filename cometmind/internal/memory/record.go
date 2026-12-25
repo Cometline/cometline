@@ -26,6 +26,7 @@ type Record struct {
 	OriginID           string
 	SummaryJSON        string
 	SourceSessionID    string
+	PersonaID          string
 	Archived           bool
 	ArchivedReason     string
 	LastAccessedAt     *time.Time
@@ -53,6 +54,7 @@ func recordFromDB(row db.Memory) Record {
 		OriginType:         row.OriginType,
 		OriginID:           row.OriginID,
 		SummaryJSON:        row.SummaryJson,
+		PersonaID:          row.PersonaID,
 		Archived:           row.Archived == 1,
 		CreatedAt:          time.UnixMilli(row.CreatedAt),
 		UpdatedAt:          time.UnixMilli(row.UpdatedAt),

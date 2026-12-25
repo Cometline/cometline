@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/Cometline/cometline/cometmind/internal/apigen"
 	"github.com/Cometline/cometline/cometmind/internal/config"
@@ -39,11 +40,13 @@ type createMemoryRequest struct {
 	ApplicationPolicy string  `json:"application_policy"`
 	RetentionPolicy   string  `json:"retention_policy"`
 	BaseWeight        float64 `json:"base_weight"`
+	PersonaID         string  `json:"persona_id"`
 }
 
 type searchMemoryRequest struct {
-	Query string `json:"query"`
-	Limit int    `json:"limit"`
+	Query     string `json:"query"`
+	Limit     int    `json:"limit"`
+	PersonaID string `json:"persona_id"`
 }
 
 type purgeMemoryResponse struct {
@@ -92,7 +95,7 @@ func (a *App) handleListMemories(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"memories": []memoryResource{}})
 		return
 	}
-	mems, err := a.memory.ListActive(c.Request.Context())
+	mems, err := a.memory.ListActive(memory.WithPersona(c.Request.Context(), c.Query("persona_id")))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -114,7 +117,7 @@ func (a *App) handleCreateMemory(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	rec, err := a.memory.CreateManual(c.Request.Context(), req.Content, req.Kind, req.ApplicationPolicy, req.RetentionPolicy, req.BaseWeight)
+	rec, err := a.memory.CreateManualInSpace(c.Request.Context(), req.PersonaID, req.Content, req.Kind, req.ApplicationPolicy, req.RetentionPolicy, req.BaseWeight)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -127,7 +130,12 @@ func (a *App) handleDeleteMemory(c *gin.Context) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "memory disabled"})
 		return
 	}
-	if err := a.memory.Delete(c.Request.Context(), c.Param("id")); err != nil {
+	ctx := memory.WithPersona(c.Request.Context(), c.Query("persona_id"))
+	if err := a.memory.Delete(ctx, c.Param("id")); err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -148,7 +156,7 @@ func (a *App) handleSearchMemories(c *gin.Context) {
 	if limit <= 0 {
 		limit = 10
 	}
-	mems, err := a.memory.Search(c.Request.Context(), req.Query, limit)
+	mems, err := a.memory.SearchInSpace(c.Request.Context(), req.PersonaID, req.Query, limit)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

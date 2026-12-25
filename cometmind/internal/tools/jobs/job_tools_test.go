@@ -9,6 +9,7 @@ import (
 
 	"github.com/Cometline/cometline/cometmind/internal/db"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
+	"github.com/Cometline/cometline/cometmind/internal/scheduler"
 	_ "modernc.org/sqlite"
 )
 
@@ -22,6 +23,53 @@ func testJobsService(t *testing.T) *jobs.Service {
 		t.Fatal(err)
 	}
 	return jobs.NewService(conn, nil, nil)
+}
+
+func TestRegisteredJobToolsEnforceSessionSpace(t *testing.T) {
+	ctx := t.Context()
+	queue, schedules := testJobsService(t), testSchedulerService(t)
+	private, err := queue.Create(ctx, jobs.CreateInput{Description: "private"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	schedule, err := schedules.Create(ctx, scheduler.CreateInput{Description: "private", RunAt: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools := map[string]Tool{}
+	AddJobTools(func(tool Tool) { tools[tool.Spec().Name] = tool }, JobsDeps{
+		Service: queue, Scheduler: schedules, SessionID: "session", PersonaID: "souma",
+	})
+	call := func(name, input string, ok bool) string {
+		t.Helper()
+		res, err := tools[name].Execute(ctx, json.RawMessage(input))
+		if err != nil || res.OK != ok {
+			t.Fatalf("%s = %+v, err = %v", name, res, err)
+		}
+		return res.Output
+	}
+	call("create_job", `{"description":"owned","persona_id":"minako"}`, true)
+	call("create_scheduled_job", `{"description":"owned","run_at":1000}`, true)
+	for _, name := range []string{"list_jobs", "list_scheduled_jobs"} {
+		out := call(name, `{}`, true)
+		if !strings.Contains(out, "owned") || strings.Contains(out, "private") {
+			t.Fatalf("%s = %s", name, out)
+		}
+	}
+	for _, name := range []string{"get_job", "update_job", "claim_job"} {
+		call(name, `{"job_id":"`+private.ID+`","description":"overwritten"}`, false)
+	}
+	for _, name := range []string{"update_scheduled_job", "delete_scheduled_job"} {
+		call(name, `{"scheduled_job_id":"`+schedule.ID+`","enabled":false}`, false)
+	}
+	items, err := queue.List(ctx, jobs.ListFilter{PersonaID: "souma"})
+	if err != nil || len(items) != 1 {
+		t.Fatalf("jobs = %+v, err = %v", items, err)
+	}
+	call("update_job", `{"job_id":"`+items[0].ID+`","description":"updated"}`, true)
+	if out := call("get_job", `{"job_id":"`+items[0].ID+`"}`, true); !strings.Contains(out, "updated") {
+		t.Fatalf("get_job = %s", out)
+	}
 }
 
 func TestJobPromptIndexIncludesSessionWorkspace(t *testing.T) {

@@ -8,6 +8,8 @@
 		CircleCheck
 	} from '@lucide/svelte';
 	import type { ChatItem } from '#lib/stores/chat.svelte.js';
+	import HandoffReplyCard from '#lib/features/chat/components/HandoffReplyCard.svelte';
+	import { parseHandoffReply } from '#lib/features/chat/parse-handoff-reply.js';
 	import JobProposeCard from '#lib/features/chat/components/JobProposeCard.svelte';
 	import { parseJobProposal } from '#lib/features/jobs/parse-job-proposal.js';
 	import {
@@ -54,6 +56,7 @@
 		onStartJob?: (job: JobResource) => void | Promise<void>;
 	} = $props();
 
+	const handoff = $derived(parseHandoffReply(item));
 	const isProposeJob = $derived(item.toolName === 'propose_job');
 	const todos = $derived(
 		item.toolName === 'update_todos' && !item.pending && !item.error
@@ -121,13 +124,17 @@
 </script>
 
 <div
-	class="fold-panel tool-fold-panel"
-	class:error={!!item.error}
-	class:nested
-	class:content-only={contentOnly}
-	class:expanded={expanded && !toggleDisabled}
+	class={[
+		'fold-panel tool-fold-panel',
+		{
+			error: !!item.error,
+			nested,
+			'content-only': contentOnly,
+			expanded: expanded && !toggleDisabled
+		}
+	]}
 >
-	{#if !contentOnly}
+	{#if !contentOnly && !handoff}
 		<button
 			type="button"
 			class="fold-toggle tool-fold-toggle"
@@ -147,7 +154,9 @@
 			<ChevronDown size={13} class={expanded && !toggleDisabled ? 'expanded' : ''} />
 		</button>
 	{/if}
-	{#if contentOnly || (expanded && !toggleDisabled)}
+	{#if handoff}
+		<HandoffReplyCard {handoff} />
+	{:else if contentOnly || (expanded && !toggleDisabled)}
 		<div class="fold-body tool-output-body" transition:slide={FOLD_IN}>
 			{#if todos.length > 0}
 				<TodoCard {todos} />

@@ -114,6 +114,14 @@ func (s *Service) SetProvider(p cometsdk.Provider) {
 	s.compactor.provider = p
 }
 
+// SetEmbedder replaces the embedding client. Tests use it so retrieval does not call a network provider.
+func (s *Service) SetEmbedder(embedder Embedder) {
+	if s == nil || embedder == nil {
+		return
+	}
+	s.applyEmbedder(embedder)
+}
+
 // SetUsageRecorder records memory LLM and embedding spend on the usage ledger.
 func (s *Service) SetUsageRecorder(r usage.Recorder) {
 	if s == nil {
@@ -150,12 +158,46 @@ func (s *Service) notifyCompactionCompleted(result CompactionResult) {
 	}
 }
 
+type personaKey struct{}
+
+// WithPersona scopes memory reads and manual writes from the desktop.
+func WithPersona(ctx context.Context, personaID string) context.Context {
+	return context.WithValue(ctx, personaKey{}, notePersona("note", personaID))
+}
+
+func currentPersona(ctx context.Context) string {
+	personaID, _ := ctx.Value(personaKey{}).(string)
+	return notePersona("note", personaID)
+}
+
+func personaBound(ctx context.Context) bool {
+	_, ok := ctx.Value(personaKey{}).(string)
+	return ok
+}
+
+// ContextForSession binds memory access and usage accounting to the persisted
+// session, never a persona chosen by a tool argument.
+func (s *Service) ContextForSession(ctx context.Context, sessionID string) (context.Context, error) {
+	if sessionID == "" {
+		return WithPersona(ctx, ""), nil
+	}
+	row, err := s.store.q.GetSession(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	ctx = usage.WithScope(ctx, row.Session.WorkspaceID, sessionID)
+	return WithPersona(ctx, row.Session.PersonaID), nil
+}
+
 // RetrieveForTurn returns the canonical, budgeted records for one prompt.
 func (s *Service) RetrieveForTurn(ctx context.Context, sessionID, query string, tokenAllowance int) (PromptMemories, error) {
-	ctx = usage.WithScope(ctx, workspaceForSession(ctx, s.extractor.sessions, sessionID), sessionID)
 	if !s.settings.Enabled || !s.settings.AutoRetrieve {
 		logging.L().Info("memory.retrieve.skipped", zap.Bool("enabled", s.settings.Enabled), zap.Bool("auto_retrieve", s.settings.AutoRetrieve))
 		return PromptMemories{}, nil
+	}
+	ctx, err := s.ContextForSession(ctx, sessionID)
+	if err != nil {
+		return PromptMemories{}, err
 	}
 	mems, err := s.retriever.retrievePools(ctx, query, tokenAllowance)
 	if err != nil {
@@ -167,12 +209,17 @@ func (s *Service) RetrieveForTurn(ctx context.Context, sessionID, query string, 
 
 // Search performs semantic search for the UI.
 func (s *Service) Search(ctx context.Context, query string, maxN int) ([]ScoredMemory, error) {
+	return s.SearchInSpace(ctx, currentPersona(ctx), query, maxN)
+}
+
+// SearchInSpace returns memories owned by personaID.
+func (s *Service) SearchInSpace(ctx context.Context, personaID, query string, maxN int) ([]ScoredMemory, error) {
 	if !s.settings.Enabled {
 		logging.L().Info("memory.search.skipped", zap.Bool("enabled", false))
 		return nil, nil
 	}
 	started := time.Now()
-	mems, err := s.retriever.search(ctx, query, maxN)
+	mems, err := s.retriever.search(WithPersona(ctx, personaID), query, maxN)
 	if err != nil {
 		logging.L().Error("memory.search.failed", zap.Int("limit", maxN), zap.Int64("duration_ms", time.Since(started).Milliseconds()), zap.Error(err))
 		return nil, err
@@ -322,7 +369,10 @@ func (s *Service) ExtractAfterTurn(ctx context.Context, sessionID, model string,
 		return nil, nil
 	}
 	started := time.Now()
-	extractCtx := usage.WithScope(ctx, workspaceForSession(ctx, s.extractor.sessions, sessionID), sessionID)
+	extractCtx, err := s.ContextForSession(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
 	changes, err := s.extractor.extractAfterTurn(extractCtx, sessionID, model, llmProvider)
 	if err != nil {
 		logging.L().Error("memory.extract.failed", zap.String("session", sessionID), zap.Int64("duration_ms", time.Since(started).Milliseconds()), zap.Error(err))
@@ -349,23 +399,40 @@ func (s *Service) RunLifecycle(ctx context.Context) error {
 		return nil
 	}
 	started := time.Now()
-	count, err := s.store.countActive(ctx)
+	before, err := s.store.countActive(ctx)
 	if err != nil {
 		logging.L().Error("memory.lifecycle.failed", zap.Error(err))
 		return err
 	}
-	before := count
 	lc := s.settings.Lifecycle
-	if err := s.compactor.forgetDecayed(ctx); err != nil {
-		logging.L().Error("memory.lifecycle.failed", zap.Int64("active_count", count), zap.Error(err))
-		return err
-	}
-	count, err = s.store.countActive(ctx)
+	personas, err := s.compactor.personas(ctx)
 	if err != nil {
-		logging.L().Error("memory.lifecycle.recount_failed", zap.Error(err))
+		logging.L().Error("memory.lifecycle.failed", zap.Error(err))
 		return err
 	}
-	if int(count) >= lc.MaxMemories {
+	if len(personas) == 0 {
+		personas = []string{currentPersona(ctx)}
+	}
+	for _, personaID := range personas {
+		if err := s.compactor.forgetDecayed(WithPersona(ctx, personaID)); err != nil {
+			logging.L().Error("memory.lifecycle.failed", zap.Int64("active_count", before), zap.Error(err))
+			return err
+		}
+	}
+	needCompact := lc.MaxMemories <= 0
+	var count int64
+	for _, personaID := range personas {
+		n, err := s.store.countVisible(WithPersona(ctx, personaID))
+		if err != nil {
+			logging.L().Error("memory.lifecycle.recount_failed", zap.Error(err))
+			return err
+		}
+		count += n
+		if int(n) >= lc.MaxMemories {
+			needCompact = true
+		}
+	}
+	if needCompact {
 		err := s.compactor.run(ctx)
 		if err != nil {
 			logging.L().Error("memory.compact.failed", zap.Int64("active_count", count), zap.Int("max_memories", lc.MaxMemories), zap.Int64("duration_ms", time.Since(started).Milliseconds()), zap.Error(err))

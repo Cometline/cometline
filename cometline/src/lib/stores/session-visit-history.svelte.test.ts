@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { foreground } from '#lib/stores/foreground.svelte.js';
 import {
 	LAST_VISITED_SESSION_STORAGE_KEY,
 	sessionVisitHistory
@@ -24,7 +25,20 @@ describe('sessionVisitHistory', () => {
 	});
 
 	afterEach(() => {
+		foreground.id = 'minako';
 		vi.unstubAllGlobals();
+	});
+
+	it('restores each space independently, including after a restart', () => {
+		sessionVisitHistory.recordVisit('morning');
+		foreground.id = 'souma';
+		expect(sessionVisitHistory.mostRecent(() => true)).toBeNull();
+		sessionVisitHistory.recordVisit('review');
+		sessionVisitHistory.reset();
+		foreground.id = 'minako';
+		expect(sessionVisitHistory.mostRecent(() => true)).toBe('morning');
+		foreground.id = 'souma';
+		expect(sessionVisitHistory.mostRecent(() => true)).toBe('review');
 	});
 
 	it('records visits and truncates the forward stack', () => {

@@ -11,6 +11,7 @@ import {
 	runtimeActionForSettingsSave,
 	saveStatusMessage
 } from '#lib/features/settings/settings-save.js';
+import { appearanceAfterPersonaChange } from '#lib/hero-composer-appearance.js';
 import type { ProviderSettings } from '#lib/types.js';
 import type { SettingsSection } from './settings-controller.svelte';
 import type { SettingsPanelControllerDeps } from './settings-panel-types';
@@ -73,9 +74,7 @@ export function createSettingsPanelPersistence(
 		const draft = deps.getDraft();
 		const payload: ProviderSettings = providerPayloadFromDraft(draft);
 		const personaIdChanged = settingsStore.settings.app.personaId !== draft.app.personaId;
-		const runtimeAction = personaIdChanged
-			? 'reload'
-			: runtimeActionForSettingsSave(settingsStore.settings, payload);
+		const runtimeAction = runtimeActionForSettingsSave(settingsStore.settings, payload);
 		const { settings: saved, reload } = await settingsStore.save(payload, { runtimeAction });
 		deps.setDraft(cloneSettings(saved));
 		cometmindPanelKey += 1;
@@ -122,7 +121,15 @@ export function createSettingsPanelPersistence(
 
 	function setPersonaId(personaId: string) {
 		const draft = deps.getDraft();
-		deps.setDraft({ ...draft, app: { ...draft.app, personaId } });
+		deps.setDraft({
+			...draft,
+			appearance: appearanceAfterPersonaChange(
+				draft.appearance,
+				draft.app.personaId,
+				personaId
+			),
+			app: { ...draft.app, personaId }
+		});
 	}
 
 	async function saveCustomPersona(payload: {
@@ -130,6 +137,7 @@ export function createSettingsPanelPersistence(
 		name: string;
 		soulMarkdown: string;
 		avatarDataUrl?: string;
+		avatarToken?: string;
 	}): Promise<SaveCustomPersonaResult> {
 		if (!window.electronAPI?.saveCustomPersona) {
 			return { ok: false, error: 'Custom personas are only available in the desktop app.' };

@@ -1,6 +1,8 @@
 package agent
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -186,6 +188,22 @@ func TestBuildSystemPrompt_AppendsAgentModeLast(t *testing.T) {
 		t.Fatalf("mode prompt is not last:\n%s", got)
 	}
 	for _, want := range []string{"base", "Earlier conversation summary", "4096", mode} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in:\n%s", want, got)
+		}
+	}
+}
+
+func TestBuildSystemPrompt_IncludesPeopleRoster(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("COMETMIND_DATA_DIR", dir)
+	desktop := []byte(`{"app":{"personas":{"custom":[{"id":"nova","name":"Nova"},{"id":"minako","name":"Mina"}]}}}`)
+	if err := os.WriteFile(filepath.Join(dir, "cometline-desktop.json"), desktop, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := &Runner{SystemPrompt: "base"}
+	got := r.buildSystemPrompt(&turnState{sess: session.Session{PersonaID: "souma"}}, "", 0)
+	for _, want := range []string{"Mina (minako)", "Souma (souma) — you", "Nova (nova)", "chat titles"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q in:\n%s", want, got)
 		}

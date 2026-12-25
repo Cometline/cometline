@@ -27,6 +27,7 @@
 		personaAvatarSrcset as builtinAvatarSrcset
 	} from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+	import { faceActionForSpace, faceExpressionForAction } from '#lib/personas/face-action.js';
 	import SessionFindBar from '#lib/features/chat/components/SessionFindBar.svelte';
 	import { createSessionFindController } from '#lib/features/chat/session-find.svelte.js';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
@@ -56,6 +57,9 @@
 		)
 	);
 	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona, 96));
+	let avatarToken = $derived(
+		resolvedPersona.kind === 'custom' ? resolvedPersona.persona.avatarToken : ''
+	);
 	let avatarSrcset = $derived(
 		resolvedPersona.kind === 'builtin' ? builtinAvatarSrcset(resolvedPersona) : undefined
 	);
@@ -72,6 +76,17 @@
 
 	let scrollerEl = $state<HTMLDivElement | undefined>(undefined);
 	let threadItems = $derived(isSessionSynced ? chatStore.items : snapshotItems);
+	let faceExpression = $derived(
+		faceExpressionForAction(
+			faceActionForSpace({
+				running: sessionStreaming,
+				unread: false,
+				failed: chatStore.hasRunError(sessionId),
+				watching: true,
+				items: threadItems
+			})
+		)
+	);
 	let threadTurns = $derived(groupThreadItemsIntoTurns(threadItems));
 	let searchableItemCount = $derived(
 		threadItems.filter(
@@ -248,6 +263,9 @@
 						<FirstTurnAssistantSlot
 							{avatarSrc}
 							{avatarSrcset}
+							{avatarToken}
+							seed={resolvedPersona.id}
+							expression={faceExpression}
 							{firstTurnHandoffPending}
 							{firstAssistantItem}
 							{sessionStreaming}
@@ -269,6 +287,9 @@
 									{entry}
 									{avatarSrc}
 									{avatarSrcset}
+									{avatarToken}
+									seed={resolvedPersona.id}
+									expression={faceExpression}
 									{visibilityContext}
 									{stackContext}
 									{lastUserId}

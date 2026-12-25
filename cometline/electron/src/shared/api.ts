@@ -109,15 +109,18 @@ export interface ElectronAPI {
 	loadComposerHistory(): Promise<ComposerHistoryEntry[]>;
 	appendComposerHistory(entry: ComposerHistoryEntry): Promise<ComposerHistoryResult>;
 	listCustomPersonas(): Promise<CustomPersona[]>;
+	selectSpace(id: string): Promise<ProviderSettings>;
 	saveCustomPersona(payload: {
 		id?: string;
 		name: string;
 		soulMarkdown: string;
 		avatarDataUrl?: string;
+		avatarToken?: string;
 	}): Promise<SaveCustomPersonaResult>;
 	deleteCustomPersona(id: string): Promise<DeleteCustomPersonaResult>;
 	readPersonaAvatar(id: string): Promise<ReadPersonaAvatarResult>;
 	readBuiltinSoul(personaId: string): Promise<ReadPersonaSoulResult>;
+	resetBuiltinPersona(id: string): Promise<DeleteCustomPersonaResult>;
 }
 
 export type CopyMediaFileResult = { ok: true } | { ok: false; error: string };

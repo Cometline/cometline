@@ -16,6 +16,7 @@ INSERT INTO memories (
     origin_id,
     summary_json,
     source_session_id,
+    persona_id,
     superseded_by,
     archived,
     archived_reason,
@@ -23,6 +24,7 @@ INSERT INTO memories (
     created_at,
     updated_at
 ) VALUES (
+    ?,
     ?,
     ?,
     ?,
