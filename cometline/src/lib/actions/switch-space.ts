@@ -15,6 +15,7 @@ import { navigateToSession } from './navigate-to-session';
 export { activeSpaceId };
 
 let previewGeneration = 0;
+let switchGeneration = 0;
 
 export function spaceSessions(id: string): Session[] {
 	if (id === foreground.id) return sessionStore.sessions;
@@ -53,32 +54,43 @@ export async function switchSpace(
 	sessionId?: string,
 	external?: ProviderSettings
 ): Promise<boolean> {
-	if (foreground.switching) return false;
 	const settings = external ?? settingsStore.settings;
 	if (normalizePersonaId(id, settings.app.personas.custom) !== id) return false;
 	const previous = foreground.id;
-	if (previous === id && !sessionId) return true;
+	if (previous === id && !sessionId && !foreground.switching) return true;
 	const oldList = sessionStore.sessions;
 	const oldSession = sessionStore.current;
+	const generation = ++switchGeneration;
+	const current = () => generation === switchGeneration;
+	async function keep<T>(value: Promise<T>) {
+		const result = await value;
+		if (!current()) return null;
+		return result;
+	}
+	const claimed = foreground.switching;
 	foreground.switching = true;
 	++previewGeneration;
 	try {
-		const ready = foreground.preview?.id === id ? foreground.preview.sessions : null;
-		const sessions = ready ?? (await loadSpace(id));
+		const ready =
+			!claimed && foreground.preview?.id === id ? foreground.preview.sessions : null;
+		const sessions = ready ?? (await keep(loadSpace(id)));
+		if (!sessions) return false;
 		const requested = sessionId
 			? sessions.find((session) => session.id === sessionId)
 			: undefined;
 		if (sessionId && !requested) throw new Error('This conversation is no longer available.');
-		const saved = external ?? (previous === id ? settings : await persistSelection(id));
+		const saved = external ?? (previous === id ? settings : await keep(persistSelection(id)));
+		if (!saved) return false;
 		foreground.preview = { id: previous, sessions: oldList };
 		foreground.id = id;
 		settingsStore.apply(saved);
 		sessionStore.setSessions(sessions);
 		const target = requested ?? recentSession(sessions);
-		if (target) await navigateToSession(target);
-		else await goto(resolve('/'));
-		return true;
+		if (target) await keep(navigateToSession(target));
+		else await keep(goto(resolve('/')));
+		return current();
 	} catch (error) {
+		if (!current()) return false;
 		if (foreground.id !== previous) {
 			foreground.id = previous;
 			sessionStore.setSessions(oldList);
@@ -91,6 +103,6 @@ export async function switchSpace(
 		);
 		return false;
 	} finally {
-		foreground.switching = false;
+		if (current()) foreground.switching = false;
 	}
 }
