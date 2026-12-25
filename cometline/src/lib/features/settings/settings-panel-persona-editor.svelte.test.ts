@@ -4,7 +4,14 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { createSettingsPanelPersonaEditor } from './settings-panel-persona-editor.svelte';
 import Dialogs from './components/settings-panel/SettingsPanelPersonaDialogs.svelte';
 
-const ren = { id: 'souma', name: 'Ren', avatarPath: '', avatarToken: 'f:orb:calm:berry', soulPath: '/soul', createdAt: 1 };
+const ren = {
+	id: 'souma',
+	name: 'Ren',
+	avatarPath: '',
+	avatarToken: 'f:orb:calm:berry',
+	soulPath: '/soul',
+	createdAt: 1
+};
 
 function setup() {
 	const saveCustomPersona = vi.fn().mockResolvedValue({ ok: true, persona: ren });
@@ -29,6 +36,8 @@ describe('persona avatar editor', () => {
 		const button = (name: string) => screen.getByRole('button', { name });
 		expect(screen.queryByRole('button', { name: 'Emoji' })).toBeNull();
 		expect(screen.queryByRole('group', { name: 'Face expression' })).toBeNull();
+		expect(screen.getByRole('group', { name: 'Shape' })).toBeTruthy();
+		expect(screen.getByRole('group', { name: 'Color' })).toBeTruthy();
 		expect(button('Berry')).toHaveAttribute('aria-pressed', 'true');
 		await fireEvent.click(button('Cloud'));
 		expect(container.querySelectorAll('[aria-label="Avatar preview"] svg')).toHaveLength(1);
@@ -36,19 +45,29 @@ describe('persona avatar editor', () => {
 		expect(editor.personaEditorAvatarToken).not.toBe('f:cloud:calm:berry');
 		await fireEvent.click(button('Undo'));
 		await fireEvent.click(button('Save persona'));
-		expect(saveCustomPersona).toHaveBeenCalledWith(expect.objectContaining({
-			id: 'souma', name: 'Ren', avatarToken: 'f:cloud:calm:berry', avatarDataUrl: undefined
-		}));
+		expect(saveCustomPersona).toHaveBeenCalledWith(
+			expect.objectContaining({
+				id: 'souma',
+				name: 'Ren',
+				avatarToken: 'f:cloud:calm:berry',
+				avatarDataUrl: undefined
+			})
+		);
 	});
 
 	it('ignores delayed uploads after mode changes or cancel', async () => {
 		const { editor, saveCustomPersona } = setup();
 		const readers: FileReader[] = [];
-		vi.stubGlobal('FileReader', class {
-			result = 'data:image/png;base64,YQ==';
-			readAsDataURL() { readers.push(this as unknown as FileReader); }
-			abort() {}
-		});
+		vi.stubGlobal(
+			'FileReader',
+			class {
+				result = 'data:image/png;base64,YQ==';
+				readAsDataURL() {
+					readers.push(this as unknown as FileReader);
+				}
+				abort() {}
+			}
+		);
 		editor.openPersonaEditorForCreate();
 		editor.personaEditorName = 'New';
 		editor.personaEditorSoul = 'Hi';

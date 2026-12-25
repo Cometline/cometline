@@ -18,7 +18,9 @@
 		resolveAvatarToken(editor.personaEditorAvatarToken, editor.personaEditorId ?? '')
 	);
 	const faceShape = $derived<FaceShapeId>(spec.kind === 'face' ? spec.shape : 'orb');
-	const faceColor = $derived<FaceColorId>(spec.kind === 'face' ? (spec.color ?? 'slate') : 'slate');
+	const faceColor = $derived<FaceColorId>(
+		spec.kind === 'face' ? (spec.color ?? 'slate') : 'slate'
+	);
 
 	function setFace(shape: FaceShapeId, color: FaceColorId) {
 		editor.setPersonaAvatarMode('face');
@@ -114,8 +116,10 @@
 								follow
 							/>
 						</span>
-						<button type="button" class="secondary" onclick={editor.shufflePersonaAvatar}
-							>Shuffle</button
+						<button
+							type="button"
+							class="secondary"
+							onclick={editor.shufflePersonaAvatar}>Shuffle</button
 						>
 						<button
 							type="button"
@@ -124,31 +128,7 @@
 							onclick={editor.undoPersonaAvatar}>Undo</button
 						>
 					</div>
-					{#if editor.personaEditorAvatarMode === 'face'}
-						<div class="persona-editor-tiles" role="group" aria-label="Face shape">
-							{#each FACE_SHAPES as shape (shape.id)}
-								<button
-									type="button"
-									aria-pressed={faceShape === shape.id}
-									onclick={() => setFace(shape.id, faceColor)}
-								>
-									{shape.label}
-								</button>
-							{/each}
-						</div>
-						<div class="persona-editor-tiles" role="group" aria-label="Face color">
-							{#each FACE_COLORS as color (color.id)}
-								<button
-									type="button"
-									aria-pressed={faceColor === color.id}
-									style:--swatch={color.fill}
-									onclick={() => setFace(faceShape, color.id)}
-								>
-									{color.label}
-								</button>
-							{/each}
-						</div>
-					{:else}
+					{#if editor.personaEditorAvatarMode === 'image'}
 						<div class="persona-editor-avatar-row">
 							{#if editor.personaEditorAvatarDataUrl}
 								<img
@@ -178,6 +158,45 @@
 						</div>
 					{/if}
 				</div>
+				{#if editor.personaEditorAvatarMode === 'face'}
+					<div class="settings-field">
+						<span id="persona-editor-shape">Shape</span>
+						<div
+							class="persona-editor-tiles"
+							role="group"
+							aria-labelledby="persona-editor-shape"
+						>
+							{#each FACE_SHAPES as shape (shape.id)}
+								<button
+									type="button"
+									aria-pressed={faceShape === shape.id}
+									onclick={() => setFace(shape.id, faceColor)}
+								>
+									{shape.label}
+								</button>
+							{/each}
+						</div>
+					</div>
+					<div class="settings-field">
+						<span id="persona-editor-color">Color</span>
+						<div
+							class="persona-editor-tiles"
+							role="group"
+							aria-labelledby="persona-editor-color"
+						>
+							{#each FACE_COLORS as color (color.id)}
+								<button
+									type="button"
+									aria-pressed={faceColor === color.id}
+									style:--swatch={color.fill}
+									onclick={() => setFace(faceShape, color.id)}
+								>
+									{color.label}
+								</button>
+							{/each}
+						</div>
+					</div>
+				{/if}
 				<label class="settings-field">
 					<span>SOUL.md content</span>
 					<textarea rows="10" bind:value={editor.personaEditorSoul}></textarea>
