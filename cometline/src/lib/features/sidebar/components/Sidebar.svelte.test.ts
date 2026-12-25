@@ -149,4 +149,3 @@ describe('sidebar spaces', () => {
 		expect(document.body.textContent).toContain('Ctrl + Alt + ArrowRight');
 	});
 });
-
