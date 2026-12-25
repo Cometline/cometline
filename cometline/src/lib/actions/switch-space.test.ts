@@ -72,6 +72,16 @@ describe('TestSidebarSwipeRestoresRecentSession', () => {
 		expect(goto).not.toHaveBeenCalled();
 	});
 
+	it('commits a ready preview without listing sessions again', async () => {
+		sessionStore.setSessions([morning]);
+		list.mockResolvedValue({ sessions: [review] });
+		await previewSpace('souma');
+		list.mockClear();
+		expect(await switchSpace('souma')).toBe(true);
+		expect(list).not.toHaveBeenCalled();
+		expect(navigateToSession).toHaveBeenCalledWith(review);
+	});
+
 	it('does not allow a stale preview to replace the active list', async () => {
 		let finish!: (result: { sessions: Session[] }) => void;
 		list.mockImplementationOnce(

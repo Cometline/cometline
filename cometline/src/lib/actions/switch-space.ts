@@ -63,7 +63,8 @@ export async function switchSpace(
 	foreground.switching = true;
 	++previewGeneration;
 	try {
-		const sessions = await loadSpace(id);
+		const ready = foreground.preview?.id === id ? foreground.preview.sessions : null;
+		const sessions = ready ?? (await loadSpace(id));
 		const requested = sessionId
 			? sessions.find((session) => session.id === sessionId)
 			: undefined;
