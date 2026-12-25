@@ -125,6 +125,14 @@ function session(id: string, title: string, personaId: string): Session {
 }
 
 describe('sidebar spaces', () => {
+	it('keeps the session list below the search row', () => {
+		sessions.push(session('m1', 'morning', 'minako'));
+		const { getByRole } = render(Sidebar);
+		const list = getByRole('region', { name: 'Sessions' });
+		expect(list.parentElement?.classList.contains('session-track')).toBe(true);
+		expect(list.classList.contains('session-list')).toBe(true);
+	});
+
 	it('shows only the current space list', () => {
 		sessions.push(session('m1', 'morning', 'minako'), session('s1', 'review', 'souma'));
 		const { getByText, queryByText } = render(Sidebar);
