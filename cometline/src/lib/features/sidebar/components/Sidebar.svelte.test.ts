@@ -25,7 +25,6 @@ vi.mock('#lib/actions/switch-space.js', () => ({
 import Sidebar from './Sidebar.svelte';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { unreadSessionOutputStore } from '#lib/stores/unread-session-output.svelte.js';
-import { PRODUCT_ICON_PATH } from '#lib/project-icon.js';
 
 const footerLabels = ['Settings', 'Jobs', 'Skills', 'Gallery', 'Usage', 'Inbox'];
 const custom = {
