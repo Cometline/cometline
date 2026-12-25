@@ -4,6 +4,7 @@ import { page } from '$app/state';
 import { navigateToSession } from '#lib/actions/navigate-to-session.js';
 import { reportNewChatStartError, startNewChat } from '#lib/actions/new-chat.js';
 import { navigateAdjacentSession } from '#lib/actions/navigate-adjacent-session.js';
+import { switchAdjacentSpace } from '#lib/actions/switch-adjacent-space.js';
 import {
 	navigateSessionHistory,
 	navigateToRecentSession
@@ -222,6 +223,14 @@ export function createAppShellShortcuts(deps: {
 				if (shellStore.settingsOpen) return;
 				navigateAdjacentSession('next');
 				return;
+			case 'previousSpace':
+				if (shellStore.settingsOpen) return;
+				switchAdjacentSpace('prev');
+				return;
+			case 'nextSpace':
+				if (shellStore.settingsOpen) return;
+				switchAdjacentSpace('next');
+				return;
 			case 'openJobs':
 				if (shellStore.settingsOpen) shellStore.closeSettings();
 				inboxStore.closeDrawer();
@@ -330,7 +339,12 @@ export function createAppShellShortcuts(deps: {
 			return;
 		}
 		if (shellStore.settingsOpen) return;
-		for (const action of ['previousSession', 'nextSession'] as const) {
+		for (const action of [
+			'previousSession',
+			'nextSession',
+			'previousSpace',
+			'nextSpace'
+		] as const) {
 			if (!matchesShortcut(event, shortcuts[action])) continue;
 			event.preventDefault();
 			runShortcutAction(action);

@@ -273,6 +273,8 @@ describe('platform default shortcuts', () => {
 		const mac = defaultKeyboardShortcuts('mac');
 		expect(mac.cycleReasoningEffort).toEqual({ ctrl: true, meta: false, key: 't' });
 		expect(mac.stopResponse).toEqual({ ctrl: true, meta: false, key: 'c' });
+		expect(mac.previousSpace).toEqual({ command: true, alt: true, key: 'ArrowLeft' });
+		expect(mac.nextSpace).toEqual({ command: true, alt: true, key: 'ArrowRight' });
 		expect(mac.previousSession).toEqual({ ctrl: true, meta: true, key: 'ArrowUp' });
 		expect(mac.nextSession).toEqual({ ctrl: true, meta: true, key: 'ArrowDown' });
 		expect(mac.toggleMiniWindow).toEqual({ command: true, shift: true, key: 'l' });
