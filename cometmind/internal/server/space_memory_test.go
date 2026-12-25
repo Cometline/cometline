@@ -181,7 +181,7 @@ func (spaceLexicalEmbedder) Embed(_ context.Context, texts ...string) ([][]float
 	for i, text := range texts {
 		vec := make([]float32, 32)
 		for _, word := range strings.Fields(strings.ToLower(text)) {
-			vec[int(word[0])%len(vec)] += 1
+			vec[int(word[0])%len(vec)]++
 		}
 		out[i] = vec
 	}

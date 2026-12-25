@@ -12,11 +12,10 @@ import (
 
 // Registry holds built-in tools for a workspace.
 type Registry struct {
-	workspace      Workspace
-	byName         map[string]Tool
-	order          []Tool
-	mcp            *mcppkg.Manager
-	spaceSessionID string
+	workspace Workspace
+	byName    map[string]Tool
+	order     []Tool
+	mcp       *mcppkg.Manager
 }
 
 // NewRegistry returns tools for the parent agent using ParentSurface policy.
