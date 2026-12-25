@@ -13,6 +13,8 @@ export type ShortcutAction =
 	| 'focusSearch'
 	| 'previousSession'
 	| 'nextSession'
+	| 'previousSpace'
+	| 'nextSpace'
 	| 'toggleWorkspacePanel'
 	| 'openWebSearch'
 	| 'openGitPanel'
@@ -115,6 +117,18 @@ export const SHORTCUT_DEFINITIONS: KeyboardShortcutDefinition[] = [
 		category: 'chats',
 		defaultBinding: { ctrl: true, meta: true, key: 'ArrowDown' },
 		nonMacDefaultBinding: { ctrl: true, meta: false, key: 'PageDown' }
+	},
+	{
+		id: 'previousSpace',
+		label: 'Previous space',
+		category: 'chats',
+		defaultBinding: { command: true, alt: true, key: 'ArrowLeft' }
+	},
+	{
+		id: 'nextSpace',
+		label: 'Next space',
+		category: 'chats',
+		defaultBinding: { command: true, alt: true, key: 'ArrowRight' }
 	},
 	{
 		id: 'recentSession',

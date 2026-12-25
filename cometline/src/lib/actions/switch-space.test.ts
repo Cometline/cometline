@@ -55,6 +55,40 @@ describe('TestSidebarSwipeRestoresRecentSession', () => {
 		expect(navigateToSession).toHaveBeenLastCalledWith(morning);
 	});
 
+	it('keeps every visited space title list', async () => {
+		const custom = {
+			id: 'nova',
+			name: 'Nova',
+			avatarPath: '',
+			avatarToken: '',
+			soulPath: '/nova.md',
+			createdAt: 0
+		};
+		settingsStore.apply({
+			...settingsStore.settings,
+			app: {
+				...settingsStore.settings.app,
+				personas: { custom: [custom] }
+			}
+		});
+		const later = session('later', 'nova');
+		sessionStore.setSessions([morning]);
+		list.mockResolvedValueOnce({ sessions: [review] });
+		expect(await switchSpace('souma')).toBe(true);
+		list.mockResolvedValueOnce({ sessions: [later] });
+		expect(await switchSpace('nova')).toBe(true);
+		expect(spaceSessions('minako').map((item) => item.id)).toEqual(['morning']);
+		expect(spaceSessions('souma').map((item) => item.id)).toEqual(['review']);
+	});
+
+	it('opens the new space session inside the mini window', async () => {
+		sessionStore.setSessions([morning]);
+		list.mockResolvedValue({ sessions: [review] });
+		expect(await switchSpace('souma')).toBe(true);
+		expect(navigateToSession).toHaveBeenCalledWith(review);
+		expect(sessionStore.current?.id).not.toBe('morning');
+	});
+
 	it('navigates to the empty home without creating a session', async () => {
 		list.mockResolvedValue({ sessions: [] });
 		await switchSpace('souma');
@@ -70,6 +104,44 @@ describe('TestSidebarSwipeRestoresRecentSession', () => {
 		expect(sessionStore.current?.id).toBe('morning');
 		expect(activeSpaceId()).toBe('minako');
 		expect(goto).not.toHaveBeenCalled();
+	});
+
+	it('keeps the latest flick when an earlier switch is still running', async () => {
+		let releaseSouma!: () => void;
+		list.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					releaseSouma = () => resolve({ sessions: [review] });
+				})
+		);
+		const souma = switchSpace('souma');
+		await Promise.resolve();
+		let releaseMinako!: () => void;
+		list.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					releaseMinako = () => resolve({ sessions: [morning] });
+				})
+		);
+		const minako = switchSpace('minako');
+		await vi.waitFor(() => expect(releaseMinako).toEqual(expect.any(Function)));
+		releaseSouma();
+		await souma;
+		releaseMinako();
+		expect(await minako).toBe(true);
+		expect(activeSpaceId()).toBe('minako');
+		expect(navigateToSession).toHaveBeenCalledWith(morning);
+		expect(navigateToSession).not.toHaveBeenCalledWith(review);
+	});
+
+	it('commits a ready preview without listing sessions again', async () => {
+		sessionStore.setSessions([morning]);
+		list.mockResolvedValue({ sessions: [review] });
+		await previewSpace('souma');
+		list.mockClear();
+		expect(await switchSpace('souma')).toBe(true);
+		expect(list).not.toHaveBeenCalled();
+		expect(navigateToSession).toHaveBeenCalledWith(review);
 	});
 
 	it('does not allow a stale preview to replace the active list', async () => {

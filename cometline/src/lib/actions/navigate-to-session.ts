@@ -1,5 +1,4 @@
-import { goto } from '$app/navigation';
-import { resolve } from '$app/paths';
+import { gotoSession } from '#lib/routes/session-route.js';
 import { modelStore } from '#lib/stores/model.svelte.js';
 import { sessionStore } from '#lib/stores/session.svelte.js';
 import { sessionVisitHistory } from '#lib/stores/session-visit-history.svelte.js';
@@ -35,6 +34,6 @@ export async function navigateToSession(session: Session, options: NavigateToSes
 		sessionVisitHistory.markActive(session.id);
 	}
 
-	await goto(resolve('/session/[id]', { id: session.id }));
+	await gotoSession(session.id);
 	shellStore.requestComposerFocus(session.id);
 }

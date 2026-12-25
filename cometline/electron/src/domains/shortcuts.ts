@@ -300,6 +300,13 @@ export function createShortcutCoordinator(dependencies: ShortcutCoordinatorDepen
 			if (matchesInputShortcut(input, shortcuts.nextSession)) {
 				event.preventDefault();
 				routeSignals.sendNavigateSession('next');
+				return;
+			}
+			for (const action of ['previousSpace', 'nextSpace'] as const) {
+				if (!matchesInputShortcut(input, shortcuts[action])) continue;
+				event.preventDefault();
+				routeSignals.sendShortcutAction(action);
+				return;
 			}
 		});
 	}
@@ -363,14 +370,15 @@ export function createShortcutCoordinator(dependencies: ShortcutCoordinatorDepen
 		}
 
 		if (context.getSessionNavigationSuspended()) return false;
-		if (matchesInputShortcut(input, shortcuts.previousSession)) {
+		for (const action of [
+			'previousSession',
+			'nextSession',
+			'previousSpace',
+			'nextSpace'
+		] as const) {
+			if (!matchesInputShortcut(input, shortcuts[action])) continue;
 			event.preventDefault();
-			routeSignals.sendShortcutAction('previousSession');
-			return true;
-		}
-		if (matchesInputShortcut(input, shortcuts.nextSession)) {
-			event.preventDefault();
-			routeSignals.sendShortcutAction('nextSession');
+			routeSignals.sendShortcutAction(action);
 			return true;
 		}
 		return false;

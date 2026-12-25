@@ -6,6 +6,8 @@
 	import { resolveAvatarToken } from '#lib/personas/face-token.js';
 	import { faceActionForSpace, faceExpressionForAction } from '#lib/personas/face-action.js';
 	import { spaceSessions } from '#lib/actions/switch-space.js';
+	import Tooltip from '#lib/components/Tooltip.svelte';
+	import type { ShortcutAction } from '#lib/keyboard-shortcuts.js';
 	import { listAllSessions } from '#lib/client/cometmind.js';
 	import { foreground } from '#lib/stores/foreground.svelte.js';
 	import { chatStore } from '#lib/stores/chat.svelte.js';
@@ -68,6 +70,13 @@
 		};
 	}
 
+	function shortcutFor(index: number): ShortcutAction | undefined {
+		const activeIndex = options.findIndex((option) => option.id === active.id);
+		if (index === activeIndex - 1) return 'previousSpace';
+		if (index === activeIndex + 1) return 'nextSpace';
+		return undefined;
+	}
+
 	function handleKeys(event: KeyboardEvent) {
 		if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
 		event.preventDefault();
@@ -92,7 +101,7 @@
 	tabindex="-1"
 	onkeydown={handleKeys}
 >
-	{#each options as option (option.id)}
+	{#each options as option, index (option.id)}
 		{@const selected = option.id === active.id}
 		{@const face =
 			resolveAvatarToken(
@@ -100,33 +109,34 @@
 				option.id
 			).kind !== 'image'}
 		{@const pose = faceFor(option.id)}
-		<button
-			type="button"
-			role="radio"
-			aria-checked={selected}
-			aria-label={pose.unread ? `${option.label}, unread` : option.label}
-			title={option.label}
-			class={{ active: selected, unread: pose.unread }}
-			{disabled}
-			onclick={() => {
-				if (!selected) onSelect(option.id);
-			}}
-		>
-			<span class={['avatar', { face }]} aria-hidden="true">
-				<PersonaMark
-					avatarSrc={personaAvatarCache.avatarSrcFor(option, 96)}
-					avatarToken={option.kind === 'custom' ? option.persona.avatarToken : ''}
-					seed={option.id}
-					animated={selected || face}
-					active={selected && pose.running}
-					follow={selected}
-					expression={pose.expression}
-				/>
-			</span>
-			{#if pose.unread}
-				<span class="notify-dot" aria-hidden="true"></span>
-			{/if}
-		</button>
+		<Tooltip label={option.label} action={shortcutFor(index)}>
+			<button
+				type="button"
+				role="radio"
+				aria-checked={selected}
+				aria-label={pose.unread ? `${option.label}, unread` : option.label}
+				class={{ active: selected, unread: pose.unread }}
+				{disabled}
+				onclick={() => {
+					if (!selected) onSelect(option.id);
+				}}
+			>
+				<span class={['avatar', { face }]} aria-hidden="true">
+					<PersonaMark
+						avatarSrc={personaAvatarCache.avatarSrcFor(option, 96)}
+						avatarToken={option.kind === 'custom' ? option.persona.avatarToken : ''}
+						seed={option.id}
+						animated={selected || face}
+						active={selected && pose.running}
+						follow={selected}
+						expression={pose.expression}
+					/>
+				</span>
+				{#if pose.unread}
+					<span class="notify-dot" aria-hidden="true"></span>
+				{/if}
+			</button>
+		</Tooltip>
 	{/each}
 </div>
 
