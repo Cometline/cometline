@@ -109,7 +109,7 @@
 	}
 </script>
 
-{#snippet sessionPage(id: string, preview: boolean, left: string)}
+{#snippet sessionPage(id: string, preview: boolean, left: string, opacity: number)}
 	{@const filteredSessions = sessionsFor(id)}
 	{@const sidebarLayout = layoutSessionsForSidebar(
 		filteredSessions,
@@ -132,6 +132,7 @@
 			node.toggleAttribute('inert', preview);
 		}}
 		style:left
+		style:opacity
 	>
 		{#if pinnedSessions.length > 0}
 			<PinnedGroup
@@ -241,7 +242,12 @@
 				ontransitionend={swipe.finishSlide}
 			>
 				{#each swipe.pages as page (page.id)}
-					{@render sessionPage(page.id, page.id !== spaceId, `${page.position * 100}%`)}
+					{@render sessionPage(
+						page.id,
+						page.id !== spaceId,
+						`${page.position * 100}%`,
+						1 - Math.min(1, Math.abs(page.position - swipe.progress))
+					)}
 				{/each}
 			</div>
 		</div>

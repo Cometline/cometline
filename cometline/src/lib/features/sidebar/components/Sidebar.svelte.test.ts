@@ -185,6 +185,7 @@ describe('sidebar space swipes', () => {
 
 		await fireEvent.wheel(spaces, { deltaX: 150 });
 		expect(switchSpace).not.toHaveBeenCalled();
+		expect(getByRole('region', { name: 'Sessions' }).style.opacity).toBe('0.5');
 		await fireEvent.wheel(spaces, { deltaX: 8 });
 		expect(switchSpace).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(90);
