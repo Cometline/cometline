@@ -106,13 +106,16 @@ export function createSpaceSwipe(getIds: () => string[]) {
 			// still cursor keeps those events on the sidebar. Treat decaying
 			// same-direction deltas and reverse bounce as leftovers. A rising
 			// same-direction burst is a new swipe, even if the mouse has not moved.
-			if (leftover(event, abs) || switching || settling) {
+			if (leftover(event, abs)) {
 				lastAbsDelta = abs;
 				return;
 			}
 			spent = false;
-		} else if (switching || settling) {
-			return;
+			switching = false;
+			settling = false;
+			clearTimeout(settleTimer);
+			frame = null;
+			progress = 0;
 		}
 		if (!frame) {
 			const ids = getIds();
