@@ -118,6 +118,7 @@ export interface ElectronAPI {
 	deleteCustomPersona(id: string): Promise<DeleteCustomPersonaResult>;
 	readPersonaAvatar(id: string): Promise<ReadPersonaAvatarResult>;
 	readBuiltinSoul(personaId: string): Promise<ReadPersonaSoulResult>;
+	resetBuiltinPersona(id: string): Promise<DeleteCustomPersonaResult>;
 }
 
 export type CopyMediaFileResult = { ok: true } | { ok: false; error: string };

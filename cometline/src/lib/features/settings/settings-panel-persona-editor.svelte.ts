@@ -30,10 +30,14 @@ export function createSettingsPanelPersonaEditor(deps: {
 	let personaEditorAvatarDataUrl = $state<string | undefined>(undefined);
 	let personaEditorError = $state('');
 	let personaEditorBusy = $state(false);
+	let personaEditorBuiltin = $state(false);
+	let personaOverrides = $state<CustomPersonaLike[]>([]);
 
 	async function refreshCustomPersonas() {
 		if (!window.electronAPI?.listCustomPersonas) return;
-		customPersonas = await window.electronAPI.listCustomPersonas();
+		const listed = await window.electronAPI.listCustomPersonas();
+		personaOverrides = listed.filter((persona) => persona.id === 'minako' || persona.id === 'souma');
+		customPersonas = listed.filter((persona) => persona.id !== 'minako' && persona.id !== 'souma');
 	}
 
 	async function openBuiltinSoulPreview(personaId: string, label: string) {
@@ -64,7 +68,44 @@ export function createSettingsPanelPersonaEditor(deps: {
 		soulPreviewOpen = false;
 	}
 
+	function personaLabel(id: string, fallback: string) {
+		return personaOverrides.find((persona) => persona.id === id)?.name || fallback;
+	}
+
+	async function openBuiltinPersonaEditor(id: string, label: string) {
+		personaEditorBuiltin = true;
+		personaEditorId = id;
+		personaEditorName = personaLabel(id, label);
+		personaEditorAvatarDataUrl = undefined;
+		personaEditorError = '';
+		personaEditorSoul = '';
+		personaEditorOpen = true;
+		if (window.electronAPI?.readPersonaAvatar) {
+			const avatar = await window.electronAPI.readPersonaAvatar(id);
+			if (avatar.ok) personaEditorAvatarDataUrl = avatar.dataUrl;
+		}
+		if (window.electronAPI?.readBuiltinSoul) {
+			const soul = await window.electronAPI.readBuiltinSoul(id);
+			if (soul.ok) personaEditorSoul = soul.content;
+		}
+	}
+
+	async function resetBuiltinPersona(id: string) {
+		if (!window.electronAPI?.resetBuiltinPersona) return;
+		const result = await window.electronAPI.resetBuiltinPersona(id);
+		if (!result.ok) return;
+		personaOverrides = personaOverrides.filter((persona) => persona.id !== id);
+		personaAvatarCache.invalidate(id);
+	}
+
+	async function resetOpenBuiltinPersona() {
+		if (!personaEditorId) return;
+		await resetBuiltinPersona(personaEditorId);
+		personaEditorOpen = false;
+	}
+
 	function openPersonaEditorForCreate() {
+		personaEditorBuiltin = false;
 		personaEditorId = undefined;
 		personaEditorName = '';
 		personaEditorSoul = '';
@@ -74,6 +115,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 	}
 
 	async function openPersonaEditorForEdit(persona: CustomPersonaLike) {
+		personaEditorBuiltin = false;
 		personaEditorId = persona.id;
 		personaEditorName = persona.name;
 		personaEditorAvatarDataUrl = undefined;
@@ -128,6 +170,12 @@ export function createSettingsPanelPersonaEditor(deps: {
 				return;
 			}
 			personaEditorOpen = false;
+			if (personaEditorBuiltin) {
+				personaOverrides = [
+					...personaOverrides.filter((persona) => persona.id !== result.persona.id),
+					result.persona
+				];
+			}
 			await refreshCustomPersonas();
 			personaAvatarCache.invalidate(result.persona.id);
 		} finally {
@@ -185,6 +233,13 @@ export function createSettingsPanelPersonaEditor(deps: {
 		get personaEditorBusy() {
 			return personaEditorBusy;
 		},
+		get personaEditorBuiltin() {
+			return personaEditorBuiltin;
+		},
+		personaLabel,
+		openBuiltinPersonaEditor,
+		resetBuiltinPersona,
+		resetOpenBuiltinPersona,
 		refreshCustomPersonas,
 		openBuiltinSoulPreview,
 		copySoulPreview,

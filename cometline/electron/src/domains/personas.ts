@@ -155,6 +155,17 @@ export function createPersonas(dependencies: PersonaDependencies) {
 			.filter((persona): persona is CustomPersona => Boolean(persona));
 	}
 
+	function builtinPersonaLabel(personaId: unknown) {
+		return personaId === 'souma' ? 'Souma' : 'Minako';
+	}
+
+	function personaDisplayName(personaId: unknown, settings: unknown = dependencies.getSettings()) {
+		const override = findCustomPersona(settings, personaId);
+		if (override?.name) return override.name;
+		if (isBuiltinPersonaId(personaId)) return builtinPersonaLabel(personaId);
+		return '';
+	}
+
 	function findCustomPersona(settings: unknown, personaId: unknown) {
 		const id = normalizePersonaSlug(personaId);
 		return customPersonasFromSettings(settings).find((persona) => persona.id === id) ?? null;
@@ -340,7 +351,10 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		if (!soulMarkdown) return { ok: false, error: 'SOUL.md content is required.' };
 		const settings = dependencies.getSettings();
 		const customPersonas = customPersonasFromSettings(settings);
-		const id = nextCustomPersonaId(payload.id, name, customPersonas, now);
+		const requestedId = normalizePersonaSlug(payload.id);
+		const id = isBuiltinPersonaId(requestedId)
+			? requestedId
+			: nextCustomPersonaId(payload.id, name, customPersonas, now);
 		const personaDir = getPersonaDir(id);
 		if (!personaDir) return { ok: false, error: 'Invalid persona id.' };
 		await fs.promises.mkdir(personaDir, { recursive: true });
@@ -372,7 +386,7 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		const nextCustomPersonas = [...customPersonas.filter((item) => item.id !== id), persona];
 		settings.app = {
 			...settings.app,
-			personaId: id,
+			personaId: isBuiltinPersonaId(id) ? settings.app?.personaId : id,
 			personas: { custom: nextCustomPersonas }
 		};
 		const saved = dependencies.writeSettings(settings);
@@ -380,6 +394,24 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		dependencies.broadcastProviderSettingsChanged(saved);
 		if (payload.avatarDataUrl) dependencies.broadcastPersonaAvatarChanged(persona.id);
 		return { ok: true, persona };
+	}
+
+	async function resetBuiltinPersona(id: unknown): Promise<DeleteCustomPersonaResult> {
+		const cleanId = normalizePersonaSlug(id);
+		if (!isBuiltinPersonaId(cleanId)) return { ok: false, error: 'Persona is not built in.' };
+		const settings = dependencies.getSettings();
+		const customPersonas = customPersonasFromSettings(settings);
+		settings.app = {
+			...settings.app,
+			personas: { custom: customPersonas.filter((persona) => persona.id !== cleanId) }
+		};
+		const saved = dependencies.writeSettings(settings);
+		const personaDir = getPersonaDir(cleanId);
+		if (personaDir) await fs.promises.rm(personaDir, { recursive: true, force: true });
+		await dependencies.reloadCometMind();
+		dependencies.broadcastProviderSettingsChanged(saved);
+		dependencies.broadcastPersonaAvatarChanged(cleanId);
+		return { ok: true };
 	}
 
 	async function deleteCustomPersona(id: unknown): Promise<DeleteCustomPersonaResult> {
@@ -405,10 +437,12 @@ export function createPersonas(dependencies: PersonaDependencies) {
 	return {
 		applyProductIcon,
 		customPersonasFromSettings,
+		personaDisplayName,
 		deleteCustomPersona,
 		getAppIconImage,
 		readPersonaAvatar,
 		readPersonaSoul,
+		resetBuiltinPersona,
 		readSavedPersonaId,
 		resolveNextPersonaId,
 		resolveSystemPromptPath,

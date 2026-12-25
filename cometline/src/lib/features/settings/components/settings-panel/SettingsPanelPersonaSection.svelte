@@ -33,29 +33,48 @@
 		</div>
 		<div class="icon-variant-options" role="radiogroup" aria-label="Persona">
 			{#each BUILTIN_PERSONAS as option (option.id)}
-				<button
-					type="button"
-					class="icon-variant-chip"
+				<div
+					class="icon-variant-chip custom-persona-chip"
 					class:selected={app.personaId === option.id}
-					role="radio"
-					aria-checked={app.personaId === option.id}
-					onclick={() => onSelectPersona(option.id)}
 				>
-					<img
-						src={builtinPersonaThumbSrc(
-							{
-								kind: 'builtin',
-								id: option.id,
-								label: option.label
-							},
-							96
-						)}
-						alt=""
-						width="40"
-						height="40"
-					/>
-					<span>{option.label}</span>
-				</button>
+					<button
+						type="button"
+						class="custom-persona-select"
+						class:selected={app.personaId === option.id}
+						role="radio"
+						aria-checked={app.personaId === option.id}
+						onclick={() => onSelectPersona(option.id)}
+					>
+						<img
+							src={builtinPersonaThumbSrc(
+								{
+									kind: 'builtin',
+									id: option.id,
+									label: option.label
+								},
+								96
+							)}
+							alt=""
+							width="40"
+							height="40"
+						/>
+						<span>{editor.personaLabel(option.id, option.label)}</span>
+					</button>
+					<div class="custom-persona-actions">
+						<button
+							type="button"
+							class="persona-action-edit"
+							aria-label={`Edit ${option.label}`}
+							onclick={() => editor.openBuiltinPersonaEditor(option.id, option.label)}>Edit</button
+						>
+						<button
+							type="button"
+							class="persona-action-delete"
+							aria-label={`Reset ${option.label}`}
+							onclick={() => editor.resetBuiltinPersona(option.id)}>Reset</button
+						>
+					</div>
+				</div>
 			{/each}
 			{#each editor.customPersonas as persona (persona.id)}
 				<div

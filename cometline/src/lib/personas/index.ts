@@ -26,11 +26,15 @@ export function resolvePersona(
 	personaId: string | undefined,
 	customPersonas: CustomPersona[] | undefined
 ): ResolvedPersona {
+	const override = (customPersonas ?? []).find((persona) => persona.id === personaId);
+	if (isBuiltinPersonaId(personaId) && override?.avatarPath) {
+		return { kind: 'custom', id: override.id, label: override.name, persona: override };
+	}
 	if (isBuiltinPersonaId(personaId)) {
 		const builtin = BUILTIN_PERSONAS.find((persona) => persona.id === personaId)!;
 		return { kind: 'builtin', id: builtin.id, label: builtin.label };
 	}
-	const custom = (customPersonas ?? []).find((persona) => persona.id === personaId);
+	const custom = override;
 	if (custom) {
 		return { kind: 'custom', id: custom.id, label: custom.name, persona: custom };
 	}

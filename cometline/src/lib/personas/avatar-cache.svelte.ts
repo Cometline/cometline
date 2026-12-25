@@ -29,12 +29,14 @@ function createPersonaAvatarCache() {
 	}
 
 	function avatarSrcFor(resolved: ResolvedPersona, size: 96 | 192 | 384 = 192): string {
+		const cached = cache[resolved.id];
+		if (cached) return cached;
+		if (resolved.kind === 'custom' || resolved.kind === 'builtin') {
+			void ensureCustomAvatar(resolved.id);
+		}
 		if (resolved.kind === 'builtin') {
 			return builtinPersonaAvatarSrc(resolved.id, size);
 		}
-		const cached = cache[resolved.id];
-		if (cached) return cached;
-		void ensureCustomAvatar(resolved.id);
 		return builtinPersonaAvatarSrc('minako', size);
 	}
 

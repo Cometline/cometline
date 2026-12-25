@@ -64,6 +64,7 @@ const electronAPI: ElectronAPI = {
 	deleteCustomPersona: (id) => invoke('deleteCustomPersona', id),
 	readPersonaAvatar: (id) => invoke('readPersonaAvatar', id),
 	readBuiltinSoul: (personaId) => invoke('readBuiltinSoul', personaId),
+	resetBuiltinPersona: (id) => invoke('resetBuiltinPersona', id),
 	getProviderSettings: () => invoke('getProviderSettings'),
 	getCodexAuthStatus: () => invoke('getCodexAuthStatus'),
 	startCodexLogin: () => invoke('startCodexLogin'),

@@ -21,10 +21,21 @@
 	import SessionContextMenu from '#lib/features/sidebar/components/SessionContextMenu.svelte';
 	import SidebarFooter from '#lib/features/sidebar/components/sidebar/SidebarFooter.svelte';
 	import { createSidebarSessionActions } from '#lib/features/sidebar/sidebar-session-actions.svelte.js';
+	import { settingsStore } from '#lib/stores/settings.svelte.js';
+	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+	import { BUILTIN_PERSONAS, resolvePersona } from '#lib/personas/index.js';
 
 	const WORKSPACE_GROUP_FLIP = { duration: 240 };
 
-	let { collapsed = false }: { collapsed?: boolean } = $props();
+	let {
+		collapsed = false,
+		connectionName = 'local',
+		onOpenSession
+	}: {
+		collapsed?: boolean;
+		connectionName?: string;
+		onOpenSession?: (session: Session) => void;
+	} = $props();
 	let orderWorkspacePath = $derived(shellStore.sidebarOrderWorkspacePath);
 	let orderDiscordActive = $derived(shellStore.sidebarOrderDiscordActive);
 	let highlightWorkspacePath = $derived.by(() => {
@@ -35,8 +46,16 @@
 		return current?.workspace_path ?? shellStore.sidebarOrderWorkspacePath;
 	});
 	const actions = createSidebarSessionActions();
+	let spaceId = $state('minako');
+	let spaceOverrides = $state<
+		{ id: string; name: string; avatarPath: string; soulPath: string; createdAt: number }[]
+	>([]);
 	let searchQuery = $state('');
 	let searchInput = $state<HTMLInputElement | null>(null);
+
+	$effect(() => {
+		void loadSpaceOverrides();
+	});
 
 	export function focusSearch() {
 		searchInput?.focus();
@@ -65,10 +84,59 @@
 
 	let currentSessionId = $derived(page.params.id ?? null);
 	let collapsedGroups = $state<Record<string, boolean>>({});
+	let spaceSessions = $derived(
+		sessionStore.sessions.filter((session) => (session.persona_id || 'minako') === spaceId)
+	);
+	let incomingId = $derived(neighbor(pullX < 0 ? 'next' : 'prev')?.id ?? '');
+	let incomingSessions = $derived(
+		sessionStore.sessions.filter((session) => (session.persona_id || 'minako') === incomingId)
+	);
+	const SWIPE_THRESHOLD = 0.38;
+	let pullX = $state(0);
+	let swipeSettle: ReturnType<typeof setTimeout> | undefined;
+	let listWidth = $state(240);
+
+	function neighbor(direction: 'next' | 'prev') {
+		const index = BUILTIN_PERSONAS.findIndex((option) => option.id === spaceId);
+		return BUILTIN_PERSONAS[direction === 'next' ? index + 1 : index - 1];
+	}
+
+	function onTrackpadSwipe(event: WheelEvent) {
+		if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+		const direction = event.deltaX < 0 ? 'next' : 'prev';
+		if (!neighbor(direction)) return;
+		event.preventDefault();
+		const width = event.currentTarget instanceof HTMLElement ? event.currentTarget.clientWidth : listWidth;
+		listWidth = width || listWidth;
+		pullX = Math.max(-1, Math.min(1, pullX + event.deltaX / listWidth));
+		clearTimeout(swipeSettle);
+		swipeSettle = setTimeout(() => {
+			const landed = neighbor(pullX < 0 ? 'next' : 'prev');
+			if (landed && Math.abs(pullX) >= SWIPE_THRESHOLD) chooseSpace(landed.id);
+			pullX = 0;
+		}, 90);
+	}
+
+	async function loadSpaceOverrides() {
+		if (!window.electronAPI?.listCustomPersonas) return;
+		const listed = await window.electronAPI.listCustomPersonas();
+		spaceOverrides = listed.filter((persona) => persona.id === 'minako' || persona.id === 'souma');
+	}
+
+	async function chooseSpace(nextSpaceId: string) {
+		spaceId = nextSpaceId;
+		const current = settingsStore.settings;
+		if (!current || current.app.personaId === nextSpaceId) return;
+		await settingsStore.save(
+			{ ...current, app: { ...current.app, personaId: nextSpaceId } },
+			{ runtimeAction: 'reload' }
+		);
+	}
+
 	let filteredSessions = $derived.by(() => {
 		const query = searchQuery.trim().toLowerCase();
-		if (!query) return sessionStore.sessions;
-		return sessionStore.sessions.filter((session) =>
+		if (!query) return spaceSessions;
+		return spaceSessions.filter((session) =>
 			sessionDisplayTitle(session.title).toLowerCase().includes(query)
 		);
 	});
@@ -109,20 +177,39 @@
 
 <aside
 	class="sidebar"
+	class:pulling={pullX !== 0}
 	class:collapsed
 	class:modal-open={Boolean(
 		actions.pendingDelete || actions.terminalDeleteSession || actions.pendingRename
 	)}
 	class:context-menu-open={Boolean(actions.contextMenu)}
 	aria-hidden={collapsed}
+	aria-label="Spaces"
 	data-workspace-path={orderWorkspacePath}
+	onwheel={onTrackpadSwipe}
+	style:--space-tint={spaceId === 'souma' ? '#7f9cf5' : '#f6b7c1'}
 >
-	<div class="sidebar-content">
+	<div
+		class="sidebar-content"
+	>
 		<div class="sidebar-titlebar-row">
 			<SidebarSearch bind:searchQuery bind:searchInput onNewChat={newChat} />
 		</div>
 
-		<div class="session-list scrollbar-none">
+		<div class="session-track">
+			<div
+				class="session-page"
+				class:pulling={pullX !== 0}
+				style:transform={pullX === 0 ? undefined : `translateX(${-pullX * 100}%)`}
+			>
+				{#if pullX > 0}
+					<div class="session-list neighbor scrollbar-none" aria-hidden="true">
+						{#each incomingSessions as item (item.id)}
+							<p>{sessionDisplayTitle(item.title)}</p>
+						{/each}
+					</div>
+				{/if}
+				<div class="session-list scrollbar-none" role="region" aria-label="Sessions">
 			{#if pinnedSessions.length > 0}
 				<PinnedGroup
 					sessions={pinnedSessions}
@@ -198,6 +285,38 @@
 					{searchQuery.trim() ? 'No chats match your search' : 'No chats yet'}
 				</p>
 			{/if}
+				</div>
+				{#if pullX < 0}
+					<div class="session-list neighbor scrollbar-none" aria-hidden="true">
+						{#each incomingSessions as item (item.id)}
+							<p>{sessionDisplayTitle(item.title)}</p>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		</div>
+
+		<div class="space-avatar-slot" data-space-pull={pullX}>
+			{#each BUILTIN_PERSONAS as option (option.id)}
+				<button
+					type="button"
+					class="space-avatar-button"
+					class:active={option.id === spaceId}
+					aria-label={option.label}
+					onclick={() => chooseSpace(option.id)}
+				>
+					<img
+						class="space-avatar"
+						class:active={option.id === spaceId}
+						alt=""
+						data-space-avatar={option.id === spaceId ? 'centered' : undefined}
+						data-space-id={option.id}
+						src={personaAvatarCache.avatarSrcFor(resolvePersona(option.id, spaceOverrides), 96)}
+						width={option.id === spaceId ? 16 : 12}
+						height={option.id === spaceId ? 16 : 12}
+					/>
+				</button>
+			{/each}
 		</div>
 
 		<SidebarFooter />
@@ -308,8 +427,27 @@
 		-webkit-app-region: drag;
 	}
 
-	.session-list {
+	.session-track {
 		flex: 1;
+		overflow: hidden;
+		min-height: 0;
+	}
+
+	.session-page {
+		display: flex;
+		width: 100%;
+		height: 100%;
+		transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.session-page.pulling {
+		transition: none;
+	}
+
+	.session-list {
+		width: 100%;
+		flex: 0 0 100%;
+		height: 100%;
 		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
@@ -331,6 +469,48 @@
 		background: rgba(15, 23, 42, 0.16);
 		border-radius: 1px;
 		flex-shrink: 0;
+	}
+
+	.space-avatar-slot {
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		gap: 6px;
+		flex-shrink: 0;
+		padding: 6px 0 2px;
+	}
+
+	.sidebar {
+		background:
+			linear-gradient(180deg, color-mix(in srgb, var(--space-tint) 28%, transparent), transparent 180px),
+			var(--panel-bg, transparent);
+		transition: background 280ms ease;
+	}
+
+	.space-avatar-button {
+		width: 22px;
+		height: 22px;
+		border: none;
+		border-radius: 999px;
+		padding: 0;
+		background: transparent;
+		display: grid;
+		place-items: center;
+	}
+
+	.space-avatar {
+		width: 12px;
+		height: 12px;
+		border-radius: 999px;
+		object-fit: cover;
+		opacity: 0.38;
+		box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.12);
+	}
+
+	.space-avatar.active {
+		width: 16px;
+		height: 16px;
+		opacity: 1;
 	}
 
 	@media (prefers-reduced-motion: reduce) {

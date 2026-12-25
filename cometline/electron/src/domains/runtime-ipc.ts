@@ -197,6 +197,8 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			dependencies.personas.readPersonaAvatar(id),
 		readBuiltinSoul: (_event: IpcMainInvokeEvent, personaId: unknown) =>
 			dependencies.personas.readPersonaSoul(personaId),
+		resetBuiltinPersona: (_event: IpcMainInvokeEvent, id: unknown) =>
+			dependencies.personas.resetBuiltinPersona(id),
 		saveCustomPersona: (_event: IpcMainInvokeEvent, payload: unknown) =>
 			dependencies.personas.saveCustomPersona(record(payload)),
 		deleteCustomPersona: (_event: IpcMainInvokeEvent, id: unknown) =>

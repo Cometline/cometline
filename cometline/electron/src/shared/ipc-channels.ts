@@ -26,6 +26,7 @@ export const INVOKE_CHANNELS = {
 	deleteCustomPersona: 'cometline:delete-custom-persona',
 	readPersonaAvatar: 'cometline:read-persona-avatar',
 	readBuiltinSoul: 'cometline:read-builtin-soul',
+	resetBuiltinPersona: 'cometline:reset-builtin-persona',
 	getProviderSettings: 'cometline:get-provider-settings',
 	saveProviderSettings: 'cometline:save-provider-settings',
 	getCodexAuthStatus: 'cometline:get-codex-auth-status',

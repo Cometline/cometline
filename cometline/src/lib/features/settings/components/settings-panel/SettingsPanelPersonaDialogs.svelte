@@ -99,6 +99,11 @@
 				</label>
 			</div>
 			<div class="persona-editor-actions">
+				{#if editor.personaEditorBuiltin}
+					<button type="button" class="secondary" onclick={editor.resetOpenBuiltinPersona}
+						>Reset</button
+					>
+				{/if}
 				<button
 					type="button"
 					class="primary"
