@@ -101,6 +101,8 @@
 			<FirstTurnAssistantSlot
 				{avatarSrc}
 				{avatarSrcset}
+				{avatarToken}
+				{seed}
 				firstTurnHandoffPending={visibilityContext.firstTurnHandoffPending}
 				firstAssistantItem={visibilityContext.firstAssistantItem}
 				sessionStreaming={visibilityContext.sessionStreaming}
@@ -120,6 +122,8 @@
 				{index}
 				{avatarSrc}
 				{avatarSrcset}
+				{avatarToken}
+				{seed}
 				{stackContext}
 				{showActivitySpinner}
 				hideAvatarForFirstTurn={hideAssistantAvatarForFirstTurn(
