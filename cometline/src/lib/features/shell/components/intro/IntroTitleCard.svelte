@@ -1,7 +1,11 @@
 <script lang="ts">
+	import PersonaMark from '#lib/personas/PersonaMark.svelte';
+
 	let {
 		avatarSrc,
 		avatarSrcset,
+		avatarToken = '',
+		seed = '',
 		showWordmark,
 		showTagline,
 		showFlyIcon,
@@ -9,24 +13,24 @@
 	}: {
 		avatarSrc: string;
 		avatarSrcset: string | undefined;
+		avatarToken?: string;
+		seed?: string;
 		showWordmark: boolean;
 		showTagline: boolean;
 		showFlyIcon: boolean;
-		projectIconRef?: HTMLImageElement | null;
+		projectIconRef?: HTMLElement | null;
 	} = $props();
 </script>
 
 <div class="card">
-	<img
+	<div
 		bind:this={projectIconRef}
 		class="project-icon"
 		class:in={showWordmark}
 		class:is-flying={showFlyIcon}
-		src={avatarSrc}
-		srcset={avatarSrcset}
-		sizes="82px"
-		alt=""
-	/>
+	>
+		<PersonaMark {avatarSrc} {avatarSrcset} {avatarToken} {seed} />
+	</div>
 	<h1 class="wordmark" class:in={showWordmark}>
 		<span class="lead">Comet</span><span class="trail">line</span>
 	</h1>
@@ -45,6 +49,7 @@
 
 	.project-icon {
 		display: block;
+		overflow: hidden;
 		width: 120px;
 		height: 120px;
 		margin: 0 auto 22px;

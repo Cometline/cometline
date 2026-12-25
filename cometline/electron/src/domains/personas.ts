@@ -1,6 +1,7 @@
 import type { App, BrowserWindow, Tray } from 'electron';
 
 import type { CustomPersona, ProviderSettings } from '../../../src/lib/types.js';
+import { sanitizeAvatarToken } from '../../../src/lib/personas/face-token.js';
 import type {
 	DeleteCustomPersonaResult,
 	ReadPersonaAvatarResult,
@@ -138,10 +139,12 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		const avatarPath = String(entry.avatarPath || '').trim()
 			? path.resolve(expandHomePath(entry.avatarPath))
 			: '';
+		const avatarToken = sanitizeAvatarToken(entry.avatarToken);
 		return {
 			id,
 			name,
 			avatarPath,
+			avatarToken,
 			soulPath,
 			createdAt: Number.isFinite(entry.createdAt) ? Number(entry.createdAt) : now()
 		};
@@ -343,6 +346,7 @@ export function createPersonas(dependencies: PersonaDependencies) {
 			name?: unknown;
 			soulMarkdown?: unknown;
 			avatarDataUrl?: unknown;
+			avatarToken?: unknown;
 		} = {}
 	): Promise<SaveCustomPersonaResult> {
 		const name = String(payload.name || '').trim();
@@ -361,7 +365,11 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		const existing = customPersonas.find((persona) => persona.id === id);
 		const soulPath = path.join(personaDir, 'SOUL.md');
 		await fs.promises.writeFile(soulPath, `${soulMarkdown}\n`, { mode: 0o600 });
-		let avatarPath = existing?.avatarPath ?? '';
+		let avatarToken =
+			payload.avatarToken === undefined
+				? (existing?.avatarToken ?? '')
+				: sanitizeAvatarToken(payload.avatarToken);
+		let avatarPath = avatarToken ? '' : (existing?.avatarPath ?? '');
 		if (payload.avatarDataUrl) {
 			let decoded: ReturnType<typeof decodePersonaAvatarDataUrl>;
 			try {
@@ -375,11 +383,13 @@ export function createPersonas(dependencies: PersonaDependencies) {
 			if (!decoded) return { ok: false, error: 'Avatar image must be PNG, JPEG, or WebP.' };
 			avatarPath = path.join(personaDir, `avatar${decoded.ext}`);
 			await fs.promises.writeFile(avatarPath, decoded.buffer, { mode: 0o600 });
+			avatarToken = '';
 		}
 		const persona: CustomPersona = {
 			id,
 			name,
 			avatarPath,
+			avatarToken,
 			soulPath,
 			createdAt: existing?.createdAt ?? now()
 		};
@@ -392,7 +402,9 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		const saved = dependencies.writeSettings(settings);
 		await dependencies.reloadCometMind();
 		dependencies.broadcastProviderSettingsChanged(saved);
-		if (payload.avatarDataUrl) dependencies.broadcastPersonaAvatarChanged(persona.id);
+		if (payload.avatarDataUrl || payload.avatarToken !== undefined) {
+			dependencies.broadcastPersonaAvatarChanged(persona.id);
+		}
 		return { ok: true, persona };
 	}
 

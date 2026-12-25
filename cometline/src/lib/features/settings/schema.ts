@@ -1347,6 +1347,7 @@ const providerSettingsSchema = z.object({
 					id: z.string().min(1),
 					name: z.string().min(1),
 					avatarPath: z.string(),
+					avatarToken: z.string().optional().default(''),
 					soulPath: z.string().min(1),
 					createdAt: z.number()
 				})

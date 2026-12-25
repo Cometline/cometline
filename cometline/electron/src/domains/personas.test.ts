@@ -252,6 +252,52 @@ describe('TestPersonaSaveDoesNotChangeProductIcon', () => {
 	});
 });
 
+describe('custom persona avatar token', () => {
+	it('stores f: as a token and does not read it as a file', async () => {
+		const files = new Map<string, string>();
+		const settings = { app: { personaId: 'minako', personas: { custom: [] } } };
+		const stat = vi.fn();
+		const fs = memoryPersonaFs(files);
+		const personas = createPersonas({
+			fs: { ...fs, promises: { ...fs.promises, stat } } as never,
+			path: memoryPersonaPath,
+			homedir: () => '/home',
+			environment: {},
+			platform: 'darwin',
+			app: {
+				getAppPath: () => '/app',
+				isPackaged: true,
+				dock: { setIcon: vi.fn() }
+			} as never,
+			resourcesPath: '/resources',
+			nativeImage: { createFromPath: vi.fn() } as never,
+			runtimeDirectory: '/runtime',
+			getMainWindow: () => null,
+			getMiniWindow: () => null,
+			getTray: () => null,
+			getSettings: () => settings as never,
+			writeSettings: (next) => next,
+			reloadCometMind: vi.fn(),
+			broadcastProviderSettingsChanged: vi.fn(),
+			broadcastPersonaAvatarChanged: vi.fn()
+		});
+
+		const saved = await personas.saveCustomPersona({
+			name: 'Blob',
+			soulMarkdown: 'hello',
+			avatarToken: 'f:orb:calm'
+		});
+		expect(saved.ok).toBe(true);
+		if (!saved.ok) return;
+		expect(saved.persona.avatarToken).toBe('f:orb:calm');
+		expect(saved.persona.avatarPath).toBe('');
+		expect(stat).not.toHaveBeenCalled();
+
+		const read = await personas.readPersonaAvatar(saved.persona.id);
+		expect(read).toEqual({ ok: false, error: 'Avatar image not found' });
+	});
+});
+
 describe('product icons stay persona-independent', () => {
 	it('always applies the product Dock and tray icons', () => {
 		const productIcon = { isEmpty: () => false };

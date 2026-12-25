@@ -130,6 +130,7 @@ export function createSettingsPanelPersistence(
 		name: string;
 		soulMarkdown: string;
 		avatarDataUrl?: string;
+		avatarToken?: string;
 	}): Promise<SaveCustomPersonaResult> {
 		if (!window.electronAPI?.saveCustomPersona) {
 			return { ok: false, error: 'Custom personas are only available in the desktop app.' };

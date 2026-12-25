@@ -8,6 +8,7 @@
 		personaAvatarSrcset as builtinAvatarSrcset
 	} from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import { rectStyle } from '#lib/features/chat/first-turn-flight.js';
 	import { normalizeHeroComposerAppearance } from '#lib/hero-composer-appearance.js';
 	import { INTRO_BEATS as T } from '#lib/features/shell/intro-timeline.js';
@@ -22,7 +23,7 @@
 	let canvasRun: IntroCanvasRun | null = null;
 	let finished = false;
 
-	let projectIconRef = $state<HTMLImageElement | null>(null);
+	let projectIconRef = $state<HTMLElement | null>(null);
 	let showFlyIcon = $state(false);
 	let flyIconStyle = $state('');
 
@@ -33,6 +34,9 @@
 		)
 	);
 	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona, 192));
+	let avatarToken = $derived(
+		resolvedPersona.kind === 'custom' ? resolvedPersona.persona.avatarToken : ''
+	);
 	let avatarSrcset = $derived(
 		resolvedPersona.kind === 'builtin' ? builtinAvatarSrcset(resolvedPersona) : undefined
 	);
@@ -117,7 +121,7 @@
 
 {#if showFlyIcon}
 	<div class="fly-icon" style={flyIconStyle} aria-hidden="true">
-		<img src={avatarSrc} srcset={avatarSrcset} sizes="82px" alt="" />
+		<PersonaMark {avatarSrc} {avatarSrcset} {avatarToken} seed={resolvedPersona.id} />
 	</div>
 {/if}
 
@@ -139,6 +143,8 @@
 		bind:projectIconRef
 		{avatarSrc}
 		{avatarSrcset}
+		{avatarToken}
+		seed={resolvedPersona.id}
 		{showWordmark}
 		{showTagline}
 		{showFlyIcon}
@@ -250,7 +256,8 @@
 		animation: intro-icon-flight 560ms var(--ease-smooth) forwards;
 	}
 
-	.fly-icon img {
+	.fly-icon :global(img),
+	.fly-icon :global(.face) {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;

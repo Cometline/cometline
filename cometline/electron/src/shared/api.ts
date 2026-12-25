@@ -114,6 +114,7 @@ export interface ElectronAPI {
 		name: string;
 		soulMarkdown: string;
 		avatarDataUrl?: string;
+		avatarToken?: string;
 	}): Promise<SaveCustomPersonaResult>;
 	deleteCustomPersona(id: string): Promise<DeleteCustomPersonaResult>;
 	readPersonaAvatar(id: string): Promise<ReadPersonaAvatarResult>;

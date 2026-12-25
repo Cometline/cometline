@@ -15,6 +15,7 @@
 		personaAvatarSrcset as builtinAvatarSrcset
 	} from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import type { ImageAttachment } from '#lib/types.js';
 
 	interface Props {
@@ -53,6 +54,9 @@
 		)
 	);
 	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona, 192));
+	let avatarToken = $derived(
+		resolvedPersona.kind === 'custom' ? resolvedPersona.persona.avatarToken : ''
+	);
 	let avatarSrcset = $derived(
 		resolvedPersona.kind === 'builtin' ? builtinAvatarSrcset(resolvedPersona) : undefined
 	);
@@ -189,7 +193,7 @@
 		class="flight-particle avatar-flight rounded-full border border-gray-400 overflow-hidden"
 		style={avatarFlightStyle}
 	>
-		<img src={avatarSrc} srcset={avatarSrcset} sizes="82px" alt="" />
+		<PersonaMark {avatarSrc} {avatarSrcset} {avatarToken} seed={resolvedPersona.id} />
 	</div>
 {/if}
 
@@ -207,7 +211,8 @@
 		box-shadow: 0 5px 14px rgba(15, 23, 42, 0.06);
 	}
 
-	.avatar-flight img {
+	.avatar-flight :global(img),
+	.avatar-flight :global(.face) {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;

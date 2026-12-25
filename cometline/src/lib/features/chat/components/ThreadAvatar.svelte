@@ -1,17 +1,28 @@
 <script lang="ts">
+	import FaceAvatar from '#lib/personas/FaceAvatar.svelte';
+	import { resolveAvatarToken } from '#lib/personas/face-token.js';
+
 	let {
 		variant,
 		avatarSrc,
 		avatarSrcset,
+		avatarToken = '',
+		seed = '',
+		follow = false,
 		flightHidden = false,
 		flightTarget
 	}: {
 		variant: 'avatar' | 'gutter';
 		avatarSrc: string;
 		avatarSrcset?: string;
+		avatarToken?: string;
+		seed?: string;
+		follow?: boolean;
 		flightHidden?: boolean;
 		flightTarget?: string;
 	} = $props();
+
+	const spec = $derived(resolveAvatarToken(avatarToken, seed));
 </script>
 
 {#if variant === 'avatar'}
@@ -21,12 +32,18 @@
 		data-flight-target={flightTarget}
 		style:visibility={flightHidden ? 'hidden' : undefined}
 	>
-		<img
-			src={avatarSrc}
-			srcset={avatarSrcset}
-			sizes="(min-width: 1280px) 48px, (min-width: 1024px) 44px, (min-width: 768px) 40px, 36px"
-			alt=""
-		/>
+		{#if spec.kind === 'face'}
+			<FaceAvatar {spec} {seed} {follow} />
+		{:else if spec.kind === 'glyph'}
+			<span class="glyph">{spec.glyph}</span>
+		{:else}
+			<img
+				src={avatarSrc}
+				srcset={avatarSrcset}
+				sizes="(min-width: 1280px) 48px, (min-width: 1024px) 44px, (min-width: 768px) 40px, 36px"
+				alt=""
+			/>
+		{/if}
 	</div>
 {:else}
 	<div class="avatar-gutter" aria-hidden="true"></div>
@@ -55,12 +72,22 @@
 		}
 	}
 
-	.avatar-mini img {
+	.avatar-mini img,
+	.avatar-mini :global(.face) {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
 		border-radius: 50%;
 		display: block;
+	}
+
+	.glyph {
+		display: grid;
+		width: 100%;
+		height: 100%;
+		place-items: center;
+		font-size: 0.62em;
+		line-height: 1;
 	}
 
 	.avatar-flight-hidden {

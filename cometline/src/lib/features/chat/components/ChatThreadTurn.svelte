@@ -27,6 +27,8 @@
 		entry,
 		avatarSrc = '',
 		avatarSrcset = '',
+		avatarToken = '',
+		seed = '',
 		visibilityContext,
 		stackContext,
 		lastUserId,
@@ -39,6 +41,8 @@
 		entry: VisibleTurnEntry;
 		avatarSrc?: string;
 		avatarSrcset?: string;
+		avatarToken?: string;
+		seed?: string;
 		visibilityContext: ThreadVisibilityContext;
 		stackContext: AssistantStackContext;
 		lastUserId: string | null;
@@ -97,6 +101,8 @@
 			<FirstTurnAssistantSlot
 				{avatarSrc}
 				{avatarSrcset}
+				{avatarToken}
+				{seed}
 				firstTurnHandoffPending={visibilityContext.firstTurnHandoffPending}
 				firstAssistantItem={visibilityContext.firstAssistantItem}
 				sessionStreaming={visibilityContext.sessionStreaming}
@@ -116,6 +122,8 @@
 				{index}
 				{avatarSrc}
 				{avatarSrcset}
+				{avatarToken}
+				{seed}
 				{stackContext}
 				{showActivitySpinner}
 				hideAvatarForFirstTurn={hideAssistantAvatarForFirstTurn(
