@@ -66,4 +66,19 @@ describe('unreadSessionOutputStore', () => {
 		expect(unreadSessionOutputStore.isUnread('session-a')).toBe(false);
 		expect(unreadSessionOutputStore.isUnread('session-b')).toBe(true);
 	});
+
+	it('attributes unread sessions to a persona after sessions are remembered', async () => {
+		const { unreadSessionOutputStore } = await import('./unread-session-output.svelte');
+		unreadSessionOutputStore.markUnread('session-a');
+		expect(unreadSessionOutputStore.hasUnreadForPersona('souma')).toBe(false);
+
+		unreadSessionOutputStore.rememberSessions([{ id: 'session-a', persona_id: 'souma' }]);
+		expect(unreadSessionOutputStore.hasUnreadForPersona('souma')).toBe(true);
+		expect(unreadSessionOutputStore.hasUnreadForPersona('minako')).toBe(false);
+
+		unreadSessionOutputStore.markUnread('session-b', 'minako');
+		expect(localStorage.getItem(STORAGE_KEY)).toBe(
+			JSON.stringify(['session-a', { id: 'session-b', personaId: 'minako' }])
+		);
+	});
 });

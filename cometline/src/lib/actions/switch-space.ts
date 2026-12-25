@@ -7,6 +7,7 @@ import { appToastStore } from '#lib/stores/app-toasts.svelte.js';
 import { foreground } from '#lib/stores/foreground.svelte.js';
 import { sessionStore } from '#lib/stores/session.svelte.js';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
+import { unreadSessionOutputStore } from '#lib/stores/unread-session-output.svelte.js';
 import type { ProviderSettings, Session } from '#lib/types.js';
 import { recentSession } from './bootstrap-home-session';
 import { navigateToSession } from './navigate-to-session';
@@ -22,7 +23,9 @@ export function spaceSessions(id: string): Session[] {
 
 async function loadSpace(id: string) {
 	const { sessions } = await listAllSessions(id);
-	return sessions.filter((session) => (session.persona_id || 'minako') === id);
+	const owned = sessions.filter((session) => (session.persona_id || 'minako') === id);
+	unreadSessionOutputStore.rememberSessions(owned);
+	return owned;
 }
 
 export async function previewSpace(id: string) {
@@ -45,7 +48,11 @@ async function persistSelection(id: string) {
 	return next;
 }
 
-export async function switchSpace(id: string, sessionId?: string, external?: ProviderSettings): Promise<boolean> {
+export async function switchSpace(
+	id: string,
+	sessionId?: string,
+	external?: ProviderSettings
+): Promise<boolean> {
 	if (foreground.switching) return false;
 	const settings = external ?? settingsStore.settings;
 	if (normalizePersonaId(id, settings.app.personas.custom) !== id) return false;
@@ -57,7 +64,9 @@ export async function switchSpace(id: string, sessionId?: string, external?: Pro
 	++previewGeneration;
 	try {
 		const sessions = await loadSpace(id);
-		const requested = sessionId ? sessions.find((session) => session.id === sessionId) : undefined;
+		const requested = sessionId
+			? sessions.find((session) => session.id === sessionId)
+			: undefined;
 		if (sessionId && !requested) throw new Error('This conversation is no longer available.');
 		const saved = external ?? (previous === id ? settings : await persistSelection(id));
 		foreground.preview = { id: previous, sessions: oldList };
@@ -75,7 +84,10 @@ export async function switchSpace(id: string, sessionId?: string, external?: Pro
 			sessionStore.selectSession(oldSession);
 			settingsStore.apply(await persistSelection(previous).catch(() => settings));
 		}
-		appToastStore.error('Could not switch space', error instanceof Error ? error.message : String(error));
+		appToastStore.error(
+			'Could not switch space',
+			error instanceof Error ? error.message : String(error)
+		);
 		return false;
 	} finally {
 		foreground.switching = false;

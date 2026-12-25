@@ -24,6 +24,7 @@ vi.mock('#lib/actions/switch-space.js', () => ({
 
 import Sidebar from './Sidebar.svelte';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
+import { unreadSessionOutputStore } from '#lib/stores/unread-session-output.svelte.js';
 import { PRODUCT_ICON_PATH } from '#lib/project-icon.js';
 
 const footerLabels = ['Settings', 'Jobs', 'Skills', 'Gallery', 'Usage', 'Inbox'];
@@ -47,6 +48,7 @@ afterEach(() => {
 	settingsStore.settings.app.personaId = 'minako';
 	settingsStore.settings.app.personas.custom = [];
 	sessions.length = 0;
+	for (const id of unreadSessionOutputStore.unreadSessionIds) unreadSessionOutputStore.remove(id);
 });
 
 describe('sidebar space picker', () => {
@@ -59,6 +61,7 @@ describe('sidebar space picker', () => {
 		expect(getAllByRole('radio')).toHaveLength(3);
 		expect(getByRole('radio', { name: 'Souma', checked: false })).toBeTruthy();
 		expect(getByRole('radio', { name: 'Nova', checked: false })).toBeTruthy();
+		expect(container.querySelector('.notify-dot')).toBeNull();
 		const footer = container.querySelector('.sidebar-footer');
 		expect(footer).not.toBeNull();
 		expect(group.nextElementSibling).toBe(footer);
@@ -70,7 +73,10 @@ describe('sidebar space picker', () => {
 	});
 
 	it('moves between listed spaces with the keyboard and switches on click', async () => {
-		settingsStore.settings.app.personas.custom = [custom, { ...custom, id: 'souma', name: 'Souma' }];
+		settingsStore.settings.app.personas.custom = [
+			custom,
+			{ ...custom, id: 'souma', name: 'Souma' }
+		];
 		sessions.push(session('n1', 'Stargazing', 'nova'));
 		const { getByRole, getByText } = render(Sidebar);
 		const minako = getByRole('radio', { name: 'Minako', checked: true });
@@ -85,6 +91,16 @@ describe('sidebar space picker', () => {
 		expect(previewSpace).not.toHaveBeenCalled();
 		expect(getByRole('radio', { name: 'Nova' }).textContent).toContain('✦');
 		expect(getByText('Stargazing')).toBeTruthy();
+	});
+
+	it('shows a notify dot on a space avatar when that space has an unread session', () => {
+		sessions.push(session('s1', 'review', 'souma'));
+		unreadSessionOutputStore.rememberSessions(sessions);
+		unreadSessionOutputStore.markUnread('s1', 'souma');
+		const { getByRole } = render(Sidebar);
+		const souma = getByRole('radio', { name: 'Souma, unread' });
+		expect(souma.querySelector('.notify-dot')).not.toBeNull();
+		expect(getByRole('radio', { name: 'Minako' }).querySelector('.notify-dot')).toBeNull();
 	});
 });
 
@@ -114,7 +130,10 @@ describe('sidebar space swipes', () => {
 			session('m1', 'morning', 'minako'),
 			session('s1', 'review', 'souma'),
 			{ ...session('s2', 'important', 'souma'), pinned: true },
-			{ ...session('s3', 'gateway', 'souma'), gateway: { platform: 'discord', channel_id: '123', thread_id: '' } }
+			{
+				...session('s3', 'gateway', 'souma'),
+				gateway: { platform: 'discord', channel_id: '123', thread_id: '' }
+			}
 		);
 		const onOpenSession = vi.fn();
 		const { getByRole, getByText, queryByText } = render(Sidebar, { onOpenSession });
@@ -151,7 +170,9 @@ describe('sidebar space swipes', () => {
 		expect(getByRole('radio', { name: 'Souma', checked: true })).toBeTruthy();
 
 		await fireEvent.wheel(spaces, { deltaX: -150 });
-		expect(getByText('morning').closest<HTMLElement>('[role="region"]')?.style.left).toBe('-100%');
+		expect(getByText('morning').closest<HTMLElement>('[role="region"]')?.style.left).toBe(
+			'-100%'
+		);
 		expect(track.style.transform).toBe('translateX(50%)');
 		await vi.advanceTimersByTimeAsync(500);
 		expect(switchSpace).toHaveBeenLastCalledWith('minako');
@@ -295,4 +316,3 @@ describe('sidebar space swipes', () => {
 		expect(queryByText('review')).toBeNull();
 	});
 });
-

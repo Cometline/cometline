@@ -29,6 +29,7 @@ function createSessionStore() {
 		session: Session,
 		options: { selectCurrent?: boolean; prepend?: boolean; broadcast?: boolean } = {}
 	) {
+		unreadSessionOutputStore.rememberSessions([session]);
 		// Other windows and background turns can finish after we changed space.
 		if ((session.persona_id || 'minako') !== activeSpaceId()) return;
 		const { selectCurrent = false, prepend = false, broadcast = true } = options;
@@ -59,6 +60,7 @@ function createSessionStore() {
 
 	function setSessions(list: Session[]) {
 		list = list.filter((session) => (session.persona_id || 'minako') === activeSpaceId());
+		unreadSessionOutputStore.rememberSessions(list);
 		const visible = new Set(list.map((session) => session.id));
 		for (const session of sessions) {
 			if ((session.persona_id || 'minako') === activeSpaceId() && !visible.has(session.id)) {

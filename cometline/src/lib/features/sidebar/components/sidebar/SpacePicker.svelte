@@ -1,11 +1,15 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import type { ResolvedPersona } from '#lib/personas/index.js';
-	import { resolveAvatarToken, type FaceExpressionId } from '#lib/personas/face-token.js';
-	import { faceActionFromItems, faceExpressionForAction } from '#lib/personas/face-action.js';
-	import { sessionStore } from '#lib/stores/session.svelte.js';
+	import { resolveAvatarToken } from '#lib/personas/face-token.js';
+	import { faceActionForSpace, faceExpressionForAction } from '#lib/personas/face-action.js';
+	import { spaceSessions } from '#lib/actions/switch-space.js';
+	import { listAllSessions } from '#lib/client/cometmind.js';
+	import { foreground } from '#lib/stores/foreground.svelte.js';
 	import { chatStore } from '#lib/stores/chat.svelte.js';
+	import { unreadSessionOutputStore } from '#lib/stores/unread-session-output.svelte.js';
 
 	let {
 		active,
@@ -19,16 +23,50 @@
 		onSelect: (id: string) => void;
 	} = $props();
 
-	const selectedExpression = $derived.by((): FaceExpressionId => {
-		const current = sessionStore.current;
-		if (!current) return 'calm';
-		if (chatStore.hasRunError(current.id)) return faceExpressionForAction('error');
-		if (!(current.running || chatStore.isStreamingFor(current.id))) return 'calm';
-		if (chatStore.sessionID === current.id) {
-			return faceExpressionForAction(faceActionFromItems(chatStore.items, true));
+	onMount(() => {
+		let cancelled = false;
+		for (const option of options) {
+			void listAllSessions(option.id)
+				.then(({ sessions }) => {
+					if (!cancelled) unreadSessionOutputStore.rememberSessions(sessions);
+				})
+				.catch(() => {});
 		}
-		return faceExpressionForAction('thinking');
+		return () => {
+			cancelled = true;
+		};
 	});
+
+	function faceFor(personaId: string) {
+		const sessions = spaceSessions(personaId);
+		const openHere = personaId === foreground.id;
+		const openId = openHere ? chatStore.sessionID : undefined;
+		const current =
+			sessions.find((item) => item.id === openId) ?? sessions.find((item) => item.running);
+		const sessionId = current?.id;
+		const running = sessions.some(
+			(item) => item.running || (openHere && chatStore.isStreamingFor(item.id))
+		);
+		const unread =
+			unreadSessionOutputStore.hasUnreadForPersona(personaId) ||
+			sessions.some((item) => unreadSessionOutputStore.isUnread(item.id));
+		return {
+			running,
+			unread,
+			expression: faceExpressionForAction(
+				faceActionForSpace({
+					running,
+					unread,
+					failed: sessionId ? chatStore.hasRunError(sessionId) : false,
+					watching: personaId === active.id,
+					items:
+						sessionId !== undefined && sessionId === openId
+							? chatStore.items
+							: undefined
+				})
+			)
+		};
+	}
 
 	function handleKeys(event: KeyboardEvent) {
 		if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -38,22 +76,37 @@
 		const index = items.indexOf(event.target as HTMLButtonElement);
 		const next = index + (event.key === 'ArrowRight' ? 1 : -1);
 		const target =
-			event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (next + items.length) % items.length;
+			event.key === 'Home'
+				? 0
+				: event.key === 'End'
+					? items.length - 1
+					: (next + items.length) % items.length;
 		items[target]?.focus();
 	}
 </script>
 
-<div class="space-picker" role="radiogroup" aria-label="Spaces" tabindex="-1" onkeydown={handleKeys}>
+<div
+	class="space-picker"
+	role="radiogroup"
+	aria-label="Spaces"
+	tabindex="-1"
+	onkeydown={handleKeys}
+>
 	{#each options as option (option.id)}
 		{@const selected = option.id === active.id}
-		{@const face = resolveAvatarToken(option.kind === 'custom' ? option.persona.avatarToken : '', option.id).kind !== 'image'}
+		{@const face =
+			resolveAvatarToken(
+				option.kind === 'custom' ? option.persona.avatarToken : '',
+				option.id
+			).kind !== 'image'}
+		{@const pose = faceFor(option.id)}
 		<button
 			type="button"
 			role="radio"
 			aria-checked={selected}
-			aria-label={option.label}
+			aria-label={pose.unread ? `${option.label}, unread` : option.label}
 			title={option.label}
-			class={{ active: selected }}
+			class={{ active: selected, unread: pose.unread }}
 			{disabled}
 			onclick={() => {
 				if (!selected) onSelect(option.id);
@@ -64,10 +117,15 @@
 					avatarSrc={personaAvatarCache.avatarSrcFor(option, 96)}
 					avatarToken={option.kind === 'custom' ? option.persona.avatarToken : ''}
 					seed={option.id}
-					animated={selected}
-					expression={selected ? selectedExpression : 'calm'}
+					animated={selected || face}
+					active={selected && pose.running}
+					follow={selected}
+					expression={pose.expression}
 				/>
 			</span>
+			{#if pose.unread}
+				<span class="notify-dot" aria-hidden="true"></span>
+			{/if}
 		</button>
 	{/each}
 </div>
@@ -84,6 +142,7 @@
 	}
 
 	button {
+		position: relative;
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -92,23 +151,35 @@
 		border-radius: 50%;
 		background: transparent;
 		cursor: pointer;
+		transition: background 160ms ease;
+	}
+
+	button .avatar {
 		opacity: 0.42;
 		transition:
 			opacity 160ms ease,
-			background 160ms ease;
+			font-size 160ms ease;
 	}
 
 	button.active {
-		opacity: 1;
 		background: color-mix(in srgb, var(--space-tint) 18%, var(--panel-bg));
 	}
 
-	button:hover:not(:disabled) {
+	button.active .avatar,
+	button.unread .avatar {
+		opacity: 1;
+	}
+
+	button:hover:not(:disabled) .avatar {
 		opacity: 0.78;
 	}
 
-	button.active:hover:not(:disabled) {
+	button.active:hover:not(:disabled) .avatar,
+	button.unread:hover:not(:disabled) .avatar {
 		opacity: 1;
+	}
+
+	button.active:hover:not(:disabled) {
 		background: color-mix(in srgb, var(--space-tint) 36%, var(--panel-bg));
 	}
 
@@ -127,7 +198,17 @@
 		height: 1em;
 		font-size: 14px;
 		flex-shrink: 0;
-		transition: font-size 160ms ease;
+	}
+
+	.notify-dot {
+		position: absolute;
+		top: 1px;
+		right: 1px;
+		width: 6px;
+		height: 6px;
+		border-radius: 999px;
+		background: var(--session-unread-color);
+		box-shadow: 0 0 0 1.5px var(--panel-bg);
 	}
 
 	.avatar:not(.face) {
@@ -141,7 +222,7 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		button,
-		.avatar {
+		button .avatar {
 			transition: none;
 		}
 	}

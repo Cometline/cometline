@@ -15,6 +15,7 @@ type SyncPayload =
 			type: 'session-output-unread';
 			sessionId: string;
 			unread: boolean;
+			personaId?: string;
 	  };
 
 type SyncMessage = SyncPayload & { source: string };
