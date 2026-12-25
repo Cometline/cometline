@@ -124,155 +124,22 @@ function session(id: string, title: string, personaId: string): Session {
 	};
 }
 
-describe('sidebar space swipes', () => {
-	it('pulls the next grouped page in from the right, then returns from the left', async () => {
-		sessions.push(
-			session('m1', 'morning', 'minako'),
-			session('s1', 'review', 'souma'),
-			{ ...session('s2', 'important', 'souma'), pinned: true },
-			{
-				...session('s3', 'gateway', 'souma'),
-				gateway: { platform: 'discord', channel_id: '123', thread_id: '' }
-			}
-		);
-		const onOpenSession = vi.fn();
-		const { getByRole, getByText, queryByText } = render(Sidebar, { onOpenSession });
-		const spaces = getByRole('complementary', { name: 'Spaces' });
-		const search = getByRole('searchbox');
-		const settings = getByRole('button', { name: 'Settings' });
-		const current = getByRole('region', { name: 'Sessions' });
-		Object.defineProperty(spaces, 'clientWidth', { value: 300 });
-		expect(previewSpace).not.toHaveBeenCalled();
+describe('sidebar spaces', () => {
+	it('shows only the current space list', () => {
+		sessions.push(session('m1', 'morning', 'minako'), session('s1', 'review', 'souma'));
+		const { getByText, queryByText } = render(Sidebar);
+		expect(getByText('morning')).toBeTruthy();
 		expect(queryByText('review')).toBeNull();
-
-		await fireEvent.wheel(current, { deltaX: 150 });
-		const preview = getByText('review').closest<HTMLElement>('[role="region"]')!;
-		expect(preview.hasAttribute('inert')).toBe(true);
-		expect(preview.textContent).toContain('Pinned');
-		expect(preview.textContent).toContain('repo');
-		expect(preview.textContent).toContain('Discord');
-		expect(preview.style.left).toBe('100%');
-		const track = current.parentElement!;
-		expect(track.style.transform).toBe('translateX(-50%)');
-		expect(track.contains(search)).toBe(false);
-		expect(track.contains(settings)).toBe(false);
 		expect(switchSpace).not.toHaveBeenCalled();
-
-		await vi.advanceTimersByTimeAsync(90);
-		expect(switchSpace).toHaveBeenCalledWith('souma');
-		expect(getByRole('region', { name: 'Sessions' })).toBe(preview);
-		expect(preview.style.left).toBe('0%');
-		expect(queryByText('morning')).toBeNull();
-		expect(getByRole('radio', { name: 'Souma', checked: true })).toBeTruthy();
-
-		await fireEvent.wheel(spaces, { deltaX: -150 });
-		expect(getByText('morning').closest<HTMLElement>('[role="region"]')?.style.left).toBe(
-			'-100%'
-		);
-		expect(track.style.transform).toBe('translateX(50%)');
-		await vi.advanceTimersByTimeAsync(500);
-		expect(switchSpace).toHaveBeenLastCalledWith('minako');
-		expect(queryByText('review')).toBeNull();
-		expect(onOpenSession).not.toHaveBeenCalled();
-		expect(PRODUCT_ICON_PATH).toBe('/app_icon.png');
 	});
 
-	it('switches only after the fingers release past half the sidebar', async () => {
+	it('shows the next space shortcut on the neighbor avatar', async () => {
 		sessions.push(session('m1', 'morning', 'minako'), session('s1', 'review', 'souma'));
 		const { getByRole } = render(Sidebar);
-		const spaces = getByRole('complementary', { name: 'Spaces' });
-		Object.defineProperty(spaces, 'clientWidth', { value: 300 });
-
-		await fireEvent.wheel(spaces, { deltaX: 150 });
-		expect(switchSpace).not.toHaveBeenCalled();
-		const current = getByRole('region', { name: 'Sessions' });
-		expect(current.style.opacity).toBe('0.5');
-		await fireEvent.wheel(spaces, { deltaX: 300 });
-		expect(current.parentElement?.style.transform).toBe('translateX(-78%)');
-		await fireEvent.wheel(spaces, { deltaX: 8 });
-		expect(switchSpace).not.toHaveBeenCalled();
-		await vi.advanceTimersByTimeAsync(90);
-		expect(switchSpace).toHaveBeenCalledWith('souma');
-	});
-
-	it('does not switch until the fingers stop past half', async () => {
-		settingsStore.settings.app.personas.custom = [custom];
-		sessions.push(
-			session('m1', 'morning', 'minako'),
-			session('s1', 'review', 'souma'),
-			session('n1', 'stargazing', 'nova')
-		);
-		const { getByRole, queryByText } = render(Sidebar);
-		const spaces = getByRole('complementary', { name: 'Spaces' });
-		Object.defineProperty(spaces, 'clientWidth', { value: 300 });
-
-		await fireEvent.wheel(spaces, { deltaX: 150 });
-		await vi.advanceTimersByTimeAsync(90);
-		expect(switchSpace).toHaveBeenCalledTimes(1);
-		expect(switchSpace).toHaveBeenCalledWith('souma');
-		expect(switchSpace).not.toHaveBeenCalledWith('nova');
-		expect(getByRole('radio', { name: 'Souma', checked: true })).toBeTruthy();
-		expect(queryByText('stargazing')).toBeNull();
-
-		await fireEvent.wheel(spaces, { deltaX: 150 });
-		await vi.advanceTimersByTimeAsync(90);
-		expect(switchSpace).toHaveBeenLastCalledWith('nova');
-	});
-
-	it('starts the next drag while the first release is still quieting', async () => {
-		settingsStore.settings.app.personas.custom = [custom];
-		sessions.push(
-			session('m1', 'morning', 'minako'),
-			session('s1', 'review', 'souma'),
-			session('n1', 'stargazing', 'nova')
-		);
-		const { getByRole } = render(Sidebar);
-		const spaces = getByRole('complementary', { name: 'Spaces' });
-		Object.defineProperty(spaces, 'clientWidth', { value: 300 });
-
-		await fireEvent.wheel(spaces, { deltaX: 150 });
-		await vi.advanceTimersByTimeAsync(90);
-		expect(switchSpace).toHaveBeenCalledTimes(1);
-		expect(switchSpace).toHaveBeenCalledWith('souma');
-
-		await fireEvent.wheel(spaces, { deltaX: 150 });
-		await vi.advanceTimersByTimeAsync(90);
-		expect(switchSpace).toHaveBeenLastCalledWith('nova');
-	});
-
-	it('ignores reverse bounce wheels after a switch', async () => {
-		sessions.push(session('m1', 'morning', 'minako'), session('s1', 'review', 'souma'));
-		const { getByRole } = render(Sidebar);
-		const spaces = getByRole('complementary', { name: 'Spaces' });
-		Object.defineProperty(spaces, 'clientWidth', { value: 300 });
-		const current = getByRole('region', { name: 'Sessions' });
-		const track = current.parentElement!;
-
-		await fireEvent.wheel(spaces, { deltaX: 150 });
-		await vi.advanceTimersByTimeAsync(90);
-		expect(switchSpace).toHaveBeenCalledWith('souma');
-
-		await fireEvent.wheel(spaces, { deltaX: -28 });
-		await fireEvent.wheel(spaces, { deltaX: -54 });
-		await fireEvent.wheel(spaces, { deltaX: -80 });
-		expect(switchSpace).toHaveBeenCalledTimes(1);
-		expect(switchSpace).not.toHaveBeenCalledWith('minako');
-		expect(track.style.transform).not.toBe('translateX(50%)');
-		expect(track.style.transform).not.toBe('translateX(100%)');
-	});
-
-	it('a drag shorter than the swipe threshold leaves Minako in front', async () => {
-		sessions.push(session('m1', 'morning', 'minako'), session('r1', 'review', 'souma'));
-		const onOpenSession = vi.fn();
-		const { getByRole, queryByText } = render(Sidebar, { collapsed: false, onOpenSession });
-		const spaces = getByRole('complementary', { name: 'Spaces' });
-		await fireEvent.wheel(spaces, { deltaX: 20 });
-		await vi.advanceTimersByTimeAsync(500);
-		expect(switchSpace).not.toHaveBeenCalled();
-		expect(getByRole('radio', { name: 'Minako', checked: true })).toBeTruthy();
-		expect(queryByText('morning')).toBeTruthy();
-
-		expect(onOpenSession).not.toHaveBeenCalled();
-		expect(queryByText('review')).toBeNull();
+		const souma = getByRole('radio', { name: 'Souma' });
+		await fireEvent.mouseEnter(souma.parentElement!);
+		await vi.advanceTimersByTimeAsync(400);
+		expect(document.body.textContent).toContain('Ctrl + Alt + ArrowRight');
 	});
 });
+

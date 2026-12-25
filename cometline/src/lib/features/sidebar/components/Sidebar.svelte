@@ -23,7 +23,7 @@
 	import SessionContextMenu from '#lib/features/sidebar/components/SessionContextMenu.svelte';
 	import SidebarFooter from '#lib/features/sidebar/components/sidebar/SidebarFooter.svelte';
 	import { createSidebarSessionActions } from '#lib/features/sidebar/sidebar-session-actions.svelte.js';
-	import { createSpaceSwipe } from '#lib/features/sidebar/space-swipe.svelte.js';
+	import { activeSpaceId, switchSpace } from '#lib/actions/switch-space.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
 	import { BUILTIN_PERSONAS, resolvePersona } from '#lib/personas/index.js';
 	import SpacePicker from './sidebar/SpacePicker.svelte';
@@ -52,8 +52,7 @@
 		const ids = new Set([...BUILTIN_PERSONAS, ...custom].map(({ id }) => id));
 		return Array.from(ids, (id) => resolvePersona(id, custom));
 	});
-	const swipe = createSpaceSwipe(() => options.map((option) => option.id));
-	const spaceId = $derived(swipe.center);
+	const spaceId = $derived(activeSpaceId());
 	const active = $derived(resolvePersona(spaceId, custom));
 	const tint = $derived(spaceTint(spaceId, settingsStore.settings.appearance));
 	let searchQuery = $state('');
@@ -216,7 +215,6 @@
 	class={[
 		'sidebar',
 		{
-			pulling: swipe.progress !== 0,
 			collapsed,
 			'modal-open': Boolean(
 				actions.pendingDelete || actions.terminalDeleteSession || actions.pendingRename
@@ -227,7 +225,6 @@
 	aria-hidden={collapsed}
 	aria-label="Spaces"
 	data-workspace-path={orderWorkspacePath}
-	onwheel={swipe.wheel}
 	style:--space-tint={tint}
 >
 	<div class="sidebar-content">
@@ -236,23 +233,10 @@
 		</div>
 
 		<div class="session-track">
-			<div
-				class={['session-pages', { settling: swipe.settling }]}
-				style:transform={`translateX(${-swipe.progress * 100}%)`}
-				ontransitionend={swipe.finishSlide}
-			>
-				{#each swipe.pages as page (page.id)}
-					{@render sessionPage(
-						page.id,
-						page.id !== spaceId,
-						`${page.position * 100}%`,
-						1 - Math.min(1, Math.abs(page.position - swipe.progress))
-					)}
-				{/each}
-			</div>
+			{@render sessionPage(spaceId, false, '0%', 1)}
 		</div>
 
-		<SpacePicker {active} {options} disabled={swipe.busy} onSelect={swipe.choose} />
+		<SpacePicker {active} {options} disabled={false} onSelect={(id) => void switchSpace(id)} />
 		<SidebarFooter />
 	</div>
 
@@ -367,16 +351,6 @@
 		min-height: 0;
 	}
 
-	.session-pages {
-		position: relative;
-		width: 100%;
-		height: 100%;
-	}
-
-	.session-pages.settling {
-		transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
-	}
-
 	.session-list {
 		position: absolute;
 		top: 0;
@@ -407,8 +381,7 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		.sidebar,
-		.sidebar-content,
-		.session-pages.settling {
+		.sidebar-content {
 			transition: none;
 		}
 	}
