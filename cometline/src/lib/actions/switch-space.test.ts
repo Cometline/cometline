@@ -33,7 +33,10 @@ afterEach(() => {
 	sessionStore.setSessions([]);
 	sessionVisitHistory.reset();
 	localStorage.clear();
-	settingsStore.apply({ ...settingsStore.settings, app: { ...settingsStore.settings.app, personaId: 'minako' } });
+	settingsStore.apply({
+		...settingsStore.settings,
+		app: { ...settingsStore.settings.app, personaId: 'minako' }
+	});
 });
 
 describe('TestSidebarSwipeRestoresRecentSession', () => {
@@ -70,8 +73,13 @@ describe('TestSidebarSwipeRestoresRecentSession', () => {
 	});
 
 	it('does not allow a stale preview to replace the active list', async () => {
-		let finish!: (result: {sessions: Session[]}) => void;
-		list.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+		let finish!: (result: { sessions: Session[] }) => void;
+		list.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					finish = resolve;
+				})
+		);
 		const pending = previewSpace('souma');
 		list.mockResolvedValue({ sessions: [review] });
 		await switchSpace('souma', 'review');

@@ -26,7 +26,9 @@
 
 	function registerIcon(element: HTMLElement) {
 		projectIconRef = element;
-		return () => { projectIconRef = null; };
+		return () => {
+			projectIconRef = null;
+		};
 	}
 </script>
 
@@ -35,7 +37,13 @@
 		{@attach registerIcon}
 		class={['project-icon', { in: showWordmark, 'is-flying': showFlyIcon, face }]}
 	>
-		<PersonaMark {avatarSrc} {avatarSrcset} {avatarToken} {seed} animated={showWordmark && !showFlyIcon} />
+		<PersonaMark
+			{avatarSrc}
+			{avatarSrcset}
+			{avatarToken}
+			{seed}
+			animated={showWordmark && !showFlyIcon}
+		/>
 	</div>
 	<h1 class={['wordmark', { in: showWordmark }]}>
 		<span class="lead">Comet</span><span class="trail">line</span>

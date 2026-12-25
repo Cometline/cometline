@@ -42,7 +42,9 @@ export function createComposerPersonasController(deps: {
 
 	async function scrollHighlightedIntoView() {
 		await tick();
-		const option = deps.getMenuRef()?.querySelector(`[data-persona-index="${highlight.index}"]`);
+		const option = deps
+			.getMenuRef()
+			?.querySelector(`[data-persona-index="${highlight.index}"]`);
 		if (option instanceof HTMLElement) option.scrollIntoView({ block: 'nearest' });
 	}
 

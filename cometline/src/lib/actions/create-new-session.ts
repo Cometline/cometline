@@ -7,7 +7,10 @@ import { shellStore } from '#lib/stores/shell.svelte.js';
 import { sessionVisitHistory } from '#lib/stores/session-visit-history.svelte.js';
 import type { Session } from '#lib/types.js';
 
-export async function createNewSession(workspacePath?: string, useSelectedModel = false): Promise<Session> {
+export async function createNewSession(
+	workspacePath?: string,
+	useSelectedModel = false
+): Promise<Session> {
 	const owner = activeSpaceId();
 	if (modelStore.options.length === 0) {
 		await settingsStore.load();

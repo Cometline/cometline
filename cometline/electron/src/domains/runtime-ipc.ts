@@ -191,8 +191,13 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 		},
 		selectSpace: (_event: IpcMainInvokeEvent, id: unknown) => {
 			const current = dependencies.settings.readSavedProviderSettings();
-			if (typeof id !== 'string' || !id ||
-				(id !== 'minako' && id !== 'souma' && !current.app.personas.custom.some((p) => p.id === id))) {
+			if (
+				typeof id !== 'string' ||
+				!id ||
+				(id !== 'minako' &&
+					id !== 'souma' &&
+					!current.app.personas.custom.some((p) => p.id === id))
+			) {
 				throw new Error('Space no longer exists.');
 			}
 			// Only change the foreground preference. Active runs keep their own persona.

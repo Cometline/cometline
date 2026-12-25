@@ -19,7 +19,10 @@ it('only previews memory updates in the owning space', () => {
 	]);
 	expect(memoryToastStore.toasts.map((toast) => toast.preview)).toEqual(['review']);
 	foreground.id = 'minako';
-	expect(memoryToastStore.toasts.map((toast) => toast.preview)).toEqual(['old note', 'Asia/Taipei']);
+	expect(memoryToastStore.toasts.map((toast) => toast.preview)).toEqual([
+		'old note',
+		'Asia/Taipei'
+	]);
 });
 
 it('keeps compaction notices visible in every space', () => {

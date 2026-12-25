@@ -23,8 +23,14 @@
 	let bootstrapError = $state<string | null>(null);
 	let bootstrapping = $state(false);
 	const draftId = $derived(`home:${foreground.id}`);
-	const ready = $derived(connectionState.status === 'ready' && sessionStore.loaded &&
-		!foreground.switching && !bootstrapping && !!shellStore.workspacePath && shellStore.workspacePath !== '/');
+	const ready = $derived(
+		connectionState.status === 'ready' &&
+			sessionStore.loaded &&
+			!foreground.switching &&
+			!bootstrapping &&
+			!!shellStore.workspacePath &&
+			shellStore.workspacePath !== '/'
+	);
 
 	async function sendFirstMessage(input: ChatTurnPayload | string) {
 		if (!ready) return;
@@ -34,14 +40,23 @@
 		bootstrapError = null;
 		try {
 			const session = await createNewSession(shellStore.workspacePath, true);
-			sessionStore.queuePendingMessage(session.id, payload.text, payload.images, payload.filePaths,
-				payload.displayText, payload.webContexts, payload.agentMode, payload.reasoningEffort);
+			sessionStore.queuePendingMessage(
+				session.id,
+				payload.text,
+				payload.images,
+				payload.filePaths,
+				payload.displayText,
+				payload.webContexts,
+				payload.agentMode,
+				payload.reasoningEffort
+			);
 			await gotoSession(session.id);
 		} catch (error) {
 			const draft = { text: payload.displayText ?? payload.text, images: payload.images };
 			composerHistoryStore.stashUnsent(ownerDraft, draft);
 			if (draftId === ownerDraft) {
-				bootstrapError = error instanceof Error ? error.message : 'Failed to start a new chat';
+				bootstrapError =
+					error instanceof Error ? error.message : 'Failed to start a new chat';
 				composerRef?.restoreDraft(draft);
 			}
 		} finally {
@@ -110,7 +125,13 @@
 	<div class="composer-wrapper centered">
 		<HeroComposerFrame>
 			{#key draftId}
-				<Composer bind:this={composerRef} {draftId} onSend={sendFirstMessage} disabled={!ready} variant="hero" />
+				<Composer
+					bind:this={composerRef}
+					{draftId}
+					onSend={sendFirstMessage}
+					disabled={!ready}
+					variant="hero"
+				/>
 			{/key}
 		</HeroComposerFrame>
 	</div>

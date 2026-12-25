@@ -14,9 +14,20 @@ describe('persona marks', () => {
 	it('uses the override name and token without trying to read a file', () => {
 		const readPersonaAvatar = vi.fn();
 		vi.stubGlobal('electronAPI', { readPersonaAvatar });
-		const ren = { id: 'souma', name: 'Ren', avatarToken: '🌙', avatarPath: '', soulPath: 'SOUL.md', createdAt: 1 };
+		const ren = {
+			id: 'souma',
+			name: 'Ren',
+			avatarToken: '🌙',
+			avatarPath: '',
+			soulPath: 'SOUL.md',
+			createdAt: 1
+		};
 		const resolved = resolvePersona('souma', [ren]);
-		expect(resolved).toMatchObject({ kind: 'custom', label: 'Ren', persona: { avatarToken: '🌙' } });
+		expect(resolved).toMatchObject({
+			kind: 'custom',
+			label: 'Ren',
+			persona: { avatarToken: '🌙' }
+		});
 		personaAvatarCache.avatarSrcFor(resolved);
 		const nameOnly = resolvePersona('souma', [{ ...ren, avatarToken: '' }]);
 		expect(nameOnly.label).toBe('Ren');
@@ -26,7 +37,9 @@ describe('persona marks', () => {
 
 	it('keeps static faces centered, painted in the selected palette and timer-free', () => {
 		vi.useFakeTimers();
-		const { container } = render(PersonaMark, { props: { avatarSrc: '', avatarToken: 'f:drop:calm:berry' } });
+		const { container } = render(PersonaMark, {
+			props: { avatarSrc: '', avatarToken: 'f:drop:calm:berry' }
+		});
 		expect(container.querySelector('path')).toHaveAttribute('fill', '#ab416d');
 		const anchor = container.querySelector('g[transform*="translate(16 19.1)"]');
 		expect(anchor).toBeTruthy();
@@ -45,7 +58,9 @@ describe('persona marks', () => {
 	});
 
 	it('tracks the pointer outside the preview without displacing the eye anchor', async () => {
-		const { container, rerender } = render(PersonaMark, { props: { avatarSrc: '', avatarToken: 'f:orb:calm', animated: true, follow: true } });
+		const { container, rerender } = render(PersonaMark, {
+			props: { avatarSrc: '', avatarToken: 'f:orb:calm', animated: true, follow: true }
+		});
 		const anchor = container.querySelector('g[transform*="translate(16 16)"]');
 		const before = anchor?.outerHTML;
 		window.dispatchEvent(new MouseEvent('pointermove', { clientX: 500, clientY: 100 }));

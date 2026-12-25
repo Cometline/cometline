@@ -26,7 +26,14 @@
 
 <div class="empty-state">
 	<div class={['avatar', { face }]} aria-hidden="true">
-		<PersonaMark {avatarSrc} {avatarSrcset} {avatarToken} seed={resolvedPersona.id} animated follow />
+		<PersonaMark
+			{avatarSrc}
+			{avatarSrcset}
+			{avatarToken}
+			seed={resolvedPersona.id}
+			animated
+			follow
+		/>
 	</div>
 	<p class="subtitle">A thought, a task, a file — Cometline continues.</p>
 </div>

@@ -140,7 +140,11 @@ export function defaultFaceShape(seed: string): FaceShapeId {
 	return FACE_SHAPES[hashSeed(seed) % FACE_SHAPES.length].id;
 }
 
-export function faceToken(shape: FaceShapeId, expression: FaceExpressionId, color?: FaceColorId): string {
+export function faceToken(
+	shape: FaceShapeId,
+	expression: FaceExpressionId,
+	color?: FaceColorId
+): string {
 	return `f:${shape}:${expression}${color && color !== 'slate' ? `:${color}` : ''}`;
 }
 
@@ -150,10 +154,12 @@ export function isFaceToken(value: string): boolean {
 
 export function sanitizeAvatarToken(raw: unknown): string {
 	const value = typeof raw === 'string' ? raw.trim() : '';
-	if (!value || value.length > (isFaceToken(value) ? 32 : 16) || /[/\\\p{Cc}]/u.test(value)) return '';
+	if (!value || value.length > (isFaceToken(value) ? 32 : 16) || /[/\\\p{Cc}]/u.test(value))
+		return '';
 	if (isFaceToken(value)) {
 		const parts = value.split(':');
-		if (parts.length > 4 || (parts.length === 4 && faceColor(parts[3]).id !== parts[3])) return '';
+		if (parts.length > 4 || (parts.length === 4 && faceColor(parts[3]).id !== parts[3]))
+			return '';
 	}
 	const spec = resolveAvatarToken(value, '');
 	if (spec.kind === 'face') return spec.token;
@@ -184,7 +190,13 @@ export function resolveAvatarToken(raw: string | null | undefined, seed: string)
 	const shape = shapeById(shapeId)?.id ?? defaultFaceShape(seed);
 	const expression = expressionById(expressionId)?.id ?? 'calm';
 	const color = faceColor(colorId).id;
-	return { kind: 'face', shape, expression, ...(color === 'slate' ? {} : { color }), token: faceToken(shape, expression, color) };
+	return {
+		kind: 'face',
+		shape,
+		expression,
+		...(color === 'slate' ? {} : { color }),
+		token: faceToken(shape, expression, color)
+	};
 }
 
 export function blinkWindow(seed: string, now = Date.now()): { blink: boolean; waitMs: number } {

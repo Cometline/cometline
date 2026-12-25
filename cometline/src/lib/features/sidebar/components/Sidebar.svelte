@@ -131,7 +131,7 @@
 		{@attach (node) => {
 			node.toggleAttribute('inert', preview);
 		}}
-		style:left={left}
+		style:left
 	>
 		{#if pinnedSessions.length > 0}
 			<PinnedGroup
@@ -410,7 +410,11 @@
 	@media (max-width: 900px) {
 		.sidebar:not(.collapsed) {
 			background:
-				linear-gradient(180deg, color-mix(in srgb, var(--space-tint) 11%, transparent), transparent 180px),
+				linear-gradient(
+					180deg,
+					color-mix(in srgb, var(--space-tint) 11%, transparent),
+					transparent 180px
+				),
 				var(--sidebar-overlay-bg);
 		}
 	}

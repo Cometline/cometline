@@ -118,7 +118,9 @@ export function createSpaceSwipe(getIds: () => string[]) {
 			const ids = getIds();
 			const index = ids.indexOf(activeSpaceId());
 			if (index < 0) return;
-			frame = ids.map((id, i) => ({ id, position: i - index })).filter((page) => Math.abs(page.position) <= 1);
+			frame = ids
+				.map((id, i) => ({ id, position: i - index }))
+				.filter((page) => Math.abs(page.position) <= 1);
 		}
 		const width = (event.currentTarget as HTMLElement).clientWidth || 250;
 		let next = progress + event.deltaX / width;
@@ -150,11 +152,21 @@ export function createSpaceSwipe(getIds: () => string[]) {
 	});
 
 	return {
-		get center() { return center; },
-		get pages() { return pages; },
-		get progress() { return progress; },
-		get settling() { return settling; },
-		get busy() { return switching || !!frame; },
+		get center() {
+			return center;
+		},
+		get pages() {
+			return pages;
+		},
+		get progress() {
+			return progress;
+		},
+		get settling() {
+			return settling;
+		},
+		get busy() {
+			return switching || !!frame;
+		},
 		duration: SETTLE_MS,
 		choose,
 		wheel,

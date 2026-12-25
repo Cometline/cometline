@@ -5,7 +5,9 @@ export const LAST_VISITED_SESSION_STORAGE_KEY = 'cometline:last-active-session-i
 
 function storageKey() {
 	const space = activeSpaceId();
-	return space === 'minako' ? LAST_VISITED_SESSION_STORAGE_KEY : `${LAST_VISITED_SESSION_STORAGE_KEY}:${space}`;
+	return space === 'minako'
+		? LAST_VISITED_SESSION_STORAGE_KEY
+		: `${LAST_VISITED_SESSION_STORAGE_KEY}:${space}`;
 }
 
 function browserStorage(): Storage | null {
@@ -142,14 +144,34 @@ function currentHistory() {
 }
 
 export const sessionVisitHistory = {
-	get stack() { return currentHistory().stack; },
-	get index() { return currentHistory().index; },
-	get canGoBack() { return currentHistory().canGoBack; },
-	get canGoForward() { return currentHistory().canGoForward; },
-	get markActive() { return currentHistory().markActive; },
-	get recordVisit() { return currentHistory().recordVisit; },
-	get goBack() { return currentHistory().goBack; },
-	get goForward() { return currentHistory().goForward; },
-	get mostRecent() { return currentHistory().mostRecent; },
-	reset() { histories.clear(); }
+	get stack() {
+		return currentHistory().stack;
+	},
+	get index() {
+		return currentHistory().index;
+	},
+	get canGoBack() {
+		return currentHistory().canGoBack;
+	},
+	get canGoForward() {
+		return currentHistory().canGoForward;
+	},
+	get markActive() {
+		return currentHistory().markActive;
+	},
+	get recordVisit() {
+		return currentHistory().recordVisit;
+	},
+	get goBack() {
+		return currentHistory().goBack;
+	},
+	get goForward() {
+		return currentHistory().goForward;
+	},
+	get mostRecent() {
+		return currentHistory().mostRecent;
+	},
+	reset() {
+		histories.clear();
+	}
 };

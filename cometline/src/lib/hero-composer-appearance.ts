@@ -67,9 +67,7 @@ export function heroComposerForPersona(
 	appearance: Pick<AppearanceSettings, 'heroComposerByPersona'>
 ): HeroComposerAppearance {
 	const stored = appearance.heroComposerByPersona?.[id];
-	return stored
-		? normalizeHeroComposerAppearance(stored)
-		: defaultHeroComposerForPersona(id);
+	return stored ? normalizeHeroComposerAppearance(stored) : defaultHeroComposerForPersona(id);
 }
 
 export function saveHeroComposerForPersona(

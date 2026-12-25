@@ -33,7 +33,13 @@
 		data-flight-target={flightTarget}
 		style:visibility={flightHidden ? 'hidden' : undefined}
 	>
-		<PersonaMark {avatarSrc} {avatarSrcset} {avatarToken} {seed} {active} {expression}
+		<PersonaMark
+			{avatarSrc}
+			{avatarSrcset}
+			{avatarToken}
+			{seed}
+			{active}
+			{expression}
 			animated={active && !flightHidden}
 			sizes="(min-width: 1280px) 48px, (min-width: 1024px) 44px, (min-width: 768px) 40px, 36px"
 		/>
@@ -66,5 +72,4 @@
 			box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
 		}
 	}
-
 </style>

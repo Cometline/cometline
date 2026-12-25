@@ -287,7 +287,11 @@
 		width: 100vw;
 		height: 100vh;
 		background:
-			linear-gradient(180deg, color-mix(in srgb, var(--space-tint) 11%, transparent), transparent 180px),
+			linear-gradient(
+				180deg,
+				color-mix(in srgb, var(--space-tint) 11%, transparent),
+				transparent 180px
+			),
 			var(--sidebar-bg);
 		box-sizing: border-box;
 	}

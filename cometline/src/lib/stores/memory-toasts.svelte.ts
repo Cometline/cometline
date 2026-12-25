@@ -83,7 +83,9 @@ function createMemoryToastStore() {
 	return {
 		get toasts() {
 			return toasts.filter(
-				(toast) => toast.action === 'compact' || (toast.personaId?.trim() || 'minako') === foreground.id
+				(toast) =>
+					toast.action === 'compact' ||
+					(toast.personaId?.trim() || 'minako') === foreground.id
 			);
 		},
 		add,

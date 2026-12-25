@@ -74,8 +74,12 @@ export function createSettingsPanelPersonaEditor(deps: {
 	async function refreshCustomPersonas() {
 		if (!window.electronAPI?.listCustomPersonas) return;
 		const listed = await window.electronAPI.listCustomPersonas();
-		personaOverrides = listed.filter((persona) => persona.id === 'minako' || persona.id === 'souma');
-		customPersonas = listed.filter((persona) => persona.id !== 'minako' && persona.id !== 'souma');
+		personaOverrides = listed.filter(
+			(persona) => persona.id === 'minako' || persona.id === 'souma'
+		);
+		customPersonas = listed.filter(
+			(persona) => persona.id !== 'minako' && persona.id !== 'souma'
+		);
 	}
 
 	async function openBuiltinSoulPreview(personaId: string, label: string) {
@@ -115,7 +119,8 @@ export function createSettingsPanelPersonaEditor(deps: {
 		personaEditorId = id;
 		personaEditorName = personaLabel(id, label);
 		personaEditorAvatarDataUrl = undefined;
-		personaEditorAvatarToken = personaOverrides.find((persona) => persona.id === id)?.avatarToken ?? '';
+		personaEditorAvatarToken =
+			personaOverrides.find((persona) => persona.id === id)?.avatarToken ?? '';
 		if (personaEditorAvatarToken) {
 			personaEditorAvatarToken = faceFromToken(personaEditorAvatarToken, id);
 		}
@@ -236,7 +241,11 @@ export function createSettingsPanelPersonaEditor(deps: {
 		const generation = ++uploadGeneration;
 		const reader = new FileReader();
 		reader.onload = () => {
-			if (generation !== uploadGeneration || !personaEditorOpen || personaEditorAvatarMode !== 'image')
+			if (
+				generation !== uploadGeneration ||
+				!personaEditorOpen ||
+				personaEditorAvatarMode !== 'image'
+			)
 				return;
 			personaEditorAvatarDataUrl = String(reader.result);
 			personaEditorAvatarToken = '';

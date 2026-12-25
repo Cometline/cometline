@@ -28,9 +28,14 @@ export function recentSession(
 	mostRecentSessionId = defaultDeps.mostRecentSessionId
 ) {
 	const recentId = mostRecentSessionId((id) => sessions.some((session) => session.id === id));
-	return sessions.find((session) => session.id === recentId) ??
-		sessions.reduce<Session | undefined>((latest, session) =>
-			!latest || session.updated_at > latest.updated_at ? session : latest, undefined);
+	return (
+		sessions.find((session) => session.id === recentId) ??
+		sessions.reduce<Session | undefined>(
+			(latest, session) =>
+				!latest || session.updated_at > latest.updated_at ? session : latest,
+			undefined
+		)
+	);
 }
 
 export async function bootstrapHomeSession(

@@ -81,10 +81,13 @@
 		const stopRuntimeEvents = startRuntimeEventStream(
 			(event) => {
 				if (
-					(event.type === 'session_cleared' || event.type === 'run_started' || event.type === 'run_finished') &&
+					(event.type === 'session_cleared' ||
+						event.type === 'run_started' ||
+						event.type === 'run_finished') &&
 					!sessionStore.sessions.some((session) => session.id === event.session_id) &&
 					event.session_id !== chatStore.sessionID
-				) return;
+				)
+					return;
 				void applySessionRuntimeEvent(event, runtimeEventDeps);
 				if (event.type === 'memory_updated') {
 					memoryToastStore.add(event.changes);

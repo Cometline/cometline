@@ -29,7 +29,11 @@ function createPersonaAvatarCache() {
 	}
 
 	function avatarSrcFor(resolved: ResolvedPersona, size: 96 | 192 | 384 = 192): string {
-		if (resolved.kind === 'custom' && resolved.persona.avatarPath && !resolved.persona.avatarToken) {
+		if (
+			resolved.kind === 'custom' &&
+			resolved.persona.avatarPath &&
+			!resolved.persona.avatarToken
+		) {
 			if (Object.hasOwn(cache, resolved.id)) return cache[resolved.id];
 			void ensureCustomAvatar(resolved.id);
 		}

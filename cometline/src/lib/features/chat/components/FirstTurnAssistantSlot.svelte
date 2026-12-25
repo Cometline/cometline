@@ -78,7 +78,9 @@
 			/>
 		</div>
 	{:else}
-		<div class={['assistant-stack', { 'first-turn-destination-hidden': hideDestination }]}></div>
+		<div
+			class={['assistant-stack', { 'first-turn-destination-hidden': hideDestination }]}
+		></div>
 	{/if}
 </div>
 

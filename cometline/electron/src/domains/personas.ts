@@ -1,7 +1,11 @@
 import type { App, BrowserWindow, Tray } from 'electron';
 
 import type { CustomPersona, ProviderSettings } from '../../../src/lib/types.js';
-import { PERSONA_AVATAR_MAX_BYTES, sanitizeAvatarToken, validAvatarToken } from '../../../src/lib/personas/face-token.js';
+import {
+	PERSONA_AVATAR_MAX_BYTES,
+	sanitizeAvatarToken,
+	validAvatarToken
+} from '../../../src/lib/personas/face-token.js';
 import type {
 	DeleteCustomPersonaResult,
 	ReadPersonaAvatarResult,
@@ -59,9 +63,7 @@ export function normalizePersonaSlug(value: unknown) {
 
 export function decodePersonaAvatarDataUrl(dataUrl: unknown) {
 	if (typeof dataUrl !== 'string') return null;
-	const match = dataUrl.match(
-		/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/
-	);
+	const match = dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/);
 	if (!match) return null;
 	const ext = match[1] === 'image/jpeg' ? '.jpg' : match[1] === 'image/webp' ? '.webp' : '.png';
 	if (match[2].length > Math.ceil(PERSONA_AVATAR_MAX_BYTES / 3) * 4) {
@@ -81,7 +83,10 @@ export function nextCustomPersonaId(
 	existingPersonas: Pick<CustomPersona, 'id'>[],
 	now: () => number = Date.now
 ) {
-	const existing = new Set([...BUILTIN_PERSONA_IDS, ...existingPersonas.map((persona) => persona.id)]);
+	const existing = new Set([
+		...BUILTIN_PERSONA_IDS,
+		...existingPersonas.map((persona) => persona.id)
+	]);
 	const base = normalizePersonaSlug(requestedId) || normalizePersonaSlug(name) || 'persona';
 	if (requestedId || !existing.has(base)) return base;
 	for (let i = 2; i < 1000; i += 1) {
@@ -166,7 +171,10 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		return personaId === 'souma' ? 'Souma' : 'Minako';
 	}
 
-	function personaDisplayName(personaId: unknown, settings: unknown = dependencies.getSettings()) {
+	function personaDisplayName(
+		personaId: unknown,
+		settings: unknown = dependencies.getSettings()
+	) {
 		const override = findCustomPersona(settings, personaId);
 		if (override?.name) return override.name;
 		if (isBuiltinPersonaId(personaId)) return builtinPersonaLabel(personaId);
@@ -366,7 +374,10 @@ export function createPersonas(dependencies: PersonaDependencies) {
 			try {
 				decoded = decodePersonaAvatarDataUrl(payload.avatarDataUrl);
 			} catch (error) {
-				return { ok: false, error: error instanceof Error ? error.message : 'Invalid avatar image.' };
+				return {
+					ok: false,
+					error: error instanceof Error ? error.message : 'Invalid avatar image.'
+				};
 			}
 			if (!decoded) return { ok: false, error: 'Avatar image must be PNG, JPEG, or WebP.' };
 		}
@@ -401,7 +412,10 @@ export function createPersonas(dependencies: PersonaDependencies) {
 			createdAt: existing?.createdAt ?? now()
 		};
 		const latest = dependencies.getSettings();
-		const nextCustomPersonas = [...customPersonasFromSettings(latest).filter((item) => item.id !== id), persona];
+		const nextCustomPersonas = [
+			...customPersonasFromSettings(latest).filter((item) => item.id !== id),
+			persona
+		];
 		latest.app = {
 			...latest.app,
 			personas: { custom: nextCustomPersonas }

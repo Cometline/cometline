@@ -42,10 +42,7 @@ export function findActiveMention(
 	return { query, range };
 }
 
-export function findActiveHash(
-	editor: HTMLElement | null,
-	enabled: boolean
-): ActiveMention | null {
+export function findActiveHash(editor: HTMLElement | null, enabled: boolean): ActiveMention | null {
 	if (!editor || !enabled) return null;
 	const sel = window.getSelection();
 	if (!sel || sel.rangeCount === 0) return null;

@@ -66,7 +66,8 @@
 							type="button"
 							class="persona-action-edit"
 							aria-label={`Edit ${option.label}`}
-							onclick={() => editor.openBuiltinPersonaEditor(option.id, option.label)}>Edit</button
+							onclick={() => editor.openBuiltinPersonaEditor(option.id, option.label)}
+							>Edit</button
 						>
 						<button
 							type="button"

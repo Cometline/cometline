@@ -257,7 +257,9 @@ describe('TestPersonaSaveDoesNotChangeProductIcon', () => {
 describe('custom persona avatar token', () => {
 	function setup() {
 		const files = new Map<string, string>();
-		const settings = { app: { personaId: 'minako', personas: { custom: [] as CustomPersona[] } } };
+		const settings = {
+			app: { personaId: 'minako', personas: { custom: [] as CustomPersona[] } }
+		};
 		const stat = vi.fn();
 		const fs = memoryPersonaFs(files);
 		const personas = createPersonas({
@@ -296,7 +298,11 @@ describe('custom persona avatar token', () => {
 			{ avatarDataUrl: 'data:image/png;base64,=' },
 			{ avatarDataUrl: 'data:image/gif;base64,YQ==' }
 		]) {
-			const result = await personas.saveCustomPersona({ name: 'Blob', soulMarkdown: 'new', ...avatar });
+			const result = await personas.saveCustomPersona({
+				name: 'Blob',
+				soulMarkdown: 'new',
+				...avatar
+			});
 			expect(result.ok).toBe(false);
 			expect(files.size).toBe(0);
 			expect(settings.app.personas.custom).toHaveLength(0);
