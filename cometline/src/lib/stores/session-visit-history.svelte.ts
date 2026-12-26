@@ -1,14 +1,8 @@
-import { DEFAULT_PERSONA_ID } from '#lib/personas/builtins.js';
-import { activeSpaceId } from '#lib/space-id.js';
-
 const MAX_VISIT_HISTORY = 50;
 export const LAST_VISITED_SESSION_STORAGE_KEY = 'cometline:last-active-session-id';
 
 function storageKey() {
-	const space = activeSpaceId();
-	return space === DEFAULT_PERSONA_ID
-		? LAST_VISITED_SESSION_STORAGE_KEY
-		: `${LAST_VISITED_SESSION_STORAGE_KEY}:${space}`;
+	return LAST_VISITED_SESSION_STORAGE_KEY;
 }
 
 function browserStorage(): Storage | null {
@@ -117,6 +111,9 @@ function createSessionVisitHistoryStore() {
 		get index() {
 			return index;
 		},
+		visitIds() {
+			return [...stack];
+		},
 		get canGoBack() {
 			return index > 0;
 		},
@@ -132,16 +129,10 @@ function createSessionVisitHistoryStore() {
 	};
 }
 
-const histories = new Map<string, ReturnType<typeof createSessionVisitHistoryStore>>();
+const sharedHistory = createSessionVisitHistoryStore();
 
 function currentHistory() {
-	const id = activeSpaceId();
-	let history = histories.get(id);
-	if (!history) {
-		history = createSessionVisitHistoryStore();
-		histories.set(id, history);
-	}
-	return history;
+	return sharedHistory;
 }
 
 export const sessionVisitHistory = {
@@ -160,6 +151,9 @@ export const sessionVisitHistory = {
 	get markActive() {
 		return currentHistory().markActive;
 	},
+	visitIds() {
+		return currentHistory().visitIds();
+	},
 	get recordVisit() {
 		return currentHistory().recordVisit;
 	},
@@ -173,6 +167,6 @@ export const sessionVisitHistory = {
 		return currentHistory().mostRecent;
 	},
 	reset() {
-		histories.clear();
+		sharedHistory.reset();
 	}
 };
