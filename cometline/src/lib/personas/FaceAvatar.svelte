@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { DEFAULT_FACE_EXPRESSION } from './face-action';
 	import { createFaceMotion, faceFrame, faceTarget, type FaceFrame } from './face-motion';
-	import { trackFaceGaze } from './face-gaze';
+	import { trackFaceGaze, type GazePose } from './face-gaze';
 	import { faceTexture } from './face-texture';
 	import {
 		FACE_INK,
@@ -36,7 +36,7 @@
 	const target = $derived(faceTarget(shape.id, expression, active));
 
 	let live = $state.raw<FaceFrame>();
-	let gazePose = $state({ x: 0, y: 0, z: 0 });
+	let gazePose = $state<GazePose>({ x: 0, y: 0, ex: 0, ey: 0 });
 	const frame = $derived(live ?? faceFrame(target, { phase: 0, turn: 0 }, seed));
 
 	let retarget: ((next: Float64Array) => void) | undefined;
