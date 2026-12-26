@@ -39,6 +39,8 @@
 
 <style>
 	:global(.modal.window-mode) header {
+		position: relative;
+		z-index: 4;
 		min-height: 30px;
 		justify-content: center;
 		padding: 7px 0 0;

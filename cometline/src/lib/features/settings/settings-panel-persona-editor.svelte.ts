@@ -1,6 +1,7 @@
+import { deleteSession, listAllSessions } from '#lib/client/cometmind.js';
 import type { DeleteCustomPersonaResult, SaveCustomPersonaResult } from '#lib/electron-api.js';
 import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
-import { isBuiltinPersonaId, ORB_FACE_TOKEN } from '#lib/personas/builtins.js';
+import { ORB_FACE_TOKEN, ORB_JOB } from '#lib/personas/builtins.js';
 import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
 import {
 	FACE_COLORS,
@@ -16,6 +17,7 @@ export type PersonaAvatarMode = 'face' | 'image';
 export interface CustomPersonaLike {
 	id: string;
 	name: string;
+	job?: string;
 	avatarPath: string;
 	avatarToken: string;
 	soulPath: string;
@@ -29,6 +31,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		soulMarkdown: string;
 		avatarDataUrl?: string;
 		avatarToken?: string;
+		job?: string;
 	}) => Promise<SaveCustomPersonaResult>;
 	deleteCustomPersona: (id: string) => Promise<DeleteCustomPersonaResult>;
 }) {
@@ -40,6 +43,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 	let personaEditorOpen = $state(false);
 	let personaEditorId = $state<string | undefined>(undefined);
 	let personaEditorName = $state('');
+	let personaEditorJob = $state('');
 	let personaEditorSoul = $state('');
 	let personaEditorAvatarDataUrl = $state<string | undefined>(undefined);
 	let personaEditorAvatarToken = $state('');
@@ -76,8 +80,8 @@ export function createSettingsPanelPersonaEditor(deps: {
 	async function refreshCustomPersonas() {
 		if (!window.electronAPI?.listCustomPersonas) return;
 		const listed = await window.electronAPI.listCustomPersonas();
-		personaOverrides = listed.filter((persona) => isBuiltinPersonaId(persona.id));
-		customPersonas = listed.filter((persona) => !isBuiltinPersonaId(persona.id));
+		personaOverrides = listed.filter((persona) => persona.id === 'orb');
+		customPersonas = listed.filter((persona) => persona.id !== 'orb');
 	}
 
 	async function openBuiltinSoulPreview(personaId: string, label: string) {
@@ -116,6 +120,9 @@ export function createSettingsPanelPersonaEditor(deps: {
 		personaEditorBuiltin = true;
 		personaEditorId = id;
 		personaEditorName = personaLabel(id, label);
+		personaEditorJob =
+			personaOverrides.find((persona) => persona.id === id)?.job ??
+			(id === 'orb' ? ORB_JOB : '');
 		personaEditorAvatarDataUrl = undefined;
 		personaEditorAvatarToken =
 			personaOverrides.find((persona) => persona.id === id)?.avatarToken ??
@@ -159,6 +166,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		personaEditorBuiltin = false;
 		personaEditorId = undefined;
 		personaEditorName = '';
+		personaEditorJob = '';
 		personaEditorSoul = '';
 		personaEditorAvatarDataUrl = undefined;
 		personaEditorAvatarToken = faceToken('circle', DEFAULT_FACE_EXPRESSION);
@@ -172,6 +180,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		personaEditorBuiltin = false;
 		personaEditorId = persona.id;
 		personaEditorName = persona.name;
+		personaEditorJob = persona.job ?? '';
 		personaEditorAvatarDataUrl = undefined;
 		personaEditorAvatarToken = persona.avatarToken;
 		if (personaEditorAvatarToken) {
@@ -277,6 +286,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 			const result = await deps.saveCustomPersona({
 				id: personaEditorId,
 				name: personaEditorName.trim(),
+				job: personaEditorJob.trim(),
 				soulMarkdown: personaEditorSoul,
 				avatarDataUrl: personaEditorAvatarToken ? undefined : personaEditorAvatarDataUrl,
 				avatarToken: personaEditorAvatarToken
@@ -299,11 +309,43 @@ export function createSettingsPanelPersonaEditor(deps: {
 		}
 	}
 
+	async function installCatalogPersona(
+		id: string,
+		name: string,
+		avatarDataUrl: string,
+		soulMarkdown: string
+	) {
+		personaEditorError = '';
+		if (customPersonas.some((persona) => persona.id === id)) return;
+		if (!soulMarkdown.trim()) {
+			personaEditorError = 'SOUL content cannot be empty.';
+			return;
+		}
+		if (!avatarDataUrl.startsWith('data:image/')) {
+			personaEditorError = 'Choose an image for this persona.';
+			return;
+		}
+		const result = await deps.saveCustomPersona({
+			id,
+			name,
+			job: '',
+			soulMarkdown,
+			avatarDataUrl,
+			avatarToken: ''
+		});
+		if (!result.ok) {
+			personaEditorError = result.error;
+			return;
+		}
+		await refreshCustomPersonas();
+	}
+
 	async function removeCustomPersona(id: string) {
 		const result = await deps.deleteCustomPersona(id);
-		if (result.ok) {
-			await refreshCustomPersonas();
-		}
+		if (!result.ok) return;
+		const listed = await listAllSessions(id).catch(() => null);
+		await Promise.all((listed?.sessions ?? []).map((session) => deleteSession(session.id)));
+		await refreshCustomPersonas();
 	}
 
 	return {
@@ -336,6 +378,12 @@ export function createSettingsPanelPersonaEditor(deps: {
 		},
 		set personaEditorName(value: string) {
 			personaEditorName = value;
+		},
+		get personaEditorJob() {
+			return personaEditorJob;
+		},
+		set personaEditorJob(value: string) {
+			personaEditorJob = value;
 		},
 		get personaEditorSoul() {
 			return personaEditorSoul;
@@ -387,6 +435,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		undoPersonaAvatar,
 		onPersonaAvatarFileChange,
 		submitPersonaEditor,
+		installCatalogPersona,
 		removeCustomPersona
 	};
 }

@@ -308,15 +308,6 @@
 		background: rgba(255, 255, 255, 0.96);
 	}
 
-	.settings-layer.window-mode::before {
-		content: '';
-		position: absolute;
-		inset: 0 0 auto;
-		height: 46px;
-		z-index: 3;
-		-webkit-app-region: drag;
-	}
-
 	.scrim {
 		position: absolute;
 		inset: 0;

@@ -76,7 +76,7 @@ describe('persona avatar editor', () => {
 		await editor.refreshCustomPersonas();
 		await editor.openBuiltinPersonaEditor('souma', 'Souma');
 		const { container } = render(Dialogs, { props: { editor } });
-		expect(screen.getByLabelText('Name')).toHaveValue('Ren');
+		expect(screen.getByLabelText('Name')).toHaveValue('Souma');
 		const button = (name: string) => screen.getByRole('button', { name });
 		expect(screen.queryByRole('button', { name: 'Emoji' })).toBeNull();
 		expect(screen.queryByRole('group', { name: 'Face expression' })).toBeNull();
@@ -92,11 +92,64 @@ describe('persona avatar editor', () => {
 		expect(saveCustomPersona).toHaveBeenCalledWith(
 			expect.objectContaining({
 				id: 'souma',
-				name: 'Ren',
+				name: 'Souma',
 				avatarToken: 'f:cloud:curious:berry',
 				avatarDataUrl: undefined
 			})
 		);
+	});
+
+	it('opens Orb with the main agent job', async () => {
+		const { editor } = setup();
+		await editor.openBuiltinPersonaEditor('orb', 'Orb');
+		render(Dialogs, { props: { editor } });
+		expect(screen.getByLabelText('Job')).toHaveValue(
+			'Keeps the roster, and hands work out only when another job matches'
+		);
+	});
+
+	it('shows an empty job in Edit and saves what you type', async () => {
+		const { editor, saveCustomPersona } = setup();
+		await editor.openPersonaEditorForEdit({
+			id: 'minako',
+			name: 'Minako',
+			avatarPath: '/tmp/minako.png',
+			avatarToken: '',
+			soulPath: '/tmp/SOUL.md',
+			createdAt: 1
+		});
+		render(Dialogs, { props: { editor } });
+		const job = screen.getByLabelText('Job');
+		expect(job).toHaveValue('');
+		await fireEvent.input(job, { target: { value: 'Review diffs' } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Save persona' }));
+		expect(saveCustomPersona).toHaveBeenCalledWith(
+			expect.objectContaining({ id: 'minako', job: 'Review diffs' })
+		);
+	});
+
+	it('installs a catalog persona as an image, not a face token', async () => {
+		const { editor, saveCustomPersona } = setup();
+		await editor.installCatalogPersona(
+			'minako',
+			'Minako',
+			'data:image/png;base64,YQ==',
+			'SOUL'
+		);
+		expect(saveCustomPersona).toHaveBeenCalledWith(
+			expect.objectContaining({
+				id: 'minako',
+				job: '',
+				avatarDataUrl: 'data:image/png;base64,YQ==',
+				avatarToken: ''
+			})
+		);
+	});
+
+	it('shows the catalog save error instead of leaving the add button in place', async () => {
+		const { editor } = setup();
+		await editor.installCatalogPersona('minako', 'Minako', 'data:image/png;base64,YQ==', '');
+		expect(editor.personaEditorError).toBe('SOUL content cannot be empty.');
 	});
 
 	it('ignores delayed uploads after mode changes or cancel', async () => {
