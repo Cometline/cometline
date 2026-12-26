@@ -2,7 +2,6 @@
 	import type { ProviderSettings } from '#lib/types.js';
 	import { CATALOG_PERSONAS } from '#lib/personas/catalog.js';
 	import {
-		BUILTIN_PERSONAS,
 		ORB_JOB,
 		builtinPersonaAvatarSrc,
 		personaAvatarToken
@@ -22,7 +21,7 @@
 		onSelectPersona: (personaId: string) => void;
 	} = $props();
 
-	const residentPersonas = BUILTIN_PERSONAS.filter((persona) => persona.id === 'orb');
+	const residentPersonas = [{ id: 'orb' as const, label: 'Orb', soulFilename: 'SOUL_ORB.md' }];
 	async function catalogAvatarDataUrl(id: (typeof CATALOG_PERSONAS)[number]['id']) {
 		const response = await fetch(builtinPersonaAvatarSrc(id, 384));
 		if (!response.ok) return '';
