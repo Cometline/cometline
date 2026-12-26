@@ -6,7 +6,7 @@
 	import { personaAvatarToken, type ResolvedPersona } from '#lib/personas/index.js';
 	import { resolveAvatarToken } from '#lib/personas/face-token.js';
 	import { faceActionForSpace, faceExpressionForAction } from '#lib/personas/face-action.js';
-	import { spaceSessions } from '#lib/actions/switch-space.js';
+	import { spacePhase, spaceSessions } from '#lib/actions/switch-space.js';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import type { ShortcutAction } from '#lib/keyboard-shortcuts.js';
 	import { listAllSessions } from '#lib/client/cometmind.js';
@@ -78,6 +78,7 @@
 						sessionId !== undefined && sessionId === openId
 							? chatStore.items
 							: undefined,
+					phase: sessionId ? spacePhase(sessionId) : undefined,
 					now
 				})
 			)
@@ -126,7 +127,7 @@
 				role="radio"
 				aria-checked={selected}
 				aria-label={pose.unread ? `${option.label}, unread` : option.label}
-				class={{ active: selected, unread: pose.unread }}
+				class={{ active: selected, unread: pose.unread, running: pose.running }}
 				{disabled}
 				onclick={() => {
 					if (!selected) onSelect(option.id);
@@ -187,7 +188,8 @@
 	}
 
 	button.active .avatar,
-	button.unread .avatar {
+	button.unread .avatar,
+	button.running .avatar {
 		opacity: 1;
 	}
 
@@ -196,7 +198,8 @@
 	}
 
 	button.active:hover:not(:disabled) .avatar,
-	button.unread:hover:not(:disabled) .avatar {
+	button.unread:hover:not(:disabled) .avatar,
+	button.running:hover:not(:disabled) .avatar {
 		opacity: 1;
 	}
 

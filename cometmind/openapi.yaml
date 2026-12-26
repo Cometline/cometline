@@ -5202,6 +5202,8 @@ components:
         type:
           type: string
           const: turn_status
+        session_id:
+          type: string
         phase:
           type: string
           enum:
@@ -5211,6 +5213,7 @@ components:
             - composing_response
             - running_tools
             - continuing
+            - thinking
         message:
           type: string
 

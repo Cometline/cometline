@@ -216,10 +216,11 @@ func sessionPayload(e Event) any {
 
 func turnStatusPayload(e Event) any {
 	out := struct {
-		Type    string `json:"type"`
-		Phase   string `json:"phase"`
-		Message string `json:"message,omitempty"`
-	}{Type: string(e.Kind), Phase: string(e.Phase)}
+		Type      string `json:"type"`
+		SessionID string `json:"session_id,omitempty"`
+		Phase     string `json:"phase"`
+		Message   string `json:"message,omitempty"`
+	}{Type: string(e.Kind), SessionID: e.SessionID, Phase: string(e.Phase)}
 	if strings.TrimSpace(e.StatusMessage) != "" {
 		out.Message = e.StatusMessage
 	}

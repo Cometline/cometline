@@ -1139,7 +1139,8 @@ export type DoneEvent = {
 
 export type TurnStatusEvent = {
     type: 'turn_status';
-    phase: 'retrieving_memories' | 'compacting_context' | 'contacting_model' | 'composing_response' | 'running_tools' | 'continuing';
+    session_id?: string;
+    phase: 'retrieving_memories' | 'compacting_context' | 'contacting_model' | 'composing_response' | 'running_tools' | 'continuing' | 'thinking';
     message?: string;
 };
 
