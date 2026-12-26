@@ -1,10 +1,6 @@
 <script lang="ts">
 	import type { ProviderSettings } from '#lib/types.js';
-	import {
-		BUILTIN_PERSONAS,
-		resolvePersona,
-		personaAvatarToken
-	} from '#lib/personas/index.js';
+	import { BUILTIN_PERSONAS, resolvePersona, personaAvatarToken } from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import SettingsButton from '../SettingsButton.svelte';

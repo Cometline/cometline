@@ -113,11 +113,7 @@
 >
 	{#each options as option, index (option.id)}
 		{@const selected = option.id === active.id}
-		{@const face =
-			resolveAvatarToken(
-				personaAvatarToken(option),
-				option.id
-			).kind !== 'image'}
+		{@const face = resolveAvatarToken(personaAvatarToken(option), option.id).kind !== 'image'}
 		{@const pose = faceFor(option.id)}
 		<Tooltip label={option.label} action={shortcutFor(index)}>
 			<button

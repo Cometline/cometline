@@ -77,9 +77,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		if (!window.electronAPI?.listCustomPersonas) return;
 		const listed = await window.electronAPI.listCustomPersonas();
 		personaOverrides = listed.filter((persona) => isBuiltinPersonaId(persona.id));
-		customPersonas = listed.filter(
-			(persona) => !isBuiltinPersonaId(persona.id)
-		);
+		customPersonas = listed.filter((persona) => !isBuiltinPersonaId(persona.id));
 	}
 
 	async function openBuiltinSoulPreview(personaId: string, label: string) {
