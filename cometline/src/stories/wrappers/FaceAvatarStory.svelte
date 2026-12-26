@@ -14,10 +14,13 @@
 	const ACTIONS: FaceAction[] = [
 		'idle',
 		'thinking',
+		'memory',
 		'tools',
+		'mcp',
 		'swirl',
 		'composing',
 		'speaking',
+		'waiting',
 		'notify',
 		'error',
 		'sleep'

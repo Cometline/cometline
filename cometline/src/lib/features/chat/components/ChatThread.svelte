@@ -13,6 +13,7 @@
 		selectFirstAssistantItem,
 		showAssistantActivitySpinner,
 		showAssistantRow as isAssistantRowVisible,
+		showFirstTurnAvatarSlot,
 		type ThreadVisibilityContext
 	} from '#lib/features/chat/thread-visibility.js';
 	import { createFoldController } from '#lib/features/chat/thread-fold.svelte.js';
@@ -28,7 +29,7 @@
 		personaAvatarToken
 	} from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
-	import { faceActionForSpace, faceExpressionForAction } from '#lib/personas/face-action.js';
+	import { faceExpressionForTurn } from '#lib/personas/face-action.js';
 	import SessionFindBar from '#lib/features/chat/components/SessionFindBar.svelte';
 	import { createSessionFindController } from '#lib/features/chat/session-find.svelte.js';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
@@ -180,19 +181,6 @@
 			threadItems.some((item) => item.type === 'memory' && !isMemoryInBuffer(item))
 	});
 
-	let faceExpression = $derived(
-		faceExpressionForAction(
-			faceActionForSpace({
-				running: sessionStreaming,
-				unread: false,
-				failed: chatStore.hasRunError(sessionId),
-				watching: true,
-				items: threadItems,
-				now: clocks.now
-			})
-		)
-	);
-
 	let heroGlowColor = $derived(settingsStore.settings.appearance.heroComposer.glowColor);
 
 	let visibilityContext = $derived<ThreadVisibilityContext>({
@@ -207,6 +195,16 @@
 		firstAssistantRowId,
 		firstAssistantItem
 	});
+
+	let faceExpression = $derived(
+		faceExpressionForTurn({
+			running: sessionStreaming,
+			failed: chatStore.hasRunError(sessionId),
+			items: threadItems,
+			now: clocks.now,
+			holdRest: showFirstTurnAvatarSlot(visibilityContext)
+		})
+	);
 
 	function showAssistantRow(item: Extract<ChatItem, { type: 'assistant' }>) {
 		return isAssistantRowVisible(item, visibilityContext);

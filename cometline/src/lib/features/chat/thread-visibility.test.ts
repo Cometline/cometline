@@ -88,6 +88,18 @@ describe('showFirstTurnAvatarSlot', () => {
 			)
 		).toBe(false);
 	});
+
+	it('stays true while the flight is still covering the slot', () => {
+		expect(
+			showFirstTurnAvatarSlot(
+				ctx({
+					firstUserId: 'u1',
+					awaitingFirstAssistant: true,
+					firstTurnFlightDone: false
+				})
+			)
+		).toBe(true);
+	});
 });
 
 describe('firstAssistantInNormalList', () => {

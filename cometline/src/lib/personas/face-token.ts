@@ -113,7 +113,9 @@ export const FACE_EXPRESSIONS = [
 	{ id: 'thinking', label: 'Thinking' },
 	{ id: 'swirl', label: 'Swirl' },
 	{ id: 'wide', label: 'Wide' },
-	{ id: 'writing', label: 'Writing' }
+	{ id: 'writing', label: 'Writing' },
+	{ id: 'link', label: 'Link' },
+	{ id: 'listen', label: 'Listen' }
 ] as const;
 
 export type FaceShapeId = (typeof FACE_SHAPES)[number]['id'];
