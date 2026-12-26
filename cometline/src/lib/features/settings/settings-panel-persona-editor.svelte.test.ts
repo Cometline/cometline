@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { createSettingsPanelPersonaEditor } from './settings-panel-persona-editor.svelte';
 import Dialogs from './components/settings-panel/SettingsPanelPersonaDialogs.svelte';
 import { resolveAvatarToken } from '#lib/personas/face-token.js';
+import { personaAvatarToken } from '#lib/personas/index.js';
 
 const ren = {
 	id: 'souma',
@@ -40,6 +41,34 @@ describe('persona avatar editor', () => {
 			expression: 'curious',
 			color: 'cobalt'
 		});
+		expect(
+			personaAvatarToken(
+				{ kind: 'builtin', id: 'orb', label: 'Orb' },
+				editor.personaOverrides
+			)
+		).toBe('f:circle:cobalt');
+	});
+
+	it('paints a saved Orb shape instead of the shipped circle', async () => {
+		const editor = createSettingsPanelPersonaEditor({
+			saveCustomPersona: vi.fn(),
+			deleteCustomPersona: vi.fn()
+		});
+		vi.stubGlobal('electronAPI', {
+			listCustomPersonas: async () => [
+				{ ...ren, id: 'orb', name: 'Orb', avatarToken: 'f:pebble:curious:cobalt' }
+			]
+		});
+		await editor.refreshCustomPersonas();
+		expect(
+			resolveAvatarToken(
+				personaAvatarToken(
+					{ kind: 'builtin', id: 'orb', label: 'Orb' },
+					editor.personaOverrides
+				),
+				'orb'
+			)
+		).toMatchObject({ shape: 'pebble', color: 'cobalt' });
 	});
 
 	it('previews a built-in override, edits shape and color, and undoes shuffle before saving', async () => {

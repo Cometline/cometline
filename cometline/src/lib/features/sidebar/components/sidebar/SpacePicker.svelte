@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { settingsStore } from '#lib/stores/settings.svelte.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import { personaAvatarToken, type ResolvedPersona } from '#lib/personas/index.js';
@@ -24,6 +25,8 @@
 		disabled: boolean;
 		onSelect: (id: string) => void;
 	} = $props();
+
+	const custom = $derived(settingsStore.settings.app.personas.custom);
 
 	onMount(() => {
 		let cancelled = false;
@@ -113,7 +116,8 @@
 >
 	{#each options as option, index (option.id)}
 		{@const selected = option.id === active.id}
-		{@const face = resolveAvatarToken(personaAvatarToken(option), option.id).kind !== 'image'}
+		{@const face =
+			resolveAvatarToken(personaAvatarToken(option, custom), option.id).kind !== 'image'}
 		{@const pose = faceFor(option.id)}
 		<Tooltip label={option.label} action={shortcutFor(index)}>
 			<button
@@ -130,7 +134,7 @@
 				<span class={['avatar', { face }]} aria-hidden="true">
 					<PersonaMark
 						avatarSrc={personaAvatarCache.avatarSrcFor(option, 96)}
-						avatarToken={personaAvatarToken(option)}
+						avatarToken={personaAvatarToken(option, custom)}
 						seed={option.id}
 						animated={selected || face}
 						active={selected && pose.running}

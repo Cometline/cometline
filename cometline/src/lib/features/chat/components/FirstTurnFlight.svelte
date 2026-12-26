@@ -56,7 +56,9 @@
 		)
 	);
 	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona, 192));
-	let avatarToken = $derived(personaAvatarToken(resolvedPersona));
+	let avatarToken = $derived(
+		personaAvatarToken(resolvedPersona, settingsStore.settings.app.personas.custom)
+	);
 	let avatarSrcset = $derived(
 		resolvedPersona.kind === 'builtin' ? builtinAvatarSrcset(resolvedPersona) : undefined
 	);

@@ -42,8 +42,13 @@ export function resolvePersona(
 	return { kind: 'builtin', id: DEFAULT_PERSONA_ID, label: 'Orb' };
 }
 
-export function personaAvatarToken(resolved: ResolvedPersona): string {
+export function personaAvatarToken(
+	resolved: ResolvedPersona,
+	overrides: CustomPersona[] | undefined = undefined
+): string {
 	if (resolved.kind === 'custom') return resolved.persona.avatarToken;
+	const saved = overrides?.find((persona) => persona.id === resolved.id)?.avatarToken ?? '';
+	if (saved) return saved;
 	if (resolved.id === 'orb') return ORB_FACE_TOKEN;
 	return '';
 }

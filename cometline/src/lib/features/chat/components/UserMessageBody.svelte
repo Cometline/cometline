@@ -21,7 +21,10 @@
 		<span class="persona-mention-avatar" aria-hidden="true">
 			<PersonaMark
 				avatarSrc={personaAvatarCache.avatarSrcFor(resolved, 96)}
-				avatarToken={personaAvatarToken(resolved)}
+				avatarToken={personaAvatarToken(
+					resolved,
+					settingsStore.settings.app.personas.custom
+				)}
 				seed={id}
 			/>
 		</span>

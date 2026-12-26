@@ -310,6 +310,9 @@ export function createSettingsPanelPersonaEditor(deps: {
 		get customPersonas() {
 			return customPersonas;
 		},
+		get personaOverrides() {
+			return personaOverrides;
+		},
 		get soulPreviewOpen() {
 			return soulPreviewOpen;
 		},
