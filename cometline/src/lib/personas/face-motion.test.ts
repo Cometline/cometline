@@ -81,6 +81,44 @@ describe('face motion', () => {
 		expect(motion.clock.turn).toBeCloseTo(Math.round(motion.clock.turn), 2);
 	});
 
+	it('resumes a hidden running face from the pose it left, not from rest', () => {
+		const seed = 'orb:sess-running';
+		const first = createFaceMotion(faceTarget('circle', 'curious', false), seed);
+		first.retarget(faceTarget('circle', 'thinking', true));
+		for (let i = 0; i < 40; i += 1) first.step(FRAME);
+		first.park();
+		const parked = faceFrame(first.value, first.clock, seed);
+
+		// Switching space or session unmounts this face. Coming back must not
+		// replay the morph from the resting pose.
+		const again = createFaceMotion(faceTarget('circle', 'curious', false), seed);
+		const restarted = faceFrame(again.value, again.clock, seed);
+		expect(restarted.body).toBe(parked.body);
+		expect(restarted.turn).toBe(parked.turn);
+		expect(restarted.eyes).toEqual(parked.eyes);
+	});
+
+	it('keeps a hidden running face moving while the profile is away', () => {
+		let now = 1_000;
+		vi.spyOn(Date, 'now').mockImplementation(() => now);
+		const seed = 'orb:sess-away';
+		const first = createFaceMotion(faceTarget('circle', 'curious', false), seed);
+		first.retarget(faceTarget('circle', 'thinking', true));
+		for (let i = 0; i < 8; i += 1) first.step(FRAME);
+		const left = faceFrame(first.value, first.clock, seed);
+		first.park();
+
+		now = 1_800;
+		const again = createFaceMotion(faceTarget('circle', 'curious', false), seed);
+		const back = faceFrame(again.value, again.clock, seed);
+		expect(back.body).not.toBe(left.body);
+		// Still on the way to thinking, not snapped back to the rest pose.
+		expect(back.body).not.toBe(
+			faceFrame(faceTarget('circle', 'curious', false), again.clock, seed).body
+		);
+		vi.restoreAllMocks();
+	});
+
 	it('lets the eyes come home before the borrowed silhouette', () => {
 		const motion = createFaceMotion(faceTarget('circle', 'thinking', true));
 		for (let i = 0; i < 30; i += 1) motion.step(FRAME);

@@ -1,7 +1,13 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { DEFAULT_FACE_EXPRESSION } from './face-action';
-	import { createFaceMotion, faceFrame, faceTarget, type FaceFrame } from './face-motion';
+	import {
+		createFaceMotion,
+		faceFrame,
+		faceTarget,
+		parkedFace,
+		type FaceFrame
+	} from './face-motion';
 	import { trackFaceGaze, type GazePose } from './face-gaze';
 	import { faceTexture } from './face-texture';
 	import {
@@ -37,7 +43,11 @@
 
 	let live = $state.raw<FaceFrame>();
 	let gazePose = $state<GazePose>({ x: 0, y: 0, ex: 0, ey: 0 });
-	const frame = $derived(live ?? faceFrame(target, { phase: 0, turn: 0 }, seed));
+	const frame = $derived.by(() => {
+		if (live) return live;
+		const parked = parkedFace(seed);
+		return faceFrame(parked?.value ?? target, parked?.clock ?? { phase: 0, turn: 0 }, seed);
+	});
 
 	let retarget: ((next: Float64Array) => void) | undefined;
 	$effect(() => {
@@ -49,7 +59,10 @@
 		if (!animated) return;
 		const key = seed;
 		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-		const springs = createFaceMotion(untrack(() => target));
+		const springs = createFaceMotion(
+			untrack(() => target),
+			key
+		);
 		let raf = 0;
 		let last = 0;
 		let blinkTimer: number | undefined;
@@ -61,6 +74,12 @@
 			last = now;
 			live = faceFrame(springs.value, springs.clock, key);
 			raf = moving ? requestAnimationFrame(tick) : 0;
+		}
+		// content-visibility can pause this loop without unmounting the face.
+		// Wake it again when the thread comes back, instead of waiting for a blink.
+		function onVisible() {
+			if (document.hidden || raf) return;
+			wake();
 		}
 		function wake() {
 			if (!running || raf) return;
@@ -89,9 +108,11 @@
 				live = undefined;
 				return;
 			}
-			if (document.hidden || !seen) return;
+			// A space switch hides this thread with content-visibility. Stopping
+			// there freezes the spring until the next blink. Keep it moving.
+			if (document.hidden) return;
 			running = true;
-			blink();
+			if (seen) blink();
 			wake();
 		}
 
@@ -112,12 +133,15 @@
 					});
 		observer?.observe(root);
 		reduced.addEventListener('change', update);
-		document.addEventListener('visibilitychange', update);
+		document.addEventListener('visibilitychange', onVisible);
+		root.addEventListener('contentvisibilityautostatechange', onVisible);
 		return () => {
+			springs.park();
 			stop();
 			observer?.disconnect();
 			reduced.removeEventListener('change', update);
-			document.removeEventListener('visibilitychange', update);
+			document.removeEventListener('visibilitychange', onVisible);
+			root.removeEventListener('contentvisibilityautostatechange', onVisible);
 			retarget = undefined;
 			live = undefined;
 		};

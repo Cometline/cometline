@@ -539,12 +539,42 @@ export function faceFrame(v: Float64Array, clock: FaceClock, seed: string): Face
 
 export type FaceMotion = ReturnType<typeof createFaceMotion>;
 
-export function createFaceMotion(start: Float64Array) {
-	const value = Float64Array.from(start);
-	const speed = new Float64Array(SIZE);
-	const clock: FaceClock = { phase: 0, turn: 0 };
-	let turnSpeed = 0;
-	let target = start;
+type ParkedFace = {
+	value: Float64Array;
+	speed: Float64Array;
+	clock: FaceClock;
+	turnSpeed: number;
+	target: Float64Array;
+	at: number;
+};
+
+// A space or session switch unmounts the face while the run is still going.
+// The next mount of the same seed has to continue that spring, not replay it.
+const parkedFaces = new Map<string, ParkedFace>();
+
+/** The pose a face left behind, so the next mount can paint it before the first frame. */
+export function parkedFace(seed: string): ParkedFace | undefined {
+	const parked = parkedFaces.get(seed);
+	if (!parked) return undefined;
+	return {
+		value: Float64Array.from(parked.value),
+		speed: Float64Array.from(parked.speed),
+		clock: { phase: parked.clock.phase, turn: parked.clock.turn },
+		turnSpeed: parked.turnSpeed,
+		target: parked.target,
+		at: parked.at
+	};
+}
+
+export function createFaceMotion(start: Float64Array, seed = '') {
+	const parked = seed ? parkedFaces.get(seed) : undefined;
+	const value = Float64Array.from(parked?.value ?? start);
+	const speed = Float64Array.from(parked?.speed ?? new Float64Array(SIZE));
+	const clock: FaceClock = parked
+		? { phase: parked.clock.phase, turn: parked.clock.turn }
+		: { phase: 0, turn: 0 };
+	let turnSpeed = parked?.turnSpeed ?? 0;
+	let target = parked?.target ?? start;
 
 	/** Advances the springs. Returns false once the face is still. */
 	function step(seconds: number): boolean {
@@ -593,6 +623,12 @@ export function createFaceMotion(start: Float64Array) {
 		return moving > 0.01 || target[LEVEL]! > 0;
 	}
 
+	if (parked?.at) {
+		// The face was off screen. Catch the spring up instead of freezing it.
+		const away = (Date.now() - parked.at) / 1000;
+		if (away > 0.05) step(Math.min(away, 2));
+	}
+
 	return {
 		value,
 		clock,
@@ -605,6 +641,18 @@ export function createFaceMotion(start: Float64Array) {
 			speed[SY]! -= amount;
 			speed[SX]! += amount * 0.7;
 			speed[ROT]! += amount * 22;
+		},
+		/** Remember this pose so the next mount of the same seed can continue. */
+		park() {
+			if (!seed) return;
+			parkedFaces.set(seed, {
+				value: Float64Array.from(value),
+				speed: Float64Array.from(speed),
+				clock: { phase: clock.phase, turn: clock.turn },
+				turnSpeed,
+				target,
+				at: Date.now()
+			});
 		}
 	};
 }
