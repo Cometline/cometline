@@ -3,11 +3,11 @@ import { memoryToastStore } from './memory-toasts.svelte';
 import { foreground } from './foreground.svelte';
 
 afterEach(() => {
-	for (const id of ['souma', 'minako']) {
+	for (const id of ['souma', 'minako', 'orb']) {
 		foreground.id = id;
 		for (const toast of memoryToastStore.toasts) memoryToastStore.dismiss(toast.id);
 	}
-	foreground.id = 'minako';
+	foreground.id = 'orb';
 });
 
 it('only previews memory updates in the owning space', () => {
@@ -19,10 +19,9 @@ it('only previews memory updates in the owning space', () => {
 	]);
 	expect(memoryToastStore.toasts.map((toast) => toast.preview)).toEqual(['review']);
 	foreground.id = 'minako';
-	expect(memoryToastStore.toasts.map((toast) => toast.preview)).toEqual([
-		'old note',
-		'Asia/Taipei'
-	]);
+	expect(memoryToastStore.toasts.map((toast) => toast.preview)).toEqual(['Asia/Taipei']);
+	foreground.id = 'orb';
+	expect(memoryToastStore.toasts.map((toast) => toast.preview)).toEqual(['old note']);
 });
 
 it('keeps compaction notices visible in every space', () => {
