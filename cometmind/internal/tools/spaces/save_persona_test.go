@@ -81,7 +81,6 @@ func TestSavePersonaCreatesThenUpdatesJobAndKeepsAvatar(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	updatedRaw := []byte{}
 	var desktop map[string]any
 	if err := json.Unmarshal(raw, &desktop); err != nil {
 		t.Fatal(err)
@@ -106,8 +105,7 @@ func TestSavePersonaCreatesThenUpdatesJobAndKeepsAvatar(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	updatedRaw = raw
-	if err := json.Unmarshal(updatedRaw, &desktop); err != nil {
+	if err := json.Unmarshal(raw, &desktop); err != nil {
 		t.Fatal(err)
 	}
 	custom = desktop["app"].(map[string]any)["personas"].(map[string]any)["custom"].([]any)
