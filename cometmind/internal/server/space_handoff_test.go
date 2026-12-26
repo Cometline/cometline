@@ -44,6 +44,9 @@ func TestHandoffLeavesACardWithoutCopyingTheTranscript(t *testing.T) {
 	if target.WorkspaceID != minako.WorkspaceID {
 		t.Fatalf("target workspace = %s, want caller workspace %s", target.WorkspaceID, minako.WorkspaceID)
 	}
+	if target.Title != "what is 2+2" {
+		t.Fatalf("target title = %q, want the question", target.Title)
+	}
 	if strings.Contains(transcriptText(t, engine, minako.ID), "what is 2+2") {
 		t.Fatalf("minako transcript = %q, want no copied user turn", transcriptText(t, engine, minako.ID))
 	}

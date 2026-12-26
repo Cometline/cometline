@@ -357,7 +357,25 @@ func (a *App) appendHandoffQuestion(ctx context.Context, from session.Session, i
 	if len(req.FileIDs) > 0 {
 		text += "\n\nAttached file IDs: " + strings.Join(req.FileIDs, ", ")
 	}
-	return a.sessions.AppendUserMessageContent(ctx, id, []session.ContentBlock{{Type: "text", Text: text}}, display, nil)
+	msg, err := a.sessions.AppendUserMessageContent(ctx, id, []session.ContentBlock{{Type: "text", Text: text}}, display, nil)
+	if err != nil {
+		return session.Message{}, err
+	}
+	if err := a.sessions.SetTitleIfEmpty(ctx, id, handoffTitle(req.Text)); err != nil {
+		return session.Message{}, err
+	}
+	return msg, nil
+}
+
+func handoffTitle(text string) string {
+	title := strings.TrimSpace(text)
+	if len(title) > 80 {
+		title = title[:80] + "…"
+	}
+	if title == "" {
+		return "Handoff"
+	}
+	return title
 }
 
 func (a *App) runHandoffTurn(ctx context.Context, runner Runner, target session.Session, questionID string, hosted bool) (string, error) {
