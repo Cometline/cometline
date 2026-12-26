@@ -47,6 +47,9 @@ type Runner struct {
 
 	// Events publishes background results after the turn SSE channel has closed.
 	Events interface{ Publish(event.Event) }
+	// HandoffResults returns unread persona handoff results for this session.
+	// Empty means the turn can finish. A non-empty block is one more step.
+	HandoffResults func(sessionID string) string
 	// ReviewChild runs the hidden turn-review fork. Nil skips the fork.
 	ReviewChild ReviewChild
 	// reviewMu keeps one review child running. A later eligible turn replaces

@@ -471,7 +471,7 @@ describe('handoff_space pinning', () => {
 			type: 'tool',
 			toolName: 'handoff_space',
 			input: { to_persona_id: 'souma', text: 'Check the plan' },
-			output: '{"session_id":"destination","reply":"Looks good."}'
+			output: '{"session_id":"destination","status":"pending"}'
 		};
 		const items: ChatItem[] = [
 			{ id: 'a1', type: 'assistant', text: 'I checked with Souma.' },

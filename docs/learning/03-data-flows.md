@@ -504,7 +504,7 @@ session list and face follow that space
 
 A running session keeps the persona it was created with. Changing `app.personaId` does not move that run.
 
-`search_space` and `read_space_session` stay in the calling space. `handoff_space` asks another persona. The HTTP path is `POST /api/v1/sessions/{id}/handoffs`. The reply is a card (`session_id`, `reply`). It does not copy the transcript. Owned files can be named in `file_ids`. A later handoff in the same turn can continue `target_session_id`.
+`search_space` and `read_space_session` stay in the calling space. `handoff_space` asks another persona. The HTTP path is `POST /api/v1/sessions/{id}/handoffs`. The call returns when the other persona has the question (`session_id`, `status: pending`). It does not wait for the reply. The Messaged card opens that chat. The reply comes back in a later run on the caller's session. It does not copy the transcript. Owned files can be named in `file_ids`. A later handoff in the same turn can continue `target_session_id`.
 
 ---
 

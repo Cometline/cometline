@@ -6,6 +6,13 @@ import (
 	"strings"
 )
 
+func (r *Runner) takeHandoffResults(sessionID string) string {
+	if r.HandoffResults == nil {
+		return ""
+	}
+	return strings.TrimSpace(r.HandoffResults(sessionID))
+}
+
 func (r *Runner) hasActiveSubagents(parentSessionID string) bool {
 	return r.SubagentOrchestrator != nil && r.SubagentOrchestrator.ActiveCount(parentSessionID) > 0
 }

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -32,14 +33,19 @@ func TestHandoffLeavesACardWithoutCopyingTheTranscript(t *testing.T) {
 		t.Fatal(err)
 	}
 	card := postHandoff(t, engine, minako.ID, "souma", "what is 2+2")
-	if card.Reply != "4" || card.SessionID == "" {
-		t.Fatalf("card = %+v, want reply 4 and a session id", card)
+	if card.Status != "pending" || card.SessionID == "" || card.Reply != "" {
+		t.Fatalf("card = %+v, want pending and a session id", card)
+	}
+	waitForTranscript(t, engine, card.SessionID, "4")
+	target, err := svc.GetSession(t.Context(), card.SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if target.WorkspaceID != minako.WorkspaceID {
+		t.Fatalf("target workspace = %s, want caller workspace %s", target.WorkspaceID, minako.WorkspaceID)
 	}
 	if strings.Contains(transcriptText(t, engine, minako.ID), "what is 2+2") {
 		t.Fatalf("minako transcript = %q, want no copied user turn", transcriptText(t, engine, minako.ID))
-	}
-	if !strings.Contains(transcriptText(t, engine, card.SessionID), "4") {
-		t.Fatalf("souma transcript = %q, want 4", transcriptText(t, engine, card.SessionID))
 	}
 }
 
@@ -54,8 +60,8 @@ func TestSecondHandoffInTheSameTurnSucceeds(t *testing.T) {
 	}
 	postHandoff(t, engine, minako.ID, "souma", "what is 2+2")
 	card := postHandoff(t, engine, minako.ID, "souma", "again")
-	if card.Reply != "4" || card.SessionID == "" {
-		t.Fatalf("second card = %+v, want reply 4 and a session id", card)
+	if card.Status != "pending" || card.SessionID == "" {
+		t.Fatalf("second card = %+v, want pending and a session id", card)
 	}
 }
 
@@ -69,29 +75,35 @@ func TestHandoffCanAskBackInTheSameTurn(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			last := ""
+			var users []string
 			for i := len(rows) - 1; i >= 0; i-- {
 				if rows[i].Role == "user" {
-					last = session.DisplayTextFromStoredContent(rows[i].Content)
-					break
+					users = append(users, session.DisplayTextFromStoredContent(rows[i].Content))
 				}
+			}
+			last := ""
+			if len(users) > 0 {
+				last = users[0]
 			}
 			reply := "4"
 			switch {
-			case strings.Contains(last, "why"):
+			case strings.Contains(strings.Join(users, "\n"), "why") && !strings.Contains(last, "status:"):
 				reply = "because"
-			case spaces.Persona(sess) == "souma":
-				card, err := handoff(ctx, turn.ID, spaces.HandoffRequest{ToPersonaID: "minako", Text: "why"})
-				if err != nil {
+			case strings.Contains(last, "status: completed"):
+				reply = "4"
+				if i := strings.Index(last, "reply: "); i >= 0 {
+					reply = strings.TrimSpace(last[i+len("reply: "):])
+				}
+			case spaces.Persona(sess) == "souma" && !strings.Contains(last, "status:"):
+				if _, err := handoff(ctx, turn.ID, spaces.HandoffRequest{ToPersonaID: "minako", Text: "why"}); err != nil {
 					return err
 				}
-				reply = card.Reply
+				reply = "asked"
 			case strings.Contains(last, "ask souma"):
-				card, err := handoff(ctx, turn.ID, spaces.HandoffRequest{ToPersonaID: "souma", Text: "what is 2+2"})
-				if err != nil {
+				if _, err := handoff(ctx, turn.ID, spaces.HandoffRequest{ToPersonaID: "souma", Text: "what is 2+2"}); err != nil {
 					return err
 				}
-				reply = card.Reply
+				reply = "asked"
 			}
 			ch <- event.TextDelta(reply)
 			_, _, err = store.AppendAssistantStep(ctx, turn.ID, reply, nil, nil, nil)
@@ -109,18 +121,29 @@ func TestHandoffCanAskBackInTheSameTurn(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d body = %s", rec.Code, rec.Body.String())
 	}
-	transcript := transcriptText(t, engine, minako.ID)
-	if !strings.Contains(transcript, "Souma: why") || !strings.Contains(transcript, "because") {
-		t.Fatalf("minako transcript = %s", transcript)
-	}
-	if !strings.Contains(rec.Body.String(), "because") {
+	if !strings.Contains(rec.Body.String(), "asked") {
 		t.Fatalf("stream = %s", rec.Body.String())
+	}
+	transcript := waitForTranscript(t, engine, minako.ID, "Souma: why")
+	if !strings.Contains(transcript, "because") {
+		sessions, err := svc.ListSessionsInSpace(t.Context(), "", "souma")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, sess := range sessions {
+			body := transcriptText(t, engine, sess.ID)
+			if strings.Contains(body, "why") {
+				t.Fatalf("souma transcript = %s\nminako transcript = %s", body, transcript)
+			}
+		}
+		t.Fatalf("minako transcript = %s", transcript)
 	}
 }
 
 func TestHandoffLimitStopsTheSeventhAsk(t *testing.T) {
 	t.Parallel()
 	var handoff spaces.HandoffFunc
+	var store *session.Service
 	engine, svc, cleanup := newHandoffEngine(t, func(sess session.Session, path string, mode session.AgentMode) (Runner, error) {
 		return fakeRunner(func(ctx context.Context, turn session.AgentTurn, ch chan<- event.Event) error {
 			to := "souma"
@@ -130,17 +153,20 @@ func TestHandoffLimitStopsTheSeventhAsk(t *testing.T) {
 			_, err := handoff(ctx, turn.ID, spaces.HandoffRequest{ToPersonaID: to, Text: "again"})
 			if err != nil {
 				ch <- event.TextDelta(err.Error())
+				_, _, _ = store.AppendAssistantStep(ctx, turn.ID, err.Error(), nil, nil, nil)
 				return nil
 			}
 			ch <- event.TextDelta("loop")
-			return nil
+			_, _, err = store.AppendAssistantStep(ctx, turn.ID, "loop", nil, nil, nil)
+			return err
 		}), nil
 	}, &handoff)
+	store = svc
 	defer cleanup()
 	ws := ensureTempWorkspace(t, svc)
 	minako := spaceSession(t, svc, ws.ID, "minako")
 	card := postHandoff(t, engine, minako.ID, "souma", "start")
-	found := strings.Contains(card.Reply, "handoff limit reached")
+	found := card.Status == "pending" && strings.Contains(waitForEitherTranscript(t, engine, []string{minako.ID, card.SessionID}, "handoff limit reached"), "handoff limit reached")
 	if !found {
 		sessions, err := svc.ListSessionsInSpace(t.Context(), "", "minako")
 		if err != nil {
@@ -159,6 +185,88 @@ func TestHandoffLimitStopsTheSeventhAsk(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("reply = %q, want hop limit in the dialogue", card.Reply)
+	}
+}
+
+func TestLateHandoffResultStartsAnotherCallerRun(t *testing.T) {
+	t.Parallel()
+	release := make(chan struct{})
+	var runs atomic.Int32
+	var store *session.Service
+	engine, svc, cleanup := newTestEngine(t, func(sess session.Session, workspacePath string, mode session.AgentMode) (Runner, error) {
+		return fakeRunner(func(ctx context.Context, turn session.AgentTurn, ch chan<- event.Event) error {
+			n := runs.Add(1)
+			if spaces.Persona(sess) != "minako" && n == 1 {
+				<-release
+			}
+			ch <- event.TextDelta("done")
+			_, _, err := store.AppendAssistantStep(ctx, turn.ID, "done", nil, nil, nil)
+			return err
+		}), nil
+	})
+	store = svc
+	defer cleanup()
+	ws := ensureTempWorkspace(t, svc)
+	minako := spaceSession(t, svc, ws.ID, "minako")
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/sessions/"+minako.ID+"/messages", bytes.NewBufferString(`{"text":"ask"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() {
+		engine.ServeHTTP(rec, req)
+		close(done)
+	}()
+	time.Sleep(30 * time.Millisecond)
+	card := postHandoff(t, engine, minako.ID, "souma", "later")
+	close(release)
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("caller run did not finish")
+	}
+	body := waitForTranscript(t, engine, minako.ID, "status: completed")
+	if !strings.Contains(body, card.SessionID) || !strings.Contains(body, "reply: done") {
+		t.Fatalf("caller transcript = %s", body)
+	}
+}
+
+func TestSecondResultAfterFollowUpCheckStartsAnotherRun(t *testing.T) {
+	t.Parallel()
+	release := make(chan struct{})
+	var followUps atomic.Int32
+	var store *session.Service
+	engine, svc, cleanup := newTestEngine(t, func(sess session.Session, workspacePath string, mode session.AgentMode) (Runner, error) {
+		return fakeRunner(func(ctx context.Context, turn session.AgentTurn, ch chan<- event.Event) error {
+			rows, err := store.ListMessageRows(ctx, turn.ID)
+			if err != nil {
+				return err
+			}
+			last := ""
+			if len(rows) > 0 {
+				last = session.DisplayTextFromStoredContent(rows[len(rows)-1].Content)
+			}
+			if spaces.Persona(sess) == "minako" && strings.Contains(last, "status:") {
+				if followUps.Add(1) == 1 {
+					<-release
+				}
+			}
+			ch <- event.TextDelta("seen")
+			_, _, err = store.AppendAssistantStep(ctx, turn.ID, "seen", nil, nil, nil)
+			return err
+		}), nil
+	})
+	store = svc
+	defer cleanup()
+	ws := ensureTempWorkspace(t, svc)
+	minako := spaceSession(t, svc, ws.ID, "minako")
+	first := postHandoff(t, engine, minako.ID, "souma", "one")
+	waitForTranscript(t, engine, minako.ID, first.SessionID)
+	second := postHandoff(t, engine, minako.ID, "souma", "two")
+	waitForTranscript(t, engine, second.SessionID, "seen")
+	close(release)
+	body := waitForTranscript(t, engine, minako.ID, second.SessionID)
+	if !strings.Contains(body, "status: completed") || !strings.Contains(body, "reply: seen") {
+		t.Fatalf("caller transcript = %s", body)
 	}
 }
 
@@ -201,8 +309,11 @@ func TestBusyUnrelatedSessionStillRefusesHandoff(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	engine.ServeHTTP(rec, req)
-	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "session busy") {
+	if rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), `"status":"pending"`) {
 		t.Fatalf("status = %d body = %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(transcriptText(t, engine, souma.ID), "hello") {
+		t.Fatal("busy target did not keep the question")
 	}
 }
 
@@ -222,9 +333,10 @@ func TestHandoffContinuesInTargetAndResetsOnNewUserMessage(t *testing.T) {
 	ws := ensureTempWorkspace(t, svc)
 	from := spaceSession(t, svc, ws.ID, "minako")
 	first := postHandoff(t, engine, from.ID, "souma", "first")
-	if first.Reply != "4" {
-		t.Fatalf("expected only the final visible reply, got %q", first.Reply)
+	if first.Status != "pending" {
+		t.Fatalf("card = %+v, want pending", first)
 	}
+	waitForTranscript(t, engine, first.SessionID, "4")
 	if _, err := svc.AppendUserMessage(t.Context(), from.ID, "follow up"); err != nil {
 		t.Fatal(err)
 	}
@@ -234,9 +346,10 @@ func TestHandoffContinuesInTargetAndResetsOnNewUserMessage(t *testing.T) {
 	}
 	var card handoffCardBody
 	decodeJSON(t, rec.Body.Bytes(), &card)
-	if card.SessionID != first.SessionID || card.Reply != "4" {
+	if card.SessionID != first.SessionID || card.Status != "pending" {
 		t.Fatalf("continued card = %+v", card)
 	}
+	waitForCount(t, engine, card.SessionID, `"type":"assistant"`, 2)
 	var transcript transcriptResponse
 	decodeJSON(t, []byte(transcriptText(t, engine, card.SessionID)), &transcript)
 	if len(transcript.Items) != 4 || transcript.Items[0].Text != "Minako: first" || transcript.Items[1].Text != "4" ||
@@ -462,7 +575,55 @@ func ensureTempWorkspace(t *testing.T, svc *session.Service) session.Workspace {
 
 type handoffCardBody struct {
 	SessionID string `json:"session_id"`
+	Status    string `json:"status"`
 	Reply     string `json:"reply"`
+}
+
+func waitForEitherTranscript(t *testing.T, engine http.Handler, sessionIDs []string, want string) string {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	var body string
+	for time.Now().Before(deadline) {
+		for _, sessionID := range sessionIDs {
+			body = transcriptText(t, engine, sessionID)
+			if strings.Contains(body, want) {
+				return body
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("transcript = %s, want %q", body, want)
+	return body
+}
+
+func waitForCount(t *testing.T, engine http.Handler, sessionID, needle string, n int) string {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	var body string
+	for time.Now().Before(deadline) {
+		body = transcriptText(t, engine, sessionID)
+		if strings.Count(body, needle) >= n {
+			return body
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("transcript = %s, want %d %q", body, n, needle)
+	return body
+}
+
+func waitForTranscript(t *testing.T, engine http.Handler, sessionID, want string) string {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	var body string
+	for time.Now().Before(deadline) {
+		body = transcriptText(t, engine, sessionID)
+		if strings.Contains(body, want) {
+			return body
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("transcript = %s, want %q", body, want)
+	return body
 }
 
 func postHandoff(t *testing.T, engine http.Handler, fromID, toPersona, text string) handoffCardBody {

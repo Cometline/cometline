@@ -519,7 +519,7 @@ A geometric face is a short token, not a PNG path. The form is `f:shape:expressi
 
 `search_space` and `read_space_session` read chats in the calling space. They do not run those chats. `handoff_space` asks another persona on this runtime. The HTTP path is `POST /api/v1/sessions/{id}/handoffs`.
 
-The reply is a card with `session_id` and `reply`. The transcript is not copied. `file_ids` names owned files the target may read. `target_session_id` continues that chat instead of creating one. A turn may hand off more than once, including asking back. The user-facing reply uses the persona name and the chat title, not the ids.
+The call returns when the other persona has the question. The card has `session_id` and `status: pending`. It does not show the reply. The transcript is not copied. `file_ids` names owned files the target may read. `target_session_id` continues that chat instead of creating one. A turn may hand off more than once, including asking back. A later run on the caller's session brings `session_id`, status, and `reply`. The user-facing reply uses the persona name and the chat title, not the ids.
 
 ---
 

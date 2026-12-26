@@ -1395,8 +1395,10 @@ type ForkSessionRequest struct {
 
 // HandoffCard defines model for HandoffCard.
 type HandoffCard struct {
-	Reply     string `json:"reply"`
 	SessionId string `json:"session_id"`
+
+	// Status pending means the other persona has the question.
+	Status string `json:"status"`
 }
 
 // HealthResponse defines model for HealthResponse.

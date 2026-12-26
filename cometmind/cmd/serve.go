@@ -142,6 +142,9 @@ func newServeEngine(ctx context.Context, rt *runtime.Runtime, runs *server.RunMa
 		BindHandoff: func(handoff spaces.HandoffFunc) {
 			rt.Handoff = handoff
 		},
+		BindHandoffResults: func(take func(string) string) {
+			rt.TakeHandoffResults = take
+		},
 		NewRunner: func(sess session.Session, workspacePath string, mode session.AgentMode) (server.Runner, error) {
 			return rt.RunnerForMode(sess, workspacePath, mode)
 		},

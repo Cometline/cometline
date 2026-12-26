@@ -1389,7 +1389,7 @@ paths:
               $ref: '#/components/schemas/CreateHandoffRequest'
       responses:
         '201':
-          description: Target session and reply, without its transcript
+          description: Target session accepted the question. The reply arrives in a later caller run.
           content:
             application/json:
               schema:
@@ -3547,12 +3547,13 @@ components:
     HandoffCard:
       type: object
       additionalProperties: false
-      required: [session_id, reply]
+      required: [session_id, status]
       properties:
         session_id:
           type: string
-        reply:
+        status:
           type: string
+          description: pending means the other persona has the question.
 
     AgentMode:
       type: string

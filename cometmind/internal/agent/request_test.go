@@ -12,14 +12,14 @@ import (
 
 func TestContinueUserNudgeMessages_EmptyWhenNoFlags(t *testing.T) {
 	t.Parallel()
-	if got := ContinueUserNudgeMessages(false, false, false, false, "", false, ""); got != nil {
+	if got := ContinueUserNudgeMessages(false, false, false, false, "", false, "", ""); got != nil {
 		t.Fatalf("got %#v, want nil", got)
 	}
 }
 
 func TestContinueUserNudgeMessages_CombinesIntoTrailingUser(t *testing.T) {
 	t.Parallel()
-	msgs := ContinueUserNudgeMessages(true, false, false, true, "job-1", true, "child done")
+	msgs := ContinueUserNudgeMessages(true, false, false, true, "job-1", true, "child done", "")
 	if len(msgs) != 1 {
 		t.Fatalf("len = %d, want 1", len(msgs))
 	}
@@ -44,7 +44,7 @@ func TestContinueUserNudgeMessages_CombinesIntoTrailingUser(t *testing.T) {
 
 func TestContinueUserNudgeMessages_IncompleteToolSupersedesTextTruncation(t *testing.T) {
 	t.Parallel()
-	msgs := ContinueUserNudgeMessages(true, true, false, false, "", false, "")
+	msgs := ContinueUserNudgeMessages(true, true, false, false, "", false, "", "")
 	if len(msgs) != 1 {
 		t.Fatalf("len = %d, want 1", len(msgs))
 	}

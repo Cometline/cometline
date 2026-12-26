@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/Cometline/cometline/cometmind/internal/acp"
 	"github.com/Cometline/cometline/cometmind/internal/apigen"
@@ -54,14 +55,15 @@ type Deps struct {
 	SessionEvents  *event.SessionHub
 	// RunContext owns agent lifetimes independently from individual SSE
 	// requests. A renderer disconnect must not cancel the model/tool loop.
-	RunContext   context.Context
-	ACPMgr       *acp.SessionManager
-	MCPMgr       *mcppkg.Manager
-	SubagentOrch *subagent.Orchestrator
-	Curator      *skillcurator.Service
-	Questions    *interact.Gate
-	Todos        *interact.TodoStore
-	BindHandoff  func(spaces.HandoffFunc)
+	RunContext         context.Context
+	ACPMgr             *acp.SessionManager
+	MCPMgr             *mcppkg.Manager
+	SubagentOrch       *subagent.Orchestrator
+	Curator            *skillcurator.Service
+	Questions          *interact.Gate
+	Todos              *interact.TodoStore
+	BindHandoff        func(spaces.HandoffFunc)
+	BindHandoffResults func(func(string) string)
 }
 
 type App struct {
@@ -86,6 +88,9 @@ type App struct {
 	curator        *skillcurator.Service
 	questions      *interact.Gate
 	todos          *interact.TodoStore
+	handoffs       sync.Mutex
+	handoffInbox   map[string][]handoffResult
+	handoffRuns    map[string][]*pendingHandoff
 }
 
 func New(deps Deps) (*gin.Engine, error) {
@@ -104,18 +109,20 @@ func New(deps Deps) (*gin.Engine, error) {
 	if deps.SessionEvents == nil {
 		deps.SessionEvents = event.NewSessionHub()
 	}
+	app := &App{}
 	deps.Runs.SetOnFinished(func(sessionID, runID string) {
 		deps.SessionEvents.Finish(sessionID, runID)
 		if deps.Events != nil {
 			deps.Events.Publish(event.RunFinished(sessionID))
 		}
+		app.deliverPendingHandoff(sessionID)
 	})
 	runContext := deps.RunContext
 	if runContext == nil {
 		runContext = context.Background()
 	}
 
-	app := &App{
+	*app = App{
 		config:         deps.Config,
 		sessions:       deps.Sessions,
 		memory:         deps.Memory,
@@ -140,6 +147,9 @@ func New(deps Deps) (*gin.Engine, error) {
 	}
 	if deps.BindHandoff != nil {
 		deps.BindHandoff(app.Handoff)
+	}
+	if deps.BindHandoffResults != nil {
+		deps.BindHandoffResults(app.handoffResultBlock)
 	}
 	if deps.Memory != nil && deps.Events != nil {
 		deps.Memory.SetCompactionCompletedNotifier(func(result memory.CompactionResult) {
