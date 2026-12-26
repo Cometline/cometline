@@ -110,7 +110,7 @@ func TestSpaceMediaReadRequiresOwnerOrExplicitSessionGrant(t *testing.T) {
 }
 
 func TestHandoffMakesOneOwnedFileReadable(t *testing.T) {
-	t.Setenv("COMETMIND_DATA_DIR", t.TempDir())
+	installHandoffPeople(t)
 	engine, svc, cleanup := newTestEngine(t, func(sess session.Session, workspacePath string, mode session.AgentMode) (Runner, error) {
 		return fakeRunner(func(ctx context.Context, turn session.AgentTurn, ch chan<- event.Event) error {
 			ch <- event.TextDelta("4")

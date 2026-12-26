@@ -5,6 +5,56 @@ export interface HandoffReply {
 	sessionId: string;
 }
 
+// Transcript-only split written before a handoff follow-up run. The desktop
+// starts a reply bubble here. It is not model history and not a user message.
+// Must match cometmind handoffReplyBoundary.
+export const handoffReplyBoundary = 'cometmind:handoff-reply:v1';
+
+export function isHandoffReplyBoundary(item: { type: string; text?: string }): boolean {
+	return item.type === 'system' && item.text?.trim() === handoffReplyBoundary;
+}
+
+function turnBounds(items: readonly ChatItem[], index: number): { start: number; end: number } {
+	let start = index;
+	while (start > 0 && items[start - 1].type !== 'user') start--;
+	let end = index + 1;
+	while (end < items.length && items[end].type !== 'user') end++;
+	return { start, end };
+}
+
+function handoffOwnerIndex(
+	items: readonly ChatItem[],
+	toolIndex: number,
+	start: number,
+	end: number
+): number {
+	for (let i = toolIndex + 1; i < end; i++) {
+		if (items[i].type === 'assistant') return i;
+	}
+	for (let i = toolIndex - 1; i >= start; i--) {
+		if (items[i].type === 'assistant') return i;
+	}
+	return -1;
+}
+
+export function handoffRepliesForAssistant(
+	items: readonly ChatItem[],
+	assistantId: string
+): HandoffReply[] {
+	const assistantIndex = items.findIndex((entry) => entry.id === assistantId);
+	if (assistantIndex < 0) return [];
+	const { start, end } = turnBounds(items, assistantIndex);
+	const replies: HandoffReply[] = [];
+	for (let i = start; i < end; i++) {
+		const entry = items[i];
+		if (entry.type !== 'tool') continue;
+		const reply = parseHandoffReply(entry);
+		if (!reply) continue;
+		if (handoffOwnerIndex(items, i, start, end) === assistantIndex) replies.push(reply);
+	}
+	return replies;
+}
+
 export function parseHandoffReply(item: Extract<ChatItem, { type: 'tool' }>): HandoffReply | null {
 	if (item.toolName !== 'handoff_space' || item.pending || item.error || !item.output)
 		return null;

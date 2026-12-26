@@ -73,6 +73,9 @@ func (r *Runner) Run(ctx context.Context, turn session.AgentTurn, ch chan<- even
 		r.MaxSteps = 100
 	}
 	r.initTurnState(ctx, s)
+	if collected := r.openingHandoffResults(ctx, turn.ID); collected != "" {
+		s.nudges.handoffResults = collected
+	}
 
 	// MaxSteps limits work rounds. If they are exhausted, make one final
 	// tool-free request so the user still receives a best-effort answer.

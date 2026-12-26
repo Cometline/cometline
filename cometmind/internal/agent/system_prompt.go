@@ -86,6 +86,6 @@ func FormatPeoplePrompt(s *turnState) string {
 		b.WriteByte('\n')
 	}
 	b.WriteString("Orb hands work out by job. Other personas hand work they cannot do back to Orb. ")
-	b.WriteString("Use search_space, read_space_session, and handoff_space when the task needs them. Reply with names and chat titles, not ids.")
+	b.WriteString("Use search_space, read_space_session, and handoff_space when the task needs them. Reply with names and chat titles, not ids. A finished handoff is not a user prompt. Do not show its session_id, status, or reply block.")
 	return b.String()
 }

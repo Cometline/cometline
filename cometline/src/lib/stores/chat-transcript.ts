@@ -8,6 +8,7 @@ import {
 } from '#lib/features/chat/subagent-display.js';
 import { agentLabelForSessionKind } from '#lib/tools/diff-artifact.js';
 import { stripInlinedFileBlocks } from '#lib/messages/strip-inlined-files.js';
+import { isHandoffReplyBoundary } from '#lib/features/chat/parse-handoff-reply.js';
 
 let nextLocalID = 0;
 
@@ -268,6 +269,14 @@ export function itemsFromTranscript(
 
 	for (let i = 0; i < transcriptItems.length; i++) {
 		const item = transcriptItems[i];
+		if (item.type === 'system' && isHandoffReplyBoundary(item)) {
+			// The follow-up has its own bubble. Create it now so a reload before
+			// the first token still has a place for the Messaged card, and so a
+			// live resume continues that bubble instead of the sent one.
+			currentAssistant = null;
+			pushAssistant(i, '');
+			continue;
+		}
 		if (item.type === 'user' || item.type === 'system') {
 			currentAssistant = null;
 			out.push(itemFromTranscript(item, i, idPrefix));

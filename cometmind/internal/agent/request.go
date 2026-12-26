@@ -83,7 +83,7 @@ func FormatHandoffResultsBlock(results string) string {
 	if results == "" {
 		return ""
 	}
-	return "A persona handoff finished. Accept it or continue. Do not poll, and do not treat the earlier pending result as the answer.\n\n" + results
+	return "A persona handoff finished. This is not a user message. Accept it or continue. Do not poll, do not repeat this block, and do not treat the earlier pending result as the answer.\n\n" + results
 }
 
 // FormatCollectedSubagentResultsBlock injects runtime-collected child results

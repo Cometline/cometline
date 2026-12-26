@@ -25,12 +25,17 @@ const (
 	handoffCompleted = "completed"
 	handoffFailed    = "failed"
 	handoffCancelled = "cancelled"
+	// handoffReplyBoundary is a transcript-only split. The desktop starts a
+	// reply bubble here. It is not model history and not a user message.
+	// Must match cometline handoffReplyBoundary.
+	handoffReplyBoundary = "cometmind:handoff-reply:v1"
 )
 
 var (
 	errHandoffFile  = errors.New("file is not owned by the calling session")
 	errSameSpace    = errors.New("handoff requires another space")
 	errHandoffLimit = errors.New("handoff limit reached")
+	errUnknownSpace = errors.New("persona is not installed")
 )
 
 type dialogueKey struct{}
@@ -81,7 +86,7 @@ func (a *App) handleCreateHandoff(c *gin.Context) {
 		writeError(c, http.StatusNotFound, "session_not_found", "session was not found")
 	case errors.Is(err, session.ErrWorkspaceNotFound):
 		writeError(c, http.StatusNotFound, "workspace_not_found", "workspace was not found")
-	case errors.Is(err, errHandoffFile), errors.Is(err, errSameSpace), errors.Is(err, spaces.ErrSpaceMismatch):
+	case errors.Is(err, errHandoffFile), errors.Is(err, errSameSpace), errors.Is(err, errUnknownSpace), errors.Is(err, spaces.ErrSpaceMismatch):
 		writeError(c, http.StatusBadRequest, "bad_request", err.Error())
 	case err != nil:
 		writeError(c, http.StatusInternalServerError, "internal_error", err.Error())
@@ -111,6 +116,9 @@ func (a *App) handoff(ctx context.Context, fromID string, req spaces.HandoffRequ
 	}
 	if req.ToPersonaID == spaces.Persona(from) {
 		return spaces.Card{}, errSameSpace
+	}
+	if !installedPersona(req.ToPersonaID) {
+		return spaces.Card{}, errUnknownSpace
 	}
 	for _, id := range req.FileIDs {
 		file, err := a.sessions.GetMedia(ctx, id)
@@ -298,6 +306,15 @@ func (a *App) runAcceptedHandoff(ctx context.Context, target session.Session, qu
 	return a.runHandoffTurn(ctx, runner, target, questionID, true)
 }
 
+func installedPersona(id string) bool {
+	for _, person := range config.People() {
+		if person.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *App) handoffTarget(ctx context.Context, from session.Session, req spaces.HandoffRequest, d *dialogue) (session.Session, error) {
 	if req.TargetSessionID == "" {
 		if waiting := a.waitingSession(ctx, req.ToPersonaID, d); waiting.ID != "" {
@@ -400,6 +417,7 @@ func (a *App) runHandoffTurn(ctx context.Context, runner Runner, target session.
 		if ev.Kind != event.KindDone {
 			a.sessionEvents.Publish(target.ID, runID, ev)
 		}
+		a.publishSpacePhase(target.ID, ev)
 	})
 	if err != nil {
 		return "", err
@@ -468,6 +486,21 @@ func (a *App) takeHandoffResults(callerID string) []handoffResult {
 	out := a.handoffInbox[callerID]
 	delete(a.handoffInbox, callerID)
 	return out
+}
+
+func (a *App) publishSpacePhase(sessionID string, ev event.Event) {
+	if a.events == nil {
+		return
+	}
+	switch ev.Kind {
+	case event.KindTurnStatus:
+		ev.SessionID = sessionID
+		a.events.Publish(ev)
+	case event.KindReasoningDelta:
+		a.events.Publish(event.Event{Kind: event.KindTurnStatus, SessionID: sessionID, Phase: "thinking"})
+	case event.KindTextDelta:
+		a.events.Publish(event.Event{Kind: event.KindTurnStatus, SessionID: sessionID, Phase: event.PhaseComposingResponse})
+	}
 }
 
 func (a *App) handoffResultBlock(callerID string) string {
@@ -549,10 +582,12 @@ func (a *App) startHandoffFollowUp(callerID string, d *dialogue) {
 	if d != nil {
 		runCtx = context.WithValue(runCtx, dialogueKey{}, d)
 	}
+	// Take the result once. The runner reads it from the run context, so it is
+	// not stored as a user message and is not drained again.
 	if block := a.handoffResultBlock(callerID); block != "" {
-		if _, err := a.sessions.AppendUserMessage(runCtx, callerID, block); err != nil {
+		runCtx = context.WithValue(runCtx, agent.HandoffResultContextKey{}, block)
+		if _, err := a.sessions.AppendSystemMessage(runCtx, callerID, handoffReplyBoundary); err != nil {
 			logging.L().Warn("handoff.follow_up", zap.String("session", callerID), zap.Error(err))
-			return
 		}
 	}
 	runID, _, ok := a.runs.Current(runCtx, callerID)
@@ -567,6 +602,7 @@ func (a *App) startHandoffFollowUp(callerID string, d *dialogue) {
 		if ev.Kind != event.KindDone {
 			a.sessionEvents.Publish(callerID, runID, ev)
 		}
+		a.publishSpacePhase(callerID, ev)
 	})
 	if err != nil {
 		logging.L().Warn("handoff.follow_up", zap.String("session", callerID), zap.Error(err))

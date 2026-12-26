@@ -6,6 +6,25 @@ import (
 	"strings"
 )
 
+// HandoffResultContextKey carries a follow-up handoff block the server already
+// took from the inbox. Run prefers it so the inbox is not drained twice.
+type HandoffResultContextKey struct{}
+
+func HandoffResultFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	block, _ := ctx.Value(HandoffResultContextKey{}).(string)
+	return strings.TrimSpace(block)
+}
+
+func (r *Runner) openingHandoffResults(ctx context.Context, sessionID string) string {
+	if block := HandoffResultFromContext(ctx); block != "" {
+		return block
+	}
+	return r.takeHandoffResults(sessionID)
+}
+
 func (r *Runner) takeHandoffResults(sessionID string) string {
 	if r.HandoffResults == nil {
 		return ""

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/runstate"
@@ -22,8 +23,32 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func TestHandoffRejectsAPersonaThatIsNotInstalled(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("COMETMIND_DATA_DIR", dir)
+	raw := []byte(`{"app":{"personas":{"custom":[{"id":"minako","name":"Minako"}]}}}`)
+	if err := os.WriteFile(filepath.Join(dir, "cometline-desktop.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	engine, svc, cleanup := newTestEngine(t, handoffRunner)
+	defer cleanup()
+
+	ws := ensureTempWorkspace(t, svc)
+	orb, err := svc.NewSessionInSpace(t.Context(), ws.ID, "model", "provider", "user", "orb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := postHandoffRaw(t, engine, orb.ID, "souma", "read README.md")
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d body = %s, want 400", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), `"session_id"`) {
+		t.Fatalf("body = %s, want no new chat", rec.Body.String())
+	}
+}
+
 func TestHandoffLeavesACardWithoutCopyingTheTranscript(t *testing.T) {
-	t.Parallel()
+	installHandoffPeople(t)
 	engine, svc, cleanup := newTestEngine(t, handoffRunner)
 	defer cleanup()
 
@@ -53,7 +78,7 @@ func TestHandoffLeavesACardWithoutCopyingTheTranscript(t *testing.T) {
 }
 
 func TestSecondHandoffInTheSameTurnSucceeds(t *testing.T) {
-	t.Parallel()
+	installHandoffPeople(t)
 	engine, svc, cleanup := newTestEngine(t, handoffRunner)
 	defer cleanup()
 	ws := ensureTempWorkspace(t, svc)
@@ -144,7 +169,7 @@ func TestHandoffCanAskBackInTheSameTurn(t *testing.T) {
 }
 
 func TestHandoffLimitStopsTheSeventhAsk(t *testing.T) {
-	t.Parallel()
+	installHandoffPeople(t)
 	var handoff spaces.HandoffFunc
 	var store *session.Service
 	engine, svc, cleanup := newHandoffEngine(t, func(sess session.Session, path string, mode session.AgentMode) (Runner, error) {
@@ -191,16 +216,30 @@ func TestHandoffLimitStopsTheSeventhAsk(t *testing.T) {
 	}
 }
 
-func TestLateHandoffResultStartsAnotherCallerRun(t *testing.T) {
+func TestHandoffReplyBoundaryMatchesDesktop(t *testing.T) {
 	t.Parallel()
+	if handoffReplyBoundary != "cometmind:handoff-reply:v1" {
+		t.Fatalf("boundary = %q, desktop parser expects cometmind:handoff-reply:v1", handoffReplyBoundary)
+	}
+}
+
+func TestLateHandoffResultStartsAnotherCallerRun(t *testing.T) {
+	installHandoffPeople(t)
 	release := make(chan struct{})
 	var runs atomic.Int32
+	var saw atomic.Bool
 	var store *session.Service
 	engine, svc, cleanup := newTestEngine(t, func(sess session.Session, workspacePath string, mode session.AgentMode) (Runner, error) {
 		return fakeRunner(func(ctx context.Context, turn session.AgentTurn, ch chan<- event.Event) error {
 			n := runs.Add(1)
 			if spaces.Persona(sess) != "minako" && n == 1 {
 				<-release
+			}
+			if block := agent.HandoffResultFromContext(ctx); block != "" {
+				if !strings.Contains(block, "status: completed") || !strings.Contains(block, "reply: done") {
+					t.Errorf("follow-up context = %q", block)
+				}
+				saw.Store(true)
 			}
 			ch <- event.TextDelta("done")
 			_, _, err := store.AppendAssistantStep(ctx, turn.ID, "done", nil, nil, nil)
@@ -220,21 +259,28 @@ func TestLateHandoffResultStartsAnotherCallerRun(t *testing.T) {
 		close(done)
 	}()
 	time.Sleep(30 * time.Millisecond)
-	card := postHandoff(t, engine, minako.ID, "souma", "later")
+	postHandoff(t, engine, minako.ID, "souma", "later")
 	close(release)
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("caller run did not finish")
 	}
-	body := waitForTranscript(t, engine, minako.ID, "status: completed")
-	if !strings.Contains(body, card.SessionID) || !strings.Contains(body, "reply: done") {
-		t.Fatalf("caller transcript = %s", body)
+	body := waitForTranscript(t, engine, minako.ID, handoffReplyBoundary)
+	if strings.Contains(body, "status: completed") || strings.Contains(body, "session_id:") {
+		t.Fatalf("caller transcript shows the handoff result as a user turn: %s", body)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for !saw.Load() && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !saw.Load() {
+		t.Fatal("follow-up did not receive the handoff result")
 	}
 }
 
 func TestSecondResultAfterFollowUpCheckStartsAnotherRun(t *testing.T) {
-	t.Parallel()
+	installHandoffPeople(t)
 	release := make(chan struct{})
 	var followUps atomic.Int32
 	var store *session.Service
@@ -244,11 +290,13 @@ func TestSecondResultAfterFollowUpCheckStartsAnotherRun(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			last := ""
-			if len(rows) > 0 {
-				last = session.DisplayTextFromStoredContent(rows[len(rows)-1].Content)
+			seen := 0
+			for _, row := range rows {
+				if row.Role == "assistant" && strings.Contains(session.DisplayTextFromStoredContent(row.Content), "seen") {
+					seen++
+				}
 			}
-			if spaces.Persona(sess) == "minako" && strings.Contains(last, "status:") {
+			if spaces.Persona(sess) == "minako" && seen > 0 {
 				if followUps.Add(1) == 1 {
 					<-release
 				}
@@ -262,19 +310,22 @@ func TestSecondResultAfterFollowUpCheckStartsAnotherRun(t *testing.T) {
 	defer cleanup()
 	ws := ensureTempWorkspace(t, svc)
 	minako := spaceSession(t, svc, ws.ID, "minako")
-	first := postHandoff(t, engine, minako.ID, "souma", "one")
-	waitForTranscript(t, engine, minako.ID, first.SessionID)
+	postHandoff(t, engine, minako.ID, "souma", "one")
+	waitForTranscript(t, engine, minako.ID, "seen")
 	second := postHandoff(t, engine, minako.ID, "souma", "two")
 	waitForTranscript(t, engine, second.SessionID, "seen")
 	close(release)
-	body := waitForTranscript(t, engine, minako.ID, second.SessionID)
-	if !strings.Contains(body, "status: completed") || !strings.Contains(body, "reply: seen") {
-		t.Fatalf("caller transcript = %s", body)
+	body := waitForCount(t, engine, minako.ID, `"text":"seen"`, 2)
+	if strings.Count(body, handoffReplyBoundary) < 2 {
+		t.Fatalf("caller transcript = %s, want a reply boundary for each follow-up", body)
+	}
+	if strings.Contains(body, "status: completed") || strings.Contains(body, "session_id:") {
+		t.Fatalf("caller transcript shows the handoff result as a user turn: %s", body)
 	}
 }
 
 func TestBusyUnrelatedSessionStillRefusesHandoff(t *testing.T) {
-	t.Parallel()
+	installHandoffPeople(t)
 	started := make(chan struct{})
 	release := make(chan struct{})
 	engine, svc, cleanup := newTestEngine(t, func(sess session.Session, workspacePath string, mode session.AgentMode) (Runner, error) {

@@ -1,3 +1,4 @@
+import { handoffRepliesForAssistant } from './parse-handoff-reply';
 import {
 	buildAssistantTimeline,
 	pinnedJobProposalsForAssistant,
@@ -80,6 +81,7 @@ export function showAssistantRow(item: AssistantItem, ctx: ThreadVisibilityConte
 		hasReasoning(item) ||
 		hasVisibleThinkingBlock(item.id, ctx.threadItems, ctx.thinkingForAssistant) ||
 		pinnedJobProposalsForAssistant(item.id, ctx.threadItems).length > 0 ||
+		handoffRepliesForAssistant(ctx.threadItems, item.id).length > 0 ||
 		showAssistantPending(item, ctx) ||
 		showAssistantActivitySpinner(item, ctx.streamingAssistantId, ctx.sessionStreaming)
 	);

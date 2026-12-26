@@ -44,6 +44,29 @@ describe('showAssistantRow', () => {
 		expect(showAssistantRow(item, ctx({ threadItems: [item] }))).toBe(true);
 	});
 
+	it('shows an empty reply row that owns the handoff card', () => {
+		const sent: Extract<ChatItem, { type: 'assistant' }> = {
+			id: 'sent',
+			type: 'assistant',
+			text: 'sent'
+		};
+		const tool: Extract<ChatItem, { type: 'tool' }> = {
+			id: 'tool',
+			type: 'tool',
+			toolName: 'handoff_space',
+			input: { to_persona_id: 'poteto' },
+			output: '{"session_id":"chat","status":"pending"}'
+		};
+		const reply: Extract<ChatItem, { type: 'assistant' }> = {
+			id: 'reply',
+			type: 'assistant',
+			text: ''
+		};
+		const items = [sent, tool, reply];
+		expect(showAssistantRow(reply, ctx({ threadItems: items }))).toBe(true);
+		expect(showAssistantRow(sent, ctx({ threadItems: items }))).toBe(true);
+	});
+
 	it('returns true while streaming even without text yet', () => {
 		const item: Extract<ChatItem, { type: 'assistant' }> = {
 			id: 'a1',
