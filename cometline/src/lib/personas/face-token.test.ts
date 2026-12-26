@@ -94,9 +94,10 @@ describe('resolveAvatarToken', () => {
 
 	it('rejects a path stored as a token', () => {
 		expect(sanitizeAvatarToken('f:circle:curious')).toBe('f:circle:curious');
-		expect(sanitizeAvatarToken('f:orb:calm')).toBe('f:circle:curious');
+		expect(sanitizeAvatarToken('f:orb:calm')).toBe('');
+		expect(resolveAvatarToken('f:orb:calm', 'seed')).toMatchObject({ shape: 'circle' });
 		expect(sanitizeAvatarToken('🌙')).toBe('🌙');
-		expect(sanitizeAvatarToken('f:missing:nope')).toBe('f:circle:curious');
+		expect(sanitizeAvatarToken('f:missing:nope')).toBe('');
 		expect(sanitizeAvatarToken('/Users/tom/avatar.png')).toBe('');
 		expect(sanitizeAvatarToken('a'.repeat(17))).toBe('');
 	});

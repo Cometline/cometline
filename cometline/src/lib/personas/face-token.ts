@@ -193,16 +193,23 @@ export function sanitizeAvatarToken(raw: unknown): string {
 			return '';
 	}
 	const spec = resolveAvatarToken(value, '');
-	if (spec.kind === 'face') return spec.token;
+	if (spec.kind === 'face') {
+		const [shapeId = '', expressionId = ''] = value.slice(2).split(':');
+		if (shapeById(shapeId)?.id !== shapeId || !expressionById(expressionId)) return '';
+		return spec.token;
+	}
 	if (spec.kind === 'glyph') return spec.glyph;
 	return '';
 }
 
-// Old malformed face tokens still get a safe fallback on read. New writes must be exact.
+// A known face may be rewritten (curio becomes curious). Anything that
+// sanitizes to empty is not a face and must not be stored.
 export function validAvatarToken(raw: unknown): boolean {
 	if (typeof raw !== 'string') return false;
 	const value = raw.trim();
-	return !value || sanitizeAvatarToken(value) === value;
+	if (!value) return true;
+	const sanitized = sanitizeAvatarToken(value);
+	return sanitized !== '' && (!value.startsWith('f:') || sanitized.startsWith('f:'));
 }
 
 export function shapeById(id: string) {
