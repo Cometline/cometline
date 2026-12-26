@@ -516,7 +516,7 @@ describe('provider manual models', () => {
 		expect(settings.appearance.heroComposerByPersona.souma.glowColor).toBe('#64b6f4');
 	});
 
-	it('migrates a legacy global glow onto Minako and keeps Souma on blue', () => {
+	it('migrates a legacy global glow onto Orb and keeps Souma on blue', () => {
 		const settings = normalizeSettings({
 			...defaultSettings(),
 			appearance: {
@@ -531,7 +531,7 @@ describe('provider manual models', () => {
 			app: { ...defaultSettings().app, personaId: 'souma' }
 		});
 
-		expect(settings.appearance.heroComposerByPersona.minako.presetId).toBe('rose');
+		expect(settings.appearance.heroComposerByPersona.orb.presetId).toBe('rose');
 		expect(settings.appearance.heroComposerByPersona.souma.presetId).toBe('blue');
 		expect(settings.appearance.heroComposer.presetId).toBe('blue');
 		expect(() => validateSettings(settings)).not.toThrow();

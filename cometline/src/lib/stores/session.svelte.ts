@@ -1,4 +1,5 @@
 import { browser } from '$app/env';
+import { DEFAULT_PERSONA_ID } from '#lib/personas/builtins.js';
 import { activeSpaceId } from '#lib/space-id.js';
 import type { AgentMode, ImageAttachment, Session } from '#lib/types.js';
 import type { WebContext } from '#lib/actions/start-chat.js';
@@ -31,7 +32,7 @@ function createSessionStore() {
 	) {
 		unreadSessionOutputStore.rememberSessions([session]);
 		// Other windows and background turns can finish after we changed space.
-		if ((session.persona_id || 'minako') !== activeSpaceId()) return;
+		if ((session.persona_id || DEFAULT_PERSONA_ID) !== activeSpaceId()) return;
 		const { selectCurrent = false, prepend = false, broadcast = true } = options;
 		const existingIndex = sessions.findIndex((item) => item.id === session.id);
 		if (existingIndex === -1) {
@@ -59,11 +60,16 @@ function createSessionStore() {
 	}
 
 	function setSessions(list: Session[]) {
-		list = list.filter((session) => (session.persona_id || 'minako') === activeSpaceId());
+		list = list.filter(
+			(session) => (session.persona_id || DEFAULT_PERSONA_ID) === activeSpaceId()
+		);
 		unreadSessionOutputStore.rememberSessions(list);
 		const visible = new Set(list.map((session) => session.id));
 		for (const session of sessions) {
-			if ((session.persona_id || 'minako') === activeSpaceId() && !visible.has(session.id)) {
+			if (
+				(session.persona_id || DEFAULT_PERSONA_ID) === activeSpaceId() &&
+				!visible.has(session.id)
+			) {
 				unreadSessionOutputStore.remove(session.id);
 			}
 		}

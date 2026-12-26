@@ -1023,7 +1023,7 @@ function normalizeHeroComposerByPersona(
 			map[id] = normalizeHeroComposerAppearance(
 				stored as Partial<AppearanceSettings['heroComposer']>
 			);
-		} else if (!incoming && id === 'minako') {
+		} else if (!incoming && id === DEFAULT_PERSONA_ID) {
 			map[id] = normalizeHeroComposerAppearance(legacy);
 		} else {
 			map[id] = defaultHeroComposerForPersona(id);

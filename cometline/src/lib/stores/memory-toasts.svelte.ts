@@ -2,6 +2,7 @@ import type {
 	MemoryChangeWire,
 	MemoryCompactionCompletedEvent
 } from '#lib/generated/cometmind-api/index.js';
+import { DEFAULT_PERSONA_ID } from '#lib/personas/builtins.js';
 import { foreground } from './foreground.svelte.js';
 
 export type MemoryToastAction = MemoryChangeWire['action'] | 'compact';
@@ -85,7 +86,7 @@ function createMemoryToastStore() {
 			return toasts.filter(
 				(toast) =>
 					toast.action === 'compact' ||
-					(toast.personaId?.trim() || 'minako') === foreground.id
+					(toast.personaId?.trim() || DEFAULT_PERSONA_ID) === foreground.id
 			);
 		},
 		add,

@@ -1,4 +1,5 @@
 import { browser } from '$app/env';
+import { DEFAULT_PERSONA_ID } from '#lib/personas/builtins.js';
 import { publishWindowSync, subscribeWindowSync } from '#lib/window-sync.js';
 
 const STORAGE_KEY = 'cometline.unread-session-output.v1';
@@ -59,7 +60,7 @@ function createUnreadSessionOutputStore() {
 		for (const session of sessions) {
 			const id = session.id.trim();
 			if (!id) continue;
-			const owner = session.persona_id?.trim() || 'minako';
+			const owner = session.persona_id?.trim() || DEFAULT_PERSONA_ID;
 			if (next.get(id) === owner) continue;
 			next.set(id, owner);
 			changed = true;
@@ -109,7 +110,7 @@ function createUnreadSessionOutputStore() {
 	}
 
 	function hasUnreadForPersona(personaId: string) {
-		const owner = personaId.trim() || 'minako';
+		const owner = personaId.trim() || DEFAULT_PERSONA_ID;
 		for (const [sessionId, recorded] of unreadRecords) {
 			const resolved = recorded || sessionPersonas.get(sessionId) || '';
 			if (resolved === owner) return true;
