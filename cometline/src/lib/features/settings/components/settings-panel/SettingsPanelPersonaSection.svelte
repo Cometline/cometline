@@ -1,11 +1,7 @@
 <script lang="ts">
 	import type { ProviderSettings } from '#lib/types.js';
 	import { CATALOG_PERSONAS } from '#lib/personas/catalog.js';
-	import {
-		ORB_JOB,
-		builtinPersonaAvatarSrc,
-		personaAvatarToken
-	} from '#lib/personas/index.js';
+	import { ORB_JOB, builtinPersonaAvatarSrc, personaAvatarToken } from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import SettingsButton from '../SettingsButton.svelte';
