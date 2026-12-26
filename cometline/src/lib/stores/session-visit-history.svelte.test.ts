@@ -29,15 +29,13 @@ describe('sessionVisitHistory', () => {
 		vi.unstubAllGlobals();
 	});
 
-	it('restores each space independently, including after a restart', () => {
+	it('keeps one visit stack across spaces, including after a restart', () => {
 		sessionVisitHistory.recordVisit('morning');
 		foreground.id = 'souma';
-		expect(sessionVisitHistory.mostRecent(() => true)).toBeNull();
 		sessionVisitHistory.recordVisit('review');
+		expect(sessionVisitHistory.goBack(() => true)).toBe('morning');
 		sessionVisitHistory.reset();
 		foreground.id = 'orb';
-		expect(sessionVisitHistory.mostRecent(() => true)).toBe('morning');
-		foreground.id = 'souma';
 		expect(sessionVisitHistory.mostRecent(() => true)).toBe('review');
 	});
 

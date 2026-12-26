@@ -9,7 +9,7 @@ export interface PersonaChoice {
 export function listPersonaChoices(custom: CustomPersona[] | undefined): PersonaChoice[] {
 	const seen = new Set<string>();
 	const choices: PersonaChoice[] = [];
-	for (const builtin of BUILTIN_PERSONAS) {
+	for (const builtin of BUILTIN_PERSONAS.filter((persona) => persona.id === 'orb')) {
 		const resolved = resolvePersona(builtin.id, custom);
 		seen.add(resolved.id);
 		choices.push({ id: resolved.id, name: resolved.label });

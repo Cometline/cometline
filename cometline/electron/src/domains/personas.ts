@@ -46,7 +46,6 @@ export interface PersonaDependencies {
 	getTray: () => Tray | null;
 	getSettings: () => ProviderSettings;
 	writeSettings: (settings: ProviderSettings) => ProviderSettings;
-	reloadCometMind: () => Promise<unknown>;
 	broadcastProviderSettingsChanged: (settings: ProviderSettings) => void;
 	broadcastPersonaAvatarChanged: (personaId: string) => void;
 	now?: () => number;
@@ -362,6 +361,7 @@ export function createPersonas(dependencies: PersonaDependencies) {
 			soulMarkdown?: unknown;
 			avatarDataUrl?: unknown;
 			avatarToken?: unknown;
+			job?: unknown;
 		} = {}
 	): Promise<SaveCustomPersonaResult> {
 		const name = String(payload.name || '').trim();
@@ -413,6 +413,7 @@ export function createPersonas(dependencies: PersonaDependencies) {
 			name,
 			avatarPath,
 			avatarToken,
+			job: typeof payload.job === 'string' ? payload.job.trim() : (existing?.job ?? ''),
 			soulPath,
 			createdAt: existing?.createdAt ?? now()
 		};
@@ -426,7 +427,6 @@ export function createPersonas(dependencies: PersonaDependencies) {
 			personas: { custom: nextCustomPersonas }
 		};
 		const saved = dependencies.writeSettings(latest);
-		await dependencies.reloadCometMind();
 		dependencies.broadcastProviderSettingsChanged(saved);
 		if (payload.avatarDataUrl || payload.avatarToken !== undefined) {
 			dependencies.broadcastPersonaAvatarChanged(persona.id);
@@ -446,7 +446,6 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		const saved = dependencies.writeSettings(settings);
 		const personaDir = getPersonaDir(cleanId);
 		if (personaDir) await fs.promises.rm(personaDir, { recursive: true, force: true });
-		await dependencies.reloadCometMind();
 		dependencies.broadcastProviderSettingsChanged(saved);
 		dependencies.broadcastPersonaAvatarChanged(cleanId);
 		return { ok: true };
@@ -467,7 +466,6 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		const saved = dependencies.writeSettings(settings);
 		const personaDir = getPersonaDir(cleanId);
 		if (personaDir) await fs.promises.rm(personaDir, { recursive: true, force: true });
-		await dependencies.reloadCometMind();
 		dependencies.broadcastProviderSettingsChanged(saved);
 		return { ok: true };
 	}

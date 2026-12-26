@@ -8,7 +8,6 @@
 		CircleCheck
 	} from '@lucide/svelte';
 	import type { ChatItem } from '#lib/stores/chat.svelte.js';
-	import HandoffReplyCard from '#lib/features/chat/components/HandoffReplyCard.svelte';
 	import { parseHandoffReply } from '#lib/features/chat/parse-handoff-reply.js';
 	import JobProposeCard from '#lib/features/chat/components/JobProposeCard.svelte';
 	import { parseJobProposal } from '#lib/features/jobs/parse-job-proposal.js';
@@ -154,9 +153,7 @@
 			<ChevronDown size={13} class={expanded && !toggleDisabled ? 'expanded' : ''} />
 		</button>
 	{/if}
-	{#if handoff}
-		<HandoffReplyCard {handoff} />
-	{:else if contentOnly || (expanded && !toggleDisabled)}
+	{#if contentOnly || (expanded && !toggleDisabled)}
 		<div class="fold-body tool-output-body" transition:slide={FOLD_IN}>
 			{#if todos.length > 0}
 				<TodoCard {todos} />

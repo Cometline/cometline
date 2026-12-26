@@ -230,7 +230,6 @@ export function initializeRuntime() {
 		getTray: () => tray,
 		getSettings: () => settingsDomain.readProviderSettings(),
 		writeSettings: (settings) => settingsDomain.writeProviderSettings(settings),
-		reloadCometMind: () => cometMind.reload(),
 		broadcastProviderSettingsChanged,
 		broadcastPersonaAvatarChanged
 	});

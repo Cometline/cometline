@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -59,7 +60,7 @@ func TestSecondHandoffInTheSameTurnSucceeds(t *testing.T) {
 }
 
 func TestHandoffCanAskBackInTheSameTurn(t *testing.T) {
-	t.Parallel()
+	installHandoffPeople(t)
 	var handoff spaces.HandoffFunc
 	var store *session.Service
 	engine, svc, cleanup := newHandoffEngine(t, func(sess session.Session, path string, mode session.AgentMode) (Runner, error) {
@@ -206,7 +207,7 @@ func TestBusyUnrelatedSessionStillRefusesHandoff(t *testing.T) {
 }
 
 func TestHandoffContinuesInTargetAndResetsOnNewUserMessage(t *testing.T) {
-	t.Parallel()
+	installHandoffPeople(t)
 	var store *session.Service
 	engine, svc, cleanup := newTestEngine(t, func(sess session.Session, path string, mode session.AgentMode) (Runner, error) {
 		return fakeRunner(func(ctx context.Context, turn session.AgentTurn, ch chan<- event.Event) error {
@@ -392,6 +393,16 @@ func TestSpaceSearchUsesCallerAndFindsOlderMessagesAndEmptyChats(t *testing.T) {
 	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path+"&persona_id=souma", nil))
 	if rec.Code != http.StatusBadRequest || strings.Contains(rec.Body.String(), foreign.ID) {
 		t.Fatalf("mismatched persona status = %d body = %s", rec.Code, rec.Body)
+	}
+}
+
+func installHandoffPeople(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("COMETMIND_DATA_DIR", dir)
+	raw := []byte(`{"app":{"personas":{"custom":[{"id":"minako","name":"Minako"},{"id":"souma","name":"Souma"}]}}}`)
+	if err := os.WriteFile(filepath.Join(dir, "cometline-desktop.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
 

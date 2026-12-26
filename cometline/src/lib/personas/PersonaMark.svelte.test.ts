@@ -80,6 +80,52 @@ describe('persona marks', () => {
 		expect(turn?.getAttribute('style')).toBe(still);
 	});
 
+	it('keeps the running pose when the face is unmounted and mounted again', async () => {
+		const frames: FrameRequestCallback[] = [];
+		let now = 0;
+		vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+			frames.push(callback);
+			return frames.length;
+		});
+		vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+			delete frames[id - 1];
+		});
+		async function paint(ms: number) {
+			now += ms;
+			const due = frames.splice(0);
+			for (const frame of due) frame(now);
+			await Promise.resolve();
+		}
+
+		const props = {
+			avatarSrc: '',
+			avatarToken: 'f:circle:curious',
+			seed: 'orb:sess-running',
+			animated: true,
+			active: true,
+			expression: 'thinking' as const
+		};
+		const rest = render(PersonaMark, {
+			props: { ...props, animated: false, active: false, expression: 'curious' }
+		});
+		const bodyOf = (root: HTMLElement) => root.querySelector('g.body path')?.getAttribute('d');
+		const resting = bodyOf(rest.container);
+		rest.unmount();
+
+		const first = render(PersonaMark, { props });
+		const mounted = bodyOf(first.container);
+		await paint(16);
+		await paint(400);
+		const parked = bodyOf(first.container);
+		expect(parked).toBeTruthy();
+		expect(parked).not.toBe(resting);
+		expect(parked).not.toBe(mounted);
+		first.unmount();
+
+		const again = render(PersonaMark, { props });
+		expect(bodyOf(again.container)).toBe(parked);
+	});
+
 	it('does not turn when follow is off', async () => {
 		const { container } = render(PersonaMark, {
 			props: { avatarSrc: '', avatarToken: 'f:circle:curious', animated: true, follow: false }

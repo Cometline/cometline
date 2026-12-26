@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { ProviderSettings } from '#lib/types.js';
-	import { BUILTIN_PERSONAS, personaAvatarToken, resolvePersona } from '#lib/personas/index.js';
+	import { CATALOG_PERSONAS } from '#lib/personas/catalog.js';
+	import { ORB_JOB, builtinPersonaAvatarSrc, personaAvatarToken } from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import SettingsButton from '../SettingsButton.svelte';
@@ -16,7 +17,42 @@
 		onSelectPersona: (personaId: string) => void;
 	} = $props();
 
-	let resolvedDraftPersona = $derived(resolvePersona(app.personaId, app.personas.custom));
+	const residentPersonas = [{ id: 'orb' as const, label: 'Orb', soulFilename: 'SOUL_ORB.md' }];
+	async function catalogAvatarDataUrl(id: (typeof CATALOG_PERSONAS)[number]['id']) {
+		const response = await fetch(builtinPersonaAvatarSrc(id, 384));
+		if (!response.ok) return '';
+		const blob = await response.blob();
+		return await new Promise<string>((resolve, reject) => {
+			const reader = new FileReader();
+			reader.onload = () => resolve(String(reader.result));
+			reader.onerror = () => reject(reader.error);
+			reader.readAsDataURL(blob);
+		});
+	}
+
+	async function installCatalog(persona: (typeof CATALOG_PERSONAS)[number]) {
+		const [soul, avatarDataUrl] = await Promise.all([
+			window.electronAPI?.readBuiltinSoul(persona.id),
+			catalogAvatarDataUrl(persona.id).catch(() => '')
+		]);
+		await editor.installCatalogPersona(
+			persona.id,
+			persona.name,
+			avatarDataUrl,
+			soul?.ok ? soul.content : ''
+		);
+	}
+
+	const installedIds = $derived(
+		new Set(
+			[...app.personas.custom, ...editor.customPersonas, ...editor.personaOverrides].map(
+				(persona) => persona.id
+			)
+		)
+	);
+	const availableCatalog = $derived(
+		CATALOG_PERSONAS.filter((persona) => !installedIds.has(persona.id))
+	);
 </script>
 
 <section class="settings-panel-frame">
@@ -29,7 +65,7 @@
 			<SettingsButton onclick={editor.openPersonaEditorForCreate}>New persona</SettingsButton>
 		</div>
 		<div class="icon-variant-options" role="radiogroup" aria-label="Persona">
-			{#each BUILTIN_PERSONAS as option (option.id)}
+			{#each residentPersonas as option (option.id)}
 				<div
 					class="icon-variant-chip custom-persona-chip"
 					class:selected={app.personaId === option.id}
@@ -53,7 +89,12 @@
 							)}
 							seed={option.id}
 						/>
-						<span>{editor.personaLabel(option.id, option.label)}</span>
+						<span class="custom-persona-copy">
+							<span>{editor.personaLabel(option.id, option.label)}</span>
+							{#if option.id === 'orb'}
+								<span class="custom-persona-job">{ORB_JOB}</span>
+							{/if}
+						</span>
 					</button>
 					<div class="custom-persona-actions">
 						<button
@@ -72,7 +113,7 @@
 					</div>
 				</div>
 			{/each}
-			{#each editor.customPersonas as persona (persona.id)}
+			{#each [...app.personas.custom, ...editor.customPersonas.filter((persona) => !app.personas.custom.some((saved) => saved.id === persona.id))] as persona (persona.id)}
 				<div
 					class="icon-variant-chip custom-persona-chip"
 					class:selected={app.personaId === persona.id}
@@ -98,7 +139,12 @@
 							avatarToken={persona.avatarToken}
 							seed={persona.id}
 						/>
-						<span>{persona.name}</span>
+						<span class="custom-persona-copy">
+							<span>{persona.name}</span>
+							{#if persona.job}
+								<span class="custom-persona-job">{persona.job}</span>
+							{/if}
+						</span>
 					</button>
 					<div class="custom-persona-actions">
 						<button
@@ -115,27 +161,33 @@
 				</div>
 			{/each}
 		</div>
-		{#if resolvedDraftPersona.kind === 'builtin'}
-			<button
-				type="button"
-				class="soul-preview-trigger"
-				onclick={() =>
-					editor.openBuiltinSoulPreview(
-						resolvedDraftPersona.id,
-						resolvedDraftPersona.label
-					)}
-			>
-				View full SOUL for {resolvedDraftPersona.label}
-			</button>
+		{#if editor.personaEditorError}
+			<p class="catalog-error" role="alert">{editor.personaEditorError}</p>
+		{/if}
+		{#if availableCatalog.length > 0}
+			<div class="catalog-personas">
+				{#each availableCatalog as persona (persona.id)}
+					<SettingsButton onclick={() => installCatalog(persona)}>
+						Add {persona.name}
+					</SettingsButton>
+				{/each}
+			</div>
 		{/if}
 	</div>
 </section>
 
 <style>
-	.icon-variant-options {
+	.icon-variant-options,
+	.catalog-personas {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 10px;
+	}
+
+	.catalog-error {
+		margin: 8px 0 0;
+		color: var(--danger, #b42318);
+		font-size: 13px;
 	}
 
 	.icon-variant-chip {
@@ -162,15 +214,41 @@
 	}
 
 	.custom-persona-chip {
+		box-sizing: border-box;
+		width: 220px;
 		flex-direction: column;
 		align-items: stretch;
 		gap: 6px;
 		padding: 8px;
 	}
 
+	.custom-persona-copy {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 2px;
+		min-width: 0;
+		overflow: hidden;
+	}
+
+	.custom-persona-copy span {
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.custom-persona-job {
+		font-size: 11px;
+		font-weight: 500;
+		color: color-mix(in srgb, var(--text-main) 62%, transparent);
+	}
+
 	.custom-persona-select {
-		display: inline-flex;
+		display: flex;
 		align-items: center;
+		width: 100%;
+		min-width: 0;
 		gap: 10px;
 		border: none;
 		background: none;
@@ -240,26 +318,5 @@
 		background: rgba(180, 35, 24, 0.08);
 		border-color: rgba(180, 35, 24, 0.22);
 		color: var(--status-error);
-	}
-
-	.soul-preview-trigger {
-		align-self: flex-start;
-		border: 1px solid var(--border-soft);
-		border-radius: 10px;
-		background: rgba(255, 255, 255, 0.82);
-		padding: 8px 11px;
-		font: inherit;
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--text-main);
-		cursor: pointer;
-		transition:
-			background 140ms ease,
-			border-color 140ms ease;
-	}
-
-	.soul-preview-trigger:hover {
-		background: rgba(15, 23, 42, 0.08);
-		border-color: rgba(15, 23, 42, 0.18);
 	}
 </style>

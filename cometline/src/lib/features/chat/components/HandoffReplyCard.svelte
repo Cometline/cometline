@@ -1,16 +1,27 @@
 <script lang="ts">
 	import { switchSpace } from '#lib/actions/switch-space.js';
+
 	import type { HandoffReply } from '#lib/features/chat/parse-handoff-reply.js';
-	import { BUILTIN_PERSONAS } from '#lib/personas/index.js';
+	import {
+		BUILTIN_PERSONAS,
+		personaAvatarSrc,
+		personaAvatarToken,
+		resolvePersona
+	} from '#lib/personas/index.js';
+	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
 
 	let { handoff }: { handoff: HandoffReply } = $props();
 
+	const custom = $derived(settingsStore.settings.app.personas.custom);
+	const resolved = $derived(resolvePersona(handoff.personaId, custom));
 	const personaName = $derived(
-		settingsStore.settings.app.personas.custom.find((p) => p.id === handoff.personaId)?.name ??
+		custom.find((p) => p.id === handoff.personaId)?.name ??
 			BUILTIN_PERSONAS.find((p) => p.id === handoff.personaId)?.label ??
 			handoff.personaId
 	);
+	const avatarToken = $derived(personaAvatarToken(resolved, custom));
+	const avatarSrc = $derived(avatarToken.startsWith('f:') ? '' : personaAvatarSrc(resolved, 96));
 	let opening = $state(false);
 
 	async function openConversation() {
@@ -23,17 +34,19 @@
 	}
 </script>
 
-<div class="handoff-reply settings-ui">
-	<strong>Reply from {personaName}</strong>
-	<p>{handoff.reply}</p>
+<div class="handoff-reply">
 	<button
 		type="button"
-		class="secondary"
+		class="fold"
 		aria-label="Open conversation with {personaName}"
 		disabled={opening}
 		onclick={openConversation}
 	>
-		Open conversation
+		<span>Messaged</span>
+		<span class="chip">
+			<PersonaMark {avatarSrc} {avatarToken} seed={handoff.personaId} />
+			<span>{personaName}</span>
+		</span>
 	</button>
 </div>
 
@@ -41,19 +54,47 @@
 	.handoff-reply {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-start;
+		align-items: center;
+		width: fit-content;
+		max-width: 100%;
 		gap: 8px;
-		padding: 12px;
-		border: 1px solid var(--border-soft);
-		border-radius: 12px;
-		color: var(--text-main);
-		font-size: 13px;
-		line-height: 1.5;
-		overflow-wrap: anywhere;
+		margin-inline: auto;
+		color: var(--text-muted, #8a8a8a);
+		font-size: 12px;
+		line-height: 1.4;
 	}
 
-	p {
-		margin: 0;
-		white-space: pre-wrap;
+	.fold :global(img),
+	.fold :global(.face),
+	.fold :global(.glyph) {
+		width: 16px;
+		height: 16px;
+		border-radius: 999px;
+		object-fit: cover;
+	}
+
+	.chip:hover {
+		background: var(--surface-muted, #f3f3f3);
+	}
+
+	.fold {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+	}
+
+	.chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 1px 8px 1px 2px;
+		border-radius: 999px;
+		background: transparent;
+		color: var(--text-main, #222);
 	}
 </style>

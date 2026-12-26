@@ -87,6 +87,10 @@
 					<span>Name</span>
 					<input type="text" bind:value={editor.personaEditorName} />
 				</label>
+				<label class="settings-field">
+					<span>Job</span>
+					<input type="text" bind:value={editor.personaEditorJob} />
+				</label>
 				<div class="settings-field">
 					<span>Avatar</span>
 					<div class="persona-editor-modes">

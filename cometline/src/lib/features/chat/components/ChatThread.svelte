@@ -265,7 +265,7 @@
 							{avatarSrc}
 							{avatarSrcset}
 							{avatarToken}
-							seed={resolvedPersona.id}
+							seed={`${resolvedPersona.id}:${sessionId}`}
 							expression={faceExpression}
 							{firstTurnHandoffPending}
 							{firstAssistantItem}
@@ -289,7 +289,7 @@
 									{avatarSrc}
 									{avatarSrcset}
 									{avatarToken}
-									seed={resolvedPersona.id}
+									seed={`${resolvedPersona.id}:${sessionId}`}
 									expression={faceExpression}
 									{visibilityContext}
 									{stackContext}

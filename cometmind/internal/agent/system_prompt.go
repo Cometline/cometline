@@ -76,11 +76,16 @@ func FormatPeoplePrompt(s *turnState) string {
 		b.WriteString(" (")
 		b.WriteString(person.ID)
 		b.WriteString(")")
+		if job := strings.TrimSpace(person.Job); job != "" {
+			b.WriteString(": ")
+			b.WriteString(job)
+		}
 		if person.ID == you {
 			b.WriteString(" — you")
 		}
 		b.WriteByte('\n')
 	}
+	b.WriteString("Orb hands work out by job. Other personas hand work they cannot do back to Orb. ")
 	b.WriteString("Use search_space, read_space_session, and handoff_space when the task needs them. Reply with names and chat titles, not ids.")
 	return b.String()
 }

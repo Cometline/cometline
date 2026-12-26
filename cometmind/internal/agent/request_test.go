@@ -202,10 +202,29 @@ func TestBuildSystemPrompt_IncludesPeopleRoster(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := &Runner{SystemPrompt: "base"}
-	got := r.buildSystemPrompt(&turnState{sess: session.Session{PersonaID: "souma"}}, "", 0)
-	for _, want := range []string{"Mina (minako)", "Souma (souma) — you", "Nova (nova)", "chat titles"} {
+	got := r.buildSystemPrompt(&turnState{sess: session.Session{PersonaID: "orb"}}, "", 0)
+	for _, want := range []string{"Orb (orb): Keeps the roster", "— you", "Mina (minako)", "Nova (nova)", "chat titles"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q in:\n%s", want, got)
 		}
+	}
+}
+
+func TestBuildSystemPrompt_PrintsJobAndHidesEmptyJob(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("COMETMIND_DATA_DIR", dir)
+	desktop := []byte(`{"app":{"personas":{"custom":[{"id":"kitty","name":"Kitty","job":"merge a green PR"},{"id":"nova","name":"Nova","job":"  "}]}}}`)
+	if err := os.WriteFile(filepath.Join(dir, "cometline-desktop.json"), desktop, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := &Runner{SystemPrompt: "base"}
+	got := r.buildSystemPrompt(&turnState{sess: session.Session{PersonaID: "orb"}}, "", 0)
+	for _, want := range []string{"Kitty (kitty): merge a green PR", "Nova (nova)", "Orb (orb): Keeps the roster", "— you", "hands work out by job", "back to Orb"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "Nova (nova):") {
+		t.Fatalf("empty job printed a colon:\n%s", got)
 	}
 }

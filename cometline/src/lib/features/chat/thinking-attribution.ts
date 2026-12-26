@@ -45,7 +45,7 @@ export function isPinnedAskUserTool(item: ToolChatItem): boolean {
 }
 
 function isPinnedTool(item: ToolChatItem): boolean {
-	return isPinnedJobProposalTool(item) || isPinnedAskUserTool(item) || !!parseHandoffReply(item);
+	return isPinnedJobProposalTool(item) || isPinnedAskUserTool(item);
 }
 
 function stopsPinnedJobScan(item: ChatItem): boolean {
@@ -155,7 +155,7 @@ export function buildThinkingAttribution(items: readonly ChatItem[]): ThinkingAt
 			pendingMemories = [];
 			pendingMemoryId = null;
 		} else if (item.type === 'tool' && currentAssistantId) {
-			if (isPinnedTool(item)) {
+			if (isPinnedTool(item) || parseHandoffReply(item)) {
 				continue;
 			}
 			const block = map.get(currentAssistantId);

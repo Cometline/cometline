@@ -51,11 +51,12 @@ func (c *Config) SystemPromptPathForSpace(personaID string) (string, error) {
 type Person struct {
 	ID   string
 	Name string
+	Job  string
 }
 
 // People lists builtin and custom personas with display names from desktop settings.
 func People() []Person {
-	people := []Person{{ID: "minako", Name: "Minako"}, {ID: "souma", Name: "Souma"}}
+	people := []Person{{ID: "orb", Name: "Orb", Job: "Keeps the roster, and hands work out only when another job matches"}}
 	path, err := paths.DesktopSettingsPath()
 	if err != nil {
 		return people
@@ -70,6 +71,7 @@ func People() []Person {
 				Custom []struct {
 					ID   string `json:"id"`
 					Name string `json:"name"`
+					Job  string `json:"job"`
 				} `json:"custom"`
 			} `json:"personas"`
 		} `json:"app"`
@@ -77,19 +79,21 @@ func People() []Person {
 	if json.Unmarshal(raw, &desktop) != nil {
 		return people
 	}
-	index := map[string]int{"minako": 0, "souma": 1}
+	index := map[string]int{"orb": 0}
 	for _, custom := range desktop.App.Personas.Custom {
 		id := strings.TrimSpace(custom.ID)
 		name := strings.TrimSpace(custom.Name)
+		job := strings.TrimSpace(custom.Job)
 		if id == "" || name == "" {
 			continue
 		}
 		if i, ok := index[id]; ok {
 			people[i].Name = name
+			people[i].Job = job
 			continue
 		}
 		index[id] = len(people)
-		people = append(people, Person{ID: id, Name: name})
+		people = append(people, Person{ID: id, Name: name, Job: job})
 	}
 	return people
 }

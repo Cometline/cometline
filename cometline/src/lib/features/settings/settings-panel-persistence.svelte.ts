@@ -91,9 +91,6 @@ export function createSettingsPanelPersistence(
 			personaIdChanged,
 			reload
 		);
-		if (personaIdChanged) {
-			setTimeout(deps.replayIntro, 600);
-		}
 	}
 
 	async function persistDraftForRuntime(
@@ -149,7 +146,6 @@ export function createSettingsPanelPersistence(
 				settingsStore.apply(settings);
 				deps.setDraft(cloneSettings(settings));
 			}
-			setTimeout(deps.replayIntro, 600);
 		}
 		return result;
 	}
@@ -165,7 +161,6 @@ export function createSettingsPanelPersistence(
 				settingsStore.apply(settings);
 				deps.setDraft(cloneSettings(settings));
 			}
-			setTimeout(deps.replayIntro, 600);
 		}
 		return result;
 	}

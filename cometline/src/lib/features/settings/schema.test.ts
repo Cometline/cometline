@@ -393,6 +393,24 @@ describe('settings schema', () => {
 		expect(settings.defaultModelId).toBe('deepseek-v4-flash');
 	});
 
+	it('keeps a catalog persona job when settings are saved', () => {
+		const settings = defaultSettings();
+		settings.app.personas.custom = [
+			{
+				id: 'minako',
+				name: 'Minako',
+				avatarPath: '',
+				avatarToken: 'f:circle:curious:berry',
+				job: 'Cometline repo work',
+				soulPath: '/tmp/minako/SOUL.md',
+				createdAt: 1
+			}
+		];
+		expect(() => validateSettings(settings)).not.toThrow();
+		const saved = parseAndNormalizeSettings(settings);
+		expect(saved.app.personas.custom[0]?.job).toBe('Cometline repo work');
+	});
+
 	it('validateSettings rejects empty providers list', () => {
 		const settings = defaultSettings();
 		settings.providers = [];

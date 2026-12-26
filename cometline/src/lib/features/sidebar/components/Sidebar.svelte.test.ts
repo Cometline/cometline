@@ -58,9 +58,7 @@ describe('sidebar space picker', () => {
 		const orb = getByRole('radio', { name: 'Orb', checked: true });
 		expect(orb.querySelector('svg.face')).toBeTruthy();
 		expect(orb.querySelector('img')).toBeNull();
-		expect(getByRole('radio', { name: 'Minako', checked: false })).toBeTruthy();
-		expect(getAllByRole('radio')).toHaveLength(4);
-		expect(getByRole('radio', { name: 'Souma', checked: false })).toBeTruthy();
+		expect(getAllByRole('radio')).toHaveLength(2);
 		expect(getByRole('radio', { name: 'Nova', checked: false })).toBeTruthy();
 		expect(container.querySelector('.notify-dot')).toBeNull();
 		const footer = container.querySelector('.sidebar-footer');
@@ -83,8 +81,8 @@ describe('sidebar space picker', () => {
 		const orb = getByRole('radio', { name: 'Orb', checked: true });
 		orb.focus();
 		await fireEvent.keyDown(orb, { key: 'ArrowRight' });
-		const minako = getByRole('radio', { name: 'Minako' });
-		expect(document.activeElement).toBe(minako);
+		const nova = getByRole('radio', { name: 'Nova' });
+		expect(document.activeElement).toBe(nova);
 		expect(switchSpace).not.toHaveBeenCalled();
 
 		await fireEvent.click(getByRole('radio', { name: 'Nova' }));
@@ -95,13 +93,14 @@ describe('sidebar space picker', () => {
 	});
 
 	it('shows a notify dot on a space avatar when that space has an unread session', () => {
+		settingsStore.settings.app.personas.custom = [{ ...custom, id: 'souma', name: 'Souma' }];
 		sessions.push(session('s1', 'review', 'souma'));
 		unreadSessionOutputStore.rememberSessions(sessions);
 		unreadSessionOutputStore.markUnread('s1', 'souma');
 		const { getByRole } = render(Sidebar);
 		const souma = getByRole('radio', { name: 'Souma, unread' });
 		expect(souma.querySelector('.notify-dot')).not.toBeNull();
-		expect(getByRole('radio', { name: 'Minako' }).querySelector('.notify-dot')).toBeNull();
+		expect(getByRole('radio', { name: 'Orb' }).querySelector('.notify-dot')).toBeNull();
 	});
 });
 
@@ -143,10 +142,11 @@ describe('sidebar spaces', () => {
 	});
 
 	it('shows the next space shortcut on the neighbor avatar', async () => {
+		settingsStore.settings.app.personas.custom = [{ ...custom, id: 'souma', name: 'Souma' }];
 		sessions.push(session('m1', 'morning', 'orb'), session('s1', 'review', 'souma'));
 		const { getByRole } = render(Sidebar);
-		const minako = getByRole('radio', { name: 'Minako' });
-		await fireEvent.mouseEnter(minako.parentElement!);
+		const souma = getByRole('radio', { name: 'Souma' });
+		await fireEvent.mouseEnter(souma.parentElement!);
 		await vi.advanceTimersByTimeAsync(400);
 		expect(document.body.textContent).toContain('Ctrl + Alt + ArrowRight');
 	});

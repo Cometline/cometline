@@ -7,7 +7,7 @@ import { settingsStore } from '#lib/stores/settings.svelte.js';
 
 afterEach(() => {
 	cleanup();
-	settingsStore.settings.app.personaId = 'minako';
+	settingsStore.settings.app.personaId = 'orb';
 	settingsStore.settings.app.personas.custom = [];
 });
 
@@ -17,10 +17,20 @@ describe('ComposerPersonaMenu', () => {
 			getInput: () => null,
 			getMenuRef: () => null
 		});
+		settingsStore.settings.app.personas.custom = [
+			{
+				id: 'souma',
+				name: 'Souma',
+				avatarPath: '',
+				avatarToken: '',
+				soulPath: '/souma.md',
+				createdAt: 0
+			}
+		];
 		personas.onPersonaQuery({ query: 'sou', active: true });
 		const { getByRole, queryByText } = render(ComposerPersonaMenu, { personas });
 		expect(getByRole('listbox', { name: 'People' })).toBeTruthy();
 		expect(getByRole('option', { name: 'Souma' })).toBeTruthy();
-		expect(queryByText('Minako')).toBeNull();
+		expect(queryByText('Orb')).toBeNull();
 	});
 });

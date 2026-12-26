@@ -465,7 +465,7 @@ describe('shouldGroupAssistantTimeline', () => {
 });
 
 describe('handoff_space pinning', () => {
-	it('keeps only a usable reply outside the collapsed assistant activity', () => {
+	it('leaves a usable reply in the assistant timeline for the chip under copy', () => {
 		const handoff: Extract<ChatItem, { type: 'tool' }> = {
 			id: 'handoff',
 			type: 'tool',
@@ -480,7 +480,7 @@ describe('handoff_space pinning', () => {
 			{ ...handoff, id: 'failed', error: 'Handoff failed' },
 			{ ...handoff, id: 'malformed', output: 'not JSON' }
 		];
-		expect(pinnedJobProposalsForAssistant('a1', items)).toEqual([handoff]);
+		expect(pinnedJobProposalsForAssistant('a1', items)).toEqual([]);
 		expect(buildThinkingAttribution(items).toolIdsInBuffer).toEqual(
 			new Set(['pending', 'failed', 'malformed'])
 		);

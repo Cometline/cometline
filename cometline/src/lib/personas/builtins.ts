@@ -23,6 +23,7 @@ export function isBuiltinPersonaId(value: unknown): value is BuiltinPersonaId {
 }
 
 export const ORB_FACE_TOKEN = 'f:circle:cobalt';
+export const ORB_JOB = 'Keeps the roster, and hands work out only when another job matches';
 
 export function builtinPersonaAvatarSrc(id: BuiltinPersonaId, size: 96 | 192 | 384 = 192): string {
 	const suffix = id === 'souma' ? '_man' : '';

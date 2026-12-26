@@ -65,6 +65,7 @@
 			unreadSessionOutputStore.hasUnreadForPersona(personaId) ||
 			sessions.some((item) => unreadSessionOutputStore.isUnread(item.id));
 		return {
+			current,
 			running,
 			unread,
 			expression: faceExpressionForAction(
@@ -135,7 +136,7 @@
 					<PersonaMark
 						avatarSrc={personaAvatarCache.avatarSrcFor(option, 96)}
 						avatarToken={personaAvatarToken(option, custom)}
-						seed={option.id}
+						seed={`${option.id}:${pose.current?.id ?? ''}`}
 						animated={selected || face}
 						active={selected && pose.running}
 						follow={selected}

@@ -120,7 +120,6 @@ describe('TestEditingBuiltinPersonaDoesNotChangeAnotherSpace', () => {
 				settings = next as typeof settings;
 				return next;
 			},
-			reloadCometMind: async () => undefined,
 			broadcastProviderSettingsChanged: () => undefined,
 			broadcastPersonaAvatarChanged: () => undefined,
 			now: () => 10
@@ -174,7 +173,6 @@ describe('TestResetBuiltinPersonaRestoresShippedSoul', () => {
 				settings = next as typeof settings;
 				return next;
 			},
-			reloadCometMind: async () => undefined,
 			broadcastProviderSettingsChanged: () => undefined,
 			broadcastPersonaAvatarChanged: () => undefined,
 			now: () => 10
@@ -237,7 +235,6 @@ describe('TestPersonaSaveDoesNotChangeProductIcon', () => {
 				settings = next as typeof settings;
 				return next;
 			},
-			reloadCometMind: async () => undefined,
 			broadcastProviderSettingsChanged: () => undefined,
 			broadcastPersonaAvatarChanged: () => undefined,
 			now: () => 10
@@ -267,6 +264,7 @@ describe('custom persona avatar token', () => {
 		};
 		const stat = vi.fn();
 		const fs = memoryPersonaFs(files);
+		const broadcast = vi.fn();
 		const personas = createPersonas({
 			fs: { ...fs, promises: { ...fs.promises, stat } } as never,
 			path: memoryPersonaPath,
@@ -286,12 +284,11 @@ describe('custom persona avatar token', () => {
 			getTray: () => null,
 			getSettings: () => settings as never,
 			writeSettings: (next) => Object.assign(settings, next),
-			reloadCometMind: vi.fn(),
-			broadcastProviderSettingsChanged: vi.fn(),
+			broadcastProviderSettingsChanged: broadcast,
 			broadcastPersonaAvatarChanged: vi.fn()
 		});
 
-		return { personas, settings, files, stat };
+		return { personas, settings, files, stat, broadcast };
 	}
 
 	it('rejects invalid avatars before writing SOUL or settings', async () => {
@@ -315,7 +312,7 @@ describe('custom persona avatar token', () => {
 	});
 
 	it('stores f: as a token and does not read it as a file or switch persona', async () => {
-		const { personas, settings, stat } = setup();
+		const { personas, settings, stat, broadcast } = setup();
 		const saved = await personas.saveCustomPersona({
 			name: 'Blob',
 			soulMarkdown: 'hello',
@@ -335,6 +332,7 @@ describe('custom persona avatar token', () => {
 		expect(settings.app.personaId).toBe('minako');
 		expect(saved.persona.avatarPath).toBe('');
 		expect(stat).not.toHaveBeenCalled();
+		expect(broadcast).toHaveBeenCalled();
 
 		const read = await personas.readPersonaAvatar(saved.persona.id);
 		expect(read).toEqual({ ok: false, error: 'Avatar image not found' });
@@ -387,7 +385,6 @@ describe('product icons stay persona-independent', () => {
 			getTray: () => tray as never,
 			getSettings: () => ({ app: { personaId: 'souma' } }) as never,
 			writeSettings: vi.fn(),
-			reloadCometMind: vi.fn(),
 			broadcastProviderSettingsChanged: vi.fn(),
 			broadcastPersonaAvatarChanged: vi.fn()
 		});

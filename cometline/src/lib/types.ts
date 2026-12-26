@@ -117,6 +117,7 @@ export interface CustomPersona {
 	name: string;
 	avatarPath: string;
 	avatarToken: string;
+	job?: string;
 	soulPath: string;
 	createdAt: number;
 }

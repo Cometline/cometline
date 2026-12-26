@@ -8,6 +8,7 @@ import {
 	builtinPersonaAvatarSrcset,
 	builtinPersonaSoulFilename,
 	ORB_FACE_TOKEN,
+	ORB_JOB,
 	type BuiltinPersonaId,
 	type BuiltinPersona
 } from './builtins';
@@ -19,7 +20,8 @@ export {
 	builtinPersonaAvatarSrc,
 	builtinPersonaAvatarSrcset,
 	builtinPersonaSoulFilename,
-	ORB_FACE_TOKEN
+	ORB_FACE_TOKEN,
+	ORB_JOB
 };
 export type { BuiltinPersonaId, BuiltinPersona, CustomPersona };
 
@@ -69,10 +71,11 @@ export function normalizeCustomPersona(value: unknown): CustomPersona | null {
 	const name = typeof raw.name === 'string' ? raw.name.trim() : '';
 	const avatarPath = typeof raw.avatarPath === 'string' ? raw.avatarPath : '';
 	const avatarToken = sanitizeAvatarToken(raw.avatarToken);
+	const job = typeof raw.job === 'string' ? raw.job.trim() : '';
 	const soulPath = typeof raw.soulPath === 'string' ? raw.soulPath : '';
 	const createdAt = typeof raw.createdAt === 'number' ? raw.createdAt : Date.now();
 	if (!id || !name || !soulPath) return null;
-	return { id, name, avatarPath, avatarToken, soulPath, createdAt };
+	return { id, name, avatarPath, avatarToken, job, soulPath, createdAt };
 }
 
 export function normalizeCustomPersonas(value: unknown): CustomPersona[] {
