@@ -1,3 +1,4 @@
+import { anyReasoningPending } from '#lib/features/chat/reasoning.js';
 import type { ChatItem } from '#lib/types.js';
 import type { FaceExpressionId } from './face-token';
 
@@ -6,6 +7,7 @@ export type FaceAction =
 	| 'thinking'
 	| 'memory'
 	| 'tools'
+	| 'mcp'
 	| 'swirl'
 	| 'speaking'
 	| 'composing'
@@ -23,12 +25,13 @@ export const DEFAULT_FACE_EXPRESSION: FaceExpressionId = 'curious';
 const ACTION_EXPRESSION: Record<FaceAction, FaceExpressionId> = {
 	idle: DEFAULT_FACE_EXPRESSION,
 	thinking: 'thinking',
-	memory: DEFAULT_FACE_EXPRESSION,
+	memory: 'focus',
 	tools: 'keen',
+	mcp: 'link',
 	swirl: 'swirl',
 	speaking: 'happy',
 	composing: 'writing',
-	waiting: 'doze',
+	waiting: 'listen',
 	error: 'wow',
 	notify: 'wink',
 	sleep: 'doze'
@@ -38,9 +41,53 @@ export function faceExpressionForAction(action: FaceAction): FaceExpressionId {
 	return ACTION_EXPRESSION[action];
 }
 
+function isMcpTool(item: Extract<ChatItem, { type: 'tool' }>): boolean {
+	if (item.toolName === 'use_mcp_tool' || item.toolName === 'search_mcp_tools') return true;
+	return item.toolName.startsWith('mcp_');
+}
+
 function pendingToolAction(item: Extract<ChatItem, { type: 'tool' }>, now: number): FaceAction {
+	if (item.toolName === 'ask_user') return 'waiting';
 	if (item.startedAt != null && now - item.startedAt >= TOOL_SWIRL_AFTER_MS) return 'swirl';
-	return 'tools';
+	return isMcpTool(item) ? 'mcp' : 'tools';
+}
+
+function assistantPhaseAction(item: Extract<ChatItem, { type: 'assistant' }>): FaceAction | null {
+	if (item.activityPhase === 'running_tools') return 'tools';
+	if (item.activityPhase === 'retrieving_memories') return 'memory';
+	if (item.activityPhase === 'compacting_context') return 'waiting';
+	if (item.activityPhase === 'composing_response') return 'composing';
+	if (
+		item.activityPhase === 'contacting_model' ||
+		item.activityPhase === 'continuing' ||
+		item.activityPhase === 'thinking'
+	) {
+		return 'thinking';
+	}
+	return null;
+}
+
+function currentTurnItems(items: readonly ChatItem[]): ChatItem[] {
+	let start = 0;
+	for (let i = items.length - 1; i >= 0; i -= 1) {
+		if (items[i]?.type === 'user') {
+			start = i;
+			break;
+		}
+	}
+	return items.slice(start);
+}
+
+function assistantAction(
+	item: Extract<ChatItem, { type: 'assistant' }>,
+	streaming: boolean
+): FaceAction | null {
+	const phase = assistantPhaseAction(item);
+	if (phase) return phase;
+	if (anyReasoningPending(item)) return 'thinking';
+	if (streaming && item.text.trim()) return 'composing';
+	if (item.pending) return 'thinking';
+	return null;
 }
 
 export function faceActionFromItems(
@@ -50,26 +97,54 @@ export function faceActionFromItems(
 	now = Date.now()
 ): FaceAction {
 	if (failed) return 'error';
-	if (!streaming) {
-		return items.at(-1)?.type === 'error' ? 'error' : 'idle';
+	const turn = currentTurnItems(items);
+	// A pending tool sits after the assistant row, so a reverse scan would
+	// lock the face on keen for the whole turn. The live phase on that
+	// assistant row is the current beat: thinking and composing must win.
+	for (let i = turn.length - 1; i >= 0; i -= 1) {
+		const item = turn[i]!;
+		if (item.type !== 'assistant') continue;
+		const phase = assistantPhaseAction(item);
+		if (phase) return phase;
+		break;
 	}
-	for (let i = items.length - 1; i >= 0; i -= 1) {
-		const item = items[i]!;
-		if (item.type === 'error') return 'error';
+	for (let i = turn.length - 1; i >= 0; i -= 1) {
+		const item = turn[i]!;
+		if (item.type === 'error') return streaming || i === turn.length - 1 ? 'error' : 'idle';
 		if (item.type === 'tool' && item.pending) return pendingToolAction(item, now);
-		if (item.type === 'subagent' && (item.pending || item.status === 'running')) return 'tools';
-		if (item.type === 'memory') return 'memory';
-		if (item.type === 'assistant') {
-			if (item.activityPhase === 'running_tools') return 'tools';
-			if (item.activityPhase === 'retrieving_memories') return 'memory';
-			if (item.activityPhase === 'compacting_context') return 'waiting';
-			if (item.activityPhase === 'composing_response') return 'composing';
-			if (item.text.trim()) return 'speaking';
-			return 'thinking';
+		if (item.type === 'subagent' && (item.pending || item.status === 'running')) {
+			return 'tools';
 		}
-		if (item.type === 'user') return 'thinking';
+		if (item.type === 'memory') return streaming ? 'memory' : 'idle';
+		if (item.type === 'assistant') {
+			const action = assistantAction(item, streaming);
+			if (action) return action;
+		}
+		if (item.type === 'user') return streaming ? 'thinking' : 'idle';
+		if (!streaming) return 'idle';
 	}
-	return 'thinking';
+	return streaming ? 'thinking' : 'idle';
+}
+
+export function faceExpressionForTurn(input: {
+	running: boolean;
+	failed: boolean;
+	items: readonly ChatItem[];
+	now?: number;
+	/** First-turn flight still covering the slot, or the slot still visibility:hidden. */
+	holdRest?: boolean;
+}): FaceExpressionId {
+	if (input.holdRest) return DEFAULT_FACE_EXPRESSION;
+	return faceExpressionForAction(
+		faceActionForSpace({
+			running: input.running,
+			unread: false,
+			failed: input.failed,
+			watching: true,
+			items: input.items,
+			now: input.now
+		})
+	);
 }
 
 export function faceActionForSpace(input: {

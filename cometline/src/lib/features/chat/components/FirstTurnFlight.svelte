@@ -17,6 +17,7 @@
 	} from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
+	import { DEFAULT_FACE_EXPRESSION, faceExpressionForAction } from '#lib/personas/face-action.js';
 	import { resolveAvatarToken } from '#lib/personas/face-token.js';
 	import type { ImageAttachment } from '#lib/types.js';
 
@@ -64,6 +65,7 @@
 	);
 	let face = $derived(resolveAvatarToken(avatarToken, resolvedPersona.id).kind !== 'image');
 	let showAvatarFlight = $state(false);
+	let avatarExpression = $state(DEFAULT_FACE_EXPRESSION);
 
 	export async function runAsync(
 		text: string,
@@ -93,6 +95,7 @@
 		showAvatarFlight = false;
 		avatarFlightElement = null;
 		avatarFlightStyle = '';
+		avatarExpression = DEFAULT_FACE_EXPRESSION;
 	}
 
 	async function animate(
@@ -147,6 +150,9 @@
 			const avatarTo = await measureStableRect(avatarTarget);
 			avatarFlightStyle = rectStyle(avatarFrom, avatarTo);
 			showAvatarFlight = true;
+			await tick();
+			// Mount on the resting face first, then morph to thinking on this copy.
+			avatarExpression = faceExpressionForAction('thinking');
 			avatarFlightEnd = waitForAnimationEnd(avatarFlightElement);
 		}
 
@@ -201,6 +207,7 @@
 			{avatarSrcset}
 			{avatarToken}
 			seed={resolvedPersona.id}
+			expression={avatarExpression}
 			animated
 			follow
 		/>
