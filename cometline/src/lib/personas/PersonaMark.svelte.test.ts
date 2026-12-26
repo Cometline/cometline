@@ -60,18 +60,34 @@ describe('persona marks', () => {
 		expect(live.container.querySelectorAll('.eye')).toHaveLength(2);
 	});
 
-	it('tracks the pointer outside the preview without displacing the eye anchor', async () => {
+	it('turns the body toward the pointer without moving the eye anchor', async () => {
 		const { container, rerender } = render(PersonaMark, {
 			props: { avatarSrc: '', avatarToken: 'f:circle:curious', animated: true, follow: true }
 		});
 		const anchor = container.querySelector('g[transform*="translate(16 16)"]');
-		const before = anchor?.outerHTML;
+		const turn = container.querySelector('.turn');
+		const before = turn?.getAttribute('style');
 		window.dispatchEvent(new MouseEvent('pointermove', { clientX: 500, clientY: 100 }));
-		expect(anchor?.outerHTML).not.toBe(before);
-		expect(anchor?.getAttribute('style')).toBeFalsy();
+		await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+		expect(turn?.getAttribute('style')).toMatch(/rotateX\(.*rotateY\(/);
+		expect(turn?.getAttribute('style')).not.toMatch(/rotateZ/);
+		expect(turn?.getAttribute('style')).not.toBe(before);
+		expect(anchor?.getAttribute('transform')).toContain('translate(16 16)');
+		expect(container.querySelector('.gaze')?.getAttribute('style')).toMatch(/translate\(/);
 		await rerender({ animated: false });
-		const still = anchor?.outerHTML;
+		const still = turn?.getAttribute('style');
 		window.dispatchEvent(new MouseEvent('pointermove', { clientX: 10, clientY: 900 }));
-		expect(anchor?.outerHTML).toBe(still);
+		expect(turn?.getAttribute('style')).toBe(still);
+	});
+
+	it('does not turn when follow is off', async () => {
+		const { container } = render(PersonaMark, {
+			props: { avatarSrc: '', avatarToken: 'f:circle:curious', animated: true, follow: false }
+		});
+		const turn = container.querySelector('.turn');
+		const before = turn?.getAttribute('style');
+		window.dispatchEvent(new MouseEvent('pointermove', { clientX: 500, clientY: 100 }));
+		await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+		expect(turn?.getAttribute('style')).toBe(before);
 	});
 });

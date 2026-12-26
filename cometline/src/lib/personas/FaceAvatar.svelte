@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { DEFAULT_FACE_EXPRESSION } from './face-action';
 	import { createFaceMotion, faceFrame, faceTarget, type FaceFrame } from './face-motion';
+	import { trackFaceGaze } from './face-gaze';
 	import { faceTexture } from './face-texture';
 	import {
 		FACE_INK,
@@ -35,6 +36,7 @@
 	const target = $derived(faceTarget(shape.id, expression, active));
 
 	let live = $state.raw<FaceFrame>();
+	let gazePose = $state({ x: 0, y: 0, z: 0 });
 	const frame = $derived(live ?? faceFrame(target, { phase: 0, turn: 0 }, seed));
 
 	let retarget: ((next: Float64Array) => void) | undefined;
@@ -121,30 +123,11 @@
 		};
 	}
 
-	function gaze(node: SVGGElement) {
+	function gaze(svg: SVGSVGElement) {
 		if (!animated || !follow) return;
-		const root = node.ownerSVGElement!;
-		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-		function look(event: PointerEvent) {
-			if (reduced.matches) return;
-			const box = root.getBoundingClientRect();
-			const dx = event.clientX - (box.left + box.width / 2);
-			const dy = event.clientY - (box.top + box.height / 2);
-			const reach = Math.max(1, Math.hypot(dx, dy) + 1.5 * box.width);
-			node.style.transform = `translate(${(1.7 * dx) / reach}px, ${(1.3 * dy) / reach}px)`;
-		}
-		function center() {
-			node.style.removeProperty('transform');
-		}
-		window.addEventListener('pointermove', look);
-		window.addEventListener('blur', center);
-		reduced.addEventListener('change', center);
-		return () => {
-			window.removeEventListener('pointermove', look);
-			window.removeEventListener('blur', center);
-			reduced.removeEventListener('change', center);
-			center();
-		};
+		return trackFaceGaze(svg, (next) => {
+			gazePose = next;
+		});
 	}
 </script>
 
@@ -153,31 +136,38 @@
 	viewBox="0 0 32 32"
 	aria-hidden="true"
 	{@attach motion}
+	{@attach gaze}
 >
-	<g class="body" transform={frame.transform}>
-		<path d={frame.body} fill={color.fill} />
-		<clipPath id="{clipId}-clip"><path d={frame.body} /></clipPath>
-		<g clip-path="url(#{clipId}-clip)">
-			<g transform="rotate({frame.turn} 16 16)">
-				<path d={texture.dark} fill={FACE_INK} opacity="0.34" />
-				<path d={texture.light} fill="#fff8ea" opacity="0.5" />
-			</g>
-		</g>
-		<path d={frame.ink} fill={FACE_INK} fill-rule="evenodd" />
-		<g transform="translate(16 {shape.eyeY}) scale({shape.eyeScale})">
-			<g class="gaze" {@attach gaze}>
-				<g class={['eyes', expression]} stroke={color.eye}>
-					{#each frame.eyes as eye, i (i)}
-						<path class="eye" d={eye.d} stroke-width={eye.width} />
-					{/each}
+	<g class="turn" style:transform="rotateX({gazePose.x}rad) rotateY({gazePose.y}rad)">
+		<g class="body">
+			<g transform={frame.transform}>
+				<path d={frame.body} fill={color.fill} />
+				<clipPath id="{clipId}-clip"><path d={frame.body} /></clipPath>
+				<g clip-path="url(#{clipId}-clip)">
+					<g transform="rotate({frame.turn} 16 16)">
+						<path d={texture.dark} fill={FACE_INK} opacity="0.34" />
+						<path d={texture.light} fill="#fff8ea" opacity="0.5" />
+					</g>
+				</g>
+				<path d={frame.ink} fill={FACE_INK} fill-rule="evenodd" />
+				<g transform="translate(16 {shape.eyeY}) scale({shape.eyeScale})">
+					<g class="gaze" style:transform="translate({gazePose.ex}px, {gazePose.ey}px)">
+						<g class={['eyes', expression]} stroke={color.eye}>
+							{#each frame.eyes as eye, i (i)}
+								<path class="eye" d={eye.d} stroke-width={eye.width} />
+							{/each}
+						</g>
+					</g>
 				</g>
 			</g>
 		</g>
-	</g>
-	<g class="marks" stroke={FACE_INK} transform="rotate({frame.turn} 16 16)">
-		{#each frame.marks as mark, i (i)}
-			<path d={mark.d} stroke-width={mark.width} />
-		{/each}
+		<g class="marks" stroke={FACE_INK}>
+			<g transform="rotate({frame.turn} 16 16)">
+				{#each frame.marks as mark, i (i)}
+					<path d={mark.d} stroke-width={mark.width} />
+				{/each}
+			</g>
+		</g>
 	</g>
 </svg>
 
@@ -187,6 +177,14 @@
 		width: 100%;
 		height: 100%;
 		overflow: visible;
+		transform-box: fill-box;
+		perspective: 140%;
+	}
+
+	.turn {
+		transform-box: view-box;
+		transform-origin: 16px 16px;
+		transform-style: preserve-3d;
 	}
 
 	.eyes,
@@ -206,6 +204,7 @@
 	}
 
 	@media (prefers-reduced-motion: no-preference) {
+		.animated .turn,
 		.animated .gaze {
 			transition: transform 110ms ease-out;
 		}
