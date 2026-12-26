@@ -78,8 +78,10 @@ The authoritative local backend surface is under `/api/v1`, registered by `comet
 | `POST` | `/api/v1/workspaces` | Register or ensure an absolute workspace path |
 | `GET` | `/api/v1/workspaces/files` | List previewable files in a workspace |
 | `GET` / `PUT` | `/api/v1/workspaces/files/content` | Read or write previewable workspace file content |
-| `POST` | `/api/v1/sessions` | Create a workspace-scoped session |
-| `GET` | `/api/v1/sessions?workspace_path=...` | List sessions for the current workspace |
+| `POST` | `/api/v1/sessions` | Create a session in one workspace and one persona space |
+| `GET` | `/api/v1/sessions?workspace_path=...` | List sessions. Pass `persona_id` to stay in one space. `all=true` with `persona_id` lists that space across workspaces. |
+| `GET` | `/api/v1/spaces/search` | Search titles and messages in one space |
+| `POST` | `/api/v1/sessions/{id}/handoffs` | Ask another persona one question without copying the transcript |
 | `GET` | `/api/v1/sessions/{id}` | Fetch a session resource |
 | `DELETE` | `/api/v1/sessions/{id}` | Delete a session and cascade messages/tool calls; gallery media stays |
 | `GET` | `/api/v1/sessions/{id}/media/{mediaId}` | Fetch assistant media while the session still exists |
@@ -526,7 +528,7 @@ The SQLite schema is in `cometmind/internal/db/schema.sql`.
 | Table | Purpose |
 |---|---|
 | `workspaces` | Absolute workspace roots, unique by path |
-| `sessions` | Workspace-scoped conversations with model/provider IDs and token usage JSON |
+| `sessions` | Conversations scoped by workspace and `persona_id`, with model/provider IDs and token usage JSON |
 | `messages` | User, assistant, tool result, and optional system rows |
 | `tool_calls` | Tool-call shells plus execution output/duration/exit code |
 | `session_media` | Gallery catalog; `session_id` / `workspace_id` SET NULL on owner delete; files live under `~/.cometmind/media/{storage_session_id}/` until manual deletion or detached-media retention expires |

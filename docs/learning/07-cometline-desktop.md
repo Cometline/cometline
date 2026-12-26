@@ -49,7 +49,7 @@ The SvelteKit renderer is a web app. It talks to CometMind over HTTP. It talks t
 
 Native access goes only through `window.electronAPI`. `electron/src/app.ts` is only the entrypoint. `electron/src/domains/runtime.ts` connects the domains. Those domains cover the sidecar lifecycle, settings, IPC, and windows. They also cover the updater, the terminal, personas, screen capture, and the workspace watcher.
 
-A **persona** is the written character of the assistant. A **workspace** is one project folder.
+A **persona** is one assistant character, and one space. A **workspace** is one project folder. `selectSpace` writes `app.personaId` only. It does not move a running session.
 
 ## Preload bridge
 
@@ -172,7 +172,7 @@ Key sections:
 | settings | `cometmind`                                           | ACP/harness, MCP, memory, jobs, autonomy, scheduler, storage, gateway. `maxTokens` may still be in the file, but the agent does not use it as the reply limit. |
 | desktop  | `appearance`                                          | Hero glow, caret trail, and more                                                 |
 | desktop  | `shortcuts`                                           | Keyboard bindings                                                                |
-| desktop  | `app`                                                 | openAtLogin, intro completion, persona, and more                                 |
+| desktop  | `app`                                                 | openAtLogin, intro completion, `personaId` (the open space), and more            |
 
 A **provider** is one model service configuration. Hero glow and caret trail are visual settings.
 
@@ -190,7 +190,7 @@ Electron main owns model discovery. CometMind does not.
 
 **Hardcoded** means the list is written in the source. It is not fetched from the network. A **bearer** token is a secret sent with the request to prove access. **Borrowed** means the token comes from the local Grok login. It is not an API key.
 
-The Settings UI calls `fetchProviderModels` IPC for API-key providers. Codex and xAI use their own auth IPC.
+The Settings UI calls `fetchProviderModels` IPC for API-key providers. Codex and xAI use their own auth IPC. A transient fetch retries four times, then stops. Models typed by hand live on that provider's `manualModels` and survive the next fetch.
 
 ## Workspace management
 

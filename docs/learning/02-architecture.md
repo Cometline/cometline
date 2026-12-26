@@ -93,7 +93,9 @@ CometMind serves `/api/v1/*` on localhost. These are the core endpoints.
 | `GET`          | `/api/v1/health`                      | Check that the sidecar is running          |
 | `POST`         | `/api/v1/workspaces`                  | Register a workspace path                  |
 | `POST`         | `/api/v1/sessions`                    | Create a session                           |
-| `GET`          | `/api/v1/sessions?workspace_path=...` | List sessions                              |
+| `GET`          | `/api/v1/sessions?workspace_path=...` | List sessions. Add `persona_id` to stay in one space. `all=true` with `persona_id` lists that space across workspaces. |
+| `GET`          | `/api/v1/spaces/search`               | Search titles and messages in one space    |
+| `POST`         | `/api/v1/sessions/{id}/handoffs`      | Ask another persona one question           |
 | `GET`          | `/api/v1/sessions/{id}/messages`      | Load the transcript                        |
 | `POST`         | `/api/v1/sessions/{id}/messages`      | Send a message and open an SSE stream      |
 | `DELETE`       | `/api/v1/sessions/{id}/runs/current`  | Cancel the in-flight run                   |
@@ -237,6 +239,8 @@ cometline/
     ├── lib/
     │   ├── client/     cometmind.ts HTTP/SSE client (the only API door)
     │   ├── features/   chat, composer, gallery, inbox, jobs, onboarding, settings, shell, sidebar, skills, usage, workspace
+    │   ├── personas/   face token, action table, gaze, and builtin people
+    │   ├── actions/    switch-space.ts (space switch; the mini window uses the same helper)
     │   ├── components/ Shared UI primitives only
     │   ├── stores/     chat, session, settings, model, shell, runtime, memory-toasts
     │   └── reducers/   chat.ts pure SSE → state
@@ -253,7 +257,7 @@ Workspace-scoped means each session belongs to one workspace. Emits means sends.
 
 | Invariant                                   | If broken…                                 |
 | ------------------------------------------- | ------------------------------------------ |
-| Sessions are workspace-scoped               | Chat history from one project appears in another |
+| Sessions belong to one workspace and one persona | Chat history from one project, or one space, appears in another |
 | One in-flight run per session               | Streams mix together. Saved transcripts can be damaged. |
 | Runner always emits `done`                  | The UI stays stuck, waiting for the stream to end |
 | Tool calls persisted before results         | Tool results cannot be linked to the model calls |

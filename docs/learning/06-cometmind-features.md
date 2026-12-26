@@ -17,7 +17,7 @@ A **streaming contract** is the rule for events sent while a reply is still runn
 
 - **Auto-retrieve.** Before each turn, relevant memories are added to the system prompt. **Relevant** means close in meaning to the current message.
 - **Auto-extract.** After a conversation ends, new facts are saved.
-- **Workspace-scoped.** Memories belong to the active project. A **workspace** is one project folder.
+- **Persona-scoped.** A memory belongs to one persona. An empty `persona_id` is read as `minako`. Another space does not retrieve it. A **workspace** is still one project folder. File tools stay inside it.
 - **Compaction.** Stale entries can be merged or removed. **Stale** means old or no longer useful. You can run this from Settings → Memory. It can also run automatically after extraction.
 - **Stale warning.** Task outcomes and semantic memories are marked in the prompt as past records. A file, a command result, or a later correction wins. Preferences are not marked that way.
 
@@ -42,7 +42,7 @@ GitNexus is the code index for this repository. Process `proc_198_search` follow
 Before turn:
   RetrieveForTurn(session, userMessage)
     → embed query
-    → cosine search against workspace memories
+    → cosine search against that persona's memories
     → format top-k into system prompt section
     → emit memory_injected
 
@@ -77,6 +77,8 @@ Retrieved memories are classified for presentation. Examples are preference, sem
 Extraction runs after the visible turn. It is bounded across the runtime. **Bounded** means the runtime limits how much work can run at once. It may update or compact records in the background. The chat does not wait. That background work is **asynchronous**.
 
 The chat reducer shows retrieval for the current turn. Runtime SSE at layout level handles background updates and compaction feedback. **Layout level** means the app shell, not only the chat view.
+
+`WithPersona` binds reads and manual writes to the session's stored persona, not to a persona a tool argument names. Compaction merges only rows that share that owner.
 
 ---
 
@@ -404,6 +406,8 @@ CometMind has a durable work queue. **Durable** means the jobs stay after the pr
 
 Jobs move through `todo`, `ongoing`, `done`, and `blocked`. A worker claims a lease. A **lease** means that worker owns the job for a limited time. It sends a heartbeat while it owns the job. A **heartbeat** is a regular signal that the work is still running. The worker then completes, releases, blocks, archives, or deletes the job. Every status change writes a `job_events` row.
 
+A job belongs to one persona. Listing another space does not return it. An empty `persona_id` is read as `minako`.
+
 ### Scheduled jobs
 
 A scheduled job is a definition, not the running job itself. It has either a one-shot `run_at` or a repeating `cron_expr`. **One-shot** means it runs once. **Cron** is a text rule for a repeating time. `scheduler.MaterializeDue` creates ordinary jobs from due schedules. Execution then uses the same lease and completion path.
@@ -487,7 +491,35 @@ Skills, memories, and system prompts are assembled through a prompt index. GitNe
 
 The index chooses what enters the system prompt on each turn. That includes the SOUL persona, workspace context, retrieved memories, and loaded skills.
 
-A **persona** is the written character of the assistant. SOUL is that text.
+A **persona** is the written character of the assistant. SOUL is that text. The open space also picks which SOUL file is loaded. Built-in files are `SOUL_ORB.md`, `SOUL.md`, and `SOUL_MAN.md`.
+
+---
+
+## Persona spaces
+
+A **space** is one persona's chats, jobs, gallery rows, and memories. It is not a project folder. The workspace still limits file tools.
+
+The desktop default is `orb`. CometMind still stores an empty persona as `minako`. A list that omits `persona_id` can include every space when `all=true`. Pass `persona_id` when the UI must stay in one space.
+
+Jobs and scheduled jobs use the same stamp. An empty job persona is also read as `minako`.
+
+### Faces
+
+A geometric face is a short token, not a PNG path. The form is `f:shape:expression` or `f:shape:expression:color`. `f:circle:cobalt` is Orb's shipped token. A saved override on a builtin persona wins over that shipped token. A short alias that rewrites to a real face is accepted. A token that does not name a real face is rejected.
+
+`face-action.ts` maps the current turn to one expression. A pending tool that sits after the assistant row must not hide thinking or composing. The assistant row's live phase wins. `ask_user` is `waiting`. A tool still pending after `TOOL_SWIRL_AFTER_MS` (4000) is `swirl`. MCP tools use `mcp`.
+
+`faceActionForSpace` is the sidebar mark. A running space uses the turn. A failed space shows `error`. An unread space you are not watching shows `notify`. Any other space you are not watching sleeps. The open space rests on `idle`.
+
+`trackFaceGaze` is one window `pointermove` listener and one animation frame for every face that follows the cursor. Each SVG turns with CSS `rotateX` and `rotateY`. The eyes translate inside that turn. A face does not add its own pointer listener.
+
+`#Name` in the composer becomes a persona chip. The chip is a mention. It is not a space switch.
+
+### Asking another space
+
+`search_space` and `read_space_session` read chats in the calling space. They do not run those chats. `handoff_space` asks another persona on this runtime. The HTTP path is `POST /api/v1/sessions/{id}/handoffs`.
+
+The reply is a card with `session_id` and `reply`. The transcript is not copied. `file_ids` names owned files the target may read. `target_session_id` continues that chat instead of creating one. A turn may hand off more than once, including asking back. The user-facing reply uses the persona name and the chat title, not the ids.
 
 ---
 

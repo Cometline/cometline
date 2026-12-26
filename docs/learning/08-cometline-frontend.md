@@ -320,6 +320,8 @@ The session route keeps `ChatView` mounted. `ChatThread` takes a snapshot of the
 
 The main window and the mini window keep the same data. They share session metadata, transcript snapshots, streaming flags, and unread markers. They use `BroadcastChannel('cometline-window-sync')`. This avoids asking the backend again for every token.
 
+A space switch goes through `switchSpace` in `actions/switch-space.ts`. The mini window uses that same helper. A path that only changes the avatar leaves the mini window on the old session. A ready preview for that space is reused. Commit does not fetch the same list again.
+
 `chat-items` currently serializes the full `ChatItem[]` snapshot. Serialize means it turns the whole list into a message. A very long transcript costs more to copy and to send between windows.
 
 ### Thread rendering tradeoffs
@@ -357,7 +359,8 @@ Chrome means the outer frame, such as the sidebar. A surface is the UI area for 
 | Component | Role |
 |-----------|------|
 | `AppShell.svelte` | Root chrome, sidebar, shortcuts, and lazy panel boundaries |
-| `Sidebar.svelte` | Session list, search, delete |
+| `Sidebar.svelte` | Session list, search, delete, and the space picker |
+| `sidebar/SpacePicker.svelte` | One radio per persona. The mark uses `faceActionForSpace`. An unread space gets a `.notify-dot`. |
 | `ChatView.svelte` | Reactive session binding, first-turn presentation, and controller adapters |
 | `conversation-controller.ts` | Per-session turn queues, send sequencing, pending-message and transcript-load decisions |
 | `chat-view-controller.svelte.ts` | Composer placement and view-level turn actions |
@@ -446,6 +449,10 @@ There are three persistence modes. See [../SETTINGS_AND_PERSISTENCE.md](../SETTI
 2. **Instant-save.** These save at once: shortcuts, `openAtLogin`, and the Discord toggle.
 3. **Action-based.** These run an action: fetch models, Codex or xAI sign-in, and memory compaction. They also include job operations, and connector tests, reconnect, OAuth, or import. A remote connector row can start OAuth, or re-auth, without opening the editor. The Official Skill Plugin row updates the cstack pack. That row is not an MCP server.
 
+Fetch models retries a transient error four times (`MODEL_FETCH_MAX_ATTEMPTS`). A model typed by hand is stored on `manualModels`. A later fetch keeps it. Removing that model from the list drops the hand-added copy.
+
+Agent run sound uses the existing mute and volume. `playAskUserSound` plays `/sound/ask_user.mp3` when `AskUserDock` first shows a question. It is the same setting as the complete and error chimes. It is not a second player.
+
 The Connector section is not a second settings file. It edits `cometmind.mcp`. On open, it shows the last connector catalog from local storage. It then fetches the remote catalog and replaces that cache. Generation and embedding model choices live in the Models section. They are not in a separate provider form.
 
 Electron merges `cometline-settings.json` and `cometline-desktop.json` for the UI. On write, it splits them again.
@@ -481,6 +488,8 @@ The renderer files no longer narrate what the next line does. A comment that onl
 - The root layout also runs in the mini window and the settings window. Health polling and desktop notifications stay on the main window. A second window polling the same job would raise the same notification again.
 - Agent mode is saved on the session. After the composer binds that mode once, a later store refresh must not overwrite the chip. A refresh that only updates the title still carries `agent_mode`. Writing it back would snap a Tab press to the old mode.
 - `/cstack-mode` is one turn. It must not call the session patch that the mode chip uses. If it did, the next message would stay in cstack after the slash.
+- A space face is derived from the current turn, not from a later pending tool. A reverse scan that returns on that tool keeps the face on `tools` while the assistant is still thinking or composing.
+- Gaze is one shared listener. A new face that adds its own `pointermove` handler writes style on every event. `prefers-reduced-motion` rests every follower.
 - The question card and the todo list already have a dock outside the thread. Their tool rows stay folded. Opening both would show the same control twice.
 - `--workspace-panel-width` has one writer, `AppShell`. A second seed that uses `window.innerWidth` shrinks the panel and then grows it when the sidebar opens.
 - Transcript hydration hides the thread until the first page is anchored. The opacity failsafe is a wall-clock deadline. Resetting it when `threadItems` changes leaves the thread invisible. That was issue 157.

@@ -261,6 +261,7 @@ A tool **surface** is a capability policy. It is not a separate registry of chos
 | FS / shell / web | `read_file`, `edit_file`, `write_file`, `list_dir`, `glob`, `grep`, `run_command`, `web_fetch`, `web_search` |
 | Skills | `load_skill`, `read_skill_file`, `write_skill`, draft tools (`write_skill_draft`, …) |
 | Subagents / harness | `spawn_general_agent`, `wait_subagents`; `delegate_coding_task` when harness enabled |
+| Spaces | `search_space`, `read_space_session`, `handoff_space` |
 | MCP | `list_mcp_servers`, `reconnect_mcp_server`, `search_mcp_tools`, `use_mcp_tool`. Remote `mcp_{serverId}_{toolName}` tools are called through `use_mcp_tool`, not listed as native tools |
 | Jobs | `list_jobs`, `propose_job`, `create_job`, `claim_job`, `update_job`, `complete_job`, `release_job`, scheduled-job tools |
 | Memory | `recall_task_outcome`, `list_memories`, `search_memories`, `create_memory`, `update_memory`, `delete_memory` |
@@ -358,7 +359,7 @@ An **invariant** is a rule that must stay true.
 
 Before you change CometMind, check these:
 
-- [ ] Sessions stay workspace-scoped. Each session belongs to one workspace.
+- [ ] Sessions stay in one workspace and one persona. A list without `persona_id` must not mix spaces.
 - [ ] One run per session is enforced
 - [ ] `done` is always sent
 - [ ] Tool calls are saved before their results

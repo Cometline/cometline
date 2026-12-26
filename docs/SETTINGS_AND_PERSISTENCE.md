@@ -51,7 +51,7 @@ Examples:
 - default model roles
 - most `cometmind` runtime config
 - appearance settings like hero glow and caret trail
-- persona selection
+- persona selection (`app.personaId`, the open space). A running session keeps its own persona.
 - mini window inactivity timeout
 - storage and retention settings
 - memory retrieval, lifecycle, and embedding settings

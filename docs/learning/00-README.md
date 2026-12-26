@@ -4,7 +4,7 @@ This is a reading path for the Cometline monorepo. A **monorepo** is one git rep
 
 These guides are built from the **GitNexus knowledge graph** for `cometline`. They also use the main architecture doc (`ARCHITECTURE_GUIDE.md`). A knowledge graph is a stored map of code names and the links between them. Use GitNexus status when you need current index counts. Do not copy counts that change over time into these docs.
 
-The series was last checked against `v1.9.24` (`1e8d9f76`, the `v1.9.24` release commit). Later commits can change a path or a setting name. When a detail matters, check the code named in that section.
+The series was last checked against `v2.1.1` (`fa240a8f`, the `v2.1.1` release commit). Later commits can change a path or a setting name. When a detail matters, check the code named in that section.
 
 The tables below use a few technical words.
 
@@ -65,6 +65,7 @@ The tables below use a few technical words.
 | Understand jobs and scheduled jobs | [06-cometmind-features.md](./06-cometmind-features.md) → Jobs section |
 | See why a closed laptop still runs a due schedule | [06-cometmind-features.md](./06-cometmind-features.md) → Scheduled jobs |
 | Understand cstack mode, `/cstack-mode`, and the workflow pack | [06-cometmind-features.md](./06-cometmind-features.md) → Cstack workflow mode, and [03-data-flows.md](./03-data-flows.md) → Flow 15 |
+| Understand persona spaces, faces, and handoff | [06-cometmind-features.md](./06-cometmind-features.md) → Persona spaces, and [03-data-flows.md](./03-data-flows.md) → Flow 16 |
 | Understand settings persistence | [07-cometline-desktop.md](./07-cometline-desktop.md) → Settings persistence + [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md) |
 
 ## Companion docs (outside this series)

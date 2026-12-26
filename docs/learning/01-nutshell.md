@@ -44,7 +44,8 @@ A dependency is a module that another module needs. Calls go only in the arrow d
 
 | Feature                 | One-line explanation                                                            |
 | ----------------------- | ------------------------------------------------------------------------------- |
-| **Workspace isolation** | Each project has its own sessions and memories. File tools are sandboxed. Sandboxed means they cannot leave that project. |
+| **Workspace isolation** | File tools stay inside the open project. A **workspace** is one project folder. Sandboxed means they cannot leave that folder. |
+| **Persona spaces** | Each persona has its own chats, jobs, and memories. Switching space does not mix those lists. The face in the sidebar follows that space's agent state. |
 | **Semantic memory**     | Semantic means by meaning, not only by exact words. The app loads related facts before a turn. It saves new facts after a turn. The companion can remember them. |
 | **Agent Skills**        | Reusable prompt templates. You start one with `/skill-name`. |
 | **ACP coding harness**  | A harness is an external coding program. CometMind sends coding tasks to OpenCode, Claude Code, or Codex. Each one uses a fixed CLI profile. CLI means command-line interface. |
@@ -107,7 +108,7 @@ GitNexus confirms the main call path. `Runner.Run` is in `cometmind/internal/age
 | Path                                    | Contents                                                       |
 | --------------------------------------- | -------------------------------------------------------------- |
 | `~/.cometmind/cometline-settings.json`  | Runtime settings: providers and CometMind config. The agent may edit this file. |
-| `~/.cometmind/cometline-desktop.json`   | Desktop UI only: appearance, shortcuts, and app/persona |
+| `~/.cometmind/cometline-desktop.json`   | Desktop UI only: appearance, shortcuts, and `app.personaId` (the open space) |
 | `~/.cometmind/cometline-workspace.json` | The selected workspace path |
 | `~/.cometmind/cometmind.db`             | Sessions, messages, tool calls, and memories (SQLite) |
 | `~/.cometmind/logs/cometline.log`       | Main sidecar log. A sidecar is the helper process the desktop app starts. |

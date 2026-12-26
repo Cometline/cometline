@@ -302,7 +302,7 @@ An **embedding** is a list of numbers that stands for text. **Top-k** means the 
 
 GitNexus process `proc_198_search` follows `Service.Search` → `retriever.search` → `retriever.retrieve` in `internal/memory/`.
 
-Memories are **workspace-scoped**. That means each workspace has its own memories. A **workspace** is one project folder. Manage them in Settings → Memory.
+Memories belong to one persona. A row with an empty `persona_id` is read as `minako`. Another space does not retrieve it. Manage the open space's memories in Settings → Memory. A **workspace** is still one project folder. File tools stay inside it. Sessions do not.
 
 ---
 
@@ -471,6 +471,40 @@ PATCH /api/v1/sessions/{id}              expand slash, send agent_mode=cstack
 Discord uses the same slash rule in `cometmind/cmd/gateway.go`. If the text starts with `/cstack-mode`, that gateway turn runs in cstack even when the saved mode is `auto`.
 
 Startup calls `cstack.Root`, then `cstack.EnsurePack` in the background with a cancelable context. `Runtime.Close` cancels that fetch and waits for it before it stops workers. The whole fetch also has a one-minute deadline, so shutdown cannot hang on a slow network.
+
+---
+
+## Flow 16: Switch persona space
+
+A **space** is one persona's chats, jobs, and memories. It is not a workspace. The open space is `app.personaId` in `cometline-desktop.json`. Built-in ids are `orb`, `minako`, and `souma`. `orb` is the first-launch default in the desktop app. A session created with an empty persona still stores `minako`.
+
+```text
+sidebar radio, or previousSpace / nextSpace
+        |
+        v
+switchSpace(id)                         secondary window uses the same helper
+        |
+        +-- preview already loaded this id --> reuse that session list
+        |
+        +-- otherwise --> GET /api/v1/sessions?all=true&persona_id={id}
+        |
+        v
+selectSpace IPC writes app.personaId only
+        |
+        v
+session list and face follow that space
+        |
+        +-- running in that space --> faceActionFromItems on the current turn
+        +-- failed --> error
+        +-- unread, and you are not watching --> notify (the .notify-dot)
+        +-- not the open space, and idle --> sleep
+```
+
+`previousSpace` and `nextSpace` default to Command-Option-Left and Command-Option-Right. They walk `listPersonaChoices`. They do not wrap at the ends. The finger-follow swipe was removed. Click and these chords are the switch.
+
+A running session keeps the persona it was created with. Changing `app.personaId` does not move that run.
+
+`search_space` and `read_space_session` stay in the calling space. `handoff_space` asks another persona. The HTTP path is `POST /api/v1/sessions/{id}/handoffs`. The reply is a card (`session_id`, `reply`). It does not copy the transcript. Owned files can be named in `file_ids`. A later handoff in the same turn can continue `target_session_id`.
 
 ---
 
