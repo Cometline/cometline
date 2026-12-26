@@ -47,6 +47,9 @@ type Runner struct {
 
 	// Events publishes background results after the turn SSE channel has closed.
 	Events interface{ Publish(event.Event) }
+	// HandoffResults returns unread persona handoff results for this session.
+	// Empty means the turn can finish. A non-empty block is one more step.
+	HandoffResults func(sessionID string) string
 	// ReviewChild runs the hidden turn-review fork. Nil skips the fork.
 	ReviewChild ReviewChild
 	// reviewMu keeps one review child running. A later eligible turn replaces
@@ -70,6 +73,9 @@ func (r *Runner) Run(ctx context.Context, turn session.AgentTurn, ch chan<- even
 		r.MaxSteps = 100
 	}
 	r.initTurnState(ctx, s)
+	if collected := r.openingHandoffResults(ctx, turn.ID); collected != "" {
+		s.nudges.handoffResults = collected
+	}
 
 	// MaxSteps limits work rounds. If they are exhausted, make one final
 	// tool-free request so the user still receives a best-effort answer.

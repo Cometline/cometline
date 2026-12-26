@@ -95,7 +95,7 @@ CometMind serves `/api/v1/*` on localhost. These are the core endpoints.
 | `POST`         | `/api/v1/sessions`                    | Create a session                           |
 | `GET`          | `/api/v1/sessions?workspace_path=...` | List sessions. Add `persona_id` to stay in one space. `all=true` with `persona_id` lists that space across workspaces. |
 | `GET`          | `/api/v1/spaces/search`               | Search titles and messages in one space    |
-| `POST`         | `/api/v1/sessions/{id}/handoffs`      | Ask another persona one question           |
+| `POST`         | `/api/v1/sessions/{id}/handoffs`      | Ask another persona. Returns when they have the question, not the reply. |
 | `GET`          | `/api/v1/sessions/{id}/messages`      | Load the transcript                        |
 | `POST`         | `/api/v1/sessions/{id}/messages`      | Send a message and open an SSE stream      |
 | `DELETE`       | `/api/v1/sessions/{id}/runs/current`  | Cancel the in-flight run                   |

@@ -647,6 +647,69 @@ describe('chatStore session switching', () => {
 		).toBe(true);
 	});
 
+	it('continues the sent bubble when a handoff is still part of the same turn', async () => {
+		vi.mocked(getSessionMessages).mockResolvedValue({
+			session_id: 'sess-a',
+			items: [
+				{ type: 'user', text: 'ask' },
+				{
+					type: 'tool',
+					tool_name: 'handoff_space',
+					tool_input: { to_persona_id: 'poteto' },
+					tool_output: '{"session_id":"chat","status":"pending"}'
+				},
+				{ type: 'assistant', text: 'sent' }
+			]
+		});
+		vi.mocked(streamSessionEvents).mockImplementation(async function* () {
+			yield { type: 'text_delta', delta: ' waiting' };
+			yield { type: 'done' };
+		});
+
+		chatStore.bindSession('sess-a');
+		await chatStore.loadTranscript('sess-a');
+		await chatStore.resumeRun('sess-a');
+
+		const assistants = chatStore.items.filter((item) => item.type === 'assistant');
+		expect(assistants).toHaveLength(1);
+		expect(assistants[0]).toMatchObject({ text: 'sent waiting' });
+	});
+
+	it('fills the reply bubble when a handoff follow-up resumes', async () => {
+		vi.mocked(getSessionMessages).mockResolvedValue({
+			session_id: 'sess-a',
+			items: [
+				{ type: 'user', text: 'ask' },
+				{
+					type: 'tool',
+					tool_name: 'handoff_space',
+					tool_input: { to_persona_id: 'poteto' },
+					tool_output: '{"session_id":"chat","status":"pending"}'
+				},
+				{ type: 'assistant', text: 'sent' },
+				{ type: 'system', text: 'cometmind:handoff-reply:v1' }
+			]
+		});
+		vi.mocked(streamSessionEvents).mockImplementation(async function* () {
+			yield { type: 'text_delta', delta: 'pong' };
+			yield { type: 'done' };
+		});
+
+		chatStore.bindSession('sess-a');
+		await chatStore.loadTranscript('sess-a');
+		const before = chatStore.items.filter((item) => item.type === 'assistant');
+		expect(before.map((item) => (item.type === 'assistant' ? item.text : ''))).toEqual([
+			'sent',
+			''
+		]);
+		await chatStore.resumeRun('sess-a');
+
+		const assistants = chatStore.items.filter((item) => item.type === 'assistant');
+		expect(assistants).toHaveLength(2);
+		expect(assistants[0]).toMatchObject({ text: 'sent' });
+		expect(assistants[1]).toMatchObject({ text: 'pong' });
+	});
+
 	it('switches a conflicting send to the current run stream', async () => {
 		const onConflict = vi.fn();
 		let releaseResume: (() => void) | undefined;

@@ -109,7 +109,9 @@ func (HandoffSpace) Spec() toolkit.ToolSpec {
 		Name: "handoff_space",
 		Description: "Ask another persona on this runtime. A turn may hand off more than once, including asking back. " +
 			"Optionally continue its session and share only explicitly selected owned file IDs. " +
-			"Returns session_id and reply. Reply to the user with the persona name, not the id.",
+			"Returns when that persona has the question, not when they have answered. Do not poll. " +
+			"A later run brings session_id, status, and reply. Do not treat the handoff as accepted work until that run has seen the result. " +
+			"Reply to the user with the persona name, not the id.",
 		Parameters: json.RawMessage(`{"type":"object","properties":{
 			"to_persona_id":{"type":"string","minLength":1},
 			"text":{"type":"string","minLength":1},

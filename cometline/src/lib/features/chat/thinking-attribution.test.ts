@@ -11,6 +11,7 @@ import {
 	shouldGroupAssistantTimeline
 } from './thinking-attribution';
 import type { ChatItem } from '#lib/types.js';
+import { handoffRepliesForAssistant } from './parse-handoff-reply.js';
 
 describe('buildThinkingAttribution', () => {
 	it('buffers memory from prior turns into the matching assistant block', () => {
@@ -464,6 +465,41 @@ describe('shouldGroupAssistantTimeline', () => {
 	});
 });
 
+describe('handoff reply placement', () => {
+	const tool = {
+		id: 'tool',
+		type: 'tool' as const,
+		toolName: 'handoff_space',
+		input: { to_persona_id: 'poteto', text: 'ping' },
+		output: '{"session_id":"chat","status":"pending"}'
+	};
+	const sent = { id: 'sent', type: 'assistant' as const, text: 'sent' };
+	const reply = { id: 'reply', type: 'assistant' as const, text: 'pong' };
+
+	it('keeps the card on the sent bubble until a reply bubble exists', () => {
+		expect(handoffRepliesForAssistant([sent, tool], 'sent')).toEqual([
+			{ personaId: 'poteto', sessionId: 'chat' }
+		]);
+	});
+
+	it('moves the card to the first reply bubble and does not cross a user turn', () => {
+		const items: ChatItem[] = [
+			sent,
+			{ id: 'gap', type: 'assistant', text: '' },
+			tool,
+			reply,
+			{ id: 'u2', type: 'user', text: 'next' },
+			{ id: 'later', type: 'assistant', text: 'later' }
+		];
+		expect(handoffRepliesForAssistant(items, 'sent')).toEqual([]);
+		expect(handoffRepliesForAssistant(items, 'gap')).toEqual([]);
+		expect(handoffRepliesForAssistant(items, 'reply')).toEqual([
+			{ personaId: 'poteto', sessionId: 'chat' }
+		]);
+		expect(handoffRepliesForAssistant(items, 'later')).toEqual([]);
+	});
+});
+
 describe('handoff_space pinning', () => {
 	it('leaves a usable reply in the assistant timeline for the chip under copy', () => {
 		const handoff: Extract<ChatItem, { type: 'tool' }> = {
@@ -471,7 +507,7 @@ describe('handoff_space pinning', () => {
 			type: 'tool',
 			toolName: 'handoff_space',
 			input: { to_persona_id: 'souma', text: 'Check the plan' },
-			output: '{"session_id":"destination","reply":"Looks good."}'
+			output: '{"session_id":"destination","status":"pending"}'
 		};
 		const items: ChatItem[] = [
 			{ id: 'a1', type: 'assistant', text: 'I checked with Souma.' },

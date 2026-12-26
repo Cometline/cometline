@@ -50,40 +50,41 @@ const memoryExtractionConcurrency = 3
 
 // Runtime is the composition root shared by the CLI and server.
 type Runtime struct {
-	Config           *config.Config
-	DB               *sql.DB
-	Sessions         *session.Service
-	Usage            *usage.Service
-	Memory           *memory.Service
-	Compatibility    *modelcompat.Resolver
-	Events           *event.Hub
-	Jobs             *jobs.Service
-	Inbox            *inbox.Service
-	Curator          *skillcurator.Service
-	Scheduler        *scheduler.Service
-	jobSettings      jobs.Settings
-	jobSettingsMu    sync.RWMutex
-	SystemPrompt     string
-	acpMgr           *acp.SessionManager
-	mcpMgr           *mcppkg.Manager
-	subagentOrch     *subagent.Orchestrator
-	todos            *interact.TodoStore
-	questions        *interact.Gate
-	Handoff          spaces.HandoffFunc
-	packFetch        chan struct{}
-	cancelPack       context.CancelFunc
-	memorySem        chan struct{} // bounds concurrent memory-extraction goroutines
-	isRunning        func(sessionID string) bool
-	retentionMu      sync.Mutex
-	reloadMu         sync.Mutex
-	jobsChanged      chan struct{}
-	retentionChanged chan struct{}
-	backupChanged    chan struct{}
-	autonomyWorker   *autonomy.Worker
-	inboxWorker      *inboxworker.Worker
-	workers          *supervisor
-	closeOnce        sync.Once
-	closeErr         error
+	Config             *config.Config
+	DB                 *sql.DB
+	Sessions           *session.Service
+	Usage              *usage.Service
+	Memory             *memory.Service
+	Compatibility      *modelcompat.Resolver
+	Events             *event.Hub
+	Jobs               *jobs.Service
+	Inbox              *inbox.Service
+	Curator            *skillcurator.Service
+	Scheduler          *scheduler.Service
+	jobSettings        jobs.Settings
+	jobSettingsMu      sync.RWMutex
+	SystemPrompt       string
+	acpMgr             *acp.SessionManager
+	mcpMgr             *mcppkg.Manager
+	subagentOrch       *subagent.Orchestrator
+	todos              *interact.TodoStore
+	questions          *interact.Gate
+	Handoff            spaces.HandoffFunc
+	TakeHandoffResults func(sessionID string) string
+	packFetch          chan struct{}
+	cancelPack         context.CancelFunc
+	memorySem          chan struct{} // bounds concurrent memory-extraction goroutines
+	isRunning          func(sessionID string) bool
+	retentionMu        sync.Mutex
+	reloadMu           sync.Mutex
+	jobsChanged        chan struct{}
+	retentionChanged   chan struct{}
+	backupChanged      chan struct{}
+	autonomyWorker     *autonomy.Worker
+	inboxWorker        *inboxworker.Worker
+	workers            *supervisor
+	closeOnce          sync.Once
+	closeErr           error
 }
 
 // New builds a Runtime from the environment and filesystem.

@@ -142,7 +142,7 @@ describe('space requests', () => {
 	});
 
 	it('posts a JSON handoff with files to a continuing session and returns the card', async () => {
-		const card = { session_id: 'review', reply: '4' };
+		const card = { session_id: 'review', status: 'pending' as const };
 		const requests = captureRequests(card);
 		const body = {
 			to_persona_id: 'souma',

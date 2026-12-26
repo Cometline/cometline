@@ -7,7 +7,15 @@ import { sessionStore } from '#lib/stores/session.svelte.js';
 import { foreground } from '#lib/stores/foreground.svelte.js';
 import { sessionVisitHistory } from '#lib/stores/session-visit-history.svelte.js';
 import type { Session } from '#lib/types.js';
-import { activeSpaceId, previewSpace, spaceSessions, switchSpace } from './switch-space';
+import {
+	activeSpaceId,
+	noteSpaceRun,
+	previewSpace,
+	setSpaceSessionRunning,
+	resetSpaceLists,
+	spaceSessions,
+	switchSpace
+} from './switch-space';
 import { navigateToSession } from './navigate-to-session';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
@@ -31,6 +39,7 @@ afterEach(() => {
 	foreground.preview = null;
 	foreground.switching = false;
 	sessionStore.setSessions([]);
+	resetSpaceLists();
 	sessionVisitHistory.reset();
 	localStorage.clear();
 	settingsStore.apply({
@@ -79,6 +88,47 @@ describe('TestSidebarSwipeRestoresRecentSession', () => {
 		expect(await switchSpace('nova')).toBe(true);
 		expect(spaceSessions('orb').map((item) => item.id)).toEqual(['morning']);
 		expect(spaceSessions('souma').map((item) => item.id)).toEqual(['review']);
+	});
+
+	it('loads an unvisited neighbor when its run starts', async () => {
+		sessionStore.setSessions([morning]);
+		const custom = {
+			id: 'poteto',
+			name: 'Poteto',
+			avatarPath: '',
+			avatarToken: '',
+			soulPath: '/poteto.md',
+			createdAt: 0
+		};
+		settingsStore.apply({
+			...settingsStore.settings,
+			app: {
+				...settingsStore.settings.app,
+				personas: { custom: [custom] }
+			}
+		});
+		expect(settingsStore.settings.app.personas.custom.map((persona) => persona.id)).toContain(
+			'poteto'
+		);
+		const running = session('review', 'poteto');
+		running.running = true;
+		list.mockImplementation(async (id) => ({
+			sessions: id === 'poteto' ? [running] : []
+		}));
+		await noteSpaceRun('review', true);
+		expect(spaceSessions('poteto').find((item) => item.id === 'review')?.running).toBe(true);
+		expect(foreground.id).toBe('orb');
+	});
+
+	it('marks a cached neighbor session running without opening that space', async () => {
+		sessionStore.setSessions([morning]);
+		list.mockResolvedValueOnce({ sessions: [review] });
+		expect(await switchSpace('souma')).toBe(true);
+		list.mockResolvedValueOnce({ sessions: [morning] });
+		expect(await switchSpace('orb')).toBe(true);
+		expect(setSpaceSessionRunning('review', true)).toBe(true);
+		expect(spaceSessions('souma').find((item) => item.id === 'review')?.running).toBe(true);
+		expect(foreground.id).toBe('orb');
 	});
 
 	it('opens the new space session inside the mini window', async () => {

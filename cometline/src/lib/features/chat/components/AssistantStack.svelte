@@ -13,7 +13,7 @@
 		pinnedJobProposalsForAssistant,
 		shouldGroupAssistantTimeline
 	} from '#lib/features/chat/thinking-attribution.js';
-	import { parseHandoffReply } from '#lib/features/chat/parse-handoff-reply.js';
+	import { handoffRepliesForAssistant } from '#lib/features/chat/parse-handoff-reply.js';
 	import { timelineEntryKey } from '#lib/features/chat/thread-view-helpers.js';
 	import type { AssistantStackContext } from '#lib/features/chat/assistant-stack-props.js';
 	import type { ChatItem } from '#lib/stores/chat.svelte.js';
@@ -53,18 +53,7 @@
 	);
 	const grouped = $derived(shouldGroupAssistantTimeline(item, timeline));
 	const pinnedTools = $derived(pinnedJobProposalsForAssistant(item.id, context.threadItems));
-	const handoffReplies = $derived.by(() => {
-		const start = context.threadItems.findIndex((entry) => entry.id === item.id);
-		if (start < 0) return [];
-		const replies = [];
-		for (const entry of context.threadItems.slice(start + 1)) {
-			if (entry.type === 'user' || entry.type === 'assistant') break;
-			if (entry.type !== 'tool') continue;
-			const reply = parseHandoffReply(entry);
-			if (reply) replies.push(reply);
-		}
-		return replies;
-	});
+	const handoffReplies = $derived(handoffRepliesForAssistant(context.threadItems, item.id));
 	const maxVisible = $derived(
 		item.id === context.streamingAssistantId && context.sessionStreaming ? 3 : 0
 	);
@@ -139,10 +128,7 @@
 		/>
 	{/each}
 	{#if item.text.trim() && item.id !== context.streamingAssistantId}
-		<div class="message-actions m-1">
-			{#each handoffReplies as reply (`${reply.personaId}:${reply.sessionId}`)}
-				<HandoffReplyCard handoff={reply} />
-			{/each}
+		<div class="message-actions m-1" class:has-handoff={handoffReplies.length > 0}>
 			<button
 				type="button"
 				class="message-action m-1"
@@ -159,6 +145,19 @@
 					<span>Copy</span>
 				{/if}
 			</button>
+			{#if handoffReplies.length}
+				<div class="handoff-replies">
+					{#each handoffReplies as reply (`${reply.personaId}:${reply.sessionId}`)}
+						<HandoffReplyCard handoff={reply} />
+					{/each}
+				</div>
+			{/if}
+		</div>
+	{:else if handoffReplies.length}
+		<div class="handoff-replies alone">
+			{#each handoffReplies as reply (`${reply.personaId}:${reply.sessionId}`)}
+				<HandoffReplyCard handoff={reply} />
+			{/each}
 		</div>
 	{/if}
 	{#if showActivitySpinner}
@@ -250,10 +249,9 @@
 	}
 
 	.message-actions {
-		display: flex;
-		align-items: center;
-		gap: 4px;
-		position: relative;
+		display: grid;
+		grid-template-columns: auto 1fr;
+		align-items: start;
 		width: 100%;
 		margin-top: -2px;
 	}
@@ -268,10 +266,26 @@
 		opacity: 1;
 	}
 
-	.message-actions :global(.handoff-reply) {
-		position: absolute;
-		left: 50%;
-		translate: -50% 0;
+	.handoff-replies {
+		grid-column: 1 / -1;
+		grid-row: 1;
+		justify-self: center;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
+		opacity: 1;
+	}
+
+	.handoff-replies.alone {
+		width: 100%;
+		align-items: center;
+		margin-top: 8px;
+	}
+
+	.message-actions :global(.message-action) {
+		grid-column: 1;
+		grid-row: 1;
 	}
 
 	.message-action {

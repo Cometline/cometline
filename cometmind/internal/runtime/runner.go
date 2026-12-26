@@ -137,8 +137,9 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 			Endpoint:   provider.CompatibilityEndpoint(r.Config, sess.ProviderID),
 			ModelID:    sess.ModelID,
 		},
-		Events:      r.Events,
-		ReviewChild: r.runSkillReviewChild,
+		Events:         r.Events,
+		HandoffResults: r.TakeHandoffResults,
+		ReviewChild:    r.runSkillReviewChild,
 		SkillUsed: func(name string) {
 			if r.Curator == nil {
 				return

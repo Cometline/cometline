@@ -22,8 +22,7 @@ vi.mock('#lib/stores/settings.svelte.js', () => ({
 
 const handoff: HandoffReply = {
 	personaId: 'kitty',
-	sessionId: 'kitty-chat',
-	reply: 'merged the PR'
+	sessionId: 'kitty-chat'
 };
 
 describe('handoff reply card', () => {

@@ -271,6 +271,62 @@ func runAndDrain(t *testing.T, r *Runner, turn session.AgentTurn) ([]event.Event
 	return runAndDrainWithContext(t, context.Background(), r, turn)
 }
 
+func TestRunner_OpeningHandoffResultIsInjectedOnce(t *testing.T) {
+	store := &fakeStore{}
+	provider := &capturingSequentialFakeProvider{sequences: [][]cometsdk.Event{{
+		cometsdk.TextDeltaEvent{Text: "pong"},
+		cometsdk.StepFinishEvent{FinishReason: cometsdk.FinishStop, Usage: cometsdk.TokenUsage{InputTokens: 1, OutputTokens: 1}},
+		cometsdk.DoneEvent{},
+	}}}
+	pending := "session_id: chat\nstatus: completed\nreply: later"
+	r := &Runner{
+		Provider: provider,
+		Sessions: store,
+		Registry: tools.NewRegistry(t.TempDir()),
+		HandoffResults: func(sessionID string) string {
+			if sessionID != "s1" {
+				t.Errorf("session = %s", sessionID)
+			}
+			block := pending
+			pending = ""
+			return block
+		},
+	}
+
+	if _, err := runAndDrain(t, r, session.AgentTurn{ID: "s1", ModelID: "m"}); err != nil {
+		t.Fatal(err)
+	}
+	if pending != "" {
+		t.Fatal("opening handoff result was not taken")
+	}
+	if len(provider.requests) != 1 || !requestContainsUserNudge(provider.requests[0], "reply: later") {
+		t.Fatalf("requests = %#v", provider.requests)
+	}
+}
+
+func TestRunner_FollowUpContextIsNotDrainedAgain(t *testing.T) {
+	store := &fakeStore{}
+	provider := &capturingSequentialFakeProvider{sequences: [][]cometsdk.Event{{
+		cometsdk.TextDeltaEvent{Text: "pong"},
+		cometsdk.StepFinishEvent{FinishReason: cometsdk.FinishStop, Usage: cometsdk.TokenUsage{InputTokens: 1, OutputTokens: 1}},
+		cometsdk.DoneEvent{},
+	}}}
+	r := &Runner{
+		Provider:       provider,
+		Sessions:       store,
+		Registry:       tools.NewRegistry(t.TempDir()),
+		HandoffResults: func(string) string { return "" },
+	}
+	ctx := context.WithValue(context.Background(), HandoffResultContextKey{}, "session_id: chat\nstatus: completed\nreply: pong")
+
+	if _, err := runAndDrainWithContext(t, ctx, r, session.AgentTurn{ID: "s1", ModelID: "m"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(provider.requests) != 1 || !requestContainsUserNudge(provider.requests[0], "reply: pong") || requestContainsUserNudge(provider.requests[0], "reply: no") {
+		t.Fatalf("requests = %#v", provider.requests)
+	}
+}
+
 func TestRunner_TextOnlyTurnPersistsAndStops(t *testing.T) {
 	store := &fakeStore{}
 	provider := &fakeProvider{events: []cometsdk.Event{

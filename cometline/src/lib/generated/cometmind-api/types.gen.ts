@@ -55,7 +55,10 @@ export type CreateHandoffRequest = {
 
 export type HandoffCard = {
     session_id: string;
-    reply: string;
+    /**
+     * pending means the other persona has the question.
+     */
+    status: string;
 };
 
 /**
@@ -1136,7 +1139,8 @@ export type DoneEvent = {
 
 export type TurnStatusEvent = {
     type: 'turn_status';
-    phase: 'retrieving_memories' | 'compacting_context' | 'contacting_model' | 'composing_response' | 'running_tools' | 'continuing';
+    session_id?: string;
+    phase: 'retrieving_memories' | 'compacting_context' | 'contacting_model' | 'composing_response' | 'running_tools' | 'continuing' | 'thinking';
     message?: string;
 };
 
@@ -3267,7 +3271,7 @@ export type CreateHandoffError = CreateHandoffErrors[keyof CreateHandoffErrors];
 
 export type CreateHandoffResponses = {
     /**
-     * Target session and reply, without its transcript
+     * Target session accepted the question. The reply arrives in a later caller run.
      */
     201: HandoffCard;
 };

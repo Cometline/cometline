@@ -35,6 +35,7 @@ func (r *Runner) executeToolBatch(
 	}
 	s.nudges.subagentWait = r.hasActiveSubagents(s.turn.ID)
 	s.nudges.subagentResults = ""
+	s.nudges.handoffResults = ""
 	return nil
 }
 

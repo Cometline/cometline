@@ -16,11 +16,71 @@ export { activeSpaceId };
 let previewGeneration = 0;
 let switchGeneration = 0;
 const spaceLists = new Map<string, Session[]>();
+const spacePhases = new Map<string, string>();
+
+export function resetSpaceLists() {
+	spaceLists.clear();
+	spacePhases.clear();
+}
+
+export function spacePhase(sessionId: string): string | undefined {
+	return spacePhases.get(sessionId);
+}
+
+export function noteSpacePhase(sessionId: string, phase: string) {
+	if (!phase) {
+		spacePhases.delete(sessionId);
+		return;
+	}
+	spacePhases.set(sessionId, phase);
+}
 
 export function spaceSessions(id: string): Session[] {
 	if (id === foreground.id) return sessionStore.sessions;
-	if (foreground.preview?.id === id) return foreground.preview.sessions;
-	return spaceLists.get(id) ?? [];
+	return spaceLists.get(id) ?? (foreground.preview?.id === id ? foreground.preview.sessions : []);
+}
+
+export function setSpaceSessionRunning(sessionId: string, running: boolean): boolean {
+	for (const sessions of spaceLists.values()) {
+		const index = sessions.findIndex((item) => item.id === sessionId);
+		if (index < 0) continue;
+		const current = sessions[index];
+		if (!current) return true;
+		if (!running) spacePhases.delete(sessionId);
+		if (current.running === running) return true;
+		sessions[index] = { ...current, running };
+		return true;
+	}
+	if (foreground.preview?.sessions.some((item) => item.id === sessionId)) {
+		foreground.preview = {
+			...foreground.preview,
+			sessions: foreground.preview.sessions.map((item) =>
+				item.id === sessionId ? { ...item, running } : item
+			)
+		};
+		return true;
+	}
+	return false;
+}
+
+export async function noteSpaceRun(sessionId: string, running: boolean): Promise<void> {
+	if (setSpaceSessionRunning(sessionId, running)) return;
+	if (sessionStore.sessions.some((item) => item.id === sessionId)) return;
+	const ids = [
+		'orb',
+		'minako',
+		'souma',
+		...settingsStore.settings.app.personas.custom.map((persona) => persona.id)
+	];
+	for (const id of ids) {
+		if (id === foreground.id) continue;
+		try {
+			const sessions = await loadSpace(id);
+			if (sessions.some((item) => item.id === sessionId)) return;
+		} catch {
+			continue;
+		}
+	}
 }
 
 async function loadSpace(id: string) {

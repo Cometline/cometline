@@ -15,7 +15,7 @@ type HandoffRequest struct {
 
 type Card struct {
 	SessionID string `json:"session_id"`
-	Reply     string `json:"reply"`
+	Status    string `json:"status"`
 }
 
 type HandoffFunc func(context.Context, string, HandoffRequest) (Card, error)

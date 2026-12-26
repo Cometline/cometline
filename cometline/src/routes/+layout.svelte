@@ -9,7 +9,7 @@
 	import { settingsStore, readHasDismissedSetupWizardSync } from '#lib/stores/settings.svelte.js';
 	import { sessionStore } from '#lib/stores/session.svelte.js';
 	import { foreground } from '#lib/stores/foreground.svelte.js';
-	import { switchSpace } from '#lib/actions/switch-space.js';
+	import { noteSpacePhase, noteSpaceRun, switchSpace } from '#lib/actions/switch-space.js';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import { heroComposerCssVars } from '#lib/hero-composer-appearance.js';
@@ -80,6 +80,12 @@
 		};
 		const stopRuntimeEvents = startRuntimeEventStream(
 			(event) => {
+				if (event.type === 'run_started' || event.type === 'run_finished') {
+					void noteSpaceRun(event.session_id, event.type === 'run_started');
+				}
+				if (event.type === 'turn_status' && event.session_id) {
+					noteSpacePhase(event.session_id, event.phase);
+				}
 				if (
 					(event.type === 'session_cleared' ||
 						event.type === 'run_started' ||

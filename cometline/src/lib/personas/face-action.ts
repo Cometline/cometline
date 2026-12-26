@@ -52,6 +52,15 @@ function pendingToolAction(item: Extract<ChatItem, { type: 'tool' }>, now: numbe
 	return isMcpTool(item) ? 'mcp' : 'tools';
 }
 
+export function faceActionForPhase(phase: string | undefined): FaceAction {
+	if (phase === 'running_tools') return 'tools';
+	if (phase === 'retrieving_memories') return 'memory';
+	if (phase === 'compacting_context') return 'waiting';
+	if (phase === 'composing_response') return 'composing';
+	if (phase === 'thinking') return 'thinking';
+	return 'thinking';
+}
+
 function assistantPhaseAction(item: Extract<ChatItem, { type: 'assistant' }>): FaceAction | null {
 	if (item.activityPhase === 'running_tools') return 'tools';
 	if (item.activityPhase === 'retrieving_memories') return 'memory';
@@ -153,12 +162,12 @@ export function faceActionForSpace(input: {
 	failed: boolean;
 	watching: boolean;
 	items?: readonly ChatItem[];
+	phase?: string;
 	now?: number;
 }): FaceAction {
 	if (input.running) {
-		return input.items
-			? faceActionFromItems(input.items, true, input.failed, input.now)
-			: 'thinking';
+		if (input.items) return faceActionFromItems(input.items, true, input.failed, input.now);
+		return faceActionForPhase(input.phase);
 	}
 	if (input.failed) return 'error';
 	if (input.unread) return 'notify';
