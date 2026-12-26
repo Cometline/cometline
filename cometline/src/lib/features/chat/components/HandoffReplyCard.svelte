@@ -58,7 +58,7 @@
 		width: fit-content;
 		max-width: 100%;
 		gap: 8px;
-		margin-inline: auto;
+		margin-inline: 0;
 		color: var(--text-muted, #8a8a8a);
 		font-size: 12px;
 		line-height: 1.4;

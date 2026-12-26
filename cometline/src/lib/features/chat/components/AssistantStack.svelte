@@ -139,10 +139,7 @@
 		/>
 	{/each}
 	{#if item.text.trim() && item.id !== context.streamingAssistantId}
-		<div class="message-actions m-1">
-			{#each handoffReplies as reply (`${reply.personaId}:${reply.sessionId}`)}
-				<HandoffReplyCard handoff={reply} />
-			{/each}
+		<div class="message-actions m-1" class:has-handoff={handoffReplies.length > 0}>
 			<button
 				type="button"
 				class="message-action m-1"
@@ -159,6 +156,13 @@
 					<span>Copy</span>
 				{/if}
 			</button>
+			{#if handoffReplies.length}
+				<div class="handoff-replies">
+					{#each handoffReplies as reply (`${reply.personaId}:${reply.sessionId}`)}
+						<HandoffReplyCard handoff={reply} />
+					{/each}
+				</div>
+			{/if}
 		</div>
 	{/if}
 	{#if showActivitySpinner}
@@ -250,10 +254,9 @@
 	}
 
 	.message-actions {
-		display: flex;
-		align-items: center;
-		gap: 4px;
-		position: relative;
+		display: grid;
+		grid-template-columns: auto 1fr;
+		align-items: start;
 		width: 100%;
 		margin-top: -2px;
 	}
@@ -268,10 +271,19 @@
 		opacity: 1;
 	}
 
-	.message-actions :global(.handoff-reply) {
-		position: absolute;
-		left: 50%;
-		translate: -50% 0;
+	.handoff-replies {
+		grid-column: 1 / -1;
+		grid-row: 1;
+		justify-self: center;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
+	}
+
+	.message-actions :global(.message-action) {
+		grid-column: 1;
+		grid-row: 1;
 	}
 
 	.message-action {
