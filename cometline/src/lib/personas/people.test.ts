@@ -15,16 +15,24 @@ describe('persona picker choices', () => {
 		]);
 		expect(filterPersonaChoices(choices, 'minako', '').map((item) => item.name)).toEqual([
 			'Orb',
-			'Souma',
 			'Nova'
 		]);
-		expect(filterPersonaChoices(choices, 'minako', 'sou').map((item) => item.id)).toEqual([
-			'souma'
+		expect(filterPersonaChoices(choices, 'orb', 'nov').map((item) => item.id)).toEqual([
+			'nova'
 		]);
 	});
 
 	it('splits hash mentions into persona chips', () => {
-		const choices = listPersonaChoices([]);
+		const choices = listPersonaChoices([
+			{
+				id: 'souma',
+				name: 'Souma',
+				avatarPath: '',
+				avatarToken: '',
+				soulPath: '/souma',
+				createdAt: 0
+			}
+		]);
 		expect(splitPersonaMentions('#Souma hihi', choices)).toEqual([
 			{ kind: 'persona', text: '#Souma', choice: { id: 'souma', name: 'Souma' } },
 			{ kind: 'text', text: ' hihi' }

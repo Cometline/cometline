@@ -49,7 +49,7 @@
 	const actions = createSidebarSessionActions();
 	const custom = $derived(settingsStore.settings.app.personas.custom);
 	const options = $derived.by(() => {
-		const ids = new Set([...BUILTIN_PERSONAS, ...custom].map(({ id }) => id));
+		const ids = new Set(['orb', ...custom.map(({ id }) => id)]);
 		return Array.from(ids, (id) => resolvePersona(id, custom));
 	});
 	const spaceId = $derived(activeSpaceId());
