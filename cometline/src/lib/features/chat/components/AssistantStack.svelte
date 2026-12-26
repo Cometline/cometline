@@ -3,6 +3,7 @@
 	import AssistantMarkdown from '#lib/components/AssistantMarkdown.svelte';
 	import AssistantThinkingWait from '#lib/features/chat/components/AssistantThinkingWait.svelte';
 	import ToolFoldPanel from '#lib/features/chat/components/ToolFoldPanel.svelte';
+	import HandoffReplyCard from '#lib/features/chat/components/HandoffReplyCard.svelte';
 	import AssistantActivityGroup from '#lib/features/chat/components/AssistantActivityGroup.svelte';
 	import TimelineEntryRow from '#lib/features/chat/components/TimelineEntryRow.svelte';
 	import { setReactiveChatTurnContext } from '#lib/features/chat/chat-turn-context.js';
@@ -12,6 +13,7 @@
 		pinnedJobProposalsForAssistant,
 		shouldGroupAssistantTimeline
 	} from '#lib/features/chat/thinking-attribution.js';
+	import { parseHandoffReply } from '#lib/features/chat/parse-handoff-reply.js';
 	import { timelineEntryKey } from '#lib/features/chat/thread-view-helpers.js';
 	import type { AssistantStackContext } from '#lib/features/chat/assistant-stack-props.js';
 	import type { ChatItem } from '#lib/stores/chat.svelte.js';
@@ -51,6 +53,18 @@
 	);
 	const grouped = $derived(shouldGroupAssistantTimeline(item, timeline));
 	const pinnedTools = $derived(pinnedJobProposalsForAssistant(item.id, context.threadItems));
+	const handoffReplies = $derived.by(() => {
+		const start = context.threadItems.findIndex((entry) => entry.id === item.id);
+		if (start < 0) return [];
+		const replies = [];
+		for (const entry of context.threadItems.slice(start + 1)) {
+			if (entry.type === 'user' || entry.type === 'assistant') break;
+			if (entry.type !== 'tool') continue;
+			const reply = parseHandoffReply(entry);
+			if (reply) replies.push(reply);
+		}
+		return replies;
+	});
 	const maxVisible = $derived(
 		item.id === context.streamingAssistantId && context.sessionStreaming ? 3 : 0
 	);
@@ -126,6 +140,9 @@
 	{/each}
 	{#if item.text.trim() && item.id !== context.streamingAssistantId}
 		<div class="message-actions m-1">
+			{#each handoffReplies as reply (`${reply.personaId}:${reply.sessionId}`)}
+				<HandoffReplyCard handoff={reply} />
+			{/each}
 			<button
 				type="button"
 				class="message-action m-1"
@@ -236,14 +253,25 @@
 		display: flex;
 		align-items: center;
 		gap: 4px;
+		position: relative;
+		width: 100%;
 		margin-top: -2px;
+	}
+
+	.message-actions :global(.message-action) {
 		opacity: 0;
 		transition: opacity var(--duration-fast) var(--ease-smooth);
 	}
 
-	.assistant-stack:hover .message-actions,
-	.message-actions:focus-within {
+	.assistant-stack:hover .message-actions :global(.message-action),
+	.message-actions:focus-within :global(.message-action) {
 		opacity: 1;
+	}
+
+	.message-actions :global(.handoff-reply) {
+		position: absolute;
+		left: 50%;
+		translate: -50% 0;
 	}
 
 	.message-action {

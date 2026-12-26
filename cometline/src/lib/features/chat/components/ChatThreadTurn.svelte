@@ -3,6 +3,7 @@
 	import type { ChatItem } from '#lib/stores/chat.svelte.js';
 	import { usageText } from '#lib/features/chat/thread-format.js';
 	import { pinnedJobProposalToolIds } from '#lib/features/chat/thinking-attribution.js';
+	import { parseHandoffReply } from '#lib/features/chat/parse-handoff-reply.js';
 	import type { AssistantStackContext } from '#lib/features/chat/assistant-stack-props.js';
 	import {
 		hideAssistantAvatarForFirstTurn,
@@ -140,7 +141,7 @@
 				deferMarkdown={entry.skipHydrationMarkdown &&
 					item.id !== visibilityContext.streamingAssistantId}
 			/>
-		{:else if item.type === 'tool' && !thinking.toolIdsInBuffer.has(item.id) && !embeddedPinnedJobIds.has(item.id)}
+		{:else if item.type === 'tool' && !thinking.toolIdsInBuffer.has(item.id) && !embeddedPinnedJobIds.has(item.id) && !parseHandoffReply(item)}
 			<ToolMessageRow
 				{item}
 				threadItems={visibilityContext.threadItems}

@@ -154,9 +154,7 @@
 			<ChevronDown size={13} class={expanded && !toggleDisabled ? 'expanded' : ''} />
 		</button>
 	{/if}
-	{#if handoff}
-		<HandoffReplyCard {handoff} />
-	{:else if contentOnly || (expanded && !toggleDisabled)}
+	{#if contentOnly || (expanded && !toggleDisabled)}
 		<div class="fold-body tool-output-body" transition:slide={FOLD_IN}>
 			{#if todos.length > 0}
 				<TodoCard {todos} />
