@@ -1,5 +1,11 @@
 <script lang="ts">
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
+	import {
+		BUILTIN_PERSONAS,
+		builtinPersonaAvatarSrc,
+		builtinPersonaAvatarSrcset,
+		ORB_FACE_TOKEN
+	} from '#lib/personas/builtins.js';
 	import { faceExpressionForAction, type FaceAction } from '#lib/personas/face-action.js';
 	import {
 		FACE_COLORS,
@@ -25,14 +31,13 @@
 		'error',
 		'sleep'
 	];
-	const FACES: [FaceShapeId, FaceColorId][] = [
-		['circle', 'orb'],
-		['squircle', 'cobalt'],
-		['pebble', 'pine'],
-		['ghost', 'slate'],
-		['triangle', 'amber'],
-		['droplet', 'sand']
-	];
+	const BOTS = BUILTIN_PERSONAS.map((persona) => ({
+		id: persona.id,
+		label: persona.label,
+		token: persona.id === 'orb' ? ORB_FACE_TOKEN : '',
+		src: persona.id === 'orb' ? '' : builtinPersonaAvatarSrc(persona.id),
+		srcset: persona.id === 'orb' ? undefined : builtinPersonaAvatarSrcset(persona.id)
+	}));
 	let at = $state(0);
 
 	$effect(() => {
@@ -42,12 +47,22 @@
 	});
 </script>
 
-{#snippet mark(shape: FaceShapeId, color: FaceColorId, action: FaceAction, size: number)}
+{#snippet mark(
+	shape: FaceShapeId,
+	color: FaceColorId,
+	action: FaceAction,
+	size: number,
+	token = faceToken(shape, 'curious', color),
+	src = '',
+	srcset: string | undefined = undefined,
+	seed: string = shape
+)}
 	<span style:width="{size}px" style:height="{size}px">
 		<PersonaMark
-			avatarSrc=""
-			avatarToken={faceToken(shape, 'curious', color)}
-			seed={shape}
+			avatarSrc={src}
+			avatarSrcset={srcset}
+			avatarToken={token}
+			{seed}
 			animated={live}
 			active={live && action !== 'idle' && action !== 'sleep'}
 			follow={live}
@@ -57,40 +72,52 @@
 {/snippet}
 
 <div class="sheet">
+	<section>
+		<h2>Bots</h2>
+		<div class="row">
+			{#each BOTS as bot (bot.id)}
+				<figure>
+					{@render mark(
+						'circle',
+						'orb',
+						live ? ACTIONS[at]! : 'idle',
+						96,
+						bot.token,
+						bot.src,
+						bot.srcset,
+						bot.id
+					)}
+					<figcaption>{bot.label}</figcaption>
+				</figure>
+			{/each}
+		</div>
+	</section>
+
 	{#if live}
 		<p>{ACTIONS[at]}</p>
 		<div class="row">
-			{#each FACES as [shape, color] (shape)}{@render mark(
-					shape,
-					color,
-					ACTIONS[at]!,
-					120
-				)}{/each}
-		</div>
-		<div class="row">
-			{#each FACES as [shape, color] (shape)}{@render mark(
-					shape,
-					color,
-					ACTIONS[at]!,
-					40
-				)}{/each}
-		</div>
-	{:else}
-		<div class="row">
-			{#each ACTIONS as action (action)}<p>{action}</p>{/each}
-		</div>
-		{#each FACES as [shape, color] (shape)}
-			<div class="row">
-				{#each ACTIONS as action (action)}{@render mark(shape, color, action, 96)}{/each}
-			</div>
-		{/each}
-		<div class="row">
-			{#each ACTIONS as action (action)}{@render mark('circle', 'orb', action, 40)}{/each}
+			{#each FACE_SHAPES as shape, i (shape.id)}
+				{@render mark(shape.id, FACE_COLORS[i % FACE_COLORS.length]!.id, ACTIONS[at]!, 96)}
+			{/each}
 		</div>
 		<div class="row">
 			{#each FACE_SHAPES as shape, i (shape.id)}
-				{@render mark(shape.id, FACE_COLORS[i % FACE_COLORS.length]!.id, 'idle', 64)}
+				{@render mark(shape.id, FACE_COLORS[i % FACE_COLORS.length]!.id, ACTIONS[at]!, 40)}
 			{/each}
+		</div>
+	{:else}
+		<div class="row labels">
+			{#each ACTIONS as action (action)}<p>{action}</p>{/each}
+		</div>
+		{#each FACE_SHAPES as shape, i (shape.id)}
+			<div class="row">
+				{#each ACTIONS as action (action)}
+					{@render mark(shape.id, FACE_COLORS[i % FACE_COLORS.length]!.id, action, 72)}
+				{/each}
+			</div>
+		{/each}
+		<div class="row">
+			{#each ACTIONS as action (action)}{@render mark('circle', 'cobalt', action, 40)}{/each}
 		</div>
 	{/if}
 </div>
@@ -100,21 +127,35 @@
 		display: grid;
 		gap: 20px;
 		padding: 24px;
-		background: #f6f0e4;
-		color: #35302b;
+		background: var(--app-bg, #f6f0e4);
+		color: var(--text, #35302b);
+	}
+
+	h2,
+	figcaption,
+	p {
+		margin: 0;
+		font:
+			italic 13px Georgia,
+			serif;
 	}
 
 	.row {
 		display: flex;
-		gap: 18px;
+		flex-wrap: wrap;
+		gap: 14px;
 		align-items: center;
 	}
 
-	p {
-		width: 96px;
+	.labels p,
+	.row > span {
+		width: 72px;
+	}
+
+	figure {
+		display: grid;
+		justify-items: center;
+		gap: 6px;
 		margin: 0;
-		font:
-			italic 14px Georgia,
-			serif;
 	}
 </style>
