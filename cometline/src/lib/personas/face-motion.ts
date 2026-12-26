@@ -34,6 +34,8 @@ type Pose = {
 	pulse?: number;
 	/** Turns per second for the marks and the texture. */
 	spin?: number;
+	/** How strongly the marks follow the writing hand. */
+	write?: number;
 	eyes: readonly [Stroke, Stroke];
 	marks?: Strokes;
 };
@@ -88,28 +90,29 @@ const POSES: Record<FaceExpressionId, Pose> = {
 			[29.4, 2.5, 0, -45, 0, 2.7]
 		]
 	},
-	// A sheet of paper, one line being written and the pencil beside it.
+	// A sheet of paper, one wavy line, and the pen nib scrubbing back and
+	// forth along it.
 	writing: {
 		form: 'squircle',
 		mix: 0.8,
 		x: -1.4,
-		y: -2.8,
+		y: -3.9,
 		rot: -5,
 		sx: 0.86,
 		sy: 0.8,
 		bob: 0.35,
 		sway: 3,
 		squash: 0.02,
-		tempo: 0.8,
-		pulse: 0.65,
+		tempo: 1,
+		write: 1,
 		eyes: [
 			[-3.2, 1.8, 1.1, 60, 0, 3.7],
 			[4.8, 2, 1.1, 60, 0, 3.7]
 		],
 		marks: [
-			[12.5, 27, 7, 0, 0.4, 1.3],
-			[10, 30, 4.5, 0, -0.4, 1.3],
-			[27.4, 23, 3, -58, 0, 2]
+			[13.4, 27.5, 7.2, 0, 0, 1.3],
+			[13.4, 27.5, 0, 0, 0, 0],
+			[22.2, 25.1, 2.9, 130, 0, 2]
 		]
 	},
 	// A nut on the move, with speed lines.
@@ -329,7 +332,8 @@ const TEMPO = BOB + 3;
 const PULSE = BOB + 4;
 const SPIN = BOB + 5;
 const LEVEL = BOB + 6;
-export const STROKES = BOB + 7;
+const WRITE = BOB + 7;
+export const STROKES = BOB + 8;
 export const STROKE_SIZE = 6;
 const SIZE = STROKES + STROKE_SIZE * 5;
 
@@ -434,6 +438,7 @@ export function faceTarget(
 	v[PULSE] = pose.pulse ?? 0;
 	v[SPIN] = active ? (pose.spin ?? 0) : 0;
 	v[LEVEL] = active ? 1 : 0;
+	v[WRITE] = pose.write ?? 0;
 	const strokes = [...pose.eyes, ...(pose.marks ?? NO_MARKS)];
 	strokes.forEach((stroke, i) => v.set(stroke, STROKES + i * STROKE_SIZE));
 	// Eyes are drawn from the persona's own anchor, so follow the borrowed form.
@@ -445,7 +450,7 @@ export function faceTarget(
 	return v;
 }
 
-export type FaceStroke = { d: string; width: number };
+export type FaceStroke = { d: string; width: number; filled?: boolean };
 export type FaceFrame = {
 	body: string;
 	ink: string;
@@ -473,19 +478,147 @@ function closedCurve(xy: Float64Array): string {
 	return `${d}Z`;
 }
 
-function strokeAt(v: Float64Array, index: number, amount: number): FaceStroke {
+type StrokeValues = [number, number, number, number, number, number];
+
+function readStroke(v: Float64Array, index: number): StrokeValues {
 	const o = STROKES + index * STROKE_SIZE;
-	const angle = (v[o + 3]! * Math.PI) / 180;
-	const half = Math.max(0.01, v[o + 2]! * amount);
-	const dx = Math.cos(angle) * half;
-	const dy = Math.sin(angle) * half;
-	const bend = v[o + 4]! * amount;
-	const x = v[o]!;
-	const y = v[o + 1]!;
+	return [v[o]!, v[o + 1]!, v[o + 2]!, v[o + 3]!, v[o + 4]!, v[o + 5]!];
+}
+
+function scaleStroke(stroke: Stroke, amount: number): StrokeValues {
+	return [
+		stroke[0],
+		stroke[1],
+		stroke[2] * amount,
+		stroke[3],
+		stroke[4] * amount,
+		stroke[5] * (0.6 + 0.4 * amount)
+	];
+}
+
+function mixStroke(a: Stroke, b: Stroke, t: number): StrokeValues {
+	if (t <= 0) return [a[0], a[1], a[2], a[3], a[4], a[5]];
+	if (t >= 1) return [b[0], b[1], b[2], b[3], b[4], b[5]];
+	return [
+		a[0] + (b[0] - a[0]) * t,
+		a[1] + (b[1] - a[1]) * t,
+		a[2] + (b[2] - a[2]) * t,
+		a[3] + (b[3] - a[3]) * t,
+		a[4] + (b[4] - a[4]) * t,
+		a[5] + (b[5] - a[5]) * t
+	];
+}
+
+function drawStroke(stroke: Stroke, penSlot: boolean): FaceStroke {
+	const angle = (stroke[3] * Math.PI) / 180;
+	const px = Math.cos(angle);
+	const py = Math.sin(angle);
+	const half = Math.max(0.01, stroke[2]);
+	const dx = px * half;
+	const dy = py * half;
+	const bend = stroke[4];
+	const x = stroke[0];
+	const y = stroke[1];
+	const width = Math.max(0, n(stroke[5]));
+	if (penSlot && half > 1.2 && width > 1.4) {
+		const nx = -py;
+		const ny = px;
+		const barrel = Math.max(0.45, width * 0.33);
+		const nib = Math.min(1.45, half * 0.48);
+		const nibHalf = barrel * 0.58;
+		const baseX = x + px * (half - nib);
+		const baseY = y + py * (half - nib);
+		const tipX = x + dx;
+		const tipY = y + dy;
+		const tailX = x - dx;
+		const tailY = y - dy;
+		const round = Math.min(0.5, half * 0.2);
+		const d =
+			`M${n(tailX + nx * barrel)} ${n(tailY + ny * barrel)}` +
+			`L${n(baseX + nx * barrel)} ${n(baseY + ny * barrel)}` +
+			`L${n(baseX + nx * nibHalf)} ${n(baseY + ny * nibHalf)}` +
+			`L${n(tipX)} ${n(tipY)}` +
+			`L${n(baseX - nx * nibHalf)} ${n(baseY - ny * nibHalf)}` +
+			`L${n(baseX - nx * barrel)} ${n(baseY - ny * barrel)}` +
+			`L${n(tailX - nx * barrel)} ${n(tailY - ny * barrel)}` +
+			`Q${n(tailX - px * round)} ${n(tailY - py * round)} ${n(tailX + nx * barrel)} ${n(tailY + ny * barrel)}Z`;
+		return { d, width: 0, filled: true };
+	}
 	return {
 		d: `M${n(x - dx)} ${n(y - dy)}Q${n(x - Math.sin(angle) * bend)} ${n(y + Math.cos(angle) * bend)} ${n(x + dx)} ${n(y + dy)}`,
-		width: Math.max(0, n(v[o + 5]! * (0.6 + 0.4 * amount)))
+		width
 	};
+}
+
+function strokeAt(v: Float64Array, index: number, amount: number): FaceStroke {
+	return drawStroke(scaleStroke(readStroke(v, index), amount), index === 4);
+}
+
+const WRITE_X0 = 6.2;
+const WRITE_X1 = 20.6;
+const WRITE_Y = 27.5;
+const WRITE_AMPLITUDE = 0.72;
+const WRITE_WAVES = 2.5;
+const WRITE_LINE_SAMPLES = 48;
+
+/** A point along the single back-and-forth writing curve. */
+function wavePoint(t: number): [number, number] {
+	const u = Math.max(0, Math.min(1, t));
+	return [
+		WRITE_X0 + (WRITE_X1 - WRITE_X0) * u,
+		WRITE_Y + Math.sin(u * TAU * WRITE_WAVES) * WRITE_AMPLITUDE
+	];
+}
+
+/** A point along a stroke's quadratic curve, from its start to its end. */
+function strokePoint(stroke: Stroke, t: number): [number, number] {
+	const angle = (stroke[3] * Math.PI) / 180;
+	const ux = Math.cos(angle);
+	const uy = Math.sin(angle);
+	const nx = -uy;
+	const ny = ux;
+	return [
+		stroke[0] + (2 * t - 1) * stroke[2] * ux + 2 * t * (1 - t) * stroke[4] * nx,
+		stroke[1] + (2 * t - 1) * stroke[2] * uy + 2 * t * (1 - t) * stroke[4] * ny
+	];
+}
+
+function writingPen(pen: Stroke, t: number): StrokeValues {
+	const nib = wavePoint(t);
+	const dx = WRITE_X1 - WRITE_X0;
+	const slope =
+		(Math.cos(Math.max(0, Math.min(1, t)) * TAU * WRITE_WAVES) *
+			WRITE_AMPLITUDE *
+			TAU *
+			WRITE_WAVES) /
+		dx;
+	const tilt = ((Math.atan(slope) * 180) / Math.PI) * 0.16;
+	const penAngle = pen[3] + tilt;
+	const angle = (penAngle * Math.PI) / 180;
+	const half = Math.max(0.01, pen[2]);
+	return [
+		nib[0] - Math.cos(angle) * half,
+		nib[1] - Math.sin(angle) * half,
+		half,
+		penAngle,
+		0,
+		pen[5]
+	];
+}
+
+function drawWritingLine(normal: Stroke, lineWidth: number, weight: number): FaceStroke {
+	const width = Math.max(0, n(normal[5] * (1 - weight) + lineWidth * weight));
+	if (width <= 0) return { d: '', width: 0 };
+	let d = '';
+	for (let i = 0; i < WRITE_LINE_SAMPLES; i += 1) {
+		const u = i / (WRITE_LINE_SAMPLES - 1);
+		const wave = wavePoint(u);
+		const curve = strokePoint(normal, u);
+		const x = curve[0] * (1 - weight) + wave[0] * weight;
+		const y = curve[1] * (1 - weight) + wave[1] * weight;
+		d += `${i === 0 ? 'M' : 'L'}${n(x)} ${n(y)}`;
+	}
+	return { d, width };
 }
 
 export function faceFrame(v: Float64Array, clock: FaceClock, seed: string): FaceFrame {
@@ -526,6 +659,19 @@ export function faceFrame(v: Float64Array, clock: FaceClock, seed: string): Face
 	const rot = v[ROT]! + v[SWAY]! * Math.sin(beat / 2) * level;
 	const drawn = (i: number) =>
 		1 - v[PULSE]! * level * (0.5 + 0.5 * Math.sin(beat - i * 1.15 + Math.PI));
+	const write = Math.max(0, Math.min(1, v[WRITE]!));
+	const nibT = 0.5 + 0.5 * Math.cos(beat);
+	const marks = [2, 3, 4].map((slot, i) => {
+		const raw = readStroke(v, slot);
+		const normal = scaleStroke(raw, drawn(i));
+		if (write <= 0) return drawStroke(normal, slot === 4);
+		if (i === 0) return drawWritingLine(normal, raw[5], write);
+		if (i === 2) {
+			const pen = writingPen(raw, nibT);
+			return drawStroke(mixStroke(normal, pen, write), true);
+		}
+		return drawStroke(normal, false);
+	});
 
 	return {
 		body: closedCurve(fill),
@@ -533,7 +679,7 @@ export function faceFrame(v: Float64Array, clock: FaceClock, seed: string): Face
 		transform: `translate(${n(CENTER + x)} ${n(CENTER + y)}) rotate(${n(rot)}) scale(${n(v[SX]! - squash)} ${n(v[SY]! + squash)}) translate(-16 -16)`,
 		turn: n(clock.turn * 360),
 		eyes: [strokeAt(v, 0, 1), strokeAt(v, 1, 1)],
-		marks: [2, 3, 4].map((slot, i) => strokeAt(v, slot, drawn(i)))
+		marks
 	};
 }
 
