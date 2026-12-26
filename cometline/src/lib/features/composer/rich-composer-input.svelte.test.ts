@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it, vi } from 'vitest';
+import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { createRichComposerInputController } from './rich-composer-input.svelte';
 
 function clipboardEvent(text: string | null): ClipboardEvent {
@@ -81,6 +82,16 @@ describe('createRichComposerInputController paste chips', () => {
 
 describe('createRichComposerInputController persona tags', () => {
 	it('inserts a hash name over the active query', () => {
+		settingsStore.settings.app.personas.custom = [
+			{
+				id: 'souma',
+				name: 'Souma',
+				avatarPath: '',
+				avatarToken: '',
+				soulPath: '/souma.md',
+				createdAt: 0
+			}
+		];
 		const mounted = mount();
 		mounted.editor.textContent = '#Sou';
 		const node = mounted.editor.firstChild!;
@@ -96,6 +107,16 @@ describe('createRichComposerInputController persona tags', () => {
 	});
 
 	it('shows the selected persona as a chip', () => {
+		settingsStore.settings.app.personas.custom = [
+			{
+				id: 'souma',
+				name: 'Souma',
+				avatarPath: '',
+				avatarToken: '',
+				soulPath: '/souma.md',
+				createdAt: 0
+			}
+		];
 		const mounted = mount();
 		mounted.editor.textContent = '#Sou';
 		const node = mounted.editor.firstChild!;

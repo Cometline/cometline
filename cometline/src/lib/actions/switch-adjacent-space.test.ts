@@ -13,7 +13,7 @@ import { switchSpace } from './switch-space';
 describe('switchAdjacentSpace', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		foreground.id = 'minako';
+		foreground.id = 'orb';
 		settingsStore.apply({
 			...settingsStore.settings,
 			app: {
@@ -21,12 +21,20 @@ describe('switchAdjacentSpace', () => {
 				personas: {
 					custom: [
 						{
+							id: 'souma',
+							name: 'Souma',
+							avatarPath: '',
+							avatarToken: '',
+							soulPath: '/souma.md',
+							createdAt: 0
+						},
+						{
 							id: 'nova',
 							name: 'Nova',
 							avatarPath: '',
 							avatarToken: '',
 							soulPath: '/nova.md',
-							createdAt: 0
+							createdAt: 1
 						}
 					]
 				}
