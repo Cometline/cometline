@@ -207,6 +207,15 @@ export function initializeRuntime() {
 		}
 	}
 
+	function watchDesktopSettings() {
+		watchSettingsFile(
+			fs,
+			path.join(os.homedir(), '.cometmind', 'cometline-desktop.json'),
+			() => settingsDomain.readProviderSettings(),
+			broadcastProviderSettingsChanged
+		);
+	}
+
 	function broadcastPersonaAvatarChanged(personaId: string) {
 		if (!personaId) return;
 		for (const window of BrowserWindow.getAllWindows()) {
@@ -442,6 +451,7 @@ export function initializeRuntime() {
 			applicationMenuTray.ensureTray();
 		}
 		settingsDomain.writeProviderSettings(settingsDomain.readProviderSettings());
+		watchDesktopSettings();
 		cometMind.installCliShim();
 		const startupSettings = settingsDomain.readProviderSettings();
 		personas.applyProductIcon();
@@ -528,4 +538,19 @@ export function initializeRuntime() {
 		workspaceWatcher.close();
 		cometMind.terminateForExit();
 	});
+}
+
+export function watchSettingsFile(
+	fileSystem: Pick<typeof fs, 'watch'>,
+	filePath: string,
+	read: () => ProviderSettings,
+	broadcast: (settings: ProviderSettings) => void
+) {
+	try {
+		fileSystem.watch(filePath, () => {
+			broadcast(read());
+		});
+	} catch {
+		/* a missing file waits for the next launch */
+	}
 }
