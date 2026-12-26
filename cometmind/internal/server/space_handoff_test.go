@@ -124,8 +124,8 @@ func TestHandoffCanAskBackInTheSameTurn(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "asked") {
 		t.Fatalf("stream = %s", rec.Body.String())
 	}
-	transcript := waitForTranscript(t, engine, minako.ID, "Souma: why")
-	if !strings.Contains(transcript, "because") {
+	transcript := waitForTranscript(t, engine, minako.ID, "because")
+	if !strings.Contains(transcript, "Souma: why") {
 		sessions, err := svc.ListSessionsInSpace(t.Context(), "", "souma")
 		if err != nil {
 			t.Fatal(err)
