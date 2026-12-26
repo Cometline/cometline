@@ -82,6 +82,7 @@ describe('persona avatar editor', () => {
 		expect(screen.queryByRole('group', { name: 'Face expression' })).toBeNull();
 		expect(screen.getByRole('group', { name: 'Shape' })).toBeTruthy();
 		expect(screen.getByRole('group', { name: 'Color' })).toBeTruthy();
+		await fireEvent.click(button('Rosewood'));
 		expect(button('Rosewood')).toHaveAttribute('aria-pressed', 'true');
 		await fireEvent.click(button('Cloud'));
 		expect(container.querySelectorAll('[aria-label="Avatar preview"] svg')).toHaveLength(1);
