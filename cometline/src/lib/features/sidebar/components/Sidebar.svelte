@@ -25,7 +25,7 @@
 	import { createSidebarSessionActions } from '#lib/features/sidebar/sidebar-session-actions.svelte.js';
 	import { activeSpaceId, switchSpace } from '#lib/actions/switch-space.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
-	import { BUILTIN_PERSONAS, resolvePersona } from '#lib/personas/index.js';
+	import { resolvePersona } from '#lib/personas/index.js';
 	import SpacePicker from './sidebar/SpacePicker.svelte';
 
 	const WORKSPACE_GROUP_FLIP = { duration: 240 };
