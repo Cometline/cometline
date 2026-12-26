@@ -885,6 +885,7 @@ const (
 	Continuing         TurnStatusEventPhase = "continuing"
 	RetrievingMemories TurnStatusEventPhase = "retrieving_memories"
 	RunningTools       TurnStatusEventPhase = "running_tools"
+	Thinking           TurnStatusEventPhase = "thinking"
 )
 
 // Valid indicates whether the value is a known member of the TurnStatusEventPhase enum.
@@ -901,6 +902,8 @@ func (e TurnStatusEventPhase) Valid() bool {
 	case RetrievingMemories:
 		return true
 	case RunningTools:
+		return true
+	case Thinking:
 		return true
 	default:
 		return false
@@ -2394,9 +2397,10 @@ type TurnRecoverEvent struct {
 
 // TurnStatusEvent defines model for TurnStatusEvent.
 type TurnStatusEvent struct {
-	Message *string              `json:"message,omitempty"`
-	Phase   TurnStatusEventPhase `json:"phase"`
-	Type    string               `json:"type"`
+	Message   *string              `json:"message,omitempty"`
+	Phase     TurnStatusEventPhase `json:"phase"`
+	SessionId *string              `json:"session_id,omitempty"`
+	Type      string               `json:"type"`
 }
 
 // TurnStatusEventPhase defines model for TurnStatusEvent.Phase.

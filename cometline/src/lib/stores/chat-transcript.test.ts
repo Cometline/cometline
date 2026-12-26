@@ -44,7 +44,12 @@ describe('itemsFromTranscript', () => {
 		const items = itemsFromTranscript([
 			{ type: 'assistant', text: 'I will ask.' },
 			pendingHandoff,
-			{ type: 'tool', tool_name: 'read', tool_input: { path: 'README.md' }, tool_output: 'ok' },
+			{
+				type: 'tool',
+				tool_name: 'read',
+				tool_input: { path: 'README.md' },
+				tool_output: 'ok'
+			},
 			{ type: 'assistant', text: 'Sent.' }
 		]);
 		expect(items.filter((item) => item.type === 'assistant')).toEqual([
