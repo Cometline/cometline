@@ -5,6 +5,7 @@
 	import AssistantStack from '#lib/features/chat/components/AssistantStack.svelte';
 	import AssistantThinkingWait from '#lib/features/chat/components/AssistantThinkingWait.svelte';
 	import ThreadAvatar from '#lib/features/chat/components/ThreadAvatar.svelte';
+	import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
 	import type { ChatItem } from '#lib/stores/chat.svelte.js';
 	import type { FaceExpressionId } from '#lib/personas/face-token.js';
 
@@ -15,7 +16,7 @@
 		avatarSrcset,
 		avatarToken = '',
 		seed = '',
-		expression = 'calm',
+		expression = DEFAULT_FACE_EXPRESSION,
 		firstTurnHandoffPending,
 		firstAssistantItem,
 		sessionStreaming,

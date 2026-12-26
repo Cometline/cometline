@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import { resolveAvatarToken, type FaceExpressionId } from '#lib/personas/face-token.js';
 
@@ -11,7 +12,7 @@
 		active = false,
 		flightHidden = false,
 		flightTarget,
-		expression = 'calm'
+		expression = DEFAULT_FACE_EXPRESSION
 	}: {
 		variant: 'avatar' | 'gutter';
 		avatarSrc: string;
@@ -40,7 +41,8 @@
 			{seed}
 			{active}
 			{expression}
-			animated={active && !flightHidden}
+			animated={!flightHidden && face}
+			follow={!flightHidden && face}
 			sizes="(min-width: 1280px) 48px, (min-width: 1024px) 44px, (min-width: 768px) 40px, 36px"
 		/>
 	</div>

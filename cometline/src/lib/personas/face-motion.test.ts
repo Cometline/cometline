@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import {
+	STROKE_SIZE,
+	STROKES,
+	createFaceMotion,
+	faceFrame,
+	faceTarget,
+	sampleOutline
+} from './face-motion';
+import { FACE_EXPRESSIONS, FACE_SHAPES } from './face-token';
+
+const FRAME = 1 / 60;
+const LONGEST_JUMP = 1.6;
+
+function largestJump(a: Float64Array, b: Float64Array, count: number) {
+	let jump = 0;
+	for (let i = 0; i < count; i += 1) jump = Math.max(jump, Math.abs(a[i]! - b[i]!));
+	return jump;
+}
+
+describe('face motion', () => {
+	it('samples every outline clockwise from the top so a morph cannot twist', () => {
+		for (const { id } of FACE_SHAPES) {
+			const points = sampleOutline(id);
+			expect(Math.abs(points[0]! - 16), id).toBeLessThan(0.6);
+			expect(points[1]!, id).toBeLessThan(16);
+			let area = 0;
+			for (let i = 0; i < points.length; i += 2) {
+				const j = (i + 2) % points.length;
+				area += points[i]! * points[j + 1]! - points[j]! * points[i + 1]!;
+			}
+			expect(area, id).toBeGreaterThan(0);
+		}
+	});
+
+	it('gives every expression a finite frame on every shape', () => {
+		for (const shape of FACE_SHAPES) {
+			for (const expression of FACE_EXPRESSIONS) {
+				const frame = faceFrame(
+					faceTarget(shape.id, expression.id, true),
+					{ phase: 0.3, turn: 0.2 },
+					'orb'
+				);
+				expect(JSON.stringify(frame)).not.toMatch(/NaN|Infinity|null/);
+			}
+		}
+	});
+
+	it('changes the silhouette for an action, not only the eyes', () => {
+		const rest = faceTarget('circle', 'curious', false);
+		const outline = sampleOutline('circle').length;
+		expect(largestJump(rest, faceTarget('circle', 'thinking', true), outline)).toBeGreaterThan(
+			1
+		);
+	});
+
+	it('moves between interrupted actions without a cut, then comes to rest', () => {
+		const motion = createFaceMotion(faceTarget('circle', 'curious', false));
+		const outline = sampleOutline('circle').length;
+		for (const expression of [
+			'thinking',
+			'keen',
+			'swirl',
+			'writing',
+			'happy',
+			'wow'
+		] as const) {
+			motion.retarget(faceTarget('circle', expression, true));
+			for (let i = 0; i < 9; i += 1) {
+				const before = Float64Array.from(motion.value);
+				expect(motion.step(FRAME)).toBe(true);
+				expect(largestJump(before, motion.value, outline)).toBeLessThan(LONGEST_JUMP);
+			}
+		}
+		const rest = faceTarget('circle', 'curious', false);
+		motion.retarget(rest);
+		let frames = 0;
+		while (motion.step(FRAME) && frames < 600) frames += 1;
+		expect(frames).toBeLessThan(400);
+		expect(largestJump(motion.value, rest, rest.length)).toBeLessThan(0.02);
+		expect(motion.clock.turn).toBeCloseTo(Math.round(motion.clock.turn), 2);
+	});
+
+	it('lets the eyes come home before the borrowed silhouette', () => {
+		const motion = createFaceMotion(faceTarget('circle', 'thinking', true));
+		for (let i = 0; i < 30; i += 1) motion.step(FRAME);
+		const outline = sampleOutline('circle').length;
+		const eyes = STROKES + STROKE_SIZE * 2;
+		const borrowed = largestJump(motion.value, faceTarget('circle', 'curious', false), outline);
+		motion.retarget(faceTarget('circle', 'curious', false));
+		for (let i = 0; i < 24; i += 1) motion.step(FRAME);
+		const home = faceTarget('circle', 'curious', false);
+		const eyesLeft = largestJump(
+			motion.value.subarray(STROKES, eyes),
+			home.subarray(STROKES, eyes),
+			eyes - STROKES
+		);
+		const shapeLeft = largestJump(motion.value, home, outline);
+		expect(eyesLeft).toBeLessThan(0.4);
+		expect(shapeLeft).toBeGreaterThan(borrowed * 0.35);
+		let frames = 0;
+		while (largestJump(motion.value, home, outline) > 0.05 && frames < 600) {
+			motion.step(FRAME);
+			frames += 1;
+		}
+		expect(frames).toBeGreaterThan(100);
+		expect(frames).toBeLessThan(240);
+	});
+});

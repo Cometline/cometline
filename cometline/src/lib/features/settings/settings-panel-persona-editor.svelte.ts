@@ -1,5 +1,7 @@
 import type { DeleteCustomPersonaResult, SaveCustomPersonaResult } from '#lib/electron-api.js';
 import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+import { isBuiltinPersonaId, ORB_FACE_TOKEN } from '#lib/personas/builtins.js';
+import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
 import {
 	FACE_COLORS,
 	FACE_SHAPES,
@@ -52,8 +54,8 @@ export function createSettingsPanelPersonaEditor(deps: {
 
 	function faceFromToken(token: string, seed: string): string {
 		const spec = resolveAvatarToken(token, seed);
-		if (spec.kind === 'face') return faceToken(spec.shape, 'calm', spec.color);
-		return faceToken('orb', 'calm');
+		if (spec.kind === 'face') return faceToken(spec.shape, DEFAULT_FACE_EXPRESSION, spec.color);
+		return faceToken('circle', DEFAULT_FACE_EXPRESSION);
 	}
 
 	function modeForToken(token: string, dataUrl?: string): PersonaAvatarMode {
@@ -74,11 +76,9 @@ export function createSettingsPanelPersonaEditor(deps: {
 	async function refreshCustomPersonas() {
 		if (!window.electronAPI?.listCustomPersonas) return;
 		const listed = await window.electronAPI.listCustomPersonas();
-		personaOverrides = listed.filter(
-			(persona) => persona.id === 'minako' || persona.id === 'souma'
-		);
+		personaOverrides = listed.filter((persona) => isBuiltinPersonaId(persona.id));
 		customPersonas = listed.filter(
-			(persona) => persona.id !== 'minako' && persona.id !== 'souma'
+			(persona) => !isBuiltinPersonaId(persona.id)
 		);
 	}
 
@@ -120,7 +120,8 @@ export function createSettingsPanelPersonaEditor(deps: {
 		personaEditorName = personaLabel(id, label);
 		personaEditorAvatarDataUrl = undefined;
 		personaEditorAvatarToken =
-			personaOverrides.find((persona) => persona.id === id)?.avatarToken ?? '';
+			personaOverrides.find((persona) => persona.id === id)?.avatarToken ??
+			(id === 'orb' ? ORB_FACE_TOKEN : '');
 		if (personaEditorAvatarToken) {
 			personaEditorAvatarToken = faceFromToken(personaEditorAvatarToken, id);
 		}
@@ -162,7 +163,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		personaEditorName = '';
 		personaEditorSoul = '';
 		personaEditorAvatarDataUrl = undefined;
-		personaEditorAvatarToken = 'f:orb:calm';
+		personaEditorAvatarToken = faceToken('circle', DEFAULT_FACE_EXPRESSION);
 		rememberAvatar(personaEditorAvatarToken);
 		personaEditorError = '';
 		personaEditorOpen = true;
@@ -221,7 +222,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		personaEditorAvatarDataUrl = undefined;
 		personaEditorAvatarToken = faceToken(
 			pick(FACE_SHAPES).id as FaceShapeId,
-			'calm',
+			DEFAULT_FACE_EXPRESSION,
 			pick(FACE_COLORS).id as FaceColorId
 		);
 	}

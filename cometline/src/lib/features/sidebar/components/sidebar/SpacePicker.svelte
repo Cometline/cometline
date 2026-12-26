@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
-	import type { ResolvedPersona } from '#lib/personas/index.js';
+	import { personaAvatarToken, type ResolvedPersona } from '#lib/personas/index.js';
 	import { resolveAvatarToken } from '#lib/personas/face-token.js';
 	import { faceActionForSpace, faceExpressionForAction } from '#lib/personas/face-action.js';
 	import { spaceSessions } from '#lib/actions/switch-space.js';
@@ -39,6 +39,15 @@
 		};
 	});
 
+	let now = $state(Date.now());
+
+	$effect(() => {
+		const timer = setInterval(() => {
+			now = Date.now();
+		}, 1000);
+		return () => clearInterval(timer);
+	});
+
 	function faceFor(personaId: string) {
 		const sessions = spaceSessions(personaId);
 		const openHere = personaId === foreground.id;
@@ -64,7 +73,8 @@
 					items:
 						sessionId !== undefined && sessionId === openId
 							? chatStore.items
-							: undefined
+							: undefined,
+					now
 				})
 			)
 		};
@@ -105,7 +115,7 @@
 		{@const selected = option.id === active.id}
 		{@const face =
 			resolveAvatarToken(
-				option.kind === 'custom' ? option.persona.avatarToken : '',
+				personaAvatarToken(option),
 				option.id
 			).kind !== 'image'}
 		{@const pose = faceFor(option.id)}
@@ -124,7 +134,7 @@
 				<span class={['avatar', { face }]} aria-hidden="true">
 					<PersonaMark
 						avatarSrc={personaAvatarCache.avatarSrcFor(option, 96)}
-						avatarToken={option.kind === 'custom' ? option.persona.avatarToken : ''}
+						avatarToken={personaAvatarToken(option)}
 						seed={option.id}
 						animated={selected || face}
 						active={selected && pose.running}

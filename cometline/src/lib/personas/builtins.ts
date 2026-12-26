@@ -1,4 +1,4 @@
-export type BuiltinPersonaId = 'minako' | 'souma';
+export type BuiltinPersonaId = 'orb' | 'minako' | 'souma';
 
 export interface BuiltinPersona {
 	id: BuiltinPersonaId;
@@ -6,7 +6,10 @@ export interface BuiltinPersona {
 	soulFilename: string;
 }
 
+export const DEFAULT_PERSONA_ID: BuiltinPersonaId = 'orb';
+
 export const BUILTIN_PERSONAS: BuiltinPersona[] = [
+	{ id: 'orb', label: 'Orb', soulFilename: 'SOUL_ORB.md' },
 	{ id: 'minako', label: 'Minako', soulFilename: 'SOUL.md' },
 	{ id: 'souma', label: 'Souma', soulFilename: 'SOUL_MAN.md' }
 ];
@@ -18,6 +21,8 @@ const VALID_BUILTIN_PERSONA_IDS = new Set<BuiltinPersonaId>(
 export function isBuiltinPersonaId(value: unknown): value is BuiltinPersonaId {
 	return typeof value === 'string' && VALID_BUILTIN_PERSONA_IDS.has(value as BuiltinPersonaId);
 }
+
+export const ORB_FACE_TOKEN = 'f:circle:cobalt';
 
 export function builtinPersonaAvatarSrc(id: BuiltinPersonaId, size: 96 | 192 | 384 = 192): string {
 	const suffix = id === 'souma' ? '_man' : '';
@@ -31,5 +36,7 @@ export function builtinPersonaAvatarSrcset(id: BuiltinPersonaId): string {
 }
 
 export function builtinPersonaSoulFilename(id: BuiltinPersonaId): string {
-	return id === 'souma' ? 'SOUL_MAN.md' : 'SOUL.md';
+	if (id === 'souma') return 'SOUL_MAN.md';
+	if (id === 'orb') return 'SOUL_ORB.md';
+	return 'SOUL.md';
 }
