@@ -502,9 +502,11 @@ session list and face follow that space
 
 `previousSpace` and `nextSpace` default to Command-Option-Left and Command-Option-Right. They walk `listPersonaChoices`. They do not wrap at the ends. The finger-follow swipe was removed. Click and these chords are the switch.
 
+Back and Forward (`sessionVisitHistory`) are a different chord. They use one visit stack and one last-visit key, `cometline:last-active-session-id`. The stack is not a map keyed by space. A visit in another space switches to that space.
+
 A running session keeps the persona it was created with. Changing `app.personaId` does not move that run.
 
-`search_space` and `read_space_session` stay in the calling space. `handoff_space` asks another persona. The HTTP path is `POST /api/v1/sessions/{id}/handoffs`. The call returns when the other persona has the question (`session_id`, `status: pending`). It does not wait for the reply. The Messaged card opens that chat. The reply comes back in a later run on the caller's session. It does not copy the transcript. Owned files can be named in `file_ids`. A later handoff in the same turn can continue `target_session_id`.
+`search_space` and `read_space_session` stay in the calling space. `handoff_space` asks another persona. The HTTP path is `POST /api/v1/sessions/{id}/handoffs`. The call returns when the other persona has the question (`session_id`, `status: pending`). It does not wait for the reply. A persona that is not installed is rejected, even if a leftover prompt path would still load. The Messaged card sits on the reply bubble, not between the two bubbles. Several cards share one gap. The new chat's title is the question, not "New Chat". The reply comes back in a later run on the caller's session. It does not copy the transcript. Owned files can be named in `file_ids`. A later handoff in the same turn can continue `target_session_id`, including asking back. A turn stops after six hops.
 
 ---
 

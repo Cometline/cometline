@@ -13,7 +13,7 @@ Runtime settings (agent-editable + CometMind):
 
 - `~/.cometmind/cometline-settings.json`
 
-Desktop / UI-only settings (Electron only; agent tools never write):
+Desktop / UI-only settings (Electron only; `patch_settings` never writes these keys):
 
 - `~/.cometmind/cometline-desktop.json` — `appearance`, `shortcuts`, `app` (persona, open-at-login, …), plus a copy of `systemPromptPath`
 

@@ -136,7 +136,7 @@ A manual `restartCometMind()` IPC call still forces a full restart. Details are 
 | File                                   | Owns                                                                                                            |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `~/.cometmind/cometline-settings.json` | Runtime settings: providers and `cometmind.*` (ACP, MCP, memory, jobs, gateway, and more). Mode `0600`.         |
-| `~/.cometmind/cometline-desktop.json`  | Desktop UI: `appearance`, `shortcuts`, `app`, plus a stamped `systemPromptPath`. Agent tools never write this file. |
+| `~/.cometmind/cometline-desktop.json`  | Desktop UI: `appearance`, `shortcuts`, `app`, plus a stamped `systemPromptPath`. `patch_settings` rejects these keys. `save_persona` is the exception: Orb writes another persona into `app.personas`. |
 
 **Mode `0600`** means only the file owner can read and write the file. **Stamped** means the app writes `systemPromptPath` into that file.
 
@@ -157,6 +157,8 @@ Renderer draft → saveProviderSettings IPC
 ```
 
 A **blob** here means the full settings object. **Normalize** means rewrite values into one standard shape. **Classify** means choose reload, gateway recycle, or full restart.
+
+An outside writer of `~/.cometmind/cometline-desktop.json` does not leave an open window stale until refresh. `watchSettingsFile` in `electron/src/domains/runtime.ts` watches that file. A change is read and sent on the existing `onProviderSettingsChanged` broadcast. The layout applies it with `settingsStore.apply`. A missing file waits for the next launch. It is not an error.
 
 ### Normalization
 
@@ -277,6 +279,7 @@ Prefer module and symbol names over line numbers.
 | ESM main entrypoint and composition        | `electron/src/main.ts`, `app.ts`, `domains/runtime.ts`                       |
 | Sidecar spawn / stop / health              | `domains/cometmind-lifecycle.ts`                                             |
 | Settings merge / split / normalize         | `domains/settings.ts`, `domains/settings-domain.ts`                          |
+| Outside desktop-settings write             | `watchSettingsFile` in `domains/runtime.ts`                                  |
 | Reload / restart / gateway apply           | `domains/runtime-ipc.ts`, `domains/cometmind-lifecycle.ts`                   |
 | Workspace                                  | `domains/settings.ts`, `domains/runtime-ipc.ts`                              |
 | Model discovery and subscription auth      | `domains/provider-auth.ts`                                                   |

@@ -4,7 +4,7 @@ This is a reading path for the Cometline monorepo. A **monorepo** is one git rep
 
 These guides are built from the **GitNexus knowledge graph** for `cometline`. They also use the main architecture doc (`ARCHITECTURE_GUIDE.md`). A knowledge graph is a stored map of code names and the links between them. Use GitNexus status when you need current index counts. Do not copy counts that change over time into these docs.
 
-The series was last checked against `v2.1.1` (`fa240a8f`, the `v2.1.1` release commit). Later commits can change a path or a setting name. When a detail matters, check the code named in that section.
+The series was last checked against `v2.1.2` (`65b2b9f1`, the `v2.1.2` release commit) and `HEAD` `07157ee6`. Later commits can change a path or a setting name. When a detail matters, check the code named in that section.
 
 The tables below use a few technical words.
 

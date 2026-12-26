@@ -501,6 +501,8 @@ A **space** is one persona's chats, jobs, gallery rows, and memories. It is not 
 
 The desktop default is `orb`. CometMind still stores an empty persona as `minako`. A list that omits `persona_id` can include every space when `all=true`. Pass `persona_id` when the UI must stay in one space.
 
+Settings → Persona keeps `orb` on the resident list. Catalog people (`minako`, `souma`) are not residents. Add installs one as a custom persona. The install writes the shipped picture as `avatarDataUrl` and an empty job. It does not write a geometric face token, and it does not stamp `orb` as that empty job.
+
 Jobs and scheduled jobs use the same stamp. An empty job persona is also read as `minako`.
 
 ### Faces
@@ -509,7 +511,9 @@ A geometric face is a short token, not a PNG path. The form is `f:shape:expressi
 
 `face-action.ts` maps the current turn to one expression. A pending tool that sits after the assistant row must not hide thinking or composing. The assistant row's live phase wins. `ask_user` is `waiting`. A tool still pending after `TOOL_SWIRL_AFTER_MS` (4000) is `swirl`. MCP tools use `mcp`.
 
-`faceActionForSpace` is the sidebar mark. A running space uses the turn. A failed space shows `error`. An unread space you are not watching shows `notify`. Any other space you are not watching sleeps. The open space rests on `idle`.
+`faceActionForSpace` is the sidebar mark. A running space uses the turn when that chat is open. A neighbor that is running, with no open transcript, uses the live phase from `noteSpacePhase`. It does not stay asleep. A failed space shows `error`. An unread space you are not watching shows `notify`. Any other space you are not watching sleeps. The open space rests on `idle`.
+
+A space or session switch can unmount the face, or only hide it with `content-visibility`. `createFaceMotion` parks the spring by seed. The next mount continues that spring. A hidden thread keeps the loop running. It does not wait for the next blink.
 
 `trackFaceGaze` is one window `pointermove` listener and one animation frame for every face that follows the cursor. Each SVG turns with CSS `rotateX` and `rotateY`. The eyes translate inside that turn. A face does not add its own pointer listener.
 
@@ -519,7 +523,13 @@ A geometric face is a short token, not a PNG path. The form is `f:shape:expressi
 
 `search_space` and `read_space_session` read chats in the calling space. They do not run those chats. `handoff_space` asks another persona on this runtime. The HTTP path is `POST /api/v1/sessions/{id}/handoffs`.
 
-The call returns when the other persona has the question. The card has `session_id` and `status: pending`. It does not show the reply. The transcript is not copied. `file_ids` names owned files the target may read. `target_session_id` continues that chat instead of creating one. A turn may hand off more than once, including asking back. A later run on the caller's session brings `session_id`, status, and `reply`. The user-facing reply uses the persona name and the chat title, not the ids.
+The call returns when the other persona has the question. The card has `session_id` and `status: pending`. It does not show the reply. The target must be on the installed roster. A leftover prompt path or a shipped soul file is not enough. The transcript is not copied. `file_ids` names owned files the target may read. `target_session_id` continues that chat instead of creating one. A turn may hand off more than once, including asking back. The limit is six hops. A new chat takes its title from the question. A later run on the caller's session brings `session_id`, status, and `reply`. The user-facing reply uses the persona name and the chat title, not the ids.
+
+The Messaged card is drawn on the reply bubble. It is not left between the send bubble and the reply. Several cards on one point share one 8px gap. The first card shares the Copy row. Later cards keep that same gap.
+
+`save_persona` is registered only when the caller is `orb`. It creates or edits another persona. It rejects a target id of `orb`. It does not delete a persona. It writes that persona's `SOUL.md` and the job used by handoff. The job field can be empty. Do not invent one.
+
+Orb's own job is one prompt sentence, not an internal role label: `Keeps the roster, and hands work out only when another job matches`. `config.People` and `ORB_JOB` both store that sentence. A custom row can replace Orb's display name and job. An empty persona id is still `minako`.
 
 ---
 
