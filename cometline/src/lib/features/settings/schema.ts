@@ -18,6 +18,7 @@ import type {
 } from '#lib/types.js';
 import {
 	BUILTIN_PERSONAS,
+	DEFAULT_PERSONA_ID,
 	normalizeCustomPersonas as normalizeCustomPersonaList,
 	normalizePersonaId as resolveNormalizedPersonaId
 } from '#lib/personas/index.js';
@@ -1037,7 +1038,7 @@ function defaultAppSettings(): AppSettings {
 		hasSeenIntro: false,
 		hasCompletedSetup: false,
 		hasDismissedSetupWizard: false,
-		personaId: 'minako',
+		personaId: DEFAULT_PERSONA_ID,
 		personas: { custom: [] },
 		miniWindowSessionId: '',
 		miniWindowLastActiveAt: 0,
@@ -1077,7 +1078,7 @@ function normalizeAppPersonaId(rawApp: unknown, customPersonas: CustomPersona[])
 	if (typeof app.personaId === 'string' && app.personaId.trim()) {
 		return resolveNormalizedPersonaId(app.personaId, customPersonas);
 	}
-	return 'minako';
+	return DEFAULT_PERSONA_ID;
 }
 
 function normalizeMiniWindowLastActiveAt(value: unknown): number {

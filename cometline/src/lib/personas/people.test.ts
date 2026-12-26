@@ -14,6 +14,7 @@ describe('persona picker choices', () => {
 			}
 		]);
 		expect(filterPersonaChoices(choices, 'minako', '').map((item) => item.name)).toEqual([
+			'Orb',
 			'Souma',
 			'Nova'
 		]);

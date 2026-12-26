@@ -67,7 +67,7 @@ describe('settings schema', () => {
 		expect(settings.providers.find((p) => p.id === 'codex')?.apiKey).toBe('');
 		expect(settings.defaultProviderId).toBe('codex');
 		expect(settings).not.toHaveProperty('activeProviderId');
-		expect(settings.app.personaId).toBe('minako');
+		expect(settings.app.personaId).toBe('orb');
 		expect(settings.app.hasCompletedSetup).toBe(false);
 		expect(settings.app.hasDismissedSetupWizard).toBe(false);
 		expect(settings.app.screenCapturePreferred).toBe(false);

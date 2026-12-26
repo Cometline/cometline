@@ -44,7 +44,7 @@ afterEach(() => {
 	cleanup();
 	vi.useRealTimers();
 	vi.clearAllMocks();
-	settingsStore.settings.app.personaId = 'minako';
+	settingsStore.settings.app.personaId = 'orb';
 	settingsStore.settings.app.personas.custom = [];
 	sessions.length = 0;
 	for (const id of unreadSessionOutputStore.unreadSessionIds) unreadSessionOutputStore.remove(id);
@@ -55,9 +55,11 @@ describe('sidebar space picker', () => {
 		settingsStore.settings.app.personas.custom = [custom];
 		const { container, getByRole, getAllByRole } = render(Sidebar, { collapsed: false });
 		const group = getByRole('radiogroup', { name: 'Spaces' });
-		const minako = getByRole('radio', { name: 'Minako', checked: true });
-		expect(minako.querySelector('img')?.getAttribute('src')).toContain('project_avatar_');
-		expect(getAllByRole('radio')).toHaveLength(3);
+		const orb = getByRole('radio', { name: 'Orb', checked: true });
+		expect(orb.querySelector('svg.face')).toBeTruthy();
+		expect(orb.querySelector('img')).toBeNull();
+		expect(getByRole('radio', { name: 'Minako', checked: false })).toBeTruthy();
+		expect(getAllByRole('radio')).toHaveLength(4);
 		expect(getByRole('radio', { name: 'Souma', checked: false })).toBeTruthy();
 		expect(getByRole('radio', { name: 'Nova', checked: false })).toBeTruthy();
 		expect(container.querySelector('.notify-dot')).toBeNull();
@@ -78,11 +80,11 @@ describe('sidebar space picker', () => {
 		];
 		sessions.push(session('n1', 'Stargazing', 'nova'));
 		const { getByRole, getByText } = render(Sidebar);
-		const minako = getByRole('radio', { name: 'Minako', checked: true });
-		minako.focus();
-		await fireEvent.keyDown(minako, { key: 'ArrowRight' });
-		const souma = getByRole('radio', { name: 'Souma' });
-		expect(document.activeElement).toBe(souma);
+		const orb = getByRole('radio', { name: 'Orb', checked: true });
+		orb.focus();
+		await fireEvent.keyDown(orb, { key: 'ArrowRight' });
+		const minako = getByRole('radio', { name: 'Minako' });
+		expect(document.activeElement).toBe(minako);
 		expect(switchSpace).not.toHaveBeenCalled();
 
 		await fireEvent.click(getByRole('radio', { name: 'Nova' }));
@@ -125,7 +127,7 @@ function session(id: string, title: string, personaId: string): Session {
 
 describe('sidebar spaces', () => {
 	it('keeps the session list below the search row', () => {
-		sessions.push(session('m1', 'morning', 'minako'));
+		sessions.push(session('m1', 'morning', 'orb'));
 		const { getByRole } = render(Sidebar);
 		const list = getByRole('region', { name: 'Sessions' });
 		expect(list.parentElement?.classList.contains('session-track')).toBe(true);
@@ -133,7 +135,7 @@ describe('sidebar spaces', () => {
 	});
 
 	it('shows only the current space list', () => {
-		sessions.push(session('m1', 'morning', 'minako'), session('s1', 'review', 'souma'));
+		sessions.push(session('m1', 'morning', 'orb'), session('s1', 'review', 'souma'));
 		const { getByText, queryByText } = render(Sidebar);
 		expect(getByText('morning')).toBeTruthy();
 		expect(queryByText('review')).toBeNull();
@@ -141,10 +143,10 @@ describe('sidebar spaces', () => {
 	});
 
 	it('shows the next space shortcut on the neighbor avatar', async () => {
-		sessions.push(session('m1', 'morning', 'minako'), session('s1', 'review', 'souma'));
+		sessions.push(session('m1', 'morning', 'orb'), session('s1', 'review', 'souma'));
 		const { getByRole } = render(Sidebar);
-		const souma = getByRole('radio', { name: 'Souma' });
-		await fireEvent.mouseEnter(souma.parentElement!);
+		const minako = getByRole('radio', { name: 'Minako' });
+		await fireEvent.mouseEnter(minako.parentElement!);
 		await vi.advanceTimersByTimeAsync(400);
 		expect(document.body.textContent).toContain('Ctrl + Alt + ArrowRight');
 	});

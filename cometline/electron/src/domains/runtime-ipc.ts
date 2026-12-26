@@ -1,6 +1,7 @@
 import type { App, IpcMainEvent, IpcMainInvokeEvent, Shell } from 'electron';
 
 import type { ProviderConfig, ProviderSettings } from '../../../src/lib/types.js';
+import { isBuiltinPersonaId } from '../../../src/lib/personas/builtins.js';
 import type { RuntimeReloadOutcome, SettingsFileResult } from '../shared/api.js';
 import { EVENT_CHANNELS } from '../shared/ipc-channels.js';
 import type { createOllamaService } from '../services/ollama.js';
@@ -194,9 +195,7 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			if (
 				typeof id !== 'string' ||
 				!id ||
-				(id !== 'minako' &&
-					id !== 'souma' &&
-					!current.app.personas.custom.some((p) => p.id === id))
+				(!isBuiltinPersonaId(id) && !current.app.personas.custom.some((p) => p.id === id))
 			) {
 				throw new Error('Space no longer exists.');
 			}

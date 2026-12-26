@@ -2,7 +2,7 @@
 	import AssistantMarkdown from '#lib/components/AssistantMarkdown.svelte';
 	import { parsePastedDisplay } from '#lib/features/composer/rich-composer-paste.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
-	import { resolvePersona } from '#lib/personas/index.js';
+	import { personaAvatarToken, resolvePersona } from '#lib/personas/index.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import { listPersonaChoices, splitPersonaMentions } from '#lib/personas/people.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
@@ -21,7 +21,7 @@
 		<span class="persona-mention-avatar" aria-hidden="true">
 			<PersonaMark
 				avatarSrc={personaAvatarCache.avatarSrcFor(resolved, 96)}
-				avatarToken={resolved.kind === 'custom' ? resolved.persona.avatarToken : ''}
+				avatarToken={personaAvatarToken(resolved)}
 				seed={id}
 			/>
 		</span>
