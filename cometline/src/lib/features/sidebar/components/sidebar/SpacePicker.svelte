@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { settingsStore } from '#lib/stores/settings.svelte.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
-	import type { ResolvedPersona } from '#lib/personas/index.js';
+	import { personaAvatarToken, type ResolvedPersona } from '#lib/personas/index.js';
 	import { resolveAvatarToken } from '#lib/personas/face-token.js';
 	import { faceActionForSpace, faceExpressionForAction } from '#lib/personas/face-action.js';
 	import { spaceSessions } from '#lib/actions/switch-space.js';
@@ -25,6 +26,8 @@
 		onSelect: (id: string) => void;
 	} = $props();
 
+	const custom = $derived(settingsStore.settings.app.personas.custom);
+
 	onMount(() => {
 		let cancelled = false;
 		for (const option of options) {
@@ -37,6 +40,15 @@
 		return () => {
 			cancelled = true;
 		};
+	});
+
+	let now = $state(Date.now());
+
+	$effect(() => {
+		const timer = setInterval(() => {
+			now = Date.now();
+		}, 1000);
+		return () => clearInterval(timer);
 	});
 
 	function faceFor(personaId: string) {
@@ -64,7 +76,8 @@
 					items:
 						sessionId !== undefined && sessionId === openId
 							? chatStore.items
-							: undefined
+							: undefined,
+					now
 				})
 			)
 		};
@@ -104,10 +117,7 @@
 	{#each options as option, index (option.id)}
 		{@const selected = option.id === active.id}
 		{@const face =
-			resolveAvatarToken(
-				option.kind === 'custom' ? option.persona.avatarToken : '',
-				option.id
-			).kind !== 'image'}
+			resolveAvatarToken(personaAvatarToken(option, custom), option.id).kind !== 'image'}
 		{@const pose = faceFor(option.id)}
 		<Tooltip label={option.label} action={shortcutFor(index)}>
 			<button
@@ -124,7 +134,7 @@
 				<span class={['avatar', { face }]} aria-hidden="true">
 					<PersonaMark
 						avatarSrc={personaAvatarCache.avatarSrcFor(option, 96)}
-						avatarToken={option.kind === 'custom' ? option.persona.avatarToken : ''}
+						avatarToken={personaAvatarToken(option, custom)}
 						seed={option.id}
 						animated={selected || face}
 						active={selected && pose.running}

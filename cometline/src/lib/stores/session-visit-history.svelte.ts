@@ -1,3 +1,4 @@
+import { DEFAULT_PERSONA_ID } from '#lib/personas/builtins.js';
 import { activeSpaceId } from '#lib/space-id.js';
 
 const MAX_VISIT_HISTORY = 50;
@@ -5,7 +6,7 @@ export const LAST_VISITED_SESSION_STORAGE_KEY = 'cometline:last-active-session-i
 
 function storageKey() {
 	const space = activeSpaceId();
-	return space === 'minako'
+	return space === DEFAULT_PERSONA_ID
 		? LAST_VISITED_SESSION_STORAGE_KEY
 		: `${LAST_VISITED_SESSION_STORAGE_KEY}:${space}`;
 }

@@ -6,13 +6,13 @@ import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { spaceTint } from './space-id';
 
 afterEach(() => {
-	foreground.id = 'minako';
+	foreground.id = 'orb';
 	settingsStore.apply(defaultSettings());
 });
 
 describe('spaceTint', () => {
 	it('follows the live hero composer glow for the active space', () => {
-		expect(spaceTint('minako', settingsStore.settings.appearance)).toBe(
+		expect(spaceTint('orb', settingsStore.settings.appearance)).toBe(
 			'var(--hero-composer-glow-color)'
 		);
 	});

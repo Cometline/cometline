@@ -2,6 +2,7 @@
 	import { fade, fly } from 'svelte/transition';
 	import type { createSettingsPanelPersonaEditor } from '../../settings-panel-persona-editor.svelte';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
+	import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
 	import {
 		FACE_COLORS,
 		FACE_SHAPES,
@@ -17,14 +18,14 @@
 	const spec = $derived(
 		resolveAvatarToken(editor.personaEditorAvatarToken, editor.personaEditorId ?? '')
 	);
-	const faceShape = $derived<FaceShapeId>(spec.kind === 'face' ? spec.shape : 'orb');
+	const faceShape = $derived<FaceShapeId>(spec.kind === 'face' ? spec.shape : 'circle');
 	const faceColor = $derived<FaceColorId>(
 		spec.kind === 'face' ? (spec.color ?? 'slate') : 'slate'
 	);
 
 	function setFace(shape: FaceShapeId, color: FaceColorId) {
 		editor.setPersonaAvatarMode('face');
-		editor.personaEditorAvatarToken = faceToken(shape, 'calm', color);
+		editor.personaEditorAvatarToken = faceToken(shape, DEFAULT_FACE_EXPRESSION, color);
 	}
 </script>
 

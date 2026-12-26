@@ -22,6 +22,7 @@
 	import ToolMessageRow from '#lib/features/chat/components/ToolMessageRow.svelte';
 	import SubagentMessageRow from '#lib/features/chat/components/SubagentMessageRow.svelte';
 	import ErrorEventRow from '#lib/features/chat/components/ErrorEventRow.svelte';
+	import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
 	import type { FaceExpressionId } from '#lib/personas/face-token.js';
 
 	let {
@@ -30,7 +31,7 @@
 		avatarSrcset = '',
 		avatarToken = '',
 		seed = '',
-		expression = 'calm',
+		expression = DEFAULT_FACE_EXPRESSION,
 		visibilityContext,
 		stackContext,
 		lastUserId,

@@ -23,7 +23,7 @@ type PersonaPath = Pick<
 >;
 type NativeImageService = Pick<typeof import('electron').nativeImage, 'createFromPath'>;
 
-const BUILTIN_PERSONA_IDS = new Set(['minako', 'souma']);
+const BUILTIN_PERSONA_IDS = new Set(['orb', 'minako', 'souma']);
 const PERSONA_IMAGE_MIME_BY_EXT: Record<string, string> = {
 	'.png': 'image/png',
 	'.jpg': 'image/jpeg',
@@ -129,7 +129,9 @@ export function createPersonas(dependencies: PersonaDependencies) {
 	}
 
 	function builtinSoulFilename(personaId: unknown) {
-		return personaId === 'souma' ? 'SOUL_MAN.md' : 'SOUL.md';
+		if (personaId === 'souma') return 'SOUL_MAN.md';
+		if (personaId === 'orb') return 'SOUL_ORB.md';
+		return 'SOUL.md';
 	}
 
 	function resolveBuiltinSoulPath(personaId: unknown = 'minako') {
@@ -168,6 +170,7 @@ export function createPersonas(dependencies: PersonaDependencies) {
 	}
 
 	function builtinPersonaLabel(personaId: unknown) {
+		if (personaId === 'orb') return 'Orb';
 		return personaId === 'souma' ? 'Souma' : 'Minako';
 	}
 
@@ -190,7 +193,7 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		const settings = saved as ProviderSettings | undefined;
 		const requested = String(settings?.app?.personaId || '').trim();
 		if (isBuiltinPersonaId(requested) || findCustomPersona(saved, requested)) return requested;
-		return 'minako';
+		return 'orb';
 	}
 
 	function resolveNextPersonaId(settings: Partial<ProviderSettings>, current: ProviderSettings) {
@@ -365,6 +368,10 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		const soulMarkdown = String(payload.soulMarkdown || '').trim();
 		if (!name) return { ok: false, error: 'Persona name is required.' };
 		if (!soulMarkdown) return { ok: false, error: 'SOUL.md content is required.' };
+		const incomingToken =
+			payload.avatarToken === undefined
+				? undefined
+				: sanitizeAvatarToken(payload.avatarToken);
 		if (payload.avatarToken !== undefined && !validAvatarToken(payload.avatarToken)) {
 			return { ok: false, error: 'Invalid avatar token.' };
 		}
@@ -394,9 +401,7 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		const soulPath = path.join(personaDir, 'SOUL.md');
 		await fs.promises.writeFile(soulPath, `${soulMarkdown}\n`, { mode: 0o600 });
 		let avatarToken =
-			payload.avatarToken === undefined
-				? (existing?.avatarToken ?? '')
-				: sanitizeAvatarToken(payload.avatarToken);
+			incomingToken === undefined ? (existing?.avatarToken ?? '') : incomingToken;
 		let avatarPath = avatarToken ? '' : (existing?.avatarPath ?? '');
 		if (decoded) {
 			avatarPath = path.join(personaDir, `avatar${decoded.ext}`);
@@ -456,7 +461,7 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		if (!existing) return { ok: false, error: 'Persona not found.' };
 		settings.app = {
 			...settings.app,
-			personaId: settings.app?.personaId === cleanId ? 'minako' : settings.app?.personaId,
+			personaId: settings.app?.personaId === cleanId ? 'orb' : settings.app?.personaId,
 			personas: { custom: customPersonas.filter((persona) => persona.id !== cleanId) }
 		};
 		const saved = dependencies.writeSettings(settings);

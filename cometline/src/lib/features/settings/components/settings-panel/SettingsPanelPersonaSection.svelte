@@ -1,10 +1,6 @@
 <script lang="ts">
 	import type { ProviderSettings } from '#lib/types.js';
-	import {
-		BUILTIN_PERSONAS,
-		resolvePersona,
-		personaAvatarSrc as builtinPersonaThumbSrc
-	} from '#lib/personas/index.js';
+	import { BUILTIN_PERSONAS, personaAvatarToken, resolvePersona } from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import SettingsButton from '../SettingsButton.svelte';
@@ -46,18 +42,16 @@
 						aria-checked={app.personaId === option.id}
 						onclick={() => onSelectPersona(option.id)}
 					>
-						<img
-							src={builtinPersonaThumbSrc(
-								{
-									kind: 'builtin',
-									id: option.id,
-									label: option.label
-								},
+						<PersonaMark
+							avatarSrc={personaAvatarCache.avatarSrcFor(
+								{ kind: 'builtin', id: option.id, label: option.label },
 								96
 							)}
-							alt=""
-							width="40"
-							height="40"
+							avatarToken={personaAvatarToken(
+								{ kind: 'builtin', id: option.id, label: option.label },
+								editor.personaOverrides
+							)}
+							seed={option.id}
 						/>
 						<span>{editor.personaLabel(option.id, option.label)}</span>
 					</button>
@@ -156,13 +150,6 @@
 		font-size: 13px;
 		font-weight: 650;
 		color: var(--text-main);
-	}
-
-	.icon-variant-chip img {
-		width: 40px;
-		height: 40px;
-		border-radius: 999px;
-		object-fit: cover;
 	}
 
 	.icon-variant-chip.selected {

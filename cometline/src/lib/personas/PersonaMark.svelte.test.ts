@@ -3,6 +3,7 @@ import { render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolvePersona } from './index';
 import { personaAvatarCache } from './avatar-cache.svelte';
+import { faceColor } from './face-token';
 import PersonaMark from './PersonaMark.svelte';
 
 afterEach(() => {
@@ -38,9 +39,9 @@ describe('persona marks', () => {
 	it('keeps static faces centered, painted in the selected palette and timer-free', () => {
 		vi.useFakeTimers();
 		const { container } = render(PersonaMark, {
-			props: { avatarSrc: '', avatarToken: 'f:drop:calm:berry' }
+			props: { avatarSrc: '', avatarToken: 'f:droplet:curious:berry' }
 		});
-		expect(container.querySelector('path')).toHaveAttribute('fill', '#ab416d');
+		expect(container.querySelector('path')).toHaveAttribute('fill', faceColor('berry').fill);
 		const anchor = container.querySelector('g[transform*="translate(16 19.1)"]');
 		expect(anchor).toBeTruthy();
 		expect(anchor?.getAttribute('style')).toBeFalsy();
@@ -48,18 +49,20 @@ describe('persona marks', () => {
 	});
 
 	it('paints the live expression instead of the stored token expression', () => {
-		const stored = render(PersonaMark, { props: { avatarSrc: '', avatarToken: 'f:orb:wink' } });
-		expect(stored.container.querySelectorAll('.eyes rect')).toHaveLength(2);
-		const live = render(PersonaMark, {
-			props: { avatarSrc: '', avatarToken: 'f:orb:calm', expression: 'wink' }
+		const stored = render(PersonaMark, {
+			props: { avatarSrc: '', avatarToken: 'f:circle:wink' }
 		});
-		expect(live.container.querySelectorAll('.eyes rect')).toHaveLength(1);
-		expect(live.container.querySelector('.eyes path')).toBeTruthy();
+		expect(stored.container.querySelector('.eyes.wink')).toBeTruthy();
+		const live = render(PersonaMark, {
+			props: { avatarSrc: '', avatarToken: 'f:circle:curious', expression: 'wink' }
+		});
+		expect(live.container.querySelector('.eyes.wink')).toBeTruthy();
+		expect(live.container.querySelectorAll('.eye')).toHaveLength(2);
 	});
 
 	it('tracks the pointer outside the preview without displacing the eye anchor', async () => {
 		const { container, rerender } = render(PersonaMark, {
-			props: { avatarSrc: '', avatarToken: 'f:orb:calm', animated: true, follow: true }
+			props: { avatarSrc: '', avatarToken: 'f:circle:curious', animated: true, follow: true }
 		});
 		const anchor = container.querySelector('g[transform*="translate(16 16)"]');
 		const before = anchor?.outerHTML;

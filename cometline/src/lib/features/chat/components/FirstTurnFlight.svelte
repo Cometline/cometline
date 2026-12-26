@@ -12,7 +12,8 @@
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
 	import {
 		resolvePersona,
-		personaAvatarSrcset as builtinAvatarSrcset
+		personaAvatarSrcset as builtinAvatarSrcset,
+		personaAvatarToken
 	} from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
@@ -56,7 +57,7 @@
 	);
 	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona, 192));
 	let avatarToken = $derived(
-		resolvedPersona.kind === 'custom' ? resolvedPersona.persona.avatarToken : ''
+		personaAvatarToken(resolvedPersona, settingsStore.settings.app.personas.custom)
 	);
 	let avatarSrcset = $derived(
 		resolvedPersona.kind === 'builtin' ? builtinAvatarSrcset(resolvedPersona) : undefined
@@ -195,7 +196,14 @@
 		class={['flight-particle', 'avatar-flight', { face }]}
 		style={avatarFlightStyle}
 	>
-		<PersonaMark {avatarSrc} {avatarSrcset} {avatarToken} seed={resolvedPersona.id} />
+		<PersonaMark
+			{avatarSrc}
+			{avatarSrcset}
+			{avatarToken}
+			seed={resolvedPersona.id}
+			animated
+			follow
+		/>
 	</div>
 {/if}
 

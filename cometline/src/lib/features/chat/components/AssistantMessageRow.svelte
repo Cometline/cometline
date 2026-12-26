@@ -8,6 +8,7 @@
 	} from '#lib/features/chat/assistant-stack-props.js';
 	import { startsSpeakerRun } from '#lib/features/chat/thread-view-helpers.js';
 	import type { ChatItem } from '#lib/stores/chat.svelte.js';
+	import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
 	import type { FaceExpressionId } from '#lib/personas/face-token.js';
 
 	type AssistantItem = Extract<ChatItem, { type: 'assistant' }>;
@@ -21,7 +22,7 @@
 		avatarToken = '',
 		seed = '',
 		active = false,
-		expression = 'calm',
+		expression = DEFAULT_FACE_EXPRESSION,
 		stackContext,
 		showActivitySpinner,
 		hideAvatarForFirstTurn = false,

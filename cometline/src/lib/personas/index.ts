@@ -2,20 +2,24 @@ import type { CustomPersona } from '#lib/types.js';
 import { sanitizeAvatarToken } from './face-token';
 import {
 	BUILTIN_PERSONAS,
+	DEFAULT_PERSONA_ID,
 	isBuiltinPersonaId,
 	builtinPersonaAvatarSrc,
 	builtinPersonaAvatarSrcset,
 	builtinPersonaSoulFilename,
+	ORB_FACE_TOKEN,
 	type BuiltinPersonaId,
 	type BuiltinPersona
 } from './builtins';
 
 export {
 	BUILTIN_PERSONAS,
+	DEFAULT_PERSONA_ID,
 	isBuiltinPersonaId,
 	builtinPersonaAvatarSrc,
 	builtinPersonaAvatarSrcset,
-	builtinPersonaSoulFilename
+	builtinPersonaSoulFilename,
+	ORB_FACE_TOKEN
 };
 export type { BuiltinPersonaId, BuiltinPersona, CustomPersona };
 
@@ -35,10 +39,22 @@ export function resolvePersona(
 		const builtin = BUILTIN_PERSONAS.find((persona) => persona.id === personaId)!;
 		return { kind: 'builtin', id: builtin.id, label: builtin.label };
 	}
-	return { kind: 'builtin', id: 'minako', label: 'Minako' };
+	return { kind: 'builtin', id: DEFAULT_PERSONA_ID, label: 'Orb' };
+}
+
+export function personaAvatarToken(
+	resolved: ResolvedPersona,
+	overrides: CustomPersona[] | undefined = undefined
+): string {
+	if (resolved.kind === 'custom') return resolved.persona.avatarToken;
+	const saved = overrides?.find((persona) => persona.id === resolved.id)?.avatarToken ?? '';
+	if (saved) return saved;
+	if (resolved.id === 'orb') return ORB_FACE_TOKEN;
+	return '';
 }
 
 export function personaAvatarSrc(resolved: ResolvedPersona, size: 96 | 192 | 384 = 192): string {
+	if (resolved.id === 'orb' && personaAvatarToken(resolved).startsWith('f:')) return '';
 	return builtinPersonaAvatarSrc(isBuiltinPersonaId(resolved.id) ? resolved.id : 'minako', size);
 }
 
@@ -77,5 +93,5 @@ export function normalizePersonaId(
 	if (typeof value === 'string' && (customPersonas ?? []).some((p) => p.id === value)) {
 		return value;
 	}
-	return 'minako';
+	return DEFAULT_PERSONA_ID;
 }

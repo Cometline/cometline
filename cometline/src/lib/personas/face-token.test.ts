@@ -18,13 +18,13 @@ describe('resolveAvatarToken', () => {
 	});
 
 	it('draws a known f token as that face', () => {
-		expect(resolveAvatarToken('f:orb:calm', 'seed')).toEqual({
+		expect(resolveAvatarToken('f:circle:curious', 'seed')).toEqual({
 			kind: 'face',
-			shape: 'orb',
-			expression: 'calm',
-			token: 'f:orb:calm'
+			shape: 'circle',
+			expression: 'curious',
+			token: 'f:circle:curious'
 		});
-		expect(resolveAvatarToken(' f:shield:curio ', 'seed').kind).toBe('face');
+		expect(resolveAvatarToken(' f:ghost:curious ', 'seed').kind).toBe('face');
 	});
 
 	it('does not print an unknown f token', () => {
@@ -34,7 +34,7 @@ describe('resolveAvatarToken', () => {
 		expect(spec.token.startsWith('f:')).toBe(true);
 		expect(spec.token).not.toContain('nope');
 		expect(FACE_SHAPES.some((shape) => shape.id === spec.shape)).toBe(true);
-		expect(spec.expression).toBe('calm');
+		expect(spec.expression).toBe('curious');
 	});
 
 	it('draws any other string as a glyph', () => {
@@ -46,30 +46,58 @@ describe('resolveAvatarToken', () => {
 	});
 
 	it('keeps a palette on the token and treats slate as the default paint', () => {
-		expect(faceToken('orb', 'calm', 'berry')).toBe('f:orb:calm:berry');
-		expect(resolveAvatarToken('f:drop:calm:berry', 'seed')).toEqual({
+		expect(faceToken('circle', 'curious', 'berry')).toBe('f:circle:curious:berry');
+		expect(resolveAvatarToken('f:droplet:curious:berry', 'seed')).toEqual({
 			kind: 'face',
-			shape: 'drop',
-			expression: 'calm',
+			shape: 'droplet',
+			expression: 'curious',
 			color: 'berry',
-			token: 'f:drop:calm:berry'
+			token: 'f:droplet:curious:berry'
 		});
-		expect(sanitizeAvatarToken('f:orb:calm:berry')).toBe('f:orb:calm:berry');
-		expect(sanitizeAvatarToken('f:orb:calm:nope')).toBe('');
-		expect(validAvatarToken('f:cloud:curio:berry')).toBe(true);
+		expect(resolveAvatarToken('f:drop:calm:berry', 'seed')).toMatchObject({
+			shape: 'droplet',
+			expression: 'curious'
+		});
+		expect(sanitizeAvatarToken('f:circle:curious:berry')).toBe('f:circle:curious:berry');
+		expect(sanitizeAvatarToken('f:circle:curious:nope')).toBe('');
+		expect(validAvatarToken('f:cloud:curious:berry')).toBe(true);
+		expect(validAvatarToken('f:jellyfish:curious:berry')).toBe(true);
+		expect(resolveAvatarToken('f:circle:orb', 'seed')).toMatchObject({
+			shape: 'circle',
+			expression: 'curious',
+			color: 'orb'
+		});
 	});
 
 	it('stores blink as a paint substitute, not an expression', () => {
-		expect(FACE_SHAPES).toHaveLength(12);
-		expect(FACE_EXPRESSIONS).toHaveLength(8);
+		expect(FACE_SHAPES).toHaveLength(14);
+		expect(FACE_SHAPES.map((shape) => shape.id)).toEqual([
+			'circle',
+			'pebble',
+			'squircle',
+			'capsule',
+			'triangle',
+			'hexagon',
+			'cloud',
+			'droplet',
+			'square',
+			'diamond',
+			'pentagon',
+			'ghost',
+			'jellyfish',
+			'octopus'
+		]);
+		expect(FACE_EXPRESSIONS.map((expression) => expression.id)).toContain('curious');
 		expect(FACE_EXPRESSIONS.map((expression) => expression.id)).not.toContain('blink');
-		expect(faceToken('pill', 'wink')).toBe('f:pill:wink');
+		expect(faceToken('capsule', 'wink')).toBe('f:capsule:wink');
 	});
 
 	it('rejects a path stored as a token', () => {
-		expect(sanitizeAvatarToken('f:orb:calm')).toBe('f:orb:calm');
+		expect(sanitizeAvatarToken('f:circle:curious')).toBe('f:circle:curious');
+		expect(sanitizeAvatarToken('f:orb:calm')).toBe('');
+		expect(resolveAvatarToken('f:orb:calm', 'seed')).toMatchObject({ shape: 'circle' });
 		expect(sanitizeAvatarToken('🌙')).toBe('🌙');
-		expect(sanitizeAvatarToken('f:missing:nope')).toBe('f:orb:calm');
+		expect(sanitizeAvatarToken('f:missing:nope')).toBe('');
 		expect(sanitizeAvatarToken('/Users/tom/avatar.png')).toBe('');
 		expect(sanitizeAvatarToken('a'.repeat(17))).toBe('');
 	});

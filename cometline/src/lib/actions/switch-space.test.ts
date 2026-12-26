@@ -21,13 +21,13 @@ function session(id: string, persona_id: string, updated_at = 1) {
 	return { id, persona_id, updated_at, workspace_path: '/repo' } as Session;
 }
 
-const morning = session('morning', 'minako');
+const morning = session('morning', 'orb');
 const review = session('review', 'souma');
 const list = vi.mocked(listAllSessions);
 
 afterEach(() => {
 	vi.resetAllMocks();
-	foreground.id = 'minako';
+	foreground.id = 'orb';
 	foreground.preview = null;
 	foreground.switching = false;
 	sessionStore.setSessions([]);
@@ -35,7 +35,7 @@ afterEach(() => {
 	localStorage.clear();
 	settingsStore.apply({
 		...settingsStore.settings,
-		app: { ...settingsStore.settings.app, personaId: 'minako' }
+		app: { ...settingsStore.settings.app, personaId: 'orb' }
 	});
 });
 
@@ -45,13 +45,13 @@ describe('TestSidebarSwipeRestoresRecentSession', () => {
 		sessionVisitHistory.recordVisit('morning');
 		list.mockResolvedValue({ sessions: [review, morning] });
 		await previewSpace('souma');
-		expect(activeSpaceId()).toBe('minako');
+		expect(activeSpaceId()).toBe('orb');
 		expect(spaceSessions('souma')).toEqual([review]);
 		expect(navigateToSession).not.toHaveBeenCalled();
 		expect(await switchSpace('souma')).toBe(true);
 		expect(navigateToSession).toHaveBeenCalledWith(review);
-		list.mockResolvedValue({ sessions: [session('newer', 'minako', 3), morning] });
-		expect(await switchSpace('minako')).toBe(true);
+		list.mockResolvedValue({ sessions: [session('newer', 'orb', 3), morning] });
+		expect(await switchSpace('orb')).toBe(true);
 		expect(navigateToSession).toHaveBeenLastCalledWith(morning);
 	});
 
@@ -77,7 +77,7 @@ describe('TestSidebarSwipeRestoresRecentSession', () => {
 		expect(await switchSpace('souma')).toBe(true);
 		list.mockResolvedValueOnce({ sessions: [later] });
 		expect(await switchSpace('nova')).toBe(true);
-		expect(spaceSessions('minako').map((item) => item.id)).toEqual(['morning']);
+		expect(spaceSessions('orb').map((item) => item.id)).toEqual(['morning']);
 		expect(spaceSessions('souma').map((item) => item.id)).toEqual(['review']);
 	});
 
@@ -102,7 +102,7 @@ describe('TestSidebarSwipeRestoresRecentSession', () => {
 		list.mockRejectedValue(new Error('offline'));
 		expect(await switchSpace('souma')).toBe(false);
 		expect(sessionStore.current?.id).toBe('morning');
-		expect(activeSpaceId()).toBe('minako');
+		expect(activeSpaceId()).toBe('orb');
 		expect(goto).not.toHaveBeenCalled();
 	});
 
@@ -123,13 +123,13 @@ describe('TestSidebarSwipeRestoresRecentSession', () => {
 					releaseMinako = () => resolve({ sessions: [morning] });
 				})
 		);
-		const minako = switchSpace('minako');
+		const minako = switchSpace('orb');
 		await vi.waitFor(() => expect(releaseMinako).toEqual(expect.any(Function)));
 		releaseSouma();
 		await souma;
 		releaseMinako();
 		expect(await minako).toBe(true);
-		expect(activeSpaceId()).toBe('minako');
+		expect(activeSpaceId()).toBe('orb');
 		expect(navigateToSession).toHaveBeenCalledWith(morning);
 		expect(navigateToSession).not.toHaveBeenCalledWith(review);
 	});

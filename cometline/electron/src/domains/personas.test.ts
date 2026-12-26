@@ -95,6 +95,7 @@ describe('TestEditingBuiltinPersonaDoesNotChangeAnotherSpace', () => {
 	it('saving Souma as Ren leaves Minako named Minako', async () => {
 		const shipped = new Map<string, string>([
 			['/runtime/../SOUL.md', 'minako shipped soul'],
+			['/runtime/../SOUL_ORB.md', 'orb shipped soul'],
 			['/runtime/../SOUL_MAN.md', 'souma shipped soul']
 		]);
 		const files = new Map<string, string>();
@@ -134,6 +135,9 @@ describe('TestEditingBuiltinPersonaDoesNotChangeAnotherSpace', () => {
 
 		expect(personas.personaDisplayName('souma')).toBe('Ren');
 		expect(personas.personaDisplayName('minako')).toBe('Minako');
+		expect(personas.personaDisplayName('orb')).toBe('Orb');
+		const orb = await personas.readPersonaSoul('orb');
+		expect(orb.ok && orb.content).toBe('orb shipped soul');
 		const minako = await personas.readPersonaSoul('minako');
 		expect(minako.ok && minako.content).toBe('minako shipped soul');
 		const souma = await personas.readPersonaSoul('souma');
@@ -145,6 +149,7 @@ describe('TestResetBuiltinPersonaRestoresShippedSoul', () => {
 	it('resetting Souma reads the shipped SOUL, not custom line', async () => {
 		const shipped = new Map<string, string>([
 			['/runtime/../SOUL.md', 'minako shipped soul'],
+			['/runtime/../SOUL_ORB.md', 'orb shipped soul'],
 			['/runtime/../SOUL_MAN.md', 'souma shipped soul']
 		]);
 		const files = new Map<string, string>();
@@ -314,11 +319,19 @@ describe('custom persona avatar token', () => {
 		const saved = await personas.saveCustomPersona({
 			name: 'Blob',
 			soulMarkdown: 'hello',
-			avatarToken: 'f:squircle:curio:berry'
+			avatarToken: 'f:squircle:curious:berry'
 		});
 		expect(saved.ok).toBe(true);
 		if (!saved.ok) return;
-		expect(saved.persona.avatarToken).toBe('f:squircle:curio:berry');
+		expect(saved.persona.avatarToken).toBe('f:squircle:curious:berry');
+		const legacy = await personas.saveCustomPersona({
+			id: 'blob',
+			name: 'Blob',
+			soulMarkdown: 'hello',
+			avatarToken: 'f:squircle:curio:berry'
+		});
+		expect(legacy.ok).toBe(true);
+		if (legacy.ok) expect(legacy.persona.avatarToken).toBe('f:squircle:curious:berry');
 		expect(settings.app.personaId).toBe('minako');
 		expect(saved.persona.avatarPath).toBe('');
 		expect(stat).not.toHaveBeenCalled();

@@ -3,12 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { createSettingsPanelPersonaEditor } from './settings-panel-persona-editor.svelte';
 import Dialogs from './components/settings-panel/SettingsPanelPersonaDialogs.svelte';
+import { resolveAvatarToken } from '#lib/personas/face-token.js';
+import { personaAvatarToken } from '#lib/personas/index.js';
 
 const ren = {
 	id: 'souma',
 	name: 'Ren',
 	avatarPath: '',
-	avatarToken: 'f:orb:calm:berry',
+	avatarToken: 'f:circle:curious:berry',
 	soulPath: '/soul',
 	createdAt: 1
 };
@@ -27,6 +29,48 @@ function setup() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('persona avatar editor', () => {
+	it('opens Orb on his current face when nothing has been saved', async () => {
+		const editor = createSettingsPanelPersonaEditor({
+			saveCustomPersona: vi.fn(),
+			deleteCustomPersona: vi.fn()
+		});
+		await editor.openBuiltinPersonaEditor('orb', 'Orb');
+		expect(editor.personaEditorAvatarMode).toBe('face');
+		expect(resolveAvatarToken(editor.personaEditorAvatarToken, 'orb')).toMatchObject({
+			shape: 'circle',
+			expression: 'curious',
+			color: 'cobalt'
+		});
+		expect(
+			personaAvatarToken(
+				{ kind: 'builtin', id: 'orb', label: 'Orb' },
+				editor.personaOverrides
+			)
+		).toBe('f:circle:cobalt');
+	});
+
+	it('paints a saved Orb shape instead of the shipped circle', async () => {
+		const editor = createSettingsPanelPersonaEditor({
+			saveCustomPersona: vi.fn(),
+			deleteCustomPersona: vi.fn()
+		});
+		vi.stubGlobal('electronAPI', {
+			listCustomPersonas: async () => [
+				{ ...ren, id: 'orb', name: 'Orb', avatarToken: 'f:pebble:curious:cobalt' }
+			]
+		});
+		await editor.refreshCustomPersonas();
+		expect(
+			resolveAvatarToken(
+				personaAvatarToken(
+					{ kind: 'builtin', id: 'orb', label: 'Orb' },
+					editor.personaOverrides
+				),
+				'orb'
+			)
+		).toMatchObject({ shape: 'pebble', color: 'cobalt' });
+	});
+
 	it('previews a built-in override, edits shape and color, and undoes shuffle before saving', async () => {
 		const { editor, saveCustomPersona } = setup();
 		await editor.refreshCustomPersonas();
@@ -38,18 +82,18 @@ describe('persona avatar editor', () => {
 		expect(screen.queryByRole('group', { name: 'Face expression' })).toBeNull();
 		expect(screen.getByRole('group', { name: 'Shape' })).toBeTruthy();
 		expect(screen.getByRole('group', { name: 'Color' })).toBeTruthy();
-		expect(button('Berry')).toHaveAttribute('aria-pressed', 'true');
+		expect(button('Rosewood')).toHaveAttribute('aria-pressed', 'true');
 		await fireEvent.click(button('Cloud'));
 		expect(container.querySelectorAll('[aria-label="Avatar preview"] svg')).toHaveLength(1);
 		await fireEvent.click(button('Shuffle'));
-		expect(editor.personaEditorAvatarToken).not.toBe('f:cloud:calm:berry');
+		expect(editor.personaEditorAvatarToken).not.toBe('f:cloud:curious:berry');
 		await fireEvent.click(button('Undo'));
 		await fireEvent.click(button('Save persona'));
 		expect(saveCustomPersona).toHaveBeenCalledWith(
 			expect.objectContaining({
 				id: 'souma',
 				name: 'Ren',
-				avatarToken: 'f:cloud:calm:berry',
+				avatarToken: 'f:cloud:curious:berry',
 				avatarDataUrl: undefined
 			})
 		);
@@ -84,12 +128,12 @@ describe('persona avatar editor', () => {
 		expect(saveCustomPersona).not.toHaveBeenCalled();
 		await choose('Face');
 		readers[0].onload?.call(readers[0], new ProgressEvent('load') as ProgressEvent<FileReader>);
-		expect(editor.personaEditorAvatarToken).toBe('f:orb:calm');
+		expect(editor.personaEditorAvatarToken).toBe('f:circle:curious');
 		await upload();
 		editor.closePersonaEditor();
 		editor.openPersonaEditorForCreate();
 		readers[1].onload?.call(readers[1], new ProgressEvent('load') as ProgressEvent<FileReader>);
-		expect(editor.personaEditorAvatarToken).toBe('f:orb:calm');
+		expect(editor.personaEditorAvatarToken).toBe('f:circle:curious');
 		expect(saveCustomPersona).not.toHaveBeenCalled();
 	});
 });

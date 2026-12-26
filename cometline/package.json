@@ -192,6 +192,10 @@
 				"to": "SOUL_MAN.md"
 			},
 			{
+				"from": "SOUL_ORB.md",
+				"to": "SOUL_ORB.md"
+			},
+			{
 				"from": "buildResources/icon.png",
 				"to": "icon.png"
 			},

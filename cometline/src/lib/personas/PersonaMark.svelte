@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { DEFAULT_FACE_EXPRESSION } from './face-action';
 	import FaceAvatar from './FaceAvatar.svelte';
 	import { resolveAvatarToken, type FaceExpressionId } from './face-token';
 
@@ -11,7 +12,7 @@
 		animated = false,
 		active = false,
 		follow = false,
-		expression = 'calm'
+		expression
 	}: {
 		avatarSrc: string;
 		avatarSrcset?: string;
@@ -21,14 +22,17 @@
 		animated?: boolean;
 		active?: boolean;
 		follow?: boolean;
-		expression?: FaceExpressionId;
+		expression?: FaceExpressionId | undefined;
 	} = $props();
 
 	const spec = $derived(resolveAvatarToken(avatarToken, seed));
+	const faceExpression = $derived(
+		expression ?? (spec.kind === 'face' ? spec.expression : DEFAULT_FACE_EXPRESSION)
+	);
 </script>
 
 {#if spec.kind === 'face'}
-	<FaceAvatar {spec} {seed} {animated} {active} {follow} {expression} />
+	<FaceAvatar {spec} {seed} {animated} {active} {follow} expression={faceExpression} />
 {:else if spec.kind === 'glyph'}
 	<span class="glyph" aria-hidden="true"><span>{spec.glyph}</span></span>
 {:else if avatarSrc}

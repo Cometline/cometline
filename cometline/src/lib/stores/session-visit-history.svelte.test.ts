@@ -25,7 +25,7 @@ describe('sessionVisitHistory', () => {
 	});
 
 	afterEach(() => {
-		foreground.id = 'minako';
+		foreground.id = 'orb';
 		vi.unstubAllGlobals();
 	});
 
@@ -35,7 +35,7 @@ describe('sessionVisitHistory', () => {
 		expect(sessionVisitHistory.mostRecent(() => true)).toBeNull();
 		sessionVisitHistory.recordVisit('review');
 		sessionVisitHistory.reset();
-		foreground.id = 'minako';
+		foreground.id = 'orb';
 		expect(sessionVisitHistory.mostRecent(() => true)).toBe('morning');
 		foreground.id = 'souma';
 		expect(sessionVisitHistory.mostRecent(() => true)).toBe('review');

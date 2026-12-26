@@ -1,6 +1,6 @@
 import { gotoHome } from '#lib/routes/session-route.js';
 import { listAllSessions } from '#lib/client/cometmind.js';
-import { normalizePersonaId } from '#lib/personas/index.js';
+import { DEFAULT_PERSONA_ID, normalizePersonaId } from '#lib/personas/index.js';
 import { activeSpaceId } from '#lib/space-id.js';
 import { appToastStore } from '#lib/stores/app-toasts.svelte.js';
 import { foreground } from '#lib/stores/foreground.svelte.js';
@@ -25,7 +25,7 @@ export function spaceSessions(id: string): Session[] {
 
 async function loadSpace(id: string) {
 	const { sessions } = await listAllSessions(id);
-	const owned = sessions.filter((session) => (session.persona_id || 'minako') === id);
+	const owned = sessions.filter((session) => (session.persona_id || DEFAULT_PERSONA_ID) === id);
 	unreadSessionOutputStore.rememberSessions(owned);
 	spaceLists.set(id, owned);
 	return owned;

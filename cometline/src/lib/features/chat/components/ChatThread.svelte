@@ -24,7 +24,8 @@
 	import type { JobResource } from '#lib/client/cometmind.js';
 	import {
 		resolvePersona,
-		personaAvatarSrcset as builtinAvatarSrcset
+		personaAvatarSrcset as builtinAvatarSrcset,
+		personaAvatarToken
 	} from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import { faceActionForSpace, faceExpressionForAction } from '#lib/personas/face-action.js';
@@ -58,7 +59,7 @@
 	);
 	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona, 96));
 	let avatarToken = $derived(
-		resolvedPersona.kind === 'custom' ? resolvedPersona.persona.avatarToken : ''
+		personaAvatarToken(resolvedPersona, settingsStore.settings.app.personas.custom)
 	);
 	let avatarSrcset = $derived(
 		resolvedPersona.kind === 'builtin' ? builtinAvatarSrcset(resolvedPersona) : undefined
@@ -76,17 +77,6 @@
 
 	let scrollerEl = $state<HTMLDivElement | undefined>(undefined);
 	let threadItems = $derived(isSessionSynced ? chatStore.items : snapshotItems);
-	let faceExpression = $derived(
-		faceExpressionForAction(
-			faceActionForSpace({
-				running: sessionStreaming,
-				unread: false,
-				failed: chatStore.hasRunError(sessionId),
-				watching: true,
-				items: threadItems
-			})
-		)
-	);
 	let threadTurns = $derived(groupThreadItemsIntoTurns(threadItems));
 	let searchableItemCount = $derived(
 		threadItems.filter(
@@ -189,6 +179,19 @@
 		hasStandaloneMemoryEvents: () =>
 			threadItems.some((item) => item.type === 'memory' && !isMemoryInBuffer(item))
 	});
+
+	let faceExpression = $derived(
+		faceExpressionForAction(
+			faceActionForSpace({
+				running: sessionStreaming,
+				unread: false,
+				failed: chatStore.hasRunError(sessionId),
+				watching: true,
+				items: threadItems,
+				now: clocks.now
+			})
+		)
+	);
 
 	let heroGlowColor = $derived(settingsStore.settings.appearance.heroComposer.glowColor);
 

@@ -1,6 +1,10 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
+	import { DEFAULT_FACE_EXPRESSION } from './face-action';
+	import { createFaceMotion, faceFrame, faceTarget, type FaceFrame } from './face-motion';
+	import { faceTexture } from './face-texture';
 	import {
-		FACE_EYE,
+		FACE_INK,
 		faceColor,
 		type FaceExpressionId,
 		type FaceSpec,
@@ -14,7 +18,7 @@
 		animated,
 		active,
 		follow = false,
-		expression = 'calm'
+		expression = DEFAULT_FACE_EXPRESSION
 	}: {
 		spec: FaceSpec;
 		seed: string;
@@ -24,18 +28,105 @@
 		expression?: FaceExpressionId;
 	} = $props();
 
-	const shape = $derived(shapeById(spec.shape) ?? shapeById('orb')!);
-	const paint = $derived(expression);
+	const clipId = $props.id();
+	const shape = $derived(shapeById(spec.shape) ?? shapeById('circle')!);
+	const color = $derived(faceColor(spec.color));
+	const texture = $derived(faceTexture(color.id));
+	const target = $derived(faceTarget(shape.id, expression, active));
 
-	function motion(node: SVGGElement) {
+	let live = $state.raw<FaceFrame>();
+	const frame = $derived(live ?? faceFrame(target, { phase: 0, turn: 0 }, seed));
+
+	let retarget: ((next: Float64Array) => void) | undefined;
+	$effect(() => {
+		const next = target;
+		retarget?.(next);
+	});
+
+	function motion(root: SVGSVGElement) {
 		if (!animated) return;
-		const root = node.ownerSVGElement!;
-		const track = follow;
 		const key = seed;
 		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-		let timer: number | undefined;
+		const springs = createFaceMotion(untrack(() => target));
+		let raf = 0;
+		let last = 0;
+		let blinkTimer: number | undefined;
+		let seen = true;
+		let running = false;
 
+		function tick(now: number) {
+			const moving = springs.step(last ? (now - last) / 1000 : 1 / 60);
+			last = now;
+			live = faceFrame(springs.value, springs.clock, key);
+			raf = moving ? requestAnimationFrame(tick) : 0;
+		}
+		function wake() {
+			if (!running || raf) return;
+			last = 0;
+			raf = requestAnimationFrame(tick);
+		}
+		function blink() {
+			const next = blinkWindow(key);
+			root.style.setProperty('--blink', next.blink ? '0.12' : '1');
+			if (next.blink) {
+				springs.nudge(0.45);
+				wake();
+			}
+			blinkTimer = window.setTimeout(blink, Math.max(16, next.waitMs));
+		}
+		function stop() {
+			running = false;
+			cancelAnimationFrame(raf);
+			raf = 0;
+			window.clearTimeout(blinkTimer);
+			root.style.removeProperty('--blink');
+		}
+		function update() {
+			stop();
+			if (reduced.matches) {
+				live = undefined;
+				return;
+			}
+			if (document.hidden || !seen) return;
+			running = true;
+			blink();
+			wake();
+		}
+
+		retarget = (next) => {
+			springs.retarget(next);
+			wake();
+		};
+		springs.nudge(1.6);
+		update();
+		// Long threads keep one face per turn. Only the ones on screen may run.
+		const observer =
+			typeof IntersectionObserver === 'undefined'
+				? undefined
+				: new IntersectionObserver(([entry]) => {
+						if (!entry || entry.isIntersecting === seen) return;
+						seen = entry.isIntersecting;
+						update();
+					});
+		observer?.observe(root);
+		reduced.addEventListener('change', update);
+		document.addEventListener('visibilitychange', update);
+		return () => {
+			stop();
+			observer?.disconnect();
+			reduced.removeEventListener('change', update);
+			document.removeEventListener('visibilitychange', update);
+			retarget = undefined;
+			live = undefined;
+		};
+	}
+
+	function gaze(node: SVGGElement) {
+		if (!animated || !follow) return;
+		const root = node.ownerSVGElement!;
+		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 		function look(event: PointerEvent) {
+			if (reduced.matches) return;
 			const box = root.getBoundingClientRect();
 			const dx = event.clientX - (box.left + box.width / 2);
 			const dy = event.clientY - (box.top + box.height / 2);
@@ -45,72 +136,48 @@
 		function center() {
 			node.style.removeProperty('transform');
 		}
-		function blink() {
-			const next = blinkWindow(key);
-			node.style.setProperty('--lid', next.blink ? '0.16' : '1');
-			timer = window.setTimeout(blink, Math.max(16, next.waitMs));
-		}
-		function stop() {
-			window.clearTimeout(timer);
-			node.style.removeProperty('--lid');
+		window.addEventListener('pointermove', look);
+		window.addEventListener('blur', center);
+		reduced.addEventListener('change', center);
+		return () => {
 			window.removeEventListener('pointermove', look);
 			window.removeEventListener('blur', center);
+			reduced.removeEventListener('change', center);
 			center();
-		}
-		function update() {
-			stop();
-			if (reduced.matches || document.hidden) return;
-			blink();
-			if (track) {
-				window.addEventListener('pointermove', look);
-				window.addEventListener('blur', center);
-			}
-		}
-		update();
-		reduced.addEventListener('change', update);
-		document.addEventListener('visibilitychange', update);
-		return () => {
-			stop();
-			reduced.removeEventListener('change', update);
-			document.removeEventListener('visibilitychange', update);
 		};
 	}
 </script>
 
-<svg class={['face', paint, { animated, active }]} viewBox="0 0 32 32" aria-hidden="true">
-	<g class="body">
-		<path d={shape.path} fill={faceColor(spec.color).fill} />
+<svg
+	class={['face', expression, { animated, active }]}
+	viewBox="0 0 32 32"
+	aria-hidden="true"
+	{@attach motion}
+>
+	<g class="body" transform={frame.transform}>
+		<path d={frame.body} fill={color.fill} />
+		<clipPath id="{clipId}-clip"><path d={frame.body} /></clipPath>
+		<g clip-path="url(#{clipId}-clip)">
+			<g transform="rotate({frame.turn} 16 16)">
+				<path d={texture.dark} fill={FACE_INK} opacity="0.34" />
+				<path d={texture.light} fill="#fff8ea" opacity="0.5" />
+			</g>
+		</g>
+		<path d={frame.ink} fill={FACE_INK} fill-rule="evenodd" />
 		<g transform="translate(16 {shape.eyeY}) scale({shape.eyeScale})">
-			<g class="gaze" {@attach motion}>
-				<g class="eyes" fill={FACE_EYE} stroke={FACE_EYE}>
-					{#if paint === 'happy'}
-						<path d="M-6.4 1.1 C-5.4 -1.9 -3.0 -1.9 -2.0 1.1" />
-						<path d="M2.0 1.1 C3.0 -1.9 5.4 -1.9 6.4 1.1" />
-					{:else if paint === 'wink'}
-						<rect x="-5.55" y="-3.1" width="2.7" height="6.2" rx="1.35" />
-						<path d="M2.0 1.0 C3.0 -1.9 5.4 -1.9 6.4 1.0" />
-					{:else if paint === 'keen'}
-						<rect x="-4.15" y="-4.1" width="2.7" height="6.6" rx="1.35" />
-						<rect x="3.95" y="-4.1" width="2.7" height="6.6" rx="1.35" />
-					{:else if paint === 'focus'}
-						<rect x="-6.4" y="-1.15" width="4.4" height="2.3" rx="1.15" />
-						<rect x="2.0" y="-1.15" width="4.4" height="2.3" rx="1.15" />
-					{:else if paint === 'wow'}
-						<circle cx="-4.45" cy="0" r="2.55" />
-						<circle cx="4.45" cy="0" r="2.55" />
-					{:else if paint === 'doze'}
-						<path d="M-6.4 -0.4 C-5.3 2.0 -3.1 2.0 -2.0 -0.4" />
-						<path d="M2.0 -0.4 C3.1 2.0 5.3 2.0 6.4 -0.4" />
-					{:else if paint === 'curio'}
-						<rect x="-5.6" y="-3.8" width="2.7" height="7.2" rx="1.35" />
-						<circle cx="4.35" cy="0.4" r="1.95" />
-					{:else}
-						<rect x="-5.55" y="-3.1" width="2.7" height="6.2" rx="1.35" />
-						<rect x="2.85" y="-3.1" width="2.7" height="6.2" rx="1.35" />
-					{/if}
+			<g class="gaze" {@attach gaze}>
+				<g class={['eyes', expression]} stroke={color.eye}>
+					{#each frame.eyes as eye, i (i)}
+						<path class="eye" d={eye.d} stroke-width={eye.width} />
+					{/each}
 				</g>
 			</g>
 		</g>
+	</g>
+	<g class="marks" stroke={FACE_INK} transform="rotate({frame.turn} 16 16)">
+		{#each frame.marks as mark, i (i)}
+			<path d={mark.d} stroke-width={mark.width} />
+		{/each}
 	</g>
 </svg>
 
@@ -119,135 +186,36 @@
 		display: block;
 		width: 100%;
 		height: 100%;
+		overflow: visible;
 	}
 
-	.eyes {
-		transform-origin: 0 0;
-		transform: scaleY(var(--lid, 1));
-		stroke-width: 2.2;
+	.eyes,
+	.marks {
+		fill: none;
 		stroke-linecap: round;
 	}
 
-	.eyes path {
-		fill: none;
+	.eye {
+		transform-box: fill-box;
+		transform-origin: center;
+		transform: scaleY(var(--blink, 1));
+	}
+
+	.doze:not(.active) .body {
+		opacity: 0.78;
 	}
 
 	@media (prefers-reduced-motion: no-preference) {
 		.animated .gaze {
 			transition: transform 110ms ease-out;
 		}
-		.animated .eyes {
-			transition: transform 55ms ease-in-out;
+
+		.animated .eye {
+			transition: transform 90ms ease-in-out;
 		}
+
 		.animated .body {
-			transform-origin: center;
-			animation: welcome 580ms ease-out;
+			transition: opacity 280ms ease;
 		}
-		.animated.active.focus .body,
-		.animated.active.curio .body {
-			animation:
-				welcome 580ms ease-out,
-				nod 0.9s 580ms ease-in-out infinite;
-		}
-		.animated.active.keen .body {
-			animation:
-				welcome 580ms ease-out,
-				lean 0.7s 580ms ease-in-out infinite;
-		}
-		.animated.active.happy .body {
-			animation:
-				welcome 580ms ease-out,
-				bob 1.1s 580ms ease-in-out infinite;
-		}
-		.animated.active.doze .body {
-			animation:
-				welcome 580ms ease-out,
-				droop 1.6s 580ms ease-in-out infinite;
-		}
-		.animated.active.wow .body {
-			animation:
-				welcome 580ms ease-out,
-				shake 0.45s 580ms ease-in-out 2;
-		}
-		.animated.wink .body {
-			animation:
-				welcome 580ms ease-out,
-				pop 0.7s ease-out;
-		}
-		.animated.doze:not(.active) .body {
-			animation: none;
-			transform: translateY(0.6px) scale(0.92);
-			transform-origin: center;
-			opacity: 0.72;
-		}
-	}
-
-	@keyframes welcome {
-		35% {
-			transform: translateY(-1.7px) rotate(-7deg);
-		}
-		70% {
-			transform: rotate(3deg);
-		}
-	}
-
-	@keyframes nod {
-		0%,
-		100% {
-			transform: translateY(0) rotate(0);
-		}
-		40% {
-			transform: translateY(1.1px) rotate(-3deg);
-		}
-		70% {
-			transform: translateY(-0.4px) rotate(2deg);
-		}
-	}
-
-	@keyframes lean {
-		50% {
-			transform: translateX(1.3px) rotate(5deg);
-		}
-	}
-
-	@keyframes bob {
-		50% {
-			transform: translateY(-1.6px) rotate(-4deg);
-		}
-	}
-
-	@keyframes droop {
-		50% {
-			transform: translateY(1.1px) rotate(-2deg);
-		}
-	}
-
-	@keyframes shake {
-		20% {
-			transform: translateX(-1.2px);
-		}
-		40% {
-			transform: translateX(1.2px);
-		}
-		60% {
-			transform: translateX(-0.7px);
-		}
-		80% {
-			transform: translateX(0.7px);
-		}
-	}
-
-	@keyframes pop {
-		40% {
-			transform: translateY(-1.8px) scale(1.08);
-		}
-		100% {
-			transform: none;
-		}
-	}
-
-	.eyes rect,
-	.eyes circle {
-		stroke: none;
 	}
 </style>
