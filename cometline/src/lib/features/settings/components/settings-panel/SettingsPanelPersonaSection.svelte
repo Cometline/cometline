@@ -5,8 +5,7 @@
 		BUILTIN_PERSONAS,
 		ORB_JOB,
 		builtinPersonaAvatarSrc,
-		personaAvatarToken,
-		resolvePersona
+		personaAvatarToken
 	} from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
@@ -23,7 +22,6 @@
 		onSelectPersona: (personaId: string) => void;
 	} = $props();
 
-	let resolvedDraftPersona = $derived(resolvePersona(app.personaId, app.personas.custom));
 	const residentPersonas = BUILTIN_PERSONAS.filter((persona) => persona.id === 'orb');
 	async function catalogAvatarDataUrl(id: (typeof CATALOG_PERSONAS)[number]['id']) {
 		const response = await fetch(builtinPersonaAvatarSrc(id, 384));

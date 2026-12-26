@@ -203,7 +203,7 @@ func TestBuildSystemPrompt_IncludesPeopleRoster(t *testing.T) {
 	}
 	r := &Runner{SystemPrompt: "base"}
 	got := r.buildSystemPrompt(&turnState{sess: session.Session{PersonaID: "orb"}}, "", 0)
-	for _, want := range []string{"Orb (orb) — you", "Mina (minako)", "Nova (nova)", "chat titles"} {
+	for _, want := range []string{"Orb (orb): Keeps the roster", "— you", "Mina (minako)", "Nova (nova)", "chat titles"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q in:\n%s", want, got)
 		}
@@ -219,7 +219,7 @@ func TestBuildSystemPrompt_PrintsJobAndHidesEmptyJob(t *testing.T) {
 	}
 	r := &Runner{SystemPrompt: "base"}
 	got := r.buildSystemPrompt(&turnState{sess: session.Session{PersonaID: "orb"}}, "", 0)
-	for _, want := range []string{"Kitty (kitty): merge a green PR", "Nova (nova)", "Orb (orb) — you", "hands work out by job", "back to Orb"} {
+	for _, want := range []string{"Kitty (kitty): merge a green PR", "Nova (nova)", "Orb (orb): Keeps the roster", "— you", "hands work out by job", "back to Orb"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q in:\n%s", want, got)
 		}

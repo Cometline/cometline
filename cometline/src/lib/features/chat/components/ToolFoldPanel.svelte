@@ -8,7 +8,6 @@
 		CircleCheck
 	} from '@lucide/svelte';
 	import type { ChatItem } from '#lib/stores/chat.svelte.js';
-	import HandoffReplyCard from '#lib/features/chat/components/HandoffReplyCard.svelte';
 	import { parseHandoffReply } from '#lib/features/chat/parse-handoff-reply.js';
 	import JobProposeCard from '#lib/features/chat/components/JobProposeCard.svelte';
 	import { parseJobProposal } from '#lib/features/jobs/parse-job-proposal.js';
