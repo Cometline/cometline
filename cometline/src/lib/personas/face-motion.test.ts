@@ -54,6 +54,52 @@ describe('face motion', () => {
 		);
 	});
 
+	it('draws the writing pen as a nib, not a third bar', () => {
+		const frame = faceFrame(
+			faceTarget('circle', 'writing', true),
+			{ phase: 0, turn: 0 },
+			'pen'
+		);
+		expect(frame.marks[2]?.d).toContain('Z');
+		expect(frame.marks[0]?.d).not.toContain('Z');
+	});
+
+	it('scribbles one wavy line with the pen tip moving back and forth along it', () => {
+		const target = faceTarget('circle', 'writing', true);
+		const frameAt = (phase: number) => faceFrame(target, { phase, turn: 0 }, 'pen');
+		const points = (d: string) =>
+			[...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(
+				(match) => [Number(match[1]), Number(match[2])] as [number, number]
+			);
+
+		const line = points(frameAt(0).marks[0]!.d);
+		const ys = line.map(([, y]) => y);
+		expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(1);
+		expect(frameAt(0).marks[1]?.width).toBe(0);
+
+		const tipAt = (phase: number) => points(frameAt(phase).marks[2]!.d)[3]!;
+		const tips = [0, 0.25, 0.5, 0.75, 1].map(tipAt);
+		expect(tips[0]![0]).toBeGreaterThan(tips[1]![0]);
+		expect(tips[1]![0]).toBeGreaterThan(tips[2]![0]);
+		expect(tips[3]![0]).toBeGreaterThan(tips[2]![0]);
+		expect(tips[4]).toEqual(tips[0]);
+
+		const tip = tipAt(0.25);
+		const nearLine = Math.min(
+			...line.slice(1).map((b, i) => {
+				const a = line[i]!;
+				const dx = b[0] - a[0];
+				const dy = b[1] - a[1];
+				const along = Math.max(
+					0,
+					Math.min(1, ((tip[0] - a[0]) * dx + (tip[1] - a[1]) * dy) / (dx * dx + dy * dy))
+				);
+				return Math.hypot(tip[0] - a[0] - dx * along, tip[1] - a[1] - dy * along);
+			})
+		);
+		expect(nearLine).toBeLessThan(0.03);
+	});
+
 	it('moves between interrupted actions without a cut, then comes to rest', () => {
 		const motion = createFaceMotion(faceTarget('circle', 'curious', false));
 		const outline = sampleOutline('circle').length;

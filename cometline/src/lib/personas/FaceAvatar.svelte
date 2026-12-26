@@ -188,7 +188,11 @@
 		<g class="marks" stroke={FACE_INK}>
 			<g transform="rotate({frame.turn} 16 16)">
 				{#each frame.marks as mark, i (i)}
-					<path d={mark.d} stroke-width={mark.width} />
+					<path
+						d={mark.d}
+						stroke-width={mark.width}
+						fill={mark.filled ? FACE_INK : 'none'}
+					/>
 				{/each}
 			</g>
 		</g>
@@ -211,9 +215,12 @@
 		transform-style: preserve-3d;
 	}
 
+	.eyes {
+		fill: none;
+	}
+
 	.eyes,
 	.marks {
-		fill: none;
 		stroke-linecap: round;
 	}
 
