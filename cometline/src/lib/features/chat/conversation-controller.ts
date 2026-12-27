@@ -3,7 +3,6 @@ import {
 	CometMindApiError,
 	compactSessionContext,
 	deleteQueuedPrompt,
-	enqueueSessionPrompt,
 	getSession
 } from '#lib/client/cometmind.js';
 import { commitSidebarWorkspaceForSession } from '#lib/actions/commit-sidebar-workspace.js';

@@ -11,7 +11,6 @@ import (
 
 	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/config"
-	"github.com/Cometline/cometline/cometmind/internal/db"
 	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/logging"
 	"github.com/Cometline/cometline/cometmind/internal/session"
@@ -170,7 +169,7 @@ func (a *App) acceptHandoff(ctx context.Context, from, target session.Session, r
 		}
 		item := a.trackHandoff(from.ID, target.ID, d, "")
 		a.noteSteerEnqueued(target.ID)
-		go a.waitSteeredHandoff(from, target, d, item, notice)
+		go a.waitSteeredHandoff(from, target, item, notice)
 		return spaces.Card{SessionID: target.ID, Status: handoffPending}, nil
 	}
 	msg, err := a.appendHandoffQuestion(context.WithoutCancel(ctx), from, target.ID, req)
@@ -199,7 +198,7 @@ func (a *App) enqueueHandoffQuestion(targetID string, from session.Session, req 
 	return accepted
 }
 
-func (a *App) waitSteeredHandoff(from, target session.Session, d *dialogue, item *pendingHandoff, notice chan steerPopNotice) {
+func (a *App) waitSteeredHandoff(from, target session.Session, item *pendingHandoff, notice chan steerPopNotice) {
 	result := handoffResult{SessionID: target.ID, Status: handoffFailed, Error: "the run did not finish"}
 	defer func() {
 		a.finishHandoff(from.ID, item, result)
@@ -499,10 +498,13 @@ func (a *App) runHandoffTurn(ctx context.Context, runner Runner, target session.
 		return "", err
 	}
 	if questionID != "" {
-		if reply, ok := assistantReplyBetweenQuestion(rows, questionID); ok {
+		span := transcriptSpan(len(rows), func(i int) handoffTranscriptRow {
+			return handoffTranscriptRow{ID: rows[i].ID, Role: rows[i].Role, Content: rows[i].Content}
+		})
+		if reply, ok := assistantReplyBetweenQuestion(span, questionID); ok {
 			return reply, nil
 		}
-		if handoffQuestionSeen(rows, questionID) {
+		if laterUserAfterQuestion(span, questionID) {
 			return "", errors.New("handoff returned no reply")
 		}
 	}
@@ -520,23 +522,49 @@ func (a *App) replyAfterQuestion(ctx context.Context, sessionID, questionID stri
 	if err != nil {
 		return "", err
 	}
-	reply, ok := assistantReplyBetweenQuestion(rows, questionID)
+	reply, ok := assistantReplyBetweenQuestion(transcriptSpan(len(rows), func(i int) handoffTranscriptRow {
+		return handoffTranscriptRow{ID: rows[i].ID, Role: rows[i].Role, Content: rows[i].Content}
+	}), questionID)
 	if !ok {
 		return "", errors.New("handoff returned no reply")
 	}
 	return reply, nil
 }
 
-func handoffQuestionSeen(rows []db.Message, questionID string) bool {
-	for _, row := range rows {
+type handoffTranscriptRow struct {
+	ID      string
+	Role    string
+	Content string
+}
+
+func transcriptSpan(n int, at func(i int) handoffTranscriptRow) []handoffTranscriptRow {
+	out := make([]handoffTranscriptRow, n)
+	for i := 0; i < n; i++ {
+		out[i] = at(i)
+	}
+	return out
+}
+
+func laterUserAfterQuestion(rows []handoffTranscriptRow, questionID string) bool {
+	start := -1
+	for i, row := range rows {
 		if row.ID == questionID {
+			start = i
+			break
+		}
+	}
+	if start < 0 {
+		return false
+	}
+	for _, row := range rows[start+1:] {
+		if row.Role == "user" {
 			return true
 		}
 	}
 	return false
 }
 
-func assistantReplyBetweenQuestion(rows []db.Message, questionID string) (string, bool) {
+func assistantReplyBetweenQuestion(rows []handoffTranscriptRow, questionID string) (string, bool) {
 	start := -1
 	for i, row := range rows {
 		if row.ID == questionID {

@@ -1,10 +1,6 @@
 package server
 
-import (
-	"testing"
-
-	"github.com/Cometline/cometline/cometmind/internal/db"
-)
+import "testing"
 
 func TestSteerQueuePopsOneAndDropsDuplicate(t *testing.T) {
 	app := &App{}
@@ -42,7 +38,7 @@ func TestSteerQueuePopsOneAndDropsDuplicate(t *testing.T) {
 }
 
 func TestAssistantReplyStopsAtTheNextUserMessage(t *testing.T) {
-	rows := []db.Message{
+	rows := []handoffTranscriptRow{
 		{ID: "q1", Role: "user", Content: "question"},
 		{ID: "a1", Role: "assistant", Content: "first answer"},
 		{ID: "q2", Role: "user", Content: "later"},
