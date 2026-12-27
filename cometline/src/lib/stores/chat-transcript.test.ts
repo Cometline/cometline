@@ -35,7 +35,7 @@ describe('itemsFromTranscript', () => {
 		const sent = items.find((item) => item.type === 'assistant');
 		expect(items.filter((item) => item.type === 'assistant')).toHaveLength(1);
 		expect(sent && handoffRepliesForAssistant(items, sent.id)).toEqual([
-			{ personaId: 'poteto', sessionId: 'chat' }
+			{ id: 'history-1', personaId: 'poteto', sessionId: 'chat' }
 		]);
 		expect(items.some((item) => item.type === 'status')).toBe(false);
 	});
@@ -57,7 +57,7 @@ describe('itemsFromTranscript', () => {
 		]);
 		const sent = items.find((item) => item.type === 'assistant');
 		expect(sent && handoffRepliesForAssistant(items, sent.id)).toEqual([
-			{ personaId: 'poteto', sessionId: 'chat' }
+			{ id: 'history-1', personaId: 'poteto', sessionId: 'chat' }
 		]);
 	});
 
@@ -81,7 +81,7 @@ describe('itemsFromTranscript', () => {
 		if (!reply || !sent || reply.type !== 'assistant' || sent.type !== 'assistant') return;
 		expect(handoffRepliesForAssistant(items, sent.id)).toEqual([]);
 		expect(handoffRepliesForAssistant(items, reply.id)).toEqual([
-			{ personaId: 'poteto', sessionId: 'chat' }
+			{ id: 'history-1', personaId: 'poteto', sessionId: 'chat' }
 		]);
 		const toolIndex = items.findIndex(
 			(item) => item.type === 'tool' && item.toolName === 'handoff_space'
@@ -103,7 +103,7 @@ describe('itemsFromTranscript', () => {
 		if (assistants[1]?.type !== 'assistant' || assistants[0]?.type !== 'assistant') return;
 		expect(handoffRepliesForAssistant(items, assistants[0].id)).toEqual([]);
 		expect(handoffRepliesForAssistant(items, assistants[1].id)).toEqual([
-			{ personaId: 'poteto', sessionId: 'chat' }
+			{ id: 'history-1', personaId: 'poteto', sessionId: 'chat' }
 		]);
 	});
 
@@ -122,9 +122,35 @@ describe('itemsFromTranscript', () => {
 		expect(reply && later).toBeTruthy();
 		if (!reply || !later) return;
 		expect(handoffRepliesForAssistant(items, reply.id)).toEqual([
-			{ personaId: 'poteto', sessionId: 'chat' }
+			{ id: 'history-1', personaId: 'poteto', sessionId: 'chat' }
 		]);
 		expect(handoffRepliesForAssistant(items, later.id)).toEqual([]);
+	});
+
+	it('keeps two continued handoffs to the same chat as separate cards', () => {
+		const again = {
+			type: 'tool' as const,
+			tool_name: 'handoff_space',
+			tool_input: { to_persona_id: 'mina' },
+			tool_output: '{"session_id":"same","status":"pending"}'
+		};
+		const items = itemsFromTranscript([
+			{ type: 'user', text: 'again' },
+			again,
+			{ type: 'assistant', text: 'sent' },
+			{ type: 'system', text: handoffReplyBoundary },
+			again,
+			{ type: 'assistant', text: 'still going' }
+		]);
+		const reply = items.findLast((item) => item.type === 'assistant');
+		expect(reply?.type).toBe('assistant');
+		if (reply?.type !== 'assistant') return;
+		const replies = handoffRepliesForAssistant(items, reply.id);
+		expect(replies).toEqual([
+			{ id: 'history-1', personaId: 'mina', sessionId: 'same' },
+			{ id: 'history-4', personaId: 'mina', sessionId: 'same' }
+		]);
+		expect(new Set(replies.map((card) => card.id)).size).toBe(replies.length);
 	});
 
 	it('maps user messages from transcript rows', () => {

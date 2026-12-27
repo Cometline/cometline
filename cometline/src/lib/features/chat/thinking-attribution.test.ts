@@ -478,7 +478,7 @@ describe('handoff reply placement', () => {
 
 	it('keeps the card on the sent bubble until a reply bubble exists', () => {
 		expect(handoffRepliesForAssistant([sent, tool], 'sent')).toEqual([
-			{ personaId: 'poteto', sessionId: 'chat' }
+			{ id: 'tool', personaId: 'poteto', sessionId: 'chat' }
 		]);
 	});
 
@@ -494,7 +494,7 @@ describe('handoff reply placement', () => {
 		expect(handoffRepliesForAssistant(items, 'sent')).toEqual([]);
 		expect(handoffRepliesForAssistant(items, 'gap')).toEqual([]);
 		expect(handoffRepliesForAssistant(items, 'reply')).toEqual([
-			{ personaId: 'poteto', sessionId: 'chat' }
+			{ id: 'tool', personaId: 'poteto', sessionId: 'chat' }
 		]);
 		expect(handoffRepliesForAssistant(items, 'later')).toEqual([]);
 	});

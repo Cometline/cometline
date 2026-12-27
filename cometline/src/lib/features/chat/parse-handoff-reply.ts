@@ -1,6 +1,9 @@
 import type { ChatItem } from '#lib/types.js';
 
 export interface HandoffReply {
+	// Tool row id. A continued handoff repeats persona and session, so the card
+	// key cannot be that pair.
+	id: string;
 	personaId: string;
 	sessionId: string;
 }
@@ -71,7 +74,7 @@ export function parseHandoffReply(item: Extract<ChatItem, { type: 'tool' }>): Ha
 		const pending = status === 'pending';
 		const stored = status === undefined && typeof reply === 'string';
 		if (!pending && !stored) return null;
-		return { personaId, sessionId };
+		return { id: item.id, personaId, sessionId };
 	} catch {
 		return null;
 	}
