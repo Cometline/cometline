@@ -313,7 +313,8 @@ export function createConversationController(
 			const sessionId = deps.getSessionId();
 			const pending = queueForCurrentSession().pendingMessages;
 			for (const item of pending) {
-				if (item.admitted) void deleteQueuedPrompt(sessionId, item.id).catch(() => undefined);
+				if (item.admitted)
+					void deleteQueuedPrompt(sessionId, item.id).catch(() => undefined);
 			}
 			queueForCurrentSession().clear();
 		},

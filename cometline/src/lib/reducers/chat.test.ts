@@ -655,7 +655,11 @@ describe('reduceChatState', () => {
 		state = reduceChatState(state, { type: 'text_delta', delta: 'new answer' });
 
 		expect(state.items.map((item) => item.type)).toEqual(['assistant', 'user', 'assistant']);
-		expect(state.items[0]).toMatchObject({ type: 'assistant', text: 'old answer', pending: false });
+		expect(state.items[0]).toMatchObject({
+			type: 'assistant',
+			text: 'old answer',
+			pending: false
+		});
 		expect(state.items[1]).toMatchObject({ type: 'user', text: 'do this instead' });
 		expect(state.items[2]).toMatchObject({ type: 'assistant', text: 'new answer' });
 		expect(state.assistant?.id).toBe(state.items[2].id);

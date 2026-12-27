@@ -128,7 +128,8 @@ export function createStreamRunner(
 			if (err instanceof QueuedTurnError) {
 				queuedInstead = true;
 				rollbackOptimisticSend(cache, nextSessionID, displayText);
-				if (err.id && err.status !== 'duplicate') notifyQueuedTurn(nextSessionID, err.id, payload);
+				if (err.id && err.status !== 'duplicate')
+					notifyQueuedTurn(nextSessionID, err.id, payload);
 				cache.abandonStreaming(nextSessionID);
 				await loader.refreshTranscript(nextSessionID);
 				await resumeRun(nextSessionID);
