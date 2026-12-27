@@ -269,6 +269,9 @@ export function itemsFromTranscript(
 
 	for (let i = 0; i < transcriptItems.length; i++) {
 		const item = transcriptItems[i];
+		if (item.type === 'system' && item.text?.startsWith('cometmind:handoff-chat:v1')) {
+			continue;
+		}
 		if (item.type === 'system' && isHandoffReplyBoundary(item)) {
 			// The follow-up has its own bubble. Create it now so a reload before
 			// the first token still has a place for the Messaged card, and so a

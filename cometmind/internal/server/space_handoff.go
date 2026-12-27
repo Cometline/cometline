@@ -162,6 +162,16 @@ func (a *App) acceptHandoff(ctx context.Context, from, target session.Session, r
 			return spaces.Card{}, errHandoffFile
 		}
 	}
+	if a.runs.Running(target.ID) {
+		notice := make(chan steerPopNotice, 1)
+		if !a.enqueueHandoffQuestion(target.ID, from, req, d, notice) {
+			return spaces.Card{SessionID: target.ID, Status: handoffPending}, nil
+		}
+		item := a.trackHandoff(from.ID, target.ID, d, "")
+		a.noteSteerEnqueued(target.ID)
+		go a.waitSteeredHandoff(from, target, item, notice)
+		return spaces.Card{SessionID: target.ID, Status: handoffPending}, nil
+	}
 	msg, err := a.appendHandoffQuestion(context.WithoutCancel(ctx), from, target.ID, req)
 	if err != nil {
 		return spaces.Card{}, err
@@ -169,6 +179,60 @@ func (a *App) acceptHandoff(ctx context.Context, from, target session.Session, r
 	item := a.trackHandoff(from.ID, target.ID, d, msg.ID)
 	go a.deliverHandoff(from, target, d, item)
 	return spaces.Card{SessionID: target.ID, Status: handoffPending}, nil
+}
+
+func (a *App) enqueueHandoffQuestion(targetID string, from session.Session, req spaces.HandoffRequest, d *dialogue, notice chan steerPopNotice) bool {
+	name := config.PersonName(spaces.Persona(from))
+	text := name + " asks: " + req.Text
+	display := name + ": " + req.Text
+	if len(req.FileIDs) > 0 {
+		text += "\n\nAttached file IDs: " + strings.Join(req.FileIDs, ", ")
+	}
+	_, accepted := a.enqueueUserSteer(targetID, steerItem{
+		Text:        text,
+		DisplayText: display,
+		Blocks:      []session.ContentBlock{{Type: "text", Text: text}},
+		dialogue:    d,
+		notice:      notice,
+	})
+	return accepted
+}
+
+func (a *App) waitSteeredHandoff(from, target session.Session, item *pendingHandoff, notice chan steerPopNotice) {
+	result := handoffResult{SessionID: target.ID, Status: handoffFailed, Error: "the run did not finish"}
+	defer func() {
+		a.finishHandoff(from.ID, item, result)
+		close(item.done)
+	}()
+	parent := a.runContext
+	if parent == nil {
+		parent = context.Background()
+	}
+	// The accepting turn's context is cancelled when that run finishes normally.
+	// This waiter outlives that turn. Abort stops it through cancelHandoffs.
+	runParent, stop := context.WithCancel(parent)
+	defer stop()
+	a.setHandoffCancel(item, stop)
+	var questionID string
+	select {
+	case popped := <-notice:
+		questionID = popped.QuestionID
+	case <-runParent.Done():
+		result.Status = handoffCancelled
+		result.Error = "handoff cancelled"
+		return
+	}
+	if !a.waitUntilIdle(runParent, context.Background(), target.ID) {
+		result.Status = handoffCancelled
+		result.Error = "handoff cancelled"
+		return
+	}
+	reply, err := a.replyAfterQuestion(parent, target.ID, questionID)
+	if err != nil {
+		result.Error = err.Error()
+		return
+	}
+	result = handoffResult{SessionID: target.ID, Status: handoffCompleted, Reply: reply}
 }
 
 func (a *App) trackHandoff(callerID, targetID string, d *dialogue, questionID string) *pendingHandoff {
@@ -199,30 +263,17 @@ func (a *App) deliverHandoff(from, target session.Session, d *dialogue, item *pe
 	if parent == nil {
 		parent = context.Background()
 	}
-	caller := context.Background()
-	if d.caller != nil && dialogueFrom(d.caller) != nil {
-		caller = d.caller
-	}
 	runParent, stop := context.WithCancel(parent)
 	defer stop()
 	a.setHandoffCancel(item, stop)
-	if caller != context.Background() {
-		go func() {
-			select {
-			case <-caller.Done():
-				stop()
-			case <-item.done:
-			}
-		}()
-	}
 	for {
-		if caller.Err() != nil || runParent.Err() != nil {
+		if runParent.Err() != nil {
 			result.Status = handoffCancelled
 			result.Error = "handoff cancelled"
 			return
 		}
 		if a.runs.Running(target.ID) {
-			if !a.waitUntilIdle(runParent, caller, target.ID) {
+			if !a.waitUntilIdle(runParent, context.Background(), target.ID) {
 				result.Status = handoffCancelled
 				result.Error = "handoff cancelled"
 				return
@@ -233,7 +284,7 @@ func (a *App) deliverHandoff(from, target session.Session, d *dialogue, item *pe
 			if a.runs.Running(target.ID) {
 				continue
 			}
-			if caller.Err() != nil || runParent.Err() != nil {
+			if runParent.Err() != nil {
 				result.Status = handoffCancelled
 				result.Error = "handoff cancelled"
 				return
@@ -243,7 +294,7 @@ func (a *App) deliverHandoff(from, target session.Session, d *dialogue, item *pe
 		}
 		runCtx = context.WithValue(runCtx, dialogueKey{}, d)
 		reply, runErr := a.runAcceptedHandoff(runCtx, target, item.questionID, finish)
-		if caller.Err() != nil || runParent.Err() != nil {
+		if runParent.Err() != nil {
 			result.Status = handoffCancelled
 			result.Error = "handoff cancelled"
 			return
@@ -316,23 +367,41 @@ func installedPersona(id string) bool {
 }
 
 func (a *App) handoffTarget(ctx context.Context, from session.Session, req spaces.HandoffRequest, d *dialogue) (session.Session, error) {
-	if req.TargetSessionID == "" {
-		if waiting := a.waitingSession(ctx, req.ToPersonaID, d); waiting.ID != "" {
-			return waiting, nil
-		}
-		if prior := a.dialogueSession(ctx, req.ToPersonaID, d); prior.ID != "" {
-			return prior, nil
-		}
-		return a.sessions.NewSessionInSpace(ctx, from.WorkspaceID, from.ModelID, from.ProviderID, "user", req.ToPersonaID)
+	if req.NewSession {
+		return a.openHandoffChat(ctx, from, req.ToPersonaID)
 	}
-	target, err := a.sessions.GetSession(ctx, req.TargetSessionID)
+	if req.TargetSessionID != "" {
+		target, err := a.sessions.GetSession(ctx, req.TargetSessionID)
+		if err != nil {
+			return session.Session{}, err
+		}
+		if !spaces.IsChat(target) || spaces.Persona(target) != req.ToPersonaID {
+			return session.Session{}, spaces.ErrSpaceMismatch
+		}
+		a.rememberHandoffChat(ctx, from.ID, req.ToPersonaID, target.ID)
+		return target, nil
+	}
+	if remembered := a.lookupHandoffChat(ctx, from.ID, req.ToPersonaID); remembered.ID != "" {
+		return remembered, nil
+	}
+	if waiting := a.waitingSession(ctx, req.ToPersonaID, d); waiting.ID != "" {
+		a.rememberHandoffChat(ctx, from.ID, req.ToPersonaID, waiting.ID)
+		return waiting, nil
+	}
+	if prior := a.dialogueSession(ctx, req.ToPersonaID, d); prior.ID != "" {
+		a.rememberHandoffChat(ctx, from.ID, req.ToPersonaID, prior.ID)
+		return prior, nil
+	}
+	return a.openHandoffChat(ctx, from, req.ToPersonaID)
+}
+
+func (a *App) openHandoffChat(ctx context.Context, from session.Session, personaID string) (session.Session, error) {
+	sess, err := a.sessions.NewSessionInSpace(ctx, from.WorkspaceID, from.ModelID, from.ProviderID, "user", personaID)
 	if err != nil {
 		return session.Session{}, err
 	}
-	if !spaces.IsChat(target) || spaces.Persona(target) != req.ToPersonaID {
-		return session.Session{}, spaces.ErrSpaceMismatch
-	}
-	return target, nil
+	a.rememberHandoffChat(ctx, from.ID, personaID, sess.ID)
+	return sess, nil
 }
 
 func (a *App) dialogueSession(ctx context.Context, personaID string, d *dialogue) session.Session {
@@ -428,11 +497,15 @@ func (a *App) runHandoffTurn(ctx context.Context, runner Runner, target session.
 	if err != nil {
 		return "", err
 	}
-	for i := len(rows) - 1; i >= 0 && rows[i].ID != questionID; i-- {
-		if rows[i].Role == "assistant" {
-			if text := session.DisplayTextFromStoredContent(rows[i].Content); strings.TrimSpace(text) != "" {
-				return text, nil
-			}
+	if questionID != "" {
+		span := transcriptSpan(len(rows), func(i int) handoffTranscriptRow {
+			return handoffTranscriptRow{ID: rows[i].ID, Role: rows[i].Role, Content: rows[i].Content}
+		})
+		if reply, ok := assistantReplyBetweenQuestion(span, questionID); ok {
+			return reply, nil
+		}
+		if laterUserAfterQuestion(span, questionID) {
+			return "", errors.New("handoff returned no reply")
 		}
 	}
 	// A stream-only runner leaves persistence to the host.
@@ -442,6 +515,79 @@ func (a *App) runHandoffTurn(ctx context.Context, runner Runner, target session.
 	}
 	_, _, err = a.sessions.AppendAssistantStep(ctx, target.ID, reply, nil, nil, nil)
 	return reply, err
+}
+
+func (a *App) replyAfterQuestion(ctx context.Context, sessionID, questionID string) (string, error) {
+	rows, err := a.sessions.ListMessageRows(ctx, sessionID)
+	if err != nil {
+		return "", err
+	}
+	reply, ok := assistantReplyBetweenQuestion(transcriptSpan(len(rows), func(i int) handoffTranscriptRow {
+		return handoffTranscriptRow{ID: rows[i].ID, Role: rows[i].Role, Content: rows[i].Content}
+	}), questionID)
+	if !ok {
+		return "", errors.New("handoff returned no reply")
+	}
+	return reply, nil
+}
+
+type handoffTranscriptRow struct {
+	ID      string
+	Role    string
+	Content string
+}
+
+func transcriptSpan(n int, at func(i int) handoffTranscriptRow) []handoffTranscriptRow {
+	out := make([]handoffTranscriptRow, n)
+	for i := 0; i < n; i++ {
+		out[i] = at(i)
+	}
+	return out
+}
+
+func laterUserAfterQuestion(rows []handoffTranscriptRow, questionID string) bool {
+	start := -1
+	for i, row := range rows {
+		if row.ID == questionID {
+			start = i
+			break
+		}
+	}
+	if start < 0 {
+		return false
+	}
+	for _, row := range rows[start+1:] {
+		if row.Role == "user" {
+			return true
+		}
+	}
+	return false
+}
+
+func assistantReplyBetweenQuestion(rows []handoffTranscriptRow, questionID string) (string, bool) {
+	start := -1
+	for i, row := range rows {
+		if row.ID == questionID {
+			start = i
+			break
+		}
+	}
+	if start < 0 {
+		return "", false
+	}
+	reply := ""
+	for _, row := range rows[start+1:] {
+		if row.Role == "user" {
+			break
+		}
+		if row.Role != "assistant" {
+			continue
+		}
+		if text := strings.TrimSpace(session.DisplayTextFromStoredContent(row.Content)); text != "" {
+			reply = text
+		}
+	}
+	return reply, reply != ""
 }
 
 func (a *App) latestUserMessageID(ctx context.Context, sessionID string) string {
@@ -472,11 +618,8 @@ func (a *App) finishHandoff(callerID string, done *pendingHandoff, result handof
 	} else {
 		a.handoffRuns[callerID] = kept
 	}
-	if a.handoffInbox == nil {
-		a.handoffInbox = map[string][]handoffResult{}
-	}
-	a.handoffInbox[callerID] = append(a.handoffInbox[callerID], result)
 	a.handoffs.Unlock()
+	a.enqueueHandoffSteer(callerID, result)
 	a.wakeCaller(callerID, done.dialogue)
 }
 
@@ -531,14 +674,23 @@ func (a *App) wakeCaller(callerID string, d *dialogue) {
 	go a.startHandoffFollowUp(callerID, d)
 }
 
+// noteSteerEnqueued closes the gap where a run exits after the caller saw it
+// running and before the item was appended. OnFinished may already have looked.
+func (a *App) noteSteerEnqueued(sessionID string) {
+	if !a.hasSteer(sessionID) || a.runs.Running(sessionID) {
+		return
+	}
+	go a.startHandoffFollowUp(sessionID, a.steerDialogue(sessionID))
+}
+
 func (a *App) deliverPendingHandoff(callerID string) {
 	a.handoffs.Lock()
-	pending := len(a.handoffInbox[callerID]) > 0
+	pending := len(a.handoffInbox[callerID]) > 0 || len(a.steerQueue[callerID]) > 0
 	a.handoffs.Unlock()
 	if !pending || a.runs.Running(callerID) {
 		return
 	}
-	go a.startHandoffFollowUp(callerID, nil)
+	go a.startHandoffFollowUp(callerID, a.steerDialogue(callerID))
 }
 
 func (a *App) startHandoffFollowUp(callerID string, d *dialogue) {
@@ -582,19 +734,21 @@ func (a *App) startHandoffFollowUp(callerID string, d *dialogue) {
 	if d != nil {
 		runCtx = context.WithValue(runCtx, dialogueKey{}, d)
 	}
-	// Take the result once. The runner reads it from the run context, so it is
-	// not stored as a user message and is not drained again.
-	if block := a.handoffResultBlock(callerID); block != "" {
-		runCtx = context.WithValue(runCtx, agent.HandoffResultContextKey{}, block)
-		if _, err := a.sessions.AppendSystemMessage(runCtx, callerID, handoffReplyBoundary); err != nil {
-			logging.L().Warn("handoff.follow_up", zap.String("session", callerID), zap.Error(err))
-		}
-	}
 	runID, _, ok := a.runs.Current(runCtx, callerID)
 	if !ok {
 		return
 	}
 	a.sessionEvents.Start(callerID, runID)
+	if applied, err := a.consumeSteer(runCtx, callerID); err != nil {
+		logging.L().Warn("handoff.follow_up", zap.String("session", callerID), zap.Error(err))
+	} else if applied.Applied {
+		if applied.HandoffNudge != "" {
+			runCtx = context.WithValue(runCtx, agent.HandoffResultContextKey{}, applied.HandoffNudge)
+		}
+		if applied.Event.Kind != "" {
+			a.sessionEvents.Publish(callerID, runID, applied.Event)
+		}
+	}
 	if a.events != nil {
 		a.events.Publish(event.RunStarted(callerID))
 	}

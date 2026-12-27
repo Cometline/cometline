@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
 	"github.com/Cometline/cometline/cometmind/internal/logging"
@@ -144,6 +145,10 @@ func newServeEngine(ctx context.Context, rt *runtime.Runtime, runs *server.RunMa
 		},
 		BindHandoffResults: func(take func(string) string) {
 			rt.TakeHandoffResults = take
+		},
+		BindSteer: func(consume agent.ConsumeSteerFunc, has agent.HasSteerFunc) {
+			rt.ConsumeSteer = consume
+			rt.HasSteer = has
 		},
 		NewRunner: func(sess session.Session, workspacePath string, mode session.AgentMode) (server.Runner, error) {
 			return rt.RunnerForMode(sess, workspacePath, mode)

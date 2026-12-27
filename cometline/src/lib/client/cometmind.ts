@@ -234,6 +234,18 @@ const BASE_URL = 'http://127.0.0.1:7700';
 
 client.setConfig({ baseUrl: BASE_URL });
 
+export class QueuedTurnError extends Error {
+	readonly id?: string;
+	readonly status: string;
+
+	constructor(id: string | undefined, status: string) {
+		super('queued');
+		this.name = 'QueuedTurnError';
+		this.id = id;
+		this.status = status;
+	}
+}
+
 export class CometMindApiError extends Error {
 	status: number;
 	code: string;
@@ -1023,6 +1035,28 @@ export function abortSession(id: string): Promise<{ status: string }> {
 	}).then(({ data }) => data);
 }
 
+export async function enqueueSessionPrompt(
+	id: string,
+	req: PostMessageRequest
+): Promise<{ id?: string; status: string }> {
+	const res = await fetch(`${BASE_URL}/api/v1/sessions/${encodeURIComponent(id)}/queue`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(req)
+	});
+	if (!res.ok) throw new Error(await res.text());
+	return res.json() as Promise<{ id?: string; status: string }>;
+}
+
+export async function deleteQueuedPrompt(id: string, itemId: string): Promise<void> {
+	const res = await fetch(
+		`${BASE_URL}/api/v1/sessions/${encodeURIComponent(id)}/queue/${encodeURIComponent(itemId)}`,
+		{ method: 'DELETE' }
+	);
+	if (res.status === 404) return;
+	if (!res.ok) throw new Error(await res.text());
+}
+
 export async function* streamMessage(
 	id: string,
 	req: PostMessageRequest,
@@ -1128,10 +1162,32 @@ async function* streamSse(
 	yield* readTurnStream(res, signal);
 }
 
+function queuedJSONResponse(res: Response): boolean {
+	if (res.status !== 200) return false;
+	return (res.headers.get('content-type') ?? '').includes('application/json');
+}
+
+async function queuedTurnError(res: Response): Promise<QueuedTurnError> {
+	const text = await res.text();
+	let id: string | undefined;
+	let status = 'queued';
+	try {
+		const body = JSON.parse(text) as { id?: string; status?: string };
+		id = body.id;
+		if (body.status) status = body.status;
+	} catch {
+		/* A queue admission without JSON is still not a turn stream. */
+	}
+	return new QueuedTurnError(id, status);
+}
+
 async function* readTurnStream(
 	res: Response,
 	signal?: AbortSignal
 ): AsyncGenerator<StreamEvent, void, unknown> {
+	if (res.status === 202 || queuedJSONResponse(res)) {
+		throw await queuedTurnError(res);
+	}
 	if (!res.ok || !res.body) {
 		const text = await res.text();
 		const parsed = parseErrorBody(text || res.statusText);

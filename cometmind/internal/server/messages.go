@@ -137,6 +137,21 @@ func messageAgentMode(c *gin.Context, requested, persisted string) (session.Agen
 }
 
 func (a *App) runPostMessage(c *gin.Context, prepared preparedPostMessage) {
+	if a.runs.Compacting(prepared.sess.ID) {
+		writeError(c, http.StatusConflict, "session_compacting", "session is compacting context")
+		return
+	}
+	if a.runs.Running(prepared.sess.ID) {
+		item := steerItemFromPrepared(prepared)
+		queuedID, accepted := a.enqueueUserSteer(prepared.sess.ID, item)
+		if !accepted {
+			c.JSON(http.StatusOK, gin.H{"status": "duplicate"})
+			return
+		}
+		a.noteSteerEnqueued(prepared.sess.ID)
+		c.JSON(http.StatusAccepted, gin.H{"status": "queued", "id": queuedID})
+		return
+	}
 	runner, runCtx, runID, finishRun, ok := a.beginMessageRun(c, prepared)
 	if !ok {
 		return

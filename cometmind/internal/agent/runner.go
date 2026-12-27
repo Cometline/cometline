@@ -50,6 +50,10 @@ type Runner struct {
 	// HandoffResults returns unread persona handoff results for this session.
 	// Empty means the turn can finish. A non-empty block is one more step.
 	HandoffResults func(sessionID string) string
+	// ConsumeSteer pops one item from the session queue. HasSteer reports
+	// whether a not-yet-popped item is waiting. Nil means no queue.
+	ConsumeSteer ConsumeSteerFunc
+	HasSteer     HasSteerFunc
 	// ReviewChild runs the hidden turn-review fork. Nil skips the fork.
 	ReviewChild ReviewChild
 	// reviewMu keeps one review child running. A later eligible turn replaces
@@ -73,6 +77,9 @@ func (r *Runner) Run(ctx context.Context, turn session.AgentTurn, ch chan<- even
 		r.MaxSteps = 100
 	}
 	r.initTurnState(ctx, s)
+	// A queued item is taken after a tool finishes, or when a round ends with
+	// nothing in flight. Do not fold one into the opening step of a run that
+	// already has its own message. An idle follow-up pops before Run.
 	if collected := r.openingHandoffResults(ctx, turn.ID); collected != "" {
 		s.nudges.handoffResults = collected
 	}

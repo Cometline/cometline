@@ -637,6 +637,24 @@ func (e ModelCatalogLookupEntryLimitSource) Valid() bool {
 	}
 }
 
+// Defines values for QueuePoppedEventSource.
+const (
+	QueuePoppedEventSourceHandoff QueuePoppedEventSource = "handoff"
+	QueuePoppedEventSourceUser    QueuePoppedEventSource = "user"
+)
+
+// Valid indicates whether the value is a known member of the QueuePoppedEventSource enum.
+func (e QueuePoppedEventSource) Valid() bool {
+	switch e {
+	case QueuePoppedEventSourceHandoff:
+		return true
+	case QueuePoppedEventSourceUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RunLifecycleEventType.
 const (
 	RunFinished RunLifecycleEventType = "run_finished"
@@ -738,16 +756,16 @@ func (e SessionGatewayPlatform) Valid() bool {
 
 // Defines values for SessionOrigin.
 const (
-	SessionOriginAutonomy SessionOrigin = "autonomy"
-	SessionOriginUser     SessionOrigin = "user"
+	Autonomy SessionOrigin = "autonomy"
+	User     SessionOrigin = "user"
 )
 
 // Valid indicates whether the value is a known member of the SessionOrigin enum.
 func (e SessionOrigin) Valid() bool {
 	switch e {
-	case SessionOriginAutonomy:
+	case Autonomy:
 		return true
-	case SessionOriginUser:
+	case User:
 		return true
 	default:
 		return false
@@ -1285,6 +1303,9 @@ type ContextCompactionResultStatus string
 type CreateHandoffRequest struct {
 	// FileIds Owned files the target session may read without copying them.
 	FileIds *[]string `json:"file_ids,omitempty"`
+
+	// NewSession Open a new chat in the target space. Omit to continue the existing handoff chat.
+	NewSession *bool `json:"new_session,omitempty"`
 
 	// TargetSessionId Continue this session in the target space instead of creating one.
 	TargetSessionId *string `json:"target_session_id,omitempty"`
@@ -2007,6 +2028,19 @@ type PurgeArchivedMemoryResponse struct {
 	MemoryEventsPurged int    `json:"memory_events_purged"`
 	Status             string `json:"status"`
 }
+
+// QueuePoppedEvent defines model for QueuePoppedEvent.
+type QueuePoppedEvent struct {
+	DisplayText *string                `json:"display_text,omitempty"`
+	Id          *string                `json:"id,omitempty"`
+	SessionId   *string                `json:"session_id,omitempty"`
+	Source      QueuePoppedEventSource `json:"source"`
+	Text        *string                `json:"text,omitempty"`
+	Type        string                 `json:"type"`
+}
+
+// QueuePoppedEventSource defines model for QueuePoppedEvent.Source.
+type QueuePoppedEventSource string
 
 // ReasoningDeltaEvent defines model for ReasoningDeltaEvent.
 type ReasoningDeltaEvent struct {
@@ -4163,6 +4197,32 @@ func (t *StreamEvent) MergeDoneEvent(v DoneEvent) error {
 	return err
 }
 
+// AsQueuePoppedEvent returns the union data inside the StreamEvent as a QueuePoppedEvent
+func (t StreamEvent) AsQueuePoppedEvent() (QueuePoppedEvent, error) {
+	var body QueuePoppedEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromQueuePoppedEvent overwrites any union data inside the StreamEvent as the provided QueuePoppedEvent
+func (t *StreamEvent) FromQueuePoppedEvent(v QueuePoppedEvent) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeQueuePoppedEvent performs a merge with any union data inside the StreamEvent, using the provided QueuePoppedEvent
+func (t *StreamEvent) MergeQueuePoppedEvent(v QueuePoppedEvent) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t StreamEvent) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"type"`
@@ -4197,6 +4257,8 @@ func (t StreamEvent) ValueByDiscriminator() (interface{}, error) {
 		return t.AsMemoryInjectedEvent()
 	case "memory_updated":
 		return t.AsMemoryUpdatedEvent()
+	case "queue_popped":
+		return t.AsQueuePoppedEvent()
 	case "reasoning_delta":
 		return t.AsReasoningDeltaEvent()
 	case "reasoning_start":

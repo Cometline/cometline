@@ -46,6 +46,10 @@ export type CreateHandoffRequest = {
      * Continue this session in the target space instead of creating one.
      */
     target_session_id?: string;
+    /**
+     * Open a new chat in the target space. Omit to continue the existing handoff chat.
+     */
+    new_session?: boolean;
     text: string;
     /**
      * Owned files the target session may read without copying them.
@@ -1137,6 +1141,15 @@ export type DoneEvent = {
     type: 'done';
 };
 
+export type QueuePoppedEvent = {
+    type: 'queue_popped';
+    id?: string;
+    source: 'user' | 'handoff';
+    session_id?: string;
+    text?: string;
+    display_text?: string;
+};
+
 export type TurnStatusEvent = {
     type: 'turn_status';
     session_id?: string;
@@ -1246,7 +1259,9 @@ export type StreamEvent = ({
     type?: 'error';
 } & ErrorEvent) | ({
     type?: 'done';
-} & DoneEvent);
+} & DoneEvent) | ({
+    type?: 'queue_popped';
+} & QueuePoppedEvent);
 
 export type MemoryResource = {
     id: string;

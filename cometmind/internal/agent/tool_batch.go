@@ -25,6 +25,14 @@ func (r *Runner) executeToolBatch(
 	doomLoopHit := false
 	recentTools := p.recentTools
 	for i := range result.ToolCalls {
+		if r.hasQueuedSteer(s.turn.ID) {
+			if err := skipUnstartedTools(ctx, r.Sessions, s.turn.ID, result.ToolCalls[i:], persistedToolIDs, s.ch); err != nil {
+				s.ch <- event.Errorf(err.Error(), "db")
+				return err
+			}
+			_, err := r.consumeQueuedSteer(ctx, s)
+			return err
+		}
 		stop, err := r.executeOneTool(ctx, s, result, persistedToolIDs, i, &recentTools, &schemaCircuitOpen, &doomLoopHit)
 		if err != nil || stop {
 			return err
@@ -36,6 +44,10 @@ func (r *Runner) executeToolBatch(
 	s.nudges.subagentWait = r.hasActiveSubagents(s.turn.ID)
 	s.nudges.subagentResults = ""
 	s.nudges.handoffResults = ""
+	if r.hasQueuedSteer(s.turn.ID) {
+		_, err := r.consumeQueuedSteer(ctx, s)
+		return err
+	}
 	return nil
 }
 

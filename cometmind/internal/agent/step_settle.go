@@ -123,6 +123,13 @@ func (r *Runner) continueForFollowUp(ctx context.Context, s *turnState) (stepOut
 		s.steps++
 		return stepAgain, nil
 	}
+	if applied, err := r.consumeQueuedSteer(ctx, s); err != nil {
+		s.ch <- event.Errorf(err.Error(), "steer")
+		return stepDone, err
+	} else if applied {
+		s.steps++
+		return stepAgain, nil
+	}
 	if collected := r.takeHandoffResults(s.turn.ID); collected != "" {
 		s.nudges.handoffResults = collected
 		s.steps++

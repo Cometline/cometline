@@ -287,6 +287,11 @@ func appendMerged(events []Event, ev Event) []Event {
 }
 
 func appendReplay(stream *sessionStream, ev Event) {
+	if ev.Kind == KindQueuePopped {
+		// The pop is persisted before it is published. A reloaded client gets the
+		// user row or handoff boundary from the transcript, not from replay.
+		return
+	}
 	if ev.Kind == KindDone {
 		stream.replay = []Event{ev}
 		stream.stepFinished = false

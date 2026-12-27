@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Session } from '#lib/types.js';
+import { notifyQueuePopped } from '#lib/actions/queue-popped.js';
 import {
 	applySessionRuntimeEvent,
 	reconcileActiveSession,
 	type SessionRuntimeEventDeps
 } from './session-runtime-events';
+
+vi.mock('#lib/actions/queue-popped.js', () => ({
+	notifyQueuePopped: vi.fn()
+}));
 
 function session(id: string): Session {
 	return {
@@ -140,6 +145,19 @@ describe('applySessionRuntimeEvent', () => {
 		await applySessionRuntimeEvent({ type: 'run_finished', session_id: 'session-1' }, target);
 
 		expect(target.refreshTranscript).not.toHaveBeenCalled();
+	});
+
+	it('clears a popped composer row without reloading the transcript', async () => {
+		const target = deps();
+
+		await applySessionRuntimeEvent(
+			{ type: 'queue_popped', source: 'user', session_id: 'session-1', id: 'q-1' },
+			target
+		);
+
+		expect(target.refreshTranscript).not.toHaveBeenCalled();
+		expect(target.resumeRun).not.toHaveBeenCalled();
+		expect(notifyQueuePopped).toHaveBeenCalledWith('session-1', 'q-1');
 	});
 
 	it('reloads transcript and metadata after another process clears a session', async () => {

@@ -9,6 +9,7 @@ import (
 type HandoffRequest struct {
 	ToPersonaID     string   `json:"to_persona_id"`
 	TargetSessionID string   `json:"target_session_id,omitempty"`
+	NewSession      bool     `json:"new_session,omitempty"`
 	Text            string   `json:"text"`
 	FileIDs         []string `json:"file_ids,omitempty"`
 }

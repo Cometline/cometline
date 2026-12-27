@@ -139,6 +139,8 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 		},
 		Events:         r.Events,
 		HandoffResults: r.TakeHandoffResults,
+		ConsumeSteer:   r.ConsumeSteer,
+		HasSteer:       r.HasSteer,
 		ReviewChild:    r.runSkillReviewChild,
 		SkillUsed: func(name string) {
 			if r.Curator == nil {

@@ -99,6 +99,14 @@ export function createSessionCache(state: ChatState) {
 		publishWindowSync({ type: 'chat-streaming', sessionId: targetSessionID, streaming: true });
 	}
 
+	function abandonStreaming(targetSessionID: string) {
+		state.streamHandles.delete(targetSessionID);
+		if (state.localStreamingSessionIds.delete(targetSessionID)) {
+			refreshStreamingState();
+		}
+		publishWindowSync({ type: 'chat-streaming', sessionId: targetSessionID, streaming: false });
+	}
+
 	function unmarkStreaming(targetSessionID: string) {
 		locallySettledSessionIds.add(targetSessionID);
 		state.streamHandles.delete(targetSessionID);
@@ -212,6 +220,7 @@ export function createSessionCache(state: ChatState) {
 		writeSessionItems,
 		markStreaming,
 		unmarkStreaming,
+		abandonStreaming,
 		hasLocalStream,
 		consumeLocalRunSettled,
 		setRemoteStreamingState,

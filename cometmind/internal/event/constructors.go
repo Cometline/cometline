@@ -39,6 +39,18 @@ func Errorf(message, code string) Event {
 // Done builds the terminal done event.
 func Done() Event { return Event{Kind: KindDone} }
 
+// QueuePoppedUser tells the client a queued user prompt was taken.
+// text is the agent-facing prompt. display is the bubble label.
+func QueuePoppedUser(id, text, display string) Event {
+	return Event{Kind: KindQueuePopped, ID: id, SteerSource: "user", Text: text, DisplayText: display}
+}
+
+// QueuePoppedHandoff tells the client another agent's reply was taken.
+// The reply body is not on the event.
+func QueuePoppedHandoff(id string) Event {
+	return Event{Kind: KindQueuePopped, ID: id, SteerSource: "handoff"}
+}
+
 // SubagentStarted builds a subagent_started event.
 func SubagentStarted(childSessionID, purpose, agentName string) Event {
 	return Event{

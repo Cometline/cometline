@@ -198,6 +198,22 @@ func TestSessionHubDeduplicatesSequencedGatewayEvents(t *testing.T) {
 	}
 }
 
+func TestSessionHubDoesNotReplayQueuePop(t *testing.T) {
+	hub := NewSessionHub()
+	hub.Start("session-1", "run-1")
+	hub.Publish("session-1", "run-1", QueuePoppedUser("q-1", "next", "next"))
+	hub.Publish("session-1", "run-1", TextDelta("answer"))
+
+	sub, ok := hub.Subscribe("session-1", "run-1")
+	if !ok {
+		t.Fatal("Subscribe() = false")
+	}
+	defer sub.Close()
+	if len(sub.Replay) != 1 || sub.Replay[0].Kind != KindTextDelta {
+		t.Fatalf("Replay = %#v, want the answer without queue_popped", sub.Replay)
+	}
+}
+
 func TestSessionHubDropsPersistedStepsFromReplay(t *testing.T) {
 	hub := NewSessionHub()
 	hub.Start("session-1", "run-1")

@@ -2,10 +2,12 @@ import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
 
 export interface QueuedMessage extends ChatTurnPayload {
 	id: string;
+	admitted?: boolean;
 }
 
 export interface ChatTurnQueue {
 	enqueue(payload: ChatTurnPayload | string): Promise<boolean>;
+	admit(id: string, payload: ChatTurnPayload): boolean;
 	blockUntil(task: Promise<unknown>): void;
 	remove(id: string): boolean;
 	clear(): void;
@@ -52,9 +54,7 @@ export function createChatTurnQueue(
 
 	function isDuplicate(payload: ChatTurnPayload): boolean {
 		const sig = signature(payload);
-		if (activeTurnSignature === sig) return true;
-		const last = queue.at(-1);
-		return last ? signature(last) === sig : false;
+		return queue.some((item) => signature(item) === sig);
 	}
 
 	function queueTurn(payload: ChatTurnPayload): boolean {
@@ -106,7 +106,7 @@ export function createChatTurnQueue(
 			if (initialPayload !== undefined) {
 				await runTurnSafely(initialPayload);
 			}
-			while (queue.length > 0) {
+			while (queue.length > 0 && !queue[0].admitted) {
 				const {
 					text,
 					displayText,
@@ -149,6 +149,12 @@ export function createChatTurnQueue(
 			const normalized = normalizePayload(payload);
 			if (processing) return Promise.resolve(queueTurn(normalized));
 			return runLoop(normalized);
+		},
+		admit(id: string, payload: ChatTurnPayload) {
+			if (isDuplicate(payload)) return false;
+			queue.push({ id, ...payload, admitted: true });
+			notifyChange();
+			return true;
 		},
 		blockUntil(task: Promise<unknown>) {
 			if (processing) {

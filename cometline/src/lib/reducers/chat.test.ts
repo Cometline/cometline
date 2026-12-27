@@ -642,4 +642,36 @@ describe('reduceChatState', () => {
 		if (!assistant.reasoning.segments) return;
 		expect(assistant.reasoning.segments.at(-1)?.text).toBe('');
 	});
+
+	it('opens a new user message and response bubble when a user prompt is popped', () => {
+		let state = reduceChatState(initChatState(), { type: 'text_delta', delta: 'old answer' });
+		state = reduceChatState(state, {
+			type: 'queue_popped',
+			source: 'user',
+			id: 'q-1',
+			text: 'do this instead',
+			display_text: 'do this instead'
+		});
+		state = reduceChatState(state, { type: 'text_delta', delta: 'new answer' });
+
+		expect(state.items.map((item) => item.type)).toEqual(['assistant', 'user', 'assistant']);
+		expect(state.items[0]).toMatchObject({
+			type: 'assistant',
+			text: 'old answer',
+			pending: false
+		});
+		expect(state.items[1]).toMatchObject({ type: 'user', text: 'do this instead' });
+		expect(state.items[2]).toMatchObject({ type: 'assistant', text: 'new answer' });
+		expect(state.assistant?.id).toBe(state.items[2].id);
+	});
+
+	it('opens a response bubble for a handoff pop without printing the reply', () => {
+		let state = reduceChatState(initChatState(), { type: 'text_delta', delta: 'old answer' });
+		state = reduceChatState(state, { type: 'queue_popped', source: 'handoff', id: 'q-2' });
+		state = reduceChatState(state, { type: 'text_delta', delta: 'I got the note' });
+
+		expect(state.items.map((item) => item.type)).toEqual(['assistant', 'assistant']);
+		expect(state.items[1]).toMatchObject({ type: 'assistant', text: 'I got the note' });
+		expect(JSON.stringify(state.items)).not.toContain('reply');
+	});
 });

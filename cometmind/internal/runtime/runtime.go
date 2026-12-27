@@ -15,6 +15,7 @@ import (
 
 	cometsdk "github.com/Cometline/cometline/comet-sdk"
 	"github.com/Cometline/cometline/cometmind/internal/acp"
+	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/autonomy"
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/cstack"
@@ -71,6 +72,8 @@ type Runtime struct {
 	questions          *interact.Gate
 	Handoff            spaces.HandoffFunc
 	TakeHandoffResults func(sessionID string) string
+	ConsumeSteer       agent.ConsumeSteerFunc
+	HasSteer           agent.HasSteerFunc
 	packFetch          chan struct{}
 	cancelPack         context.CancelFunc
 	memorySem          chan struct{} // bounds concurrent memory-extraction goroutines
