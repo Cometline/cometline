@@ -324,7 +324,7 @@ func TestSecondResultAfterFollowUpCheckStartsAnotherRun(t *testing.T) {
 	}
 }
 
-func TestBusyUnrelatedSessionStillRefusesHandoff(t *testing.T) {
+func TestBusyTargetQueuesTheHandoffQuestion(t *testing.T) {
 	installHandoffPeople(t)
 	started := make(chan struct{})
 	release := make(chan struct{})
@@ -363,11 +363,42 @@ func TestBusyUnrelatedSessionStillRefusesHandoff(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	engine.ServeHTTP(rec, req)
-	if rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), `"status":"pending"`) {
+	if rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), `"status":"pending"`) || !strings.Contains(rec.Body.String(), souma.ID) {
 		t.Fatalf("status = %d body = %s", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(transcriptText(t, engine, souma.ID), "hello") {
-		t.Fatal("busy target did not keep the question")
+	if strings.Contains(transcriptText(t, engine, souma.ID), "hello") {
+		t.Fatal("busy target wrote the question before the running turn popped it")
+	}
+}
+
+func TestMissingTargetSessionContinuesTheSameHandoffChat(t *testing.T) {
+	installHandoffPeople(t)
+	engine, svc, cleanup := newTestEngine(t, func(sess session.Session, path string, mode session.AgentMode) (Runner, error) {
+		return fakeRunner(func(ctx context.Context, turn session.AgentTurn, ch chan<- event.Event) error {
+			ch <- event.TextDelta("ok")
+			return nil
+		}), nil
+	})
+	defer cleanup()
+	ws := ensureTempWorkspace(t, svc)
+	from := spaceSession(t, svc, ws.ID, "minako")
+	first := postHandoff(t, engine, from.ID, "souma", "first")
+	second := postHandoff(t, engine, from.ID, "souma", "second")
+	if second.SessionID != first.SessionID {
+		t.Fatalf("continued session = %s, want %s", second.SessionID, first.SessionID)
+	}
+	body := `{"to_persona_id":"souma","text":"fresh","new_session":true}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/sessions/"+from.ID+"/handoffs", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	engine.ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("new session status = %d body = %s", rec.Code, rec.Body.String())
+	}
+	var created handoffCardBody
+	decodeJSON(t, rec.Body.Bytes(), &created)
+	if created.SessionID == "" || created.SessionID == first.SessionID {
+		t.Fatalf("new_session card = %+v", created)
 	}
 }
 
@@ -425,7 +456,7 @@ func continueHandoff(engine http.Handler, fromID, targetID string) *httptest.Res
 	return rec
 }
 
-func TestBusySessionRefusesASecondRun(t *testing.T) {
+func TestBusySessionQueuesASecondPrompt(t *testing.T) {
 	t.Parallel()
 	started := make(chan struct{})
 	release := make(chan struct{})
@@ -467,8 +498,11 @@ func TestBusySessionRefusesASecondRun(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	engine.ServeHTTP(rec, req)
-	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "session busy") {
+	if rec.Code != http.StatusAccepted || !strings.Contains(rec.Body.String(), `"status":"queued"`) {
 		t.Fatalf("status = %d body = %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(transcriptText(t, engine, sess.ID), "again") {
+		t.Fatal("queued prompt was written before the running turn popped it")
 	}
 }
 

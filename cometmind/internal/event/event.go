@@ -33,6 +33,7 @@ const (
 	KindAssistantVideo            Kind = "assistant_video"
 	KindError                     Kind = "error"
 	KindDone                      Kind = "done"
+	KindQueuePopped               Kind = "queue_popped"
 )
 
 // TurnPhase identifies what the agent is doing before visible output streams.
@@ -158,4 +159,7 @@ type Event struct {
 	// error
 	Message string
 	Code    string
+	// queue_popped
+	SteerSource string
+	DisplayText string
 }

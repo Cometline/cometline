@@ -34,6 +34,11 @@ func registerExcludedRoutes(r *gin.Engine, app *App) {
 		useOriginalBody(c)
 		app.handlePostMessage(c)
 	})
+	r.POST("/api/v1/sessions/:id/queue", func(c *gin.Context) {
+		useOriginalBody(c)
+		app.handlePostQueue(c)
+	})
+	r.DELETE("/api/v1/sessions/:id/queue/:itemId", app.handleDeleteQueueItem)
 	r.GET("/api/v1/sessions/:id/events", app.handleSessionEvents)
 	r.GET("/api/v1/events", app.handleEvents)
 	r.GET("/api/v1/sessions/:id/media/:mediaId", app.handleGetSessionMedia)

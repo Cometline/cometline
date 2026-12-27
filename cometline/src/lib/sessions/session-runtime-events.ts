@@ -1,3 +1,4 @@
+import { notifyQueuePopped } from '#lib/actions/queue-popped.js';
 import { contextCompactionStore } from '#lib/features/chat/context-compaction.svelte.js';
 import type { Session, StreamEvent } from '#lib/types.js';
 
@@ -21,6 +22,12 @@ export async function applySessionRuntimeEvent(
 	event: StreamEvent,
 	deps: SessionRuntimeEventDeps
 ): Promise<boolean> {
+	if (event.type === 'queue_popped') {
+		if (event.source === 'user' && event.session_id && event.id) {
+			notifyQueuePopped(event.session_id, event.id);
+		}
+		return true;
+	}
 	if (event.type === 'run_started') {
 		deps.consumeLocalRunSettled?.(event.session_id);
 		deps.setRunning(event.session_id, true);

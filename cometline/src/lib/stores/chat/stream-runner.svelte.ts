@@ -1,6 +1,7 @@
 import {
 	abortSession,
 	isSessionNotFoundError,
+	QueuedTurnError,
 	streamMessage,
 	streamSessionEvents
 } from '#lib/client/cometmind.js';
@@ -10,6 +11,7 @@ import { contextCompactionStore } from '#lib/features/chat/context-compaction.sv
 import { messageContextRefsFromWebContexts } from '#lib/features/chat/message-context.js';
 import { sessionStore } from '#lib/stores/session.svelte.js';
 import { localID } from '#lib/stores/chat-transcript.js';
+import { notifyQueuedTurn } from '#lib/actions/queue-popped.js';
 import type { SessionStream } from '#lib/stores/chat-stream-types.js';
 import {
 	isAbortError,
@@ -81,6 +83,7 @@ export function createStreamRunner(
 		cache.writeSessionItems(nextSessionID, preItems);
 		ctx.assistant.current = preAssistant;
 		let streamDone = false;
+		let queuedInstead = false;
 		let streamOutcome: RunOutcome = 'success';
 		try {
 			for await (const event of streamMessage(
@@ -122,6 +125,15 @@ export function createStreamRunner(
 				handle.abort.abort();
 				return;
 			}
+			if (err instanceof QueuedTurnError) {
+				queuedInstead = true;
+				rollbackOptimisticSend(cache, nextSessionID, displayText);
+				if (err.id && err.status !== 'duplicate') notifyQueuedTurn(nextSessionID, err.id, payload);
+				cache.abandonStreaming(nextSessionID);
+				await loader.refreshTranscript(nextSessionID);
+				await resumeRun(nextSessionID);
+				return;
+			}
 			if (isAbortError(err)) {
 				streamOutcome = 'abort';
 				return;
@@ -155,7 +167,7 @@ export function createStreamRunner(
 				ctx
 			);
 		} finally {
-			if (state.streamHandles.get(nextSessionID) === handle) {
+			if (!queuedInstead && state.streamHandles.get(nextSessionID) === handle) {
 				if (!streamDone) {
 					applyEventToSession(nextSessionID, { type: 'done' }, ctx);
 					cache.unmarkStreaming(nextSessionID);
@@ -302,4 +314,17 @@ export function createStreamRunner(
 	}
 
 	return { send, resumeRun, cancel, cancelSubagent };
+}
+
+function rollbackOptimisticSend(cache: SessionCache, sessionID: string, displayText: string) {
+	const items = cache.getCachedItems(sessionID).slice();
+	const assistant = items.at(-1);
+	if (assistant?.type === 'assistant' && assistant.pending && !assistant.text.trim()) {
+		items.pop();
+	}
+	const user = items.at(-1);
+	if (user?.type === 'user' && user.text === displayText) {
+		items.pop();
+	}
+	cache.writeSessionItems(sessionID, items);
 }

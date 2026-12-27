@@ -62,6 +62,18 @@ var wirePayloads = map[Kind]func(Event) any{
 	KindAssistantImage:            assistantMediaPayload,
 	KindAssistantVideo:            assistantMediaPayload,
 	KindError:                     errorPayload,
+	KindQueuePopped:               queuePoppedPayload,
+}
+
+func queuePoppedPayload(e Event) any {
+	return struct {
+		Type        string `json:"type"`
+		ID          string `json:"id,omitempty"`
+		Source      string `json:"source"`
+		SessionID   string `json:"session_id,omitempty"`
+		Text        string `json:"text,omitempty"`
+		DisplayText string `json:"display_text,omitempty"`
+	}{string(e.Kind), e.ID, e.SteerSource, e.SessionID, e.Text, e.DisplayText}
 }
 
 func toolCallPayload(e Event) any {

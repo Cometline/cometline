@@ -1,5 +1,11 @@
 import { tick } from 'svelte';
-import { CometMindApiError, compactSessionContext, getSession } from '#lib/client/cometmind.js';
+import {
+	CometMindApiError,
+	compactSessionContext,
+	deleteQueuedPrompt,
+	enqueueSessionPrompt,
+	getSession
+} from '#lib/client/cometmind.js';
 import { commitSidebarWorkspaceForSession } from '#lib/actions/commit-sidebar-workspace.js';
 import {
 	createChatTurnQueue,
@@ -12,6 +18,11 @@ import { shellStore } from '#lib/stores/shell.svelte.js';
 import type { ImageAttachment } from '#lib/types.js';
 import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
 import { messageContextRefsFromWebContexts } from '#lib/features/chat/message-context.js';
+import {
+	setQueuedPayloadLookup,
+	setQueuedTurnHandler,
+	setQueuePoppedHandler
+} from '#lib/actions/queue-popped.js';
 import { compactionFeedback } from '#lib/features/chat/context-compaction.js';
 import { contextCompactionStore } from '#lib/features/chat/context-compaction.svelte.js';
 import { appToastStore } from '#lib/stores/app-toasts.svelte.js';
@@ -45,6 +56,10 @@ export interface ConversationControllerDeps {
 	onQueueChange?: () => void;
 	onAwaitingFirstAssistantChange?: (value: boolean) => void;
 	onTurnRejected?: (sessionId: string, payload: ChatTurnPayload) => void;
+	admitQueued?: (
+		sessionId: string,
+		payload: ChatTurnPayload
+	) => Promise<{ id?: string; status: string }>;
 }
 
 export interface ConversationController {
@@ -280,14 +295,27 @@ export function createConversationController(
 		},
 
 		enqueue(payload: ChatTurnPayload | string) {
-			return ensureQueue(deps.getSessionId(), deps).enqueue(payload);
+			const sessionId = deps.getSessionId();
+			const normalized = typeof payload === 'string' ? { text: payload } : payload;
+			if (sessionIsRunning(sessionId) && deps.admitQueued) {
+				return admitRunningPrompt(deps, sessionId, normalized);
+			}
+			return ensureQueue(sessionId, deps).enqueue(payload);
 		},
 
 		removeQueued(id: string) {
-			return queueForCurrentSession().remove(id);
+			const sessionId = deps.getSessionId();
+			const removed = queueForCurrentSession().remove(id);
+			if (removed) void deleteQueuedPrompt(sessionId, id).catch(() => undefined);
+			return removed;
 		},
 
 		clearQueue() {
+			const sessionId = deps.getSessionId();
+			const pending = queueForCurrentSession().pendingMessages;
+			for (const item of pending) {
+				if (item.admitted) void deleteQueuedPrompt(sessionId, item.id).catch(() => undefined);
+			}
 			queueForCurrentSession().clear();
 		},
 
@@ -314,6 +342,46 @@ export function createConversationController(
 		}
 	};
 }
+
+function sessionIsRunning(sessionId: string): boolean {
+	if (!sessionId) return false;
+	if (chatStore.isStreamingFor(sessionId) || chatStore.hasInFlightTurn(sessionId)) return true;
+	return sessionStore.sessions.find((session) => session.id === sessionId)?.running ?? false;
+}
+
+async function admitRunningPrompt(
+	deps: ConversationControllerDeps,
+	sessionId: string,
+	payload: ChatTurnPayload
+): Promise<boolean> {
+	const queue = ensureQueue(sessionId, deps);
+	if (!deps.admitQueued) return queue.enqueue(payload);
+	let admitted: { id?: string; status: string };
+	try {
+		admitted = await deps.admitQueued(sessionId, payload);
+	} catch (err) {
+		const message = err instanceof Error ? err.message : '';
+		if (message.includes('session_idle')) return queue.enqueue(payload);
+		deps.onTurnRejected?.(sessionId, payload);
+		return false;
+	}
+	if (admitted.status === 'duplicate' || !admitted.id) return false;
+	return queue.admit(admitted.id, payload);
+}
+
+setQueuePoppedHandler((sessionId, id) => {
+	turnQueues.get(sessionId)?.remove(id);
+});
+
+setQueuedPayloadLookup((sessionId, id) => {
+	return turnQueues.get(sessionId)?.pendingMessages.find((item) => item.id === id);
+});
+
+setQueuedTurnHandler((sessionId, id, payload) => {
+	const queue = turnQueues.get(sessionId);
+	if (!queue) return;
+	queue.admit(id, payload);
+});
 
 async function runContextCompaction(sessionId: string): Promise<void> {
 	try {

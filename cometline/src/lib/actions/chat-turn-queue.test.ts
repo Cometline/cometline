@@ -213,7 +213,7 @@ describe('createChatTurnQueue', () => {
 		expect(runTurn).toHaveBeenCalledTimes(2);
 	});
 
-	it('deduplicates back-to-back identical payloads', async () => {
+	it('keeps a prompt that matches the running turn and drops one already queued', async () => {
 		const runTurn = vi.fn().mockResolvedValue(undefined);
 		const queue = createChatTurnQueue(runTurn);
 
@@ -227,12 +227,13 @@ describe('createChatTurnQueue', () => {
 
 		void queue.enqueue('same');
 		await vi.waitFor(() => expect(queue.processing).toBe(true));
+		await expect(queue.enqueue('same')).resolves.toBe(true);
 		await expect(queue.enqueue('same')).resolves.toBe(false);
-		expect(queue.pendingCount).toBe(0);
+		expect(queue.pendingCount).toBe(1);
 
 		releaseFirst!();
 		await vi.waitFor(() => expect(queue.processing).toBe(false));
-		expect(runTurn).toHaveBeenCalledTimes(1);
+		expect(runTurn).toHaveBeenCalledTimes(2);
 	});
 
 	it('passes displayText through queued payloads', async () => {

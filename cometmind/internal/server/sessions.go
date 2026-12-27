@@ -354,6 +354,7 @@ func (a *App) handleClearSession(c *gin.Context) {
 		writeError(c, http.StatusConflict, "session_running", "session is running")
 		return
 	}
+	a.clearSteer(sessID)
 	if children, err := a.sessions.ListChildSessions(c.Request.Context(), sessID); err == nil && a.acpMgr != nil {
 		for _, child := range children {
 			if child.DelegationStatus != session.DelegationRunning {

@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/Cometline/cometline/cometmind/internal/acp"
+	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/apigen"
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/event"
@@ -64,6 +65,7 @@ type Deps struct {
 	Todos              *interact.TodoStore
 	BindHandoff        func(spaces.HandoffFunc)
 	BindHandoffResults func(func(string) string)
+	BindSteer          func(consume agent.ConsumeSteerFunc, has agent.HasSteerFunc)
 }
 
 type App struct {
@@ -91,6 +93,8 @@ type App struct {
 	handoffs       sync.Mutex
 	handoffInbox   map[string][]handoffResult
 	handoffRuns    map[string][]*pendingHandoff
+	steerQueue     map[string][]steerItem
+	handoffChats   map[string]string
 }
 
 func New(deps Deps) (*gin.Engine, error) {
@@ -150,6 +154,9 @@ func New(deps Deps) (*gin.Engine, error) {
 	}
 	if deps.BindHandoffResults != nil {
 		deps.BindHandoffResults(app.handoffResultBlock)
+	}
+	if deps.BindSteer != nil {
+		deps.BindSteer(app.consumeSteer, app.hasSteer)
 	}
 	if deps.Memory != nil && deps.Events != nil {
 		deps.Memory.SetCompactionCompletedNotifier(func(result memory.CompactionResult) {

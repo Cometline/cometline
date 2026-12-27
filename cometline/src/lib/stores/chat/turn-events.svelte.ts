@@ -5,6 +5,8 @@ import { playErrorSound, playResponseCompleteSound } from '#lib/sound/response-c
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { unreadSessionOutputStore } from '#lib/stores/unread-session-output.svelte.js';
 import { localID } from '#lib/stores/chat-transcript.js';
+import { notifyQueuePopped, queuedPayload } from '#lib/actions/queue-popped.js';
+import { messageContextRefsFromWebContexts } from '#lib/features/chat/message-context.js';
 import type { StreamCtx } from '#lib/stores/chat-stream-types.js';
 import { reconcileStreamCtx, turnHasVisibleContent } from './chat-turn';
 import type { ChatState } from './chat-state.svelte';
@@ -62,7 +64,18 @@ export function createTurnEvents(state: ChatState, cache: SessionCache) {
 		);
 	}
 
+	const seenQueuePops = new Set<string>();
+
 	function applyEventToSession(targetSessionID: string, event: StreamEvent, ctx: StreamCtx) {
+		if (event.type === 'queue_popped' && event.id) {
+			const key = `${targetSessionID}:${event.id}`;
+			if (seenQueuePops.has(key)) return;
+			seenQueuePops.add(key);
+		}
+		const poppedPayload =
+			event.type === 'queue_popped' && event.source === 'user' && event.id
+				? queuedPayload(targetSessionID, event.id)
+				: undefined;
 		if (cache.isStreamingFor(targetSessionID)) {
 			reconcileStreamCtx(cache.getCachedItems(targetSessionID), ctx);
 		}
@@ -83,6 +96,21 @@ export function createTurnEvents(state: ChatState, cache: SessionCache) {
 			event
 		);
 		state.nextId = reduced.nextId;
+		if (poppedPayload) {
+			const user = [...reduced.items].reverse().find((item) => item.type === 'user');
+			if (user?.type === 'user') {
+				const contexts = messageContextRefsFromWebContexts(poppedPayload.webContexts) ?? [];
+				const index = reduced.items.indexOf(user);
+				reduced.items[index] = {
+					...user,
+					images: poppedPayload.images ?? user.images,
+					...(contexts.length ? { contexts } : {})
+				};
+			}
+		}
+		if (event.type === 'queue_popped' && event.source === 'user' && event.id) {
+			notifyQueuePopped(targetSessionID, event.id);
+		}
 		ctx.assistant.current = reduced.assistant;
 		ctx.reasoning.current = reduced.reasoning;
 		ctx.needsTextSeparator = reduced.needsTextSeparator ?? false;

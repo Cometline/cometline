@@ -471,6 +471,33 @@ function applyEvent(
 		return;
 	}
 
+	if (event.type === 'queue_popped') {
+		settleTurn();
+		reasoning.current = null;
+		draft.needsTextSeparator = false;
+		assistant.current = null;
+		if (event.source === 'user') {
+			const userId = localID('user', draft.nextId++).id;
+			items.push({
+				id: userId,
+				type: 'user',
+				text: event.display_text || event.text || '',
+				reveal: true
+			});
+		}
+		const assistantId = localID('assistant', draft.nextId++).id;
+		const next: AssistantItem = {
+			id: assistantId,
+			type: 'assistant',
+			text: '',
+			pending: true,
+			pendingStartedAt: Date.now()
+		};
+		items.push(next);
+		assistant.current = next;
+		return;
+	}
+
 	if (event.type === 'subagent_started') {
 		const id = localID('subagent', draft.nextId++).id;
 		items.push({

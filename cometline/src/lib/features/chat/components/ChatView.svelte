@@ -15,7 +15,7 @@
 	import { shellStore } from '#lib/stores/shell.svelte.js';
 	import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
 	import { startJobInSession } from '#lib/features/jobs/start-job-in-chat.js';
-	import type { JobResource } from '#lib/client/cometmind.js';
+	import { enqueueSessionPrompt, type JobResource } from '#lib/client/cometmind.js';
 	import { createChatViewController } from '#lib/features/chat/chat-view-controller.svelte.js';
 	import { createChatViewFlight } from '#lib/features/chat/chat-view-flight.svelte.js';
 	import {
@@ -46,6 +46,19 @@
 	const conversation = createConversationController({
 		getSessionId: () => sessionId,
 		send: (sid, payload, opts) => chatStore.send(sid, payload, opts),
+		admitQueued: (sid, payload) =>
+			enqueueSessionPrompt(sid, {
+				text: payload.text,
+				display_text: payload.displayText,
+				images: payload.images?.map((image) => ({
+					media_type: image.media_type,
+					data: image.data
+				})),
+				file_paths: payload.filePaths,
+				web_contexts: payload.webContexts,
+				reasoning_effort: payload.reasoningEffort,
+				agent_mode: payload.agentMode
+			}),
 		refreshSession: (sid) => refreshConversationSession(sid),
 		onQueueChange: syncQueueState,
 		onAwaitingFirstAssistantChange: (value) => {
