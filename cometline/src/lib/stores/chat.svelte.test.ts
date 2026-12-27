@@ -23,7 +23,18 @@ vi.mock('#lib/client/cometmind.js', () => ({
 	listChildSessions: vi.fn(),
 	streamMessage: vi.fn(),
 	streamSessionEvents: vi.fn(),
-	abortSession: vi.fn()
+	abortSession: vi.fn(),
+	QueuedTurnError: class QueuedTurnError extends Error {
+		readonly id?: string;
+		readonly status: string;
+
+		constructor(id: string | undefined, status: string) {
+			super('queued');
+			this.name = 'QueuedTurnError';
+			this.id = id;
+			this.status = status;
+		}
+	}
 }));
 vi.mock('#lib/actions/create-new-session.js', () => ({ createNewSession }));
 vi.mock('#lib/sound/response-complete.js', () => ({ playErrorSound, playResponseCompleteSound }));
