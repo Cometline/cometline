@@ -147,7 +147,7 @@
 			</button>
 			{#if handoffReplies.length}
 				<div class="handoff-replies">
-					{#each handoffReplies as reply (`${reply.personaId}:${reply.sessionId}`)}
+					{#each handoffReplies as reply (reply.id)}
 						<HandoffReplyCard handoff={reply} />
 					{/each}
 				</div>
@@ -155,7 +155,7 @@
 		</div>
 	{:else if handoffReplies.length}
 		<div class="handoff-replies alone">
-			{#each handoffReplies as reply (`${reply.personaId}:${reply.sessionId}`)}
+			{#each handoffReplies as reply (reply.id)}
 				<HandoffReplyCard handoff={reply} />
 			{/each}
 		</div>
