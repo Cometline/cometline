@@ -36,6 +36,23 @@ describe('AskUserCard Other', () => {
 		vi.clearAllMocks();
 	});
 
+	it('does not send when Enter only confirms an IME candidate', async () => {
+		const { answerQuestion } = await import('#lib/client/cometmind.js');
+		render(AskUserCard, { request, sessionId: 's-1' });
+
+		await waitFor(() => screen.getByRole('button', { name: /Other/ }));
+		await fireEvent.click(screen.getByRole('button', { name: /Other/ }));
+		const field = await screen.findByPlaceholderText('Type your own answer');
+		await fireEvent.input(field, { target: { value: '選字' } });
+		field.focus();
+		await fireEvent.compositionStart(field);
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229 }));
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }));
+
+		expect(answerQuestion).not.toHaveBeenCalled();
+	});
+
 	it('opens the Other field on Enter and sends only on the next Enter', async () => {
 		const { answerQuestion } = await import('#lib/client/cometmind.js');
 		render(AskUserCard, { request, sessionId: 's-1' });

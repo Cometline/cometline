@@ -257,14 +257,19 @@ export function createSettingsPanelPersonaEditor(deps: {
 	}
 
 	function shufflePersonaAvatar() {
-		personaEditorUndoToken = personaEditorAvatarToken;
+		const current = personaEditorAvatarToken;
+		personaEditorUndoToken = current;
 		personaEditorAvatarMode = 'face';
 		personaEditorAvatarDataUrl = undefined;
-		personaEditorAvatarToken = faceToken(
-			pick(FACE_SHAPES).id as FaceShapeId,
-			DEFAULT_FACE_EXPRESSION,
-			pick(FACE_COLORS).id as FaceColorId
-		);
+		let next = current;
+		for (let i = 0; i < 8 && next === current; i++) {
+			next = faceToken(
+				pick(FACE_SHAPES).id as FaceShapeId,
+				DEFAULT_FACE_EXPRESSION,
+				pick(FACE_COLORS).id as FaceColorId
+			);
+		}
+		personaEditorAvatarToken = next;
 	}
 
 	function undoPersonaAvatar() {

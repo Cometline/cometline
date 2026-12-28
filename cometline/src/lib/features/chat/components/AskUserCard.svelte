@@ -23,6 +23,7 @@
 	let error = $state('');
 	let otherRef = $state<HTMLInputElement | null>(null);
 	let cardRef = $state<HTMLDivElement | null>(null);
+	let composing = false;
 
 	$effect(() => {
 		void request.id;
@@ -61,6 +62,13 @@
 		queueMicrotask(() => otherRef?.focus());
 	}
 
+	function composingEnter(event: KeyboardEvent) {
+		// IME confirm (Chinese candidate pick) also fires Enter. The composition
+		// flag covers WebKit, which often leaves isComposing false on that keydown.
+		// keyCode 229 is the same case when composition events never arrive.
+		return composing || event.isComposing || event.keyCode === 229;
+	}
+
 	function onKeydown(event: KeyboardEvent) {
 		if (locked || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
 		const typing =
@@ -81,6 +89,7 @@
 			return;
 		}
 		if (event.key === 'Enter' && !event.shiftKey) {
+			if (composingEnter(event)) return;
 			event.preventDefault();
 			const onOther = cursor === (question?.options.length ?? -1);
 			if (!typing && !otherRef && onOther) {
@@ -156,6 +165,17 @@
 		}
 	}
 
+	function onCompositionStart() {
+		composing = true;
+	}
+
+	function onCompositionEnd() {
+		// Defer so the confirm Enter, which can arrive with isComposing already false, still sees the flag.
+		setTimeout(() => {
+			composing = false;
+		}, 0);
+	}
+
 	onMount(() => {
 		window.addEventListener('keydown', onKeydown);
 		return () => window.removeEventListener('keydown', onKeydown);
@@ -207,6 +227,8 @@
 					<input
 						bind:this={otherRef}
 						class="other-input"
+						oncompositionstart={onCompositionStart}
+						oncompositionend={onCompositionEnd}
 						value={picks[index]?.other ?? ''}
 						oninput={(event) =>
 							setPick(index, {
