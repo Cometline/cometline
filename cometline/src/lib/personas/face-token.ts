@@ -139,8 +139,8 @@ export const FACE_COLORS = [
 	{ id: 'sand', label: 'Sand', fill: '#dcc8a4', eye: '#35302b' },
 	{ id: 'cobalt', label: 'Cobalt', fill: '#2864c4', eye: '#ffffff' },
 	{ id: 'orb', label: 'Terracotta', fill: '#c8694a', eye: '#faf5ea' },
-	{ id: 'minako', label: 'Minako', fill: '#f6e3cc', eye: '#3d78d4' },
-	{ id: 'souma', label: 'Souma', fill: '#f6e3cc', eye: '#3d78d4' }
+	{ id: 'minako', label: 'Minako', fill: '#f3c4a4', eye: '#3f86de' },
+	{ id: 'souma', label: 'Souma', fill: '#f2c09e', eye: '#3f86de' }
 ] as const;
 export const FACE_PALETTE = FACE_COLORS.filter(
 	(color) => color.id !== 'minako' && color.id !== 'souma'

@@ -1,4 +1,4 @@
-import type { FaceColorId } from './face-token';
+import type { FaceColorId, FaceExpressionId } from './face-token';
 import type { FaceStroke } from './face-motion';
 
 export type FaceLookId = 'minako' | 'souma';
@@ -14,7 +14,9 @@ export type FaceLook = {
 	iris: string;
 	pupil: string;
 	lid: string;
+	outline: string;
 	sclera: string;
+	mouth: string;
 	cream: string;
 	blue: string;
 	blueDeep: string;
@@ -26,15 +28,17 @@ const LOOKS: Record<FaceLookId, FaceLook> = {
 	minako: {
 		id: 'minako',
 		sky: '#c5e2f6',
-		skin: '#f6e3cc',
-		hair: '#f0d58a',
-		hairShade: '#e0be68',
-		hairLight: '#f8e8b4',
-		blush: '#f0b2aa',
-		iris: '#3d78d4',
-		pupil: '#2a4f96',
-		lid: '#5a7eb8',
-		sclera: '#fffaf3',
+		skin: '#f3c4a4',
+		hair: '#f0d27a',
+		hairShade: '#ddb85c',
+		hairLight: '#f8e6a8',
+		blush: '#f0a09a',
+		iris: '#3f86de',
+		pupil: '#2d5eae',
+		lid: '#6a93c8',
+		outline: '#7aa4d4',
+		sclera: '#fffaf4',
+		mouth: '#d48480',
 		cream: '#f7f1e6',
 		blue: '#2d5fbe',
 		blueDeep: '#234c9a',
@@ -44,15 +48,17 @@ const LOOKS: Record<FaceLookId, FaceLook> = {
 	souma: {
 		id: 'souma',
 		sky: '#c5e2f6',
-		skin: '#f6e3cc',
-		hair: '#f2dca0',
-		hairShade: '#e2c67a',
-		hairLight: '#f8ebc0',
-		blush: '#f0b2aa',
-		iris: '#3d78d4',
-		pupil: '#2a4f96',
-		lid: '#5a7eb8',
-		sclera: '#fffaf3',
+		skin: '#f2c09e',
+		hair: '#f3d88c',
+		hairShade: '#e0c06a',
+		hairLight: '#f8e8b4',
+		blush: '#ee9c96',
+		iris: '#3f86de',
+		pupil: '#2d5eae',
+		lid: '#6a93c8',
+		outline: '#7aa4d4',
+		sclera: '#fffaf4',
+		mouth: '#d48480',
 		cream: '#f7f1e6',
 		blue: '#2d5fbe',
 		blueDeep: '#234c9a',
@@ -72,6 +78,11 @@ export function faceLook(color?: FaceColorId | string): FaceLook | undefined {
 export type LookEye =
 	| { kind: 'open'; cx: number; cy: number; rx: number; ry: number }
 	| { kind: 'lid'; d: string; width: number };
+
+export type LookMouth =
+	| { kind: 'smile'; d: string }
+	| { kind: 'o'; cx: number; cy: number; r: number }
+	| { kind: 'line'; d: string };
 
 const EYE_PATH = /^M(-?[\d.]+) (-?[\d.]+)Q(-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)$/;
 
@@ -93,8 +104,19 @@ export function lookEye(stroke: FaceStroke): LookEye {
 	const bend = Math.hypot(qx - cx, qy - cy);
 	const closed =
 		bend > 0.85 || (length > 1.1 && Math.abs(dx) > Math.abs(dy) * 1.15) || stroke.width < 2.1;
-	if (closed) return { kind: 'lid', d: stroke.d, width: Math.max(1.5, stroke.width * 0.72) };
-	const rx = Math.max(1.7, stroke.width * 0.58);
-	const ry = Math.max(2.35, length * 0.52 + stroke.width * 0.46);
+	if (closed) return { kind: 'lid', d: stroke.d, width: Math.max(1.45, stroke.width * 0.68) };
+	const span = Math.max(length, stroke.width);
+	const rx = Math.max(2.28, span * 0.58);
+	const ry = Math.max(2.48, span * 0.62);
 	return { kind: 'open', cx, cy, rx, ry };
+}
+
+/** Small friendly mouth that follows the shared expression, without Orb's action marks. */
+export function lookMouth(expression: FaceExpressionId): LookMouth {
+	if (expression === 'wow' || expression === 'wink' || expression === 'wide') {
+		return { kind: 'o', cx: 0, cy: 6.15, r: expression === 'wow' ? 1.15 : 0.95 };
+	}
+	if (expression === 'doze') return { kind: 'line', d: 'M-1.45 5.85Q0 6.05 1.45 5.85' };
+	if (expression === 'happy') return { kind: 'smile', d: 'M-1.85 5.85Q0 7.55 1.85 5.85' };
+	return { kind: 'smile', d: 'M-1.55 6.05Q0 7.15 1.55 6.05' };
 }

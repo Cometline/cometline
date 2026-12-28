@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { DEFAULT_FACE_EXPRESSION } from './face-action';
 	import FaceLook from './FaceLook.svelte';
-	import { faceLook, lookEye } from './face-look';
+	import { faceLook, lookEye, lookMouth } from './face-look';
 	import {
 		createFaceMotion,
 		faceFrame,
@@ -52,6 +52,7 @@
 		return faceFrame(parked?.value ?? target, parked?.clock ?? { phase: 0, turn: 0 }, seed);
 	});
 	const eyes = $derived(look ? frame.eyes.map(lookEye) : []);
+	const mouth = $derived(look ? lookMouth(expression) : undefined);
 
 	let retarget: ((next: Float64Array) => void) | undefined;
 	$effect(() => {
@@ -177,10 +178,10 @@
 				{/if}
 				<g
 					transform={look
-						? 'translate(16 14.6) scale(0.84) translate(-16 -16)'
+						? 'translate(16 13.8) scale(0.82) translate(-16 -16)'
 						: undefined}
 				>
-					<path d={frame.body} fill={color.fill} />
+					<path d={frame.body} fill={look ? look.skin : color.fill} />
 					{#if !look}
 						<clipPath id="{clipId}-clip"><path d={frame.body} /></clipPath>
 						<g clip-path="url(#{clipId}-clip)">
@@ -193,20 +194,20 @@
 					{/if}
 					{#if look}
 						<ellipse
-							cx="10.4"
-							cy="18.6"
-							rx="2.3"
-							ry="1.35"
+							cx="9.7"
+							cy="18.9"
+							rx="2.7"
+							ry="1.55"
 							fill={look.blush}
-							opacity="0.55"
+							opacity="0.78"
 						/>
 						<ellipse
-							cx="21.6"
-							cy="18.6"
-							rx="2.3"
-							ry="1.35"
+							cx="22.3"
+							cy="18.9"
+							rx="2.7"
+							ry="1.55"
 							fill={look.blush}
-							opacity="0.55"
+							opacity="0.78"
 						/>
 					{/if}
 					<g transform="translate(16 {shape.eyeY}) scale({shape.eyeScale})">
@@ -225,25 +226,27 @@
 													rx={eye.rx}
 													ry={eye.ry}
 													fill={look.sclera}
+													stroke={look.outline}
+													stroke-width="0.28"
 												/>
 												<ellipse
 													cx={eye.cx}
-													cy={eye.cy + eye.ry * 0.06}
-													rx={eye.rx * 0.72}
-													ry={eye.ry * 0.74}
+													cy={eye.cy + eye.ry * 0.08}
+													rx={eye.rx * 0.7}
+													ry={eye.ry * 0.72}
 													fill={look.iris}
 												/>
 												<ellipse
 													cx={eye.cx}
-													cy={eye.cy + eye.ry * 0.1}
-													rx={eye.rx * 0.38}
-													ry={eye.ry * 0.42}
+													cy={eye.cy + eye.ry * 0.12}
+													rx={eye.rx * 0.34}
+													ry={eye.ry * 0.38}
 													fill={look.pupil}
 												/>
 												<circle
-													cx={eye.cx - eye.rx * 0.28}
-													cy={eye.cy - eye.ry * 0.32}
-													r={Math.max(0.38, eye.rx * 0.28)}
+													cx={eye.cx - eye.rx * 0.3}
+													cy={eye.cy - eye.ry * 0.34}
+													r={Math.max(0.42, eye.rx * 0.3)}
 													fill={look.sclera}
 												/>
 											</g>
@@ -267,6 +270,26 @@
 							{/if}
 						</g>
 					</g>
+					{#if look && mouth}
+						{#if mouth.kind === 'o'}
+							<ellipse
+								cx={16 + mouth.cx}
+								cy={shape.eyeY + mouth.cy}
+								rx={mouth.r}
+								ry={mouth.r * 1.08}
+								fill={look.mouth}
+							/>
+						{:else}
+							<path
+								d={mouth.d}
+								transform="translate(16 {shape.eyeY})"
+								fill="none"
+								stroke={look.mouth}
+								stroke-width={mouth.kind === 'line' ? 0.7 : 0.85}
+								stroke-linecap="round"
+							/>
+						{/if}
+					{/if}
 				</g>
 				{#if look}
 					<FaceLook {look} layer="front" />

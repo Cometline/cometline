@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { faceFrame, faceTarget } from './face-motion';
-import { faceLook, lookEye } from './face-look';
+import { faceLook, lookEye, lookMouth } from './face-look';
 import { FACE_EXPRESSIONS } from './face-token';
 
 describe('face looks', () => {
@@ -22,13 +22,21 @@ describe('face looks', () => {
 				const eye = lookEye(stroke);
 				expect(JSON.stringify(eye)).not.toMatch(/NaN|Infinity/);
 				if (eye.kind === 'open') {
-					expect(eye.rx).toBeGreaterThan(1);
-					expect(eye.ry).toBeGreaterThan(1.5);
+					expect(eye.rx).toBeGreaterThan(2);
+					expect(eye.ry).toBeGreaterThan(2.2);
 				} else {
 					expect(eye.d.startsWith('M')).toBe(true);
 					expect(eye.width).toBeGreaterThan(0);
 				}
 			}
 		}
+	});
+
+	it('gives looks a friendly mouth for idle, surprise, notify, and sleep', () => {
+		expect(lookMouth('curious').kind).toBe('smile');
+		expect(lookMouth('happy').kind).toBe('smile');
+		expect(lookMouth('wow').kind).toBe('o');
+		expect(lookMouth('wink').kind).toBe('o');
+		expect(lookMouth('doze').kind).toBe('line');
 	});
 });
