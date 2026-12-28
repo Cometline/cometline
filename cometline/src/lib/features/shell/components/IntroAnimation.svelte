@@ -3,11 +3,7 @@
 	import { onMount } from 'svelte';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
-	import {
-		resolvePersona,
-		personaAvatarSrcset as builtinAvatarSrcset,
-		personaAvatarToken
-	} from '#lib/personas/index.js';
+	import { resolvePersona, personaAvatarToken } from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import { resolveAvatarToken } from '#lib/personas/face-token.js';
@@ -35,12 +31,9 @@
 			settingsStore.settings.app.personas.custom
 		)
 	);
-	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona, 192));
+	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona));
 	let avatarToken = $derived(
 		personaAvatarToken(resolvedPersona, settingsStore.settings.app.personas.custom)
-	);
-	let avatarSrcset = $derived(
-		resolvedPersona.kind === 'builtin' ? builtinAvatarSrcset(resolvedPersona) : undefined
 	);
 	let face = $derived(resolveAvatarToken(avatarToken, resolvedPersona.id).kind !== 'image');
 
@@ -124,7 +117,7 @@
 
 {#if showFlyIcon}
 	<div class={['fly-icon', { face }]} style={flyIconStyle} aria-hidden="true">
-		<PersonaMark {avatarSrc} {avatarSrcset} {avatarToken} seed={resolvedPersona.id} />
+		<PersonaMark {avatarSrc} {avatarToken} seed={resolvedPersona.id} />
 	</div>
 {/if}
 
@@ -145,7 +138,6 @@
 	<IntroTitleCard
 		bind:projectIconRef
 		{avatarSrc}
-		{avatarSrcset}
 		{avatarToken}
 		seed={resolvedPersona.id}
 		{showWordmark}

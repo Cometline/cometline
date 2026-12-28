@@ -2,7 +2,7 @@ import { mount, unmount } from 'svelte';
 import { faviconUrl, domainFromUrl, fileMentionText } from '#lib/markdown/embed.js';
 import { pastedTextLabel } from '#lib/features/composer/rich-composer-paste.js';
 import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
-import { resolvePersona } from '#lib/personas/index.js';
+import { personaAvatarToken, resolvePersona } from '#lib/personas/index.js';
 import { findPersonaChoice, listPersonaChoices, type PersonaChoice } from '#lib/personas/people.js';
 import PersonaMark from '#lib/personas/PersonaMark.svelte';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
@@ -112,8 +112,8 @@ export function makePersonaChip(choice: PersonaChoice): HTMLElement {
 		mount(PersonaMark, {
 			target: avatar,
 			props: {
-				avatarSrc: personaAvatarCache.avatarSrcFor(resolved, 96),
-				avatarToken: resolved.kind === 'custom' ? resolved.persona.avatarToken : '',
+				avatarSrc: personaAvatarCache.avatarSrcFor(resolved),
+				avatarToken: personaAvatarToken(resolved),
 				seed: choice.id,
 				animated: false
 			}

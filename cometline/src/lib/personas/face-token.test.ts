@@ -70,7 +70,7 @@ describe('resolveAvatarToken', () => {
 	});
 
 	it('stores blink as a paint substitute, not an expression', () => {
-		expect(FACE_SHAPES).toHaveLength(14);
+		expect(FACE_SHAPES).toHaveLength(16);
 		expect(FACE_SHAPES.map((shape) => shape.id)).toEqual([
 			'circle',
 			'pebble',
@@ -85,7 +85,9 @@ describe('resolveAvatarToken', () => {
 			'pentagon',
 			'ghost',
 			'jellyfish',
-			'octopus'
+			'octopus',
+			'minako',
+			'souma'
 		]);
 		expect(FACE_EXPRESSIONS.map((expression) => expression.id)).toContain('curious');
 		expect(FACE_EXPRESSIONS.map((expression) => expression.id)).not.toContain('blink');
@@ -102,6 +104,15 @@ describe('resolveAvatarToken', () => {
 		expect(sanitizeAvatarToken('a'.repeat(17))).toBe('');
 	});
 
+	it.each(['circle', 'minako', 'souma'])('keeps the short cobalt token for %s', (shape) => {
+		const token = `f:${shape}:cobalt`;
+		expect(sanitizeAvatarToken(token)).toBe(token);
+		expect(resolveAvatarToken(token, '')).toMatchObject({
+			shape,
+			color: 'cobalt',
+			expression: 'curious'
+		});
+	});
 	it('blinks only inside a short window', () => {
 		const open = blinkWindow('seed', 0);
 		expect(open.blink).toBe(false);

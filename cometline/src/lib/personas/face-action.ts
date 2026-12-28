@@ -37,6 +37,8 @@ const ACTION_EXPRESSION: Record<FaceAction, FaceExpressionId> = {
 	sleep: 'doze'
 };
 
+export const FACE_ACTIONS = Object.keys(ACTION_EXPRESSION) as FaceAction[];
+
 export function faceExpressionForAction(action: FaceAction): FaceExpressionId {
 	return ACTION_EXPRESSION[action];
 }

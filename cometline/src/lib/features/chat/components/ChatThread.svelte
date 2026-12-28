@@ -23,11 +23,7 @@
 	import { groupThreadItemsIntoTurns } from '#lib/features/chat/thread-turns.js';
 	import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
 	import type { JobResource } from '#lib/client/cometmind.js';
-	import {
-		resolvePersona,
-		personaAvatarSrcset as builtinAvatarSrcset,
-		personaAvatarToken
-	} from '#lib/personas/index.js';
+	import { resolvePersona, personaAvatarToken } from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import { faceExpressionForTurn } from '#lib/personas/face-action.js';
 	import SessionFindBar from '#lib/features/chat/components/SessionFindBar.svelte';
@@ -58,12 +54,9 @@
 			settingsStore.settings.app.personas.custom
 		)
 	);
-	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona, 96));
+	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona));
 	let avatarToken = $derived(
 		personaAvatarToken(resolvedPersona, settingsStore.settings.app.personas.custom)
-	);
-	let avatarSrcset = $derived(
-		resolvedPersona.kind === 'builtin' ? builtinAvatarSrcset(resolvedPersona) : undefined
 	);
 
 	let isSessionSynced = $derived(chatStore.sessionID === sessionId);
@@ -263,7 +256,6 @@
 					{#if awaitingFirstAssistant && !firstUserId}
 						<FirstTurnAssistantSlot
 							{avatarSrc}
-							{avatarSrcset}
 							{avatarToken}
 							seed={`${resolvedPersona.id}:${sessionId}`}
 							expression={faceExpression}
@@ -287,7 +279,6 @@
 								<ChatThreadTurn
 									{entry}
 									{avatarSrc}
-									{avatarSrcset}
 									{avatarToken}
 									seed={`${resolvedPersona.id}:${sessionId}`}
 									expression={faceExpression}

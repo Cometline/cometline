@@ -9,17 +9,8 @@ struct Output {
 	let radius: CGFloat
 	/// How much of the canvas the artwork should fill, centered (1.0 = full bleed).
 	let artworkScale: CGFloat
-	/// When false, macOS applies the Dock squircle mask itself.
+	/// Only Dock icons use a rounded paper background.
 	let clipToRoundedRect: Bool
-}
-
-struct Variant {
-	let label: String
-	let sourceCandidates: [String]
-	/// When set, writes the center-cropped square master at full resolution.
-	let masterOutput: String?
-	let outputs: [Output]
-	let generateIcns: Bool
 }
 
 func fail(_ message: String) -> Never {
@@ -81,7 +72,7 @@ func writePNG(_ image: CGImage, to path: String) {
 	}
 }
 
-func renderOutput(_ output: Output, from cropped: CGImage) {
+func renderOutput(_ output: Output, from cropped: CGImage, paper: Bool = false) {
 	let colorSpace = CGColorSpaceCreateDeviceRGB()
 	let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
 
@@ -112,6 +103,10 @@ func renderOutput(_ output: Output, from cropped: CGImage) {
 			)
 		)
 		context.clip()
+		if paper {
+			context.setFillColor(CGColor(red: 0.98, green: 0.973, blue: 0.95, alpha: 1))
+			context.fill(clipRect)
+		}
 		context.draw(cropped, in: clipRect)
 	} else {
 		let artworkSize = CGFloat(output.size) * output.artworkScale
@@ -161,51 +156,6 @@ func generateIcns(from iconPng: String) {
 	run(iconutil, ["-c", "icns", iconset.path, "-o", "buildResources/icon.icns"])
 }
 
-let avatarOutputs = [
-	Output(path: "static/project_avatar_96.png", size: 96, radius: 48, artworkScale: 1.0, clipToRoundedRect: true),
-	Output(path: "static/project_avatar_192.png", size: 192, radius: 96, artworkScale: 1.0, clipToRoundedRect: true),
-	Output(path: "static/project_avatar_384.png", size: 384, radius: 192, artworkScale: 1.0, clipToRoundedRect: true)
-]
-
-let productIconOutput = Output(
-	path: "static/app_icon.png",
-	size: 1024,
-	radius: 224,
-	artworkScale: 0.8125,
-	clipToRoundedRect: true
-)
-
-let variants: [Variant] = [
-	Variant(
-		label: "app",
-		sourceCandidates: ["../../cometline-app-icon.jpg", "../cometline-app-icon.jpg", "static/app_icon.png"],
-		masterOutput: nil,
-		outputs: [
-			productIconOutput,
-			Output(path: "buildResources/icon.png", size: 1024, radius: 224, artworkScale: 0.8125, clipToRoundedRect: true)
-		],
-		generateIcns: true
-	),
-	Variant(
-		label: "default",
-		sourceCandidates: ["../project_icon.png", "static/project_icon.png"],
-		masterOutput: nil,
-		outputs: avatarOutputs,
-		generateIcns: false
-	),
-	Variant(
-		label: "man",
-		sourceCandidates: ["static/project_icon_man.png"],
-		masterOutput: "static/project_icon_man.png",
-		outputs: [
-			Output(path: "static/project_avatar_man_96.png", size: 96, radius: 48, artworkScale: 1.0, clipToRoundedRect: true),
-			Output(path: "static/project_avatar_man_192.png", size: 192, radius: 96, artworkScale: 1.0, clipToRoundedRect: true),
-			Output(path: "static/project_avatar_man_384.png", size: 384, radius: 192, artworkScale: 1.0, clipToRoundedRect: true)
-		],
-		generateIcns: false
-	)
-]
-
 let cliArgs = Array(CommandLine.arguments.dropFirst())
 if cliArgs.first == "persona" {
 	guard cliArgs.count >= 3 else {
@@ -234,57 +184,41 @@ if cliArgs.first == "persona" {
 	exit(0)
 }
 
-let requestedVariant = cliArgs.first
-let selectedVariants = variants.filter { variant in
-	guard let requestedVariant else { return true }
-	return variant.label == requestedVariant
+guard cliArgs.isEmpty || cliArgs == ["app"] else {
+	fail("expected app or persona <source-image> <output-app-icon.png>")
 }
 
-guard !selectedVariants.isEmpty else {
-	let available = variants.map(\.label).joined(separator: ", ")
-	fail("unknown variant \(requestedVariant ?? ""); expected one of: \(available)")
+let orbPath = "../static/orb-face.png"
+guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: orbPath) as CFURL, nil),
+	let orb = CGImageSourceCreateImageAtIndex(source, 0, nil)
+else {
+	fail("could not load \(orbPath)")
+}
+for path in ["static/app_icon.png", "buildResources/icon.png"] {
+	let dock = Output(path: path, size: 1024, radius: 224, artworkScale: 0.8125, clipToRoundedRect: true)
+	renderOutput(dock, from: orb, paper: true)
+}
+generateIcns(from: "buildResources/icon.png")
+for (path, size) in [("buildResources/trayIcon.png", 16), ("buildResources/trayIcon@2x.png", 32)] {
+	let tray = Output(path: path, size: size, radius: 0, artworkScale: 1, clipToRoundedRect: false)
+	renderOutput(tray, from: orb)
 }
 
-let fileManager = FileManager.default
-
-for variant in selectedVariants {
-	guard let sourcePath = variant.sourceCandidates.first(where: { fileManager.fileExists(atPath: $0) }) else {
-		fail("missing source image for \(variant.label); expected one of: \(variant.sourceCandidates.joined(separator: ", "))")
-	}
-
-	guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: sourcePath) as CFURL, nil),
-		let sourceImage = CGImageSourceCreateImageAtIndex(source, 0, nil),
-		let cropped = centerCroppedSquare(from: sourceImage)
-	else {
-		fail("could not read or crop \(sourcePath)")
-	}
-
-	if let masterOutput = variant.masterOutput {
-		writePNG(cropped, to: masterOutput)
-	}
-
-	for output in variant.outputs {
-		renderOutput(output, from: cropped)
-	}
-
-	if variant.generateIcns {
-		generateIcns(from: "buildResources/icon.png")
-	}
-
-	if variant.label == "app" {
-		generateTrayIcons(from: "buildResources/icon.png", baseName: "trayIcon")
-	}
-
-	print("Generated \(variant.label) assets from \(sourcePath).")
+// macOS template images use alpha only. Knock the white eyes out of the silhouette.
+let size = 44
+guard let mask = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8,
+	bytesPerRow: size * 4, space: CGColorSpaceCreateDeviceRGB(),
+	bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue),
+	let bytes = mask.data?.assumingMemoryBound(to: UInt8.self)
+else { fail("could not create a tray template") }
+mask.interpolationQuality = .high
+mask.draw(orb, in: CGRect(x: 0, y: 0, width: size, height: size))
+for i in stride(from: 0, to: size * size * 4, by: 4) {
+	// Premultiplied red is low in cobalt and equal to alpha in white.
+	bytes[i + 3] = UInt8(clamping: (Int(bytes[i + 3]) - Int(bytes[i])) * 255 / 215)
+	bytes[i] = 0
+	bytes[i + 1] = 0
+	bytes[i + 2] = 0
 }
-
-func generateTrayIcons(from dockIconPath: String, baseName: String) {
-	guard let sips = commandPath("sips") else {
-		fail("sips is required to generate \(baseName) tray icons")
-	}
-	let cropPath = URL(fileURLWithPath: NSTemporaryDirectory())
-		.appendingPathComponent("cometline-tray-crop-\(baseName).png").path
-	run(sips, ["-c", "850", "850", dockIconPath, "--out", cropPath])
-	run(sips, ["-z", "16", "16", cropPath, "--out", "buildResources/\(baseName).png"])
-	run(sips, ["-z", "32", "32", cropPath, "--out", "buildResources/\(baseName)@2x.png"])
-}
+guard let template = mask.makeImage() else { fail("could not render a tray template") }
+writePNG(template, to: "buildResources/trayTemplate.png")

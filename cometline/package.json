@@ -27,7 +27,6 @@
 		"build:sidecar": "mkdir -p ../cometmind/dist && cd ../cometmind && go build -ldflags \"-X github.com/Cometline/cometline/cometmind/internal/mcp.googleOAuthClientID=${COMETLINE_GOOGLE_OAUTH_CLIENT_ID} -X github.com/Cometline/cometline/cometmind/internal/mcp.googleOAuthClientSecret=${COMETLINE_GOOGLE_OAUTH_CLIENT_SECRET}\" -o dist/cometmind .",
 		"generate:icons": "swift scripts/generate-project-icons.swift",
 		"generate:icons:app": "swift scripts/generate-project-icons.swift app",
-		"generate:icons:man": "swift scripts/generate-project-icons.swift man",
 		"build:electron-main": "node scripts/build-electron.mjs",
 		"build": "pnpm run build:electron-main && vite build",
 		"build:electron": "pnpm run build:sidecar && pnpm run build && electron-builder",

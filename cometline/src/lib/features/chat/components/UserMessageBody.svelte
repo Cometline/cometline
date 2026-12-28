@@ -20,7 +20,7 @@
 	<span class="persona-mention-chip">
 		<span class="persona-mention-avatar" aria-hidden="true">
 			<PersonaMark
-				avatarSrc={personaAvatarCache.avatarSrcFor(resolved, 96)}
+				avatarSrc={personaAvatarCache.avatarSrcFor(resolved)}
 				avatarToken={personaAvatarToken(
 					resolved,
 					settingsStore.settings.app.personas.custom

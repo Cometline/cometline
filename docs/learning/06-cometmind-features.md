@@ -501,15 +501,15 @@ A **space** is one persona's chats, jobs, gallery rows, and memories. It is not 
 
 The desktop default is `orb`. CometMind still stores an empty persona as `minako`. A list that omits `persona_id` can include every space when `all=true`. Pass `persona_id` when the UI must stay in one space.
 
-Settings → Persona keeps `orb` on the resident list. Catalog people (`minako`, `souma`) are not residents. Add installs one as a custom persona. The install writes the shipped picture as `avatarDataUrl` and an empty job. It does not write a geometric face token, and it does not stamp `orb` as that empty job.
+Settings → Appearance → Persona keeps `orb` on the resident list. Add installs Minako or Souma as a custom persona with the shipped SOUL, an empty job, and `f:minako:cobalt` or `f:souma:cobalt` in `avatarToken`. Orb uses `f:circle:cobalt`. A saved image or custom token takes precedence over the default.
 
 Jobs and scheduled jobs use the same stamp. An empty job persona is also read as `minako`.
 
 ### Faces
 
-A geometric face is a short token, not a PNG path. The form is `f:shape:expression` or `f:shape:expression:color`. `f:circle:cobalt` is Orb's shipped token. A saved override on a builtin persona wins over that shipped token. A short alias that rewrites to a real face is accepted. A token that does not name a real face is rejected.
+A geometric face is a short token, not a PNG path. The short form `f:shape:color` uses the resting expression. Explicit expressions use `f:shape:expression` or `f:shape:expression:color`. `f:circle:cobalt` is Orb's shipped token. A saved override on a builtin persona wins over that shipped token. A short alias that rewrites to a real face is accepted. A token that does not name a real face is rejected.
 
-`face-action.ts` maps the current turn to one expression. A pending tool that sits after the assistant row must not hide thinking or composing. The assistant row's live phase wins. `ask_user` is `waiting`. A tool still pending after `TOOL_SWIRL_AFTER_MS` (4000) is `swirl`. MCP tools use `mcp`.
+`face-action.ts` maps the current turn to one expression. A pending tool that sits after the assistant row must not hide thinking or composing. The assistant row's live phase wins. `ask_user` is `waiting`. A tool still pending after `TOOL_SWIRL_AFTER_MS` (4000) is `swirl`. MCP tools use `mcp` (a palette-tinted wrench); local tools use `tools`.
 
 `faceActionForSpace` is the sidebar mark. A running space uses the turn when that chat is open. A neighbor that is running, with no open transcript, uses the live phase from `noteSpacePhase`. It does not stay asleep. A failed space shows `error`. An unread space you are not watching shows `notify`. Any other space you are not watching sleeps. The open space rests on `idle`.
 

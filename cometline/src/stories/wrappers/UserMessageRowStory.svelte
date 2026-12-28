@@ -9,7 +9,7 @@
 
 <UserMessageRow
 	item={{ id: 'user-1', type: 'user', text }}
-	avatarSrc="/project_avatar_192.png"
+	avatarSrc=""
 	copiedId={copied ? 'user-1' : null}
 	onCopyMessage={() => {}}
 />

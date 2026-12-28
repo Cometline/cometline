@@ -11,14 +11,12 @@
 		threadItems,
 		index,
 		avatarSrc,
-		avatarSrcset,
 		fold
 	}: {
 		item: Extract<ChatItem, { type: 'subagent' }>;
 		threadItems: readonly ChatItem[];
 		index: number;
 		avatarSrc: string;
-		avatarSrcset?: string;
 		fold: AssistantStackFoldController;
 	} = $props();
 </script>
@@ -28,7 +26,7 @@
 	class="subagent-row"
 	continuationRow={!startsSpeakerRun(threadItems, index, 'assistant')}
 >
-	<ThreadAvatar variant="gutter" {avatarSrc} {avatarSrcset} />
+	<ThreadAvatar variant="gutter" {avatarSrc} />
 	<div class="subagent-stack">
 		<SubagentPanel
 			{item}
