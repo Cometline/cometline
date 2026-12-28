@@ -5,6 +5,8 @@
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import SettingsButton from '../SettingsButton.svelte';
+	import SettingsPanelOrbSoulReview from './SettingsPanelOrbSoulReview.svelte';
+	import { orbSoulProposalStore } from '#lib/stores/orb-soul-proposal.svelte.js';
 	import type { createSettingsPanelPersonaEditor } from '../../settings-panel-persona-editor.svelte';
 
 	let {
@@ -90,7 +92,14 @@
 							seed={option.id}
 						/>
 						<span class="custom-persona-copy">
-							<span>{editor.personaLabel(option.id, option.label)}</span>
+							<span>
+								{editor.personaLabel(option.id, option.label)}
+								{#if option.id === 'orb' && orbSoulProposalStore.hasProposal}
+									<span class="orb-soul-proposal-badge" aria-label="Pending SOUL proposal"
+										>Proposal</span
+									>
+								{/if}
+							</span>
 							{#if option.id === 'orb'}
 								<span class="custom-persona-job">{ORB_JOB}</span>
 							{/if}
@@ -174,6 +183,7 @@
 			</div>
 		{/if}
 	</div>
+	<SettingsPanelOrbSoulReview />
 </section>
 
 <style>
@@ -242,6 +252,18 @@
 		font-size: 11px;
 		font-weight: 500;
 		color: color-mix(in srgb, var(--text-main) 62%, transparent);
+	}
+
+	.orb-soul-proposal-badge {
+		margin-left: 6px;
+		padding: 1px 6px;
+		border-radius: 999px;
+		font-size: 10px;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		background: color-mix(in srgb, var(--pane-focus-border) 22%, transparent);
+		color: var(--pane-focus-border);
 	}
 
 	.custom-persona-select {

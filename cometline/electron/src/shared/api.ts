@@ -121,6 +121,12 @@ export interface ElectronAPI {
 	readPersonaAvatar(id: string): Promise<ReadPersonaAvatarResult>;
 	readBuiltinSoul(personaId: string): Promise<ReadPersonaSoulResult>;
 	resetBuiltinPersona(id: string): Promise<DeleteCustomPersonaResult>;
+	getOrbSoulProposal(): Promise<OrbSoulProposalState>;
+	approveOrbSoulProposal(): Promise<SaveCustomPersonaResult>;
+	rejectOrbSoulProposal(): Promise<{ ok: true } | { ok: false; error: string }>;
+	listOrbSoulHistory(): Promise<OrbSoulHistoryEntry[]>;
+	restoreOrbSoulHistory(id: string): Promise<SaveCustomPersonaResult | DeleteCustomPersonaResult>;
+	onOrbSoulProposalChanged(callback: () => void): () => void;
 }
 
 export type CopyMediaFileResult = { ok: true } | { ok: false; error: string };
@@ -247,6 +253,29 @@ export type PdfPreviewResult =
 	| { ok: false; error: string };
 
 export type ReadPersonaSoulResult = { ok: true; content: string } | { ok: false; error: string };
+
+export interface OrbSoulProposalMeta {
+	reason: string;
+	proposed_at: number;
+	base_hash: string;
+}
+
+export type OrbSoulProposalState =
+	| { ok: true; hasProposal: false }
+	| {
+			ok: true;
+			hasProposal: true;
+			meta: OrbSoulProposalMeta;
+			currentContent: string;
+			proposedContent: string;
+			stale: boolean;
+	  }
+	| { ok: false; error: string };
+
+export interface OrbSoulHistoryEntry {
+	id: string;
+	createdAt: number;
+}
 
 export type ReadPersonaAvatarResult = { ok: true; dataUrl: string } | { ok: false; error: string };
 

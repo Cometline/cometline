@@ -53,8 +53,39 @@ export function createSettingsPanelPersonaEditor(deps: {
 	let personaEditorError = $state('');
 	let personaEditorBusy = $state(false);
 	let personaEditorBuiltin = $state(false);
+	let personaEditorSoulBaseline = $state('');
+	let personaEditorSoulStale = $state(false);
 	let personaOverrides = $state<CustomPersonaLike[]>([]);
 	let uploadGeneration = 0;
+
+	async function capturePersonaEditorSoulBaseline(personaId: string | undefined) {
+		if (!window.electronAPI?.readBuiltinSoul || !personaId) {
+			personaEditorSoulBaseline = personaEditorSoul;
+			personaEditorSoulStale = false;
+			return;
+		}
+		const soul = await window.electronAPI.readBuiltinSoul(personaId);
+		personaEditorSoulBaseline = soul.ok ? soul.content : personaEditorSoul;
+		personaEditorSoulStale = false;
+	}
+
+	async function checkPersonaEditorSoulStale() {
+		if (!personaEditorOpen || !personaEditorId || !window.electronAPI?.readBuiltinSoul) {
+			personaEditorSoulStale = false;
+			return;
+		}
+		const soul = await window.electronAPI.readBuiltinSoul(personaEditorId);
+		if (!soul.ok) return;
+		personaEditorSoulStale = soul.content !== personaEditorSoulBaseline;
+	}
+
+	async function reloadPersonaEditorSoul() {
+		if (!personaEditorId || !window.electronAPI?.readBuiltinSoul) return;
+		const soul = await window.electronAPI.readBuiltinSoul(personaEditorId);
+		if (!soul.ok) return;
+		personaEditorSoul = soul.content;
+		await capturePersonaEditorSoulBaseline(personaEditorId);
+	}
 
 	function faceFromToken(token: string, seed: string): string {
 		const spec = resolveAvatarToken(token, seed);
@@ -146,6 +177,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 			const soul = await window.electronAPI.readBuiltinSoul(id);
 			if (soul.ok) personaEditorSoul = soul.content;
 		}
+		await capturePersonaEditorSoulBaseline(id);
 	}
 
 	async function resetBuiltinPersona(id: string) {
@@ -202,6 +234,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 			const soul = await window.electronAPI.readBuiltinSoul(persona.id);
 			if (soul.ok) personaEditorSoul = soul.content;
 		}
+		await capturePersonaEditorSoulBaseline(persona.id);
 	}
 
 	function closePersonaEditor() {
@@ -263,6 +296,12 @@ export function createSettingsPanelPersonaEditor(deps: {
 
 	async function submitPersonaEditor() {
 		personaEditorError = '';
+		await checkPersonaEditorSoulStale();
+		if (personaEditorSoulStale) {
+			personaEditorError =
+				'The SOUL changed underneath this editor. Reload the latest version before saving.';
+			return;
+		}
 		if (!personaEditorName.trim()) {
 			personaEditorError = 'Give your persona a name.';
 			return;
@@ -419,6 +458,9 @@ export function createSettingsPanelPersonaEditor(deps: {
 		get personaEditorBuiltin() {
 			return personaEditorBuiltin;
 		},
+		get personaEditorSoulStale() {
+			return personaEditorSoulStale;
+		},
 		personaLabel,
 		openBuiltinPersonaEditor,
 		resetBuiltinPersona,
@@ -435,6 +477,8 @@ export function createSettingsPanelPersonaEditor(deps: {
 		undoPersonaAvatar,
 		onPersonaAvatarFileChange,
 		submitPersonaEditor,
+		checkPersonaEditorSoulStale,
+		reloadPersonaEditorSoul,
 		installCatalogPersona,
 		removeCustomPersona
 	};

@@ -39,6 +39,7 @@ import {
 } from './pdf-preview.js';
 import { createProviderAuth } from './provider-auth.js';
 import { createRouteSignals } from './route-signals.js';
+import { createOrbSoulProposal } from './orb-soul-proposal.js';
 import { registerRuntimeIpcHandlers } from './runtime-ipc.js';
 import type { ShellWindowContext } from './runtime-context.js';
 import { createScreenCaptureBridge } from './screen-capture.js';
@@ -224,6 +225,13 @@ export function initializeRuntime() {
 		}
 	}
 
+	function broadcastOrbSoulProposalChanged() {
+		for (const window of BrowserWindow.getAllWindows()) {
+			if (!window.isDestroyed())
+				window.webContents.send(EVENT_CHANNELS.onOrbSoulProposalChanged);
+		}
+	}
+
 	const personas = createPersonas({
 		fs,
 		path,
@@ -257,6 +265,17 @@ export function initializeRuntime() {
 			window instanceof BrowserWindow
 				? dialog.showOpenDialog(window, options)
 				: dialog.showOpenDialog(options)
+	});
+
+	const orbSoulProposal = createOrbSoulProposal({
+		fs,
+		path,
+		homedir: os.homedir,
+		resolveSystemPromptPath: personas.resolveSystemPromptPath,
+		readPersonaSoul: personas.readPersonaSoul,
+		saveCustomPersona: personas.saveCustomPersona,
+		getSettings: () => settingsDomain.readProviderSettings(),
+		broadcastOrbSoulProposalChanged
 	});
 
 	function providerEnv(): NodeJS.ProcessEnv {
@@ -424,6 +443,7 @@ export function initializeRuntime() {
 		terminals,
 		settings: settingsDomain,
 		personas,
+		orbSoulProposal,
 		providerAuth,
 		ollama,
 		cometMind,
@@ -452,6 +472,7 @@ export function initializeRuntime() {
 		}
 		settingsDomain.writeProviderSettings(settingsDomain.readProviderSettings());
 		watchDesktopSettings();
+		orbSoulProposal.watchOrbSoulProposal(() => broadcastOrbSoulProposalChanged());
 		cometMind.installCliShim();
 		const startupSettings = settingsDomain.readProviderSettings();
 		personas.applyProductIcon();

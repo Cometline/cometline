@@ -20,6 +20,7 @@
 	import SettingsPanelPersonaSection from './settings-panel/SettingsPanelPersonaSection.svelte';
 	import SettingsPanelPersonaDialogs from './settings-panel/SettingsPanelPersonaDialogs.svelte';
 	import { onMount } from 'svelte';
+	import { orbSoulProposalStore } from '#lib/stores/orb-soul-proposal.svelte.js';
 	import { createSettingsController } from '../settings-controller.svelte';
 	import { createSettingsPanelController } from '../settings-panel-controller.svelte';
 	import { createSettingsPanelPersonaEditor } from '../settings-panel-persona-editor.svelte';
@@ -82,6 +83,20 @@
 
 	onMount(() => {
 		void personaEditor.refreshCustomPersonas();
+		void orbSoulProposalStore.refresh();
+		const detachProposal = window.electronAPI?.onOrbSoulProposalChanged?.(() => {
+			void orbSoulProposalStore.refresh();
+			void personaEditor.checkPersonaEditorSoulStale();
+		});
+		const detachSettings = window.electronAPI?.onProviderSettingsChanged?.(() => {
+			void personaEditor.refreshCustomPersonas();
+			void orbSoulProposalStore.refresh();
+			void personaEditor.checkPersonaEditorSoulStale();
+		});
+		return () => {
+			detachProposal?.();
+			detachSettings?.();
+		};
 	});
 
 	let filteredModels = $derived(filterProviderModels(selectedProvider, modelSearch));
