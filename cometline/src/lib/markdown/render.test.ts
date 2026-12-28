@@ -126,7 +126,7 @@ describe('renderMarkdown', () => {
 
 	it('hydrates workspace-relative images and rewrites local links', async () => {
 		const html = await renderMarkdown(
-			'![Minako](./static/preview.png)\n\n[guide](./docs/guide.md)\n\n<img src="./static/minako.png" alt="Minako" />',
+			'![Orb](./static/orb-face.png)\n\n[guide](./docs/guide.md)\n\n<img src="./static/minako-face.png" alt="Minako" />',
 			{
 				workspaceResources: {
 					kind: 'workspace',
@@ -139,8 +139,8 @@ describe('renderMarkdown', () => {
 				}
 			}
 		);
-		expect(html).toContain('src="data:image/png;base64,static/preview.png"');
-		expect(html).toContain('src="data:image/png;base64,static/minako.png"');
+		expect(html).toContain('src="data:image/png;base64,static/orb-face.png"');
+		expect(html).toContain('src="data:image/png;base64,static/minako-face.png"');
 		expect(html).toContain('data-file-path="docs/guide.md"');
 		expect(html).not.toContain('./static/');
 		expect(html).not.toContain('href="./docs');

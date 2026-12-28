@@ -17,7 +17,7 @@ describe('dirnamePosix / joinPosixSafe', () => {
 
 	it('joins and rejects escape above root', () => {
 		expect(joinPosixSafe('docs', '../static/x.png')).toBe('static/x.png');
-		expect(joinPosixSafe('', './static/preview.png')).toBe('static/preview.png');
+		expect(joinPosixSafe('', './static/orb-face.png')).toBe('static/orb-face.png');
 		expect(joinPosixSafe('', '../secret.png')).toBeNull();
 		expect(joinPosixSafe('docs', '../../x.png')).toBeNull();
 	});
@@ -25,8 +25,8 @@ describe('dirnamePosix / joinPosixSafe', () => {
 
 describe('resolveWorkspaceMarkdownPath', () => {
 	it('resolves relative paths against the markdown file directory', () => {
-		expect(resolveWorkspaceMarkdownPath('./static/preview.png', 'README.md')).toBe(
-			'static/preview.png'
+		expect(resolveWorkspaceMarkdownPath('./static/orb-face.png', 'README.md')).toBe(
+			'static/orb-face.png'
 		);
 		expect(resolveWorkspaceMarkdownPath('../assets/a.png', 'docs/guide.md')).toBe(
 			'assets/a.png'
@@ -37,8 +37,8 @@ describe('resolveWorkspaceMarkdownPath', () => {
 	});
 
 	it('treats leading-slash paths as workspace-root relative', () => {
-		expect(resolveWorkspaceMarkdownPath('/static/minako.png', 'docs/a.md')).toBe(
-			'static/minako.png'
+		expect(resolveWorkspaceMarkdownPath('/static/minako-face.png', 'docs/a.md')).toBe(
+			'static/minako-face.png'
 		);
 	});
 
@@ -52,11 +52,11 @@ describe('resolveWorkspaceMarkdownPath', () => {
 describe('rewriteLocalResourcesInHtml', () => {
 	it('rewrites local images and links', () => {
 		const html = rewriteLocalResourcesInHtml(
-			'<p><img src="./static/preview.png" alt="Minako"><a href="./cometline/docs/ollama-local.md">docs</a></p>',
+			'<p><img src="./static/orb-face.png" alt="Orb"><a href="./cometline/docs/ollama-local.md">docs</a></p>',
 			'README.md',
 			'workspace'
 		);
-		expect(html).toContain('data-workspace-src="static/preview.png"');
+		expect(html).toContain('data-workspace-src="static/orb-face.png"');
 		expect(html).toContain('data-file-path="cometline/docs/ollama-local.md"');
 		expect(html).toContain('class="md-workspace-link"');
 		expect(html).not.toContain('href="./cometline');
@@ -88,10 +88,10 @@ describe('hydrateWorkspaceMarkdownImages', () => {
 			data_url: 'data:image/png;base64,abc'
 		}));
 		const html = await hydrateWorkspaceMarkdownImages(
-			'<img alt="Minako" data-workspace-src="static/preview.png" src="">',
+			'<img alt="Orb" data-workspace-src="static/orb-face.png" src="">',
 			readFile
 		);
-		expect(readFile).toHaveBeenCalledWith('static/preview.png');
+		expect(readFile).toHaveBeenCalledWith('static/orb-face.png');
 		expect(html).toContain('src="data:image/png;base64,abc"');
 		expect(html).not.toContain('data-workspace-src');
 	});
