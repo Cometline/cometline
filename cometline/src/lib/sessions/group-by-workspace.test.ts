@@ -52,6 +52,120 @@ describe('flattenSessionsInSidebarOrder', () => {
 	});
 });
 
+describe('groupSessionsByWorkspace', () => {
+	it('keeps a registered path with no sessions, count 0, and the active path first', () => {
+		const sessions = [session('busy', '/ws-busy', 80)];
+
+		const groups = groupSessionsByWorkspace(sessions, '/ws-active', [
+			'/ws-empty',
+			'/ws-busy',
+			'/ws-active'
+		]);
+
+		expect(groups.map((group) => group.workspacePath)).toEqual([
+			'/ws-active',
+			'/ws-busy',
+			'/ws-empty'
+		]);
+		expect(groups[0].sessions).toEqual([]);
+		expect(groups[2].sessions).toEqual([]);
+		expect(groups.map((group) => group.sessions.length)).toEqual([0, 1, 0]);
+	});
+
+	it('keeps an empty active workspace first, then non-empty groups, then empty groups by label', () => {
+		const sessions = [session('busy', '/work/zeta', 10)];
+
+		const groups = groupSessionsByWorkspace(sessions, '/work/active', [
+			'/work/mango',
+			'/work/active',
+			'/work/apple'
+		]);
+
+		expect(groups.map((group) => group.label)).toEqual(['active', 'zeta', 'apple', 'mango']);
+		expect(groups[0].sessions).toEqual([]);
+	});
+
+	it('sorts empty groups after groups that have sessions, by path label', () => {
+		const sessions = [session('busy', '/work/zeta', 10)];
+
+		const groups = groupSessionsByWorkspace(sessions, '', ['/work/mango', '/work/apple']);
+
+		expect(groups.map((group) => group.label)).toEqual(['zeta', 'apple', 'mango']);
+	});
+
+	it('keeps a pinned-only workspace as an empty group but not deletable', () => {
+		const sessions = [session('pinned-only', '/ws-empty', 40, true)];
+
+		const layout = layoutSessionsForSidebar(sessions, '/ws-empty', false, ['/ws-empty']);
+
+		expect(layout.pinnedSessions.map((item) => item.id)).toEqual(['pinned-only']);
+		expect(layout.workspaceGroups).toEqual([
+			expect.objectContaining({
+				workspacePath: '/ws-empty',
+				sessions: [],
+				canDelete: false
+			})
+		]);
+	});
+
+	it('keeps a pinned-only workspace not deletable when search hides that pin', () => {
+		const pinned = session('pinned-only', '/ws-empty', 40, true);
+
+		const layout = layoutSessionsForSidebar([], '/ws-empty', false, ['/ws-empty'], [pinned]);
+
+		expect(layout.workspaceGroups).toEqual([
+			expect.objectContaining({
+				workspacePath: '/ws-empty',
+				sessions: [],
+				canDelete: false
+			})
+		]);
+	});
+
+	it('keeps a Discord-only workspace not deletable', () => {
+		const discord = session('discord-only', '/ws-empty', 40);
+		discord.gateway = { platform: 'discord', channel_id: '123', thread_id: '' };
+
+		const layout = layoutSessionsForSidebar([discord], '/ws-empty', false, ['/ws-empty']);
+
+		expect(layout.discordSessions.map((item) => item.id)).toEqual(['discord-only']);
+		expect(layout.workspaceGroups).toEqual([
+			expect.objectContaining({
+				workspacePath: '/ws-empty',
+				sessions: [],
+				canDelete: false
+			})
+		]);
+	});
+
+	it('keeps a Discord-only workspace not deletable when search hides that session', () => {
+		const discord = session('discord-only', '/ws-empty', 40);
+		discord.gateway = { platform: 'discord', channel_id: '123', thread_id: '' };
+
+		const layout = layoutSessionsForSidebar([], '/ws-empty', false, ['/ws-empty'], [discord]);
+
+		expect(layout.workspaceGroups).toEqual([
+			expect.objectContaining({
+				workspacePath: '/ws-empty',
+				sessions: [],
+				canDelete: false
+			})
+		]);
+	});
+
+	it('marks a registered workspace with no sessions as deletable', () => {
+		const layout = layoutSessionsForSidebar([], '/ws-empty', false, ['/ws-empty']);
+
+		expect(layout.workspaceGroups).toEqual([
+			expect.objectContaining({
+				workspacePath: '/ws-empty',
+				sessions: [],
+				canDelete: true
+			})
+		]);
+	});
+});
+
 describe('sortSessionsByRecency', () => {
 	it('sorts sessions by updated_at descending', () => {
 		const sessions = [

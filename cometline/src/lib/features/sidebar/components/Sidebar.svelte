@@ -13,7 +13,8 @@
 	import {
 		layoutSessionsForSidebar,
 		PINNED_GROUP_KEY,
-		DISCORD_GROUP_KEY
+		DISCORD_GROUP_KEY,
+		workspaceLabel
 	} from '#lib/sessions/group-by-workspace.js';
 	import SidebarSearch from '#lib/features/sidebar/components/SidebarSearch.svelte';
 	import PinnedGroup from '#lib/features/sidebar/components/PinnedGroup.svelte';
@@ -24,6 +25,9 @@
 	import SidebarFooter from '#lib/features/sidebar/components/sidebar/SidebarFooter.svelte';
 	import { createSidebarSessionActions } from '#lib/features/sidebar/sidebar-session-actions.svelte.js';
 	import { activeSpaceId, switchSpace } from '#lib/actions/switch-space.js';
+	import { onMount } from 'svelte';
+	import { loadWorkspacePaths } from '#lib/workspaces/load-workspace-paths.js';
+	import { deleteEmptyWorkspaceRegistration } from '#lib/features/sidebar/delete-empty-workspace.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
 	import { resolvePersona } from '#lib/personas/index.js';
 	import SpacePicker from './sidebar/SpacePicker.svelte';
@@ -57,6 +61,9 @@
 	const tint = $derived(spaceTint(spaceId, settingsStore.settings.appearance));
 	let searchQuery = $state('');
 	let searchInput = $state<HTMLInputElement | null>(null);
+	let registeredWorkspacePaths = $state<string[]>([]);
+	let removedWorkspacePaths = $state<string[]>([]);
+	let pendingWorkspaceDelete = $state<string | null>(null);
 
 	export function focusSearch() {
 		searchInput?.focus();
@@ -99,6 +106,58 @@
 		collapsedGroups = { ...collapsedGroups, [path]: !isGroupCollapsed(path) };
 	}
 
+	async function refreshRegisteredWorkspaces() {
+		try {
+			const result = await loadWorkspacePaths(orderWorkspacePath || undefined);
+			registeredWorkspacePaths = result.paths;
+		} catch {
+			registeredWorkspacePaths = orderWorkspacePath ? [orderWorkspacePath] : [];
+		}
+	}
+
+	function requestDeleteWorkspace(workspacePath: string) {
+		if (!canDeleteWorkspace(workspacePath)) return;
+		pendingWorkspaceDelete = workspacePath;
+	}
+
+	async function confirmDeleteWorkspace() {
+		const workspacePath = pendingWorkspaceDelete;
+		pendingWorkspaceDelete = null;
+		if (!workspacePath || !canDeleteWorkspace(workspacePath)) return;
+		const removed = await deleteEmptyWorkspaceRegistration(workspacePath);
+		if (!removed) {
+			await refreshRegisteredWorkspaces();
+			return;
+		}
+		removedWorkspacePaths = [...removedWorkspacePaths, workspacePath];
+		registeredWorkspacePaths = registeredWorkspacePaths.filter(
+			(path) => path !== workspacePath
+		);
+	}
+
+	function canDeleteWorkspace(workspacePath: string): boolean {
+		const sessions = spaceSessions(spaceId);
+		return (
+			layoutSessionsForSidebar(
+				sessions,
+				orderWorkspacePath,
+				orderDiscordActive,
+				visibleRegisteredPaths(),
+				sessions
+			).workspaceGroups.find((group) => group.workspacePath === workspacePath)?.canDelete ??
+			false
+		);
+	}
+
+	function visibleRegisteredPaths(): string[] {
+		const removed = new Set(removedWorkspacePaths);
+		return registeredWorkspacePaths.filter((path) => !removed.has(path));
+	}
+
+	onMount(() => {
+		void refreshRegisteredWorkspaces();
+	});
+
 	function isGroupCollapsed(path: string, sessionCount = 1): boolean {
 		if (sessionCount === 0) return true;
 		if (searchQuery.trim()) return false;
@@ -114,7 +173,9 @@
 	{@const sidebarLayout = layoutSessionsForSidebar(
 		filteredSessions,
 		orderWorkspacePath,
-		orderDiscordActive
+		orderDiscordActive,
+		visibleRegisteredPaths(),
+		spaceSessions(id)
 	)}
 	{@const pinnedSessions = sidebarLayout.pinnedSessions}
 	{@const groupedSessions = sidebarLayout.workspaceGroups}
@@ -182,6 +243,7 @@
 					pinningID={actions.pinningID}
 					onToggle={() => toggleGroup(group.workspacePath)}
 					onNewSession={newChat}
+					onDeleteWorkspace={requestDeleteWorkspace}
 					onSelectSession={selectSession}
 					onDeleteSession={actions.removeSession}
 					onPinSession={actions.togglePinSession}
@@ -205,7 +267,7 @@
 				onSessionContextMenu={actions.openSessionContextMenu}
 			/>
 		{/if}
-		{#if filteredSessions.length === 0}
+		{#if filteredSessions.length === 0 && groupedSessions.length === 0}
 			<p class="session-empty">
 				{searchQuery.trim() ? 'No chats match your search' : 'No chats yet'}
 			</p>
@@ -219,7 +281,10 @@
 		{
 			collapsed,
 			'modal-open': Boolean(
-				actions.pendingDelete || actions.terminalDeleteSession || actions.pendingRename
+				actions.pendingDelete ||
+				actions.terminalDeleteSession ||
+				actions.pendingRename ||
+				pendingWorkspaceDelete
 			),
 			'context-menu-open': Boolean(actions.contextMenu)
 		}
@@ -241,6 +306,15 @@
 		<SpacePicker {active} {options} disabled={false} onSelect={(id) => void switchSpace(id)} />
 		<SidebarFooter />
 	</div>
+
+	<ConfirmActionModal
+		open={Boolean(pendingWorkspaceDelete)}
+		title={`Remove ${pendingWorkspaceDelete ? workspaceLabel(pendingWorkspaceDelete) : ''}?`}
+		description="This removes the empty workspace from the sidebar. It does not delete files on disk."
+		confirmLabel="Remove"
+		onCancel={() => (pendingWorkspaceDelete = null)}
+		onConfirm={() => void confirmDeleteWorkspace()}
+	/>
 
 	<ConfirmActionModal
 		open={Boolean(actions.pendingDelete)}

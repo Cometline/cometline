@@ -11,6 +11,7 @@ import (
 func (r *Runner) buildTurnRequest(ctx context.Context, s *turnState, system string, msgs []cometsdk.Message, tools []cometsdk.Tool) *cometsdk.Request {
 	requestMsgs := DowngradeImagesForNonVision(msgs, s.budget.VisionKnown, s.budget.Vision)
 	req := BuildRequest(s.turn.ModelID, system, requestMsgs, tools, s.maxTokens)
+	req.CacheKey = s.sess.ID
 	req.ReasoningEffort = r.reasoningEffortFor(s.turn)
 	r.applyCompatibility(ctx, req)
 	return req
