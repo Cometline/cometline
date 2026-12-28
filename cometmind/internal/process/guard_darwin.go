@@ -4,8 +4,6 @@ package process
 
 import (
 	"os/exec"
-	"path/filepath"
-	"strings"
 )
 
 func applyRunCommandWriteGuard() error {
@@ -13,7 +11,6 @@ func applyRunCommandWriteGuard() error {
 	return nil
 }
 
-// WriteGuardEnforced reports whether sandbox-exec can deny run_command writes to persona files.
 func WriteGuardEnforced() bool {
 	_, err := exec.LookPath("sandbox-exec")
 	return err == nil
@@ -29,8 +26,8 @@ func wrapRunCommand(command, workspace string, env []string) (string, []string, 
 	if err != nil {
 		return "/bin/sh", []string{"-c", command}, env
 	}
-	personas := cleanDarwinPath(protected[0])
-	desktop := cleanDarwinPath(protected[1])
+	personas := cleanGuardPath(protected[0])
+	desktop := cleanGuardPath(protected[1])
 	profile := `(version 1)(allow default)` +
 		`(deny file-write* (subpath (param "PERSONAS")))` +
 		`(deny file-write* (literal (param "DESKTOP")))`
@@ -40,18 +37,4 @@ func wrapRunCommand(command, workspace string, env []string) (string, []string, 
 		"-p", profile,
 		"/bin/sh", "-c", command,
 	}, env
-}
-
-func cleanDarwinPath(path string) string {
-	path = filepath.Clean(path)
-	if resolved, err := filepath.EvalSymlinks(path); err == nil {
-		return resolved
-	}
-	if strings.HasPrefix(path, "/tmp/") || path == "/tmp" {
-		return "/private" + path
-	}
-	if strings.HasPrefix(path, "/var/") || path == "/var" {
-		return "/private" + path
-	}
-	return path
 }

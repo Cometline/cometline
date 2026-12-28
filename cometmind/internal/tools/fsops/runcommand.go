@@ -96,11 +96,10 @@ func (r RunCommand) Execute(ctx context.Context, input json.RawMessage) (Result,
 	defer cancel()
 
 	env := process.EnvForSession(process.SessionIDFrom(ctx))
-	cmd, restorePersonas, err := process.GuardedShell(cmdCtx, root, command, env)
+	cmd, err := process.GuardedShell(cmdCtx, root, command, env)
 	if err != nil {
 		return Result{}, err
 	}
-	defer func() { _ = restorePersonas() }()
 
 	out, err := cmd.CombinedOutput()
 	text := toolkit.BoundToolOutput(process.RedactSecretValues(string(out), env))

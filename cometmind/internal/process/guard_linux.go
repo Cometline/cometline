@@ -37,16 +37,7 @@ func landlockABI() int {
 }
 
 func landlockHandled(abi int) uint64 {
-	handled := uint64(unix.LANDLOCK_ACCESS_FS_WRITE_FILE |
-		unix.LANDLOCK_ACCESS_FS_REMOVE_DIR |
-		unix.LANDLOCK_ACCESS_FS_REMOVE_FILE |
-		unix.LANDLOCK_ACCESS_FS_MAKE_CHAR |
-		unix.LANDLOCK_ACCESS_FS_MAKE_DIR |
-		unix.LANDLOCK_ACCESS_FS_MAKE_REG |
-		unix.LANDLOCK_ACCESS_FS_MAKE_SOCK |
-		unix.LANDLOCK_ACCESS_FS_MAKE_FIFO |
-		unix.LANDLOCK_ACCESS_FS_MAKE_BLOCK |
-		unix.LANDLOCK_ACCESS_FS_MAKE_SYM)
+	handled := uint64(unix.LANDLOCK_ACCESS_FS_WRITE_FILE | unix.LANDLOCK_ACCESS_FS_REMOVE_DIR | unix.LANDLOCK_ACCESS_FS_REMOVE_FILE | unix.LANDLOCK_ACCESS_FS_MAKE_CHAR | unix.LANDLOCK_ACCESS_FS_MAKE_DIR | unix.LANDLOCK_ACCESS_FS_MAKE_REG | unix.LANDLOCK_ACCESS_FS_MAKE_SOCK | unix.LANDLOCK_ACCESS_FS_MAKE_FIFO | unix.LANDLOCK_ACCESS_FS_MAKE_BLOCK | unix.LANDLOCK_ACCESS_FS_MAKE_SYM)
 	if abi >= 2 {
 		handled |= unix.LANDLOCK_ACCESS_FS_REFER
 	}
@@ -86,7 +77,6 @@ func landlockDenyWrites(protected []string) error {
 	}
 	ruleset := int(fd)
 	defer func() { _ = unix.Close(ruleset) }()
-
 	if err := landlockAllowWritesExcept(ruleset, "/", cleaned, handled); err != nil {
 		return err
 	}
@@ -129,13 +119,14 @@ func landlockAllowWritesExcept(ruleset int, dir string, protected []string, hand
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
 			resolved, err := filepath.EvalSymlinks(child)
+			if err != nil || pathIsProtected(resolved, protected) {
+				continue
+			}
+			child = resolved
+			info, err = os.Lstat(child)
 			if err != nil {
 				continue
 			}
-			if err := landlockAllowResolved(ruleset, resolved, protected, handled); err != nil {
-				return err
-			}
-			continue
 		}
 		if info.IsDir() {
 			if err := landlockAllowWritesExcept(ruleset, child, protected, handled); err != nil {
@@ -151,21 +142,6 @@ func landlockAllowWritesExcept(ruleset int, dir string, protected []string, hand
 		}
 	}
 	return nil
-}
-
-func landlockAllowResolved(ruleset int, resolved string, protected []string, handled uint64) error {
-	resolved = cleanGuardPath(resolved)
-	if pathIsProtected(resolved, protected) {
-		return nil
-	}
-	info, err := os.Lstat(resolved)
-	if err != nil {
-		return nil
-	}
-	if info.IsDir() {
-		return landlockAllowWritesExcept(ruleset, resolved, protected, handled)
-	}
-	return landlockAllowPath(ruleset, resolved, handled)
 }
 
 func landlockAllowPath(ruleset int, path string, handled uint64) error {
@@ -193,14 +169,6 @@ func landlockAllowPath(ruleset int, path string, handled uint64) error {
 	return nil
 }
 
-func cleanGuardPath(path string) string {
-	path = filepath.Clean(path)
-	if resolved, err := filepath.EvalSymlinks(path); err == nil {
-		return resolved
-	}
-	return path
-}
-
 func pathIsInside(root, path string) bool {
 	rel, err := filepath.Rel(root, path)
 	if err != nil {
@@ -219,7 +187,4 @@ func pathIsProtected(path string, protected []string) bool {
 	return false
 }
 
-// WriteGuardEnforced reports whether this kernel can deny run_command writes to persona files.
-func WriteGuardEnforced() bool {
-	return landlockABI() >= 1
-}
+func WriteGuardEnforced() bool { return landlockABI() >= 1 }
