@@ -1,7 +1,4 @@
-import type {
-	OrbSoulHistoryEntry,
-	OrbSoulProposalState
-} from '#lib/electron-api.js';
+import type { OrbSoulHistoryEntry, OrbSoulProposalState } from '#lib/electron-api.js';
 
 function createOrbSoulProposalStore() {
 	let state = $state<OrbSoulProposalState | null>(null);

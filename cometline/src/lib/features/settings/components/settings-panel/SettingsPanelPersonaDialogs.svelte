@@ -205,7 +205,11 @@
 				{#if editor.personaEditorSoulStale}
 					<div class="persona-editor-soul-stale" role="status">
 						The live SOUL changed while this editor was open.
-						<button type="button" class="secondary" onclick={() => editor.reloadPersonaEditorSoul()}>
+						<button
+							type="button"
+							class="secondary"
+							onclick={() => editor.reloadPersonaEditorSoul()}
+						>
 							Reload SOUL
 						</button>
 					</div>

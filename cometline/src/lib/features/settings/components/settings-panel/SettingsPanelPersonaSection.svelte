@@ -95,8 +95,9 @@
 							<span>
 								{editor.personaLabel(option.id, option.label)}
 								{#if option.id === 'orb' && orbSoulProposalStore.hasProposal}
-									<span class="orb-soul-proposal-badge" aria-label="Pending SOUL proposal"
-										>Proposal</span
+									<span
+										class="orb-soul-proposal-badge"
+										aria-label="Pending SOUL proposal">Proposal</span
 									>
 								{/if}
 							</span>

@@ -31,7 +31,10 @@ describe('orb soul proposal review', () => {
 		const orbDir = '/home/test/.cometmind/personas/orb';
 		const livePath = '/home/test/live.md';
 		files.set(livePath, 'current soul\n');
-		files.set(`${orbDir}/${ORB_SOUL_PROPOSAL_META_FILENAME}`, '{"reason":"tone","proposed_at":1,"base_hash":"abc"}');
+		files.set(
+			`${orbDir}/${ORB_SOUL_PROPOSAL_META_FILENAME}`,
+			'{"reason":"tone","proposed_at":1,"base_hash":"abc"}'
+		);
 		files.set(`${orbDir}/SOUL.proposed.md`, 'next soul\n');
 
 		const saved: string[] = [];
@@ -49,9 +52,19 @@ describe('orb soul proposal review', () => {
 			readPersonaSoul: async () => ({ ok: true, content: 'current soul' }),
 			saveCustomPersona: async (payload: { soulMarkdown?: unknown }) => {
 				saved.push(String(payload.soulMarkdown ?? ''));
-				return { ok: true, persona: { id: 'orb', name: 'Orb', avatarPath: '', avatarToken: '', soulPath: livePath, createdAt: 1 } };
+				return {
+					ok: true,
+					persona: {
+						id: 'orb',
+						name: 'Orb',
+						avatarPath: '',
+						avatarToken: '',
+						soulPath: livePath,
+						createdAt: 1
+					}
+				};
 			},
-			getSettings: () => ({ app: { personas: { custom: [] } } } as never)
+			getSettings: () => ({ app: { personas: { custom: [] } } }) as never
 		});
 
 		// Patch liveSoulHash through proposal internals by using matching file hash via readFile in getOrbSoulProposal stale path

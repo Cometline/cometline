@@ -56,8 +56,8 @@
 		</div>
 		{#if proposal.stale}
 			<p class="orb-soul-review-warning">
-				The live SOUL changed after this proposal was created. Reject it and ask Orb to propose
-				again.
+				The live SOUL changed after this proposal was created. Reject it and ask Orb to
+				propose again.
 			</p>
 		{/if}
 		{#if error}

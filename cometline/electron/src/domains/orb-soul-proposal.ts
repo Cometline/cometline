@@ -120,7 +120,9 @@ export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 		const dir = orbPersonaDir(deps);
 		await Promise.all([
 			deps.fs.promises.rm(deps.path.join(dir, ORB_SOUL_PROPOSED_FILENAME), { force: true }),
-			deps.fs.promises.rm(deps.path.join(dir, ORB_SOUL_PROPOSAL_META_FILENAME), { force: true })
+			deps.fs.promises.rm(deps.path.join(dir, ORB_SOUL_PROPOSAL_META_FILENAME), {
+				force: true
+			})
 		]);
 		notifyChanged(deps);
 		return { ok: true };
@@ -188,7 +190,11 @@ export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 		if (!clean || clean.includes('/') || clean.includes('..')) {
 			return { ok: false, error: 'Invalid history entry.' };
 		}
-		const historyPath = deps.path.join(orbPersonaDir(deps), ORB_SOUL_HISTORY_DIR, `${clean}.md`);
+		const historyPath = deps.path.join(
+			orbPersonaDir(deps),
+			ORB_SOUL_HISTORY_DIR,
+			`${clean}.md`
+		);
 		let soulMarkdown = '';
 		try {
 			soulMarkdown = String(await deps.fs.promises.readFile(historyPath, 'utf8')).trim();
