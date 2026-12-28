@@ -7,23 +7,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Cometline/cometline/cometmind/internal/personasoul"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/tools/toolkit"
 )
 
 func TestProposeSoulUpdateMainOrbOnly(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("COMETMIND_DATA_DIR", dir)
-	soulPath := filepath.Join(dir, "orb.md")
-	if err := os.WriteFile(soulPath, []byte("orb\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	desktop, _ := json.Marshal(map[string]any{"systemPromptPaths": map[string]string{"orb": soulPath}})
-	if err := os.WriteFile(filepath.Join(dir, "cometline-desktop.json"), desktop, 0o600); err != nil {
-		t.Fatal(err)
-	}
-
+	dir := setupOrbLiveSoul(t, "orb\n")
 	tool := ProposeSoulUpdate{Sessions: fakeStore{sessions: map[string]session.Session{
 		"main":   {ID: "main", PersonaID: "orb"},
 		"child":  {ID: "child", PersonaID: "orb", ParentSessionID: "main"},
@@ -36,10 +25,11 @@ func TestProposeSoulUpdateMainOrbOnly(t *testing.T) {
 	if err != nil || !ok.OK {
 		t.Fatalf("main orb propose = %#v, %v", ok, err)
 	}
-	if _, err := personasoul.ReadProposal(); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "personas", orbPersonaID, proposedSoulFilename)); err != nil {
 		t.Fatal(err)
 	}
-	_ = personasoul.RejectProposal()
+	_ = os.Remove(filepath.Join(dir, "personas", orbPersonaID, proposedSoulFilename))
+	_ = os.Remove(filepath.Join(dir, "personas", orbPersonaID, proposalMetaFilename))
 
 	for _, id := range []string{"child", "auto", "minako"} {
 		tool.SessionID = id

@@ -69,7 +69,6 @@ const electronAPI: ElectronAPI = {
 	getOrbSoulProposal: () => invoke('getOrbSoulProposal'),
 	approveOrbSoulProposal: () => invoke('approveOrbSoulProposal'),
 	rejectOrbSoulProposal: () => invoke('rejectOrbSoulProposal'),
-	listOrbSoulHistory: () => invoke('listOrbSoulHistory'),
 	restoreOrbSoulHistory: (id) => invoke('restoreOrbSoulHistory', id),
 	onOrbSoulProposalChanged: (callback) => subscribeSignal('onOrbSoulProposalChanged', callback),
 	getProviderSettings: () => invoke('getProviderSettings'),

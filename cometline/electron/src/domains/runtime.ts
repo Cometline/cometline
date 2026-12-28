@@ -271,6 +271,7 @@ export function initializeRuntime() {
 		fs,
 		path,
 		homedir: os.homedir,
+		environment: process.env,
 		resolveSystemPromptPath: personas.resolveSystemPromptPath,
 		readPersonaSoul: personas.readPersonaSoul,
 		saveCustomPersona: personas.saveCustomPersona,
@@ -472,7 +473,6 @@ export function initializeRuntime() {
 		}
 		settingsDomain.writeProviderSettings(settingsDomain.readProviderSettings());
 		watchDesktopSettings();
-		orbSoulProposal.watchOrbSoulProposal(() => broadcastOrbSoulProposalChanged());
 		cometMind.installCliShim();
 		const startupSettings = settingsDomain.readProviderSettings();
 		personas.applyProductIcon();

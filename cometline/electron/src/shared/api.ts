@@ -124,7 +124,6 @@ export interface ElectronAPI {
 	getOrbSoulProposal(): Promise<OrbSoulProposalState>;
 	approveOrbSoulProposal(): Promise<SaveCustomPersonaResult>;
 	rejectOrbSoulProposal(): Promise<{ ok: true } | { ok: false; error: string }>;
-	listOrbSoulHistory(): Promise<OrbSoulHistoryEntry[]>;
 	restoreOrbSoulHistory(id: string): Promise<SaveCustomPersonaResult | DeleteCustomPersonaResult>;
 	onOrbSoulProposalChanged(callback: () => void): () => void;
 }
@@ -261,7 +260,7 @@ export interface OrbSoulProposalMeta {
 }
 
 export type OrbSoulProposalState =
-	| { ok: true; hasProposal: false }
+	| { ok: true; hasProposal: false; history: OrbSoulHistoryEntry[] }
 	| {
 			ok: true;
 			hasProposal: true;
@@ -269,6 +268,7 @@ export type OrbSoulProposalState =
 			currentContent: string;
 			proposedContent: string;
 			stale: boolean;
+			history: OrbSoulHistoryEntry[];
 	  }
 	| { ok: false; error: string };
 

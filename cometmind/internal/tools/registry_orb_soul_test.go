@@ -24,43 +24,67 @@ func (s orbSoulSessionStore) ListMessageRows(_ context.Context, _ string) ([]db.
 	return nil, nil
 }
 
-func TestRegistryProposeSoulUpdateAvailability(t *testing.T) {
+func TestRegistryOrbSoulToolsRequireMainChatOrb(t *testing.T) {
 	dir := t.TempDir()
 	store := orbSoulSessionStore{sessions: map[string]session.Session{
 		"main":  {ID: "main", PersonaID: "orb"},
 		"child": {ID: "child", PersonaID: "orb", ParentSessionID: "main"},
 		"auto":  {ID: "auto", PersonaID: "orb", Origin: "autonomy"},
+		"inbox": {ID: "inbox", PersonaID: "orb", Origin: "inbox"},
+		"other": {ID: "other", PersonaID: "minako"},
 	}}
 	mainReg := newRegistryWithSurface(dir, ParentSurface(false), RegistryOptions{
 		SpaceSessions: store,
 		SessionID:     "main",
 	})
-	if !mainReg.Has("propose_soul_update") {
-		t.Fatal("main orb registry missing propose_soul_update")
+	for _, name := range []string{"save_persona", "propose_soul_update"} {
+		if !mainReg.Has(name) {
+			t.Fatalf("main orb registry missing %q", name)
+		}
 	}
 	childReg := newRegistryWithSurface(dir, ParentSurface(false), RegistryOptions{
 		SpaceSessions: store,
 		SessionID:     "child",
 	})
-	if childReg.Has("propose_soul_update") {
-		t.Fatal("subagent registry must not include propose_soul_update")
+	for _, name := range []string{"save_persona", "propose_soul_update"} {
+		if childReg.Has(name) {
+			t.Fatalf("subagent registry must not include %q", name)
+		}
 	}
 	autoReg := newRegistryWithSurface(dir, ParentSurface(false), RegistryOptions{
 		SpaceSessions: store,
 		SessionID:     "auto",
 	})
-	if autoReg.Has("propose_soul_update") {
-		t.Fatal("autonomy registry must not include propose_soul_update")
+	for _, name := range []string{"save_persona", "propose_soul_update"} {
+		if autoReg.Has(name) {
+			t.Fatalf("autonomy registry must not include %q", name)
+		}
+	}
+	inboxReg := newRegistryWithSurface(dir, ParentSurface(false), RegistryOptions{
+		SpaceSessions: store,
+		SessionID:     "inbox",
+	})
+	for _, name := range []string{"save_persona", "propose_soul_update"} {
+		if inboxReg.Has(name) {
+			t.Fatalf("inbox registry must not include %q", name)
+		}
+	}
+	otherReg := newRegistryWithSurface(dir, ParentSurface(false), RegistryOptions{
+		SpaceSessions: store,
+		SessionID:     "other",
+	})
+	if otherReg.Has("propose_soul_update") || otherReg.Has("save_persona") {
+		t.Fatal("non-orb persona must not get orb soul tools")
 	}
 	sub := NewSubagentRegistry(dir, nil, nil, SubagentModeResearch)
-	if sub.Has("propose_soul_update") {
-		t.Fatal("research subagent must not include propose_soul_update")
+	if sub.Has("propose_soul_update") || sub.Has("save_persona") {
+		t.Fatal("research subagent must not include orb soul tools")
 	}
 	inbox := NewInboxProcessRegistry(dir, RegistryOptions{
 		SpaceSessions: store,
 		SessionID:     "main",
 	})
-	if inbox.Has("propose_soul_update") {
-		t.Fatal("inbox process registry must not include propose_soul_update")
+	if inbox.Has("propose_soul_update") || inbox.Has("save_persona") {
+		t.Fatal("inbox process registry must not include orb soul tools")
 	}
 }

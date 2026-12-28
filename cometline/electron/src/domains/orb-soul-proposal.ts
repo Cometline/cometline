@@ -6,11 +6,13 @@ import type {
 	ReadPersonaSoulResult,
 	SaveCustomPersonaResult
 } from '../shared/api.js';
+import { cometmindDataDir } from './terminal-env.js';
 import type { PersonaDependencies } from './personas.js';
 
 export const ORB_SOUL_PROPOSED_FILENAME = 'SOUL.proposed.md';
 export const ORB_SOUL_PROPOSAL_META_FILENAME = 'SOUL.proposal.json';
 export const ORB_SOUL_HISTORY_DIR = 'history';
+/** Matches cometmind MaxProposedSoulBytes (16 KiB). */
 export const ORB_SOUL_PROPOSAL_MAX_BYTES = 16 << 10;
 
 export interface OrbSoulProposalMeta {
@@ -19,8 +21,13 @@ export interface OrbSoulProposalMeta {
 	base_hash: string;
 }
 
+export interface OrbSoulHistoryEntry {
+	id: string;
+	createdAt: number;
+}
+
 export type OrbSoulProposalState =
-	| { ok: true; hasProposal: false }
+	| { ok: true; hasProposal: false; history: OrbSoulHistoryEntry[] }
 	| {
 			ok: true;
 			hasProposal: true;
@@ -28,15 +35,15 @@ export type OrbSoulProposalState =
 			currentContent: string;
 			proposedContent: string;
 			stale: boolean;
+			history: OrbSoulHistoryEntry[];
 	  }
 	| { ok: false; error: string };
 
-export type OrbSoulHistoryEntry = { id: string; createdAt: number };
-
 type OrbSoulProposalDeps = {
-	fs: PersonaDependencies['fs'] & Pick<typeof import('node:fs'), 'watch'>;
+	fs: PersonaDependencies['fs'];
 	path: PersonaDependencies['path'];
 	homedir: PersonaDependencies['homedir'];
+	environment: Record<string, string | undefined>;
 	resolveSystemPromptPath: (personaId?: unknown, settings?: unknown) => string;
 	readPersonaSoul: (personaId: unknown) => Promise<ReadPersonaSoulResult>;
 	saveCustomPersona: (payload: {
@@ -51,12 +58,20 @@ type OrbSoulProposalDeps = {
 	broadcastOrbSoulProposalChanged?: () => void;
 };
 
+function dataRoot(deps: OrbSoulProposalDeps) {
+	return cometmindDataDir(deps.environment, deps.homedir());
+}
+
 function orbPersonaDir(deps: OrbSoulProposalDeps) {
-	return deps.path.join(deps.homedir(), '.cometmind', 'personas', 'orb');
+	return deps.path.join(dataRoot(deps), 'personas', 'orb');
 }
 
 function hashBytes(buffer: Buffer) {
 	return createHash('sha256').update(buffer).digest('hex');
+}
+
+function displaySoulText(raw: string) {
+	return raw.endsWith('\n') ? raw.slice(0, -1) : raw;
 }
 
 async function liveSoulHash(deps: OrbSoulProposalDeps): Promise<string> {
@@ -74,27 +89,47 @@ async function readJsonFile<T>(deps: OrbSoulProposalDeps, filePath: string): Pro
 	}
 }
 
+async function listHistory(deps: OrbSoulProposalDeps): Promise<OrbSoulHistoryEntry[]> {
+	const historyDir = deps.path.join(orbPersonaDir(deps), ORB_SOUL_HISTORY_DIR);
+	let entries;
+	try {
+		entries = await deps.fs.promises.readdir(historyDir, { withFileTypes: true });
+	} catch {
+		return [];
+	}
+	const out: OrbSoulHistoryEntry[] = [];
+	for (const entry of entries) {
+		if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+		const id = entry.name.slice(0, -3);
+		const stat = await deps.fs.promises.stat(deps.path.join(historyDir, entry.name));
+		out.push({ id, createdAt: Math.floor(stat.mtimeMs / 1000) });
+	}
+	return out.sort((a, b) => b.createdAt - a.createdAt);
+}
+
 function notifyChanged(deps: OrbSoulProposalDeps) {
 	deps.broadcastOrbSoulProposalChanged?.();
 }
 
 export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 	async function getOrbSoulProposal(): Promise<OrbSoulProposalState> {
+		const history = await listHistory(deps);
 		const dir = orbPersonaDir(deps);
 		const metaPath = deps.path.join(dir, ORB_SOUL_PROPOSAL_META_FILENAME);
 		const proposedPath = deps.path.join(dir, ORB_SOUL_PROPOSED_FILENAME);
 		const meta = await readJsonFile<OrbSoulProposalMeta>(deps, metaPath);
 		if (!meta?.base_hash) {
-			return { ok: true, hasProposal: false };
+			return { ok: true, hasProposal: false, history };
 		}
-		let proposedContent = '';
+		let proposedRaw = '';
 		try {
-			proposedContent = String(await deps.fs.promises.readFile(proposedPath, 'utf8')).replace(
-				/\n$/,
-				''
-			);
+			proposedRaw = String(await deps.fs.promises.readFile(proposedPath, 'utf8'));
 		} catch {
 			return { ok: false, error: 'Proposal metadata exists but SOUL text is missing.' };
+		}
+		const proposedContent = displaySoulText(proposedRaw);
+		if (Buffer.byteLength(proposedContent, 'utf8') > ORB_SOUL_PROPOSAL_MAX_BYTES) {
+			return { ok: false, error: 'Proposed SOUL exceeds size limit.' };
 		}
 		const current = await deps.readPersonaSoul('orb');
 		if (!current.ok) {
@@ -110,9 +145,10 @@ export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 			ok: true,
 			hasProposal: true,
 			meta,
-			currentContent: current.content,
+			currentContent: displaySoulText(current.content),
 			proposedContent,
-			stale
+			stale,
+			history
 		};
 	}
 
@@ -149,6 +185,9 @@ export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 				error: 'This proposal is stale because the live SOUL changed. Reject it and ask Orb to propose again.'
 			};
 		}
+		if (Buffer.byteLength(state.proposedContent, 'utf8') > ORB_SOUL_PROPOSAL_MAX_BYTES) {
+			return { ok: false, error: 'Proposed SOUL exceeds size limit.' };
+		}
 		await backupLiveSoul();
 		const settings = deps.getSettings();
 		const override = settings.app?.personas?.custom?.find((row) => row.id === 'orb');
@@ -165,24 +204,6 @@ export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 		return result;
 	}
 
-	async function listOrbSoulHistory(): Promise<OrbSoulHistoryEntry[]> {
-		const historyDir = deps.path.join(orbPersonaDir(deps), ORB_SOUL_HISTORY_DIR);
-		let entries;
-		try {
-			entries = await deps.fs.promises.readdir(historyDir, { withFileTypes: true });
-		} catch {
-			return [];
-		}
-		const out: OrbSoulHistoryEntry[] = [];
-		for (const entry of entries) {
-			if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
-			const id = entry.name.slice(0, -3);
-			const stat = await deps.fs.promises.stat(deps.path.join(historyDir, entry.name));
-			out.push({ id, createdAt: Math.floor(stat.mtimeMs / 1000) });
-		}
-		return out.sort((a, b) => b.createdAt - a.createdAt);
-	}
-
 	async function restoreOrbSoulHistory(
 		id: string
 	): Promise<SaveCustomPersonaResult | DeleteCustomPersonaResult> {
@@ -197,7 +218,7 @@ export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 		);
 		let soulMarkdown = '';
 		try {
-			soulMarkdown = String(await deps.fs.promises.readFile(historyPath, 'utf8')).trim();
+			soulMarkdown = String(await deps.fs.promises.readFile(historyPath, 'utf8'));
 		} catch {
 			return { ok: false, error: 'History entry not found.' };
 		}
@@ -214,36 +235,10 @@ export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 		});
 	}
 
-	function watchOrbSoulProposal(onChange: () => void) {
-		const dir = orbPersonaDir(deps);
-		try {
-			deps.fs.mkdirSync(dir, { recursive: true });
-		} catch {
-			/* ignore */
-		}
-		try {
-			return deps.fs.watch(dir, (_event: string, filename: string | null) => {
-				const name = String(filename || '');
-				if (
-					name === ORB_SOUL_PROPOSED_FILENAME ||
-					name === ORB_SOUL_PROPOSAL_META_FILENAME ||
-					name === 'SOUL.md'
-				) {
-					onChange();
-				}
-			});
-		} catch {
-			return null;
-		}
-	}
-
 	return {
 		getOrbSoulProposal,
 		approveOrbSoulProposal,
 		rejectOrbSoulProposal,
-		listOrbSoulHistory,
-		restoreOrbSoulHistory,
-		watchOrbSoulProposal,
-		orbPersonaDir
+		restoreOrbSoulHistory
 	};
 }

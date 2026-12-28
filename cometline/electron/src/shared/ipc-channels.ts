@@ -31,7 +31,6 @@ export const INVOKE_CHANNELS = {
 	getOrbSoulProposal: 'cometline:get-orb-soul-proposal',
 	approveOrbSoulProposal: 'cometline:approve-orb-soul-proposal',
 	rejectOrbSoulProposal: 'cometline:reject-orb-soul-proposal',
-	listOrbSoulHistory: 'cometline:list-orb-soul-history',
 	restoreOrbSoulHistory: 'cometline:restore-orb-soul-history',
 	getProviderSettings: 'cometline:get-provider-settings',
 	saveProviderSettings: 'cometline:save-provider-settings',

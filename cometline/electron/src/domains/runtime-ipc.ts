@@ -220,7 +220,6 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 		getOrbSoulProposal: () => dependencies.orbSoulProposal.getOrbSoulProposal(),
 		approveOrbSoulProposal: () => dependencies.orbSoulProposal.approveOrbSoulProposal(),
 		rejectOrbSoulProposal: () => dependencies.orbSoulProposal.rejectOrbSoulProposal(),
-		listOrbSoulHistory: () => dependencies.orbSoulProposal.listOrbSoulHistory(),
 		restoreOrbSoulHistory: (_event: IpcMainInvokeEvent, id: unknown) =>
 			dependencies.orbSoulProposal.restoreOrbSoulHistory(String(id ?? '')),
 		saveCustomPersona: (_event: IpcMainInvokeEvent, payload: unknown) =>

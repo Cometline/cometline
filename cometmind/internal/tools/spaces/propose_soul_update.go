@@ -6,7 +6,6 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/Cometline/cometline/cometmind/internal/personasoul"
 	"github.com/Cometline/cometline/cometmind/internal/tools/toolkit"
 )
 
@@ -45,9 +44,9 @@ func (t ProposeSoulUpdate) Execute(ctx context.Context, input json.RawMessage) (
 	if Persona(caller) != "orb" || !IsChat(caller) {
 		return toolkit.Result{Output: "only main-session orb can propose a SOUL update"}, nil
 	}
-	meta, err := personasoul.WriteProposal(args.SoulMarkdown, args.Reason)
+	meta, err := writeOrbSoulProposal(args.SoulMarkdown, args.Reason)
 	if err != nil {
-		if errors.Is(err, personasoul.ErrProposalTooLarge) {
+		if errors.Is(err, errProposalTooLarge) {
 			return toolkit.Result{Output: "proposed SOUL exceeds size limit"}, nil
 		}
 		return toolkit.Result{Output: err.Error()}, nil

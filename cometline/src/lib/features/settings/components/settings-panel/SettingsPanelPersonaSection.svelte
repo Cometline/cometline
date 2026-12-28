@@ -6,7 +6,7 @@
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import SettingsButton from '../SettingsButton.svelte';
 	import SettingsPanelOrbSoulReview from './SettingsPanelOrbSoulReview.svelte';
-	import { orbSoulProposalStore } from '#lib/stores/orb-soul-proposal.svelte.js';
+	import { orbSoulProposalPending } from '../../orb-soul-proposal-client.svelte.js';
 	import type { createSettingsPanelPersonaEditor } from '../../settings-panel-persona-editor.svelte';
 
 	let {
@@ -94,7 +94,7 @@
 						<span class="custom-persona-copy">
 							<span>
 								{editor.personaLabel(option.id, option.label)}
-								{#if option.id === 'orb' && orbSoulProposalStore.hasProposal}
+								{#if option.id === 'orb' && orbSoulProposalPending()}
 									<span
 										class="orb-soul-proposal-badge"
 										aria-label="Pending SOUL proposal">Proposal</span

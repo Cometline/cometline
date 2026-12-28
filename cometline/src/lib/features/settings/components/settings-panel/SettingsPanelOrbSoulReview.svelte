@@ -1,30 +1,61 @@
 <script lang="ts">
-	import { createFileDiff } from '#lib/features/workspace/file-diff.js';
-	import { orbSoulProposalStore } from '#lib/stores/orb-soul-proposal.svelte.js';
+	import type { OrbSoulHistoryEntry, OrbSoulProposalState } from '#lib/electron-api.js';
+	import { refreshOrbSoulProposalPending } from '../../orb-soul-proposal-client.svelte.js';
+	import { onMount } from 'svelte';
 
 	let error = $state('');
-	const proposal = $derived(orbSoulProposalStore.state);
-	const diffText = $derived(
-		proposal && proposal.ok && proposal.hasProposal
-			? createFileDiff(proposal.currentContent, proposal.proposedContent)
-			: ''
-	);
+	let busy = $state(false);
+	let proposal = $state<OrbSoulProposalState | null>(null);
+
+	async function reload() {
+		proposal = await refreshOrbSoulProposalPending();
+	}
+
+	onMount(() => {
+		void reload();
+		return window.electronAPI?.onOrbSoulProposalChanged?.(() => {
+			void reload();
+		});
+	});
+
+	const history = $derived(proposal?.ok ? proposal.history : ([] as OrbSoulHistoryEntry[]));
 
 	async function approve() {
 		error = '';
-		const result = await orbSoulProposalStore.approve();
-		if (!result.ok) error = result.error;
+		if (!window.electronAPI?.approveOrbSoulProposal) return;
+		busy = true;
+		try {
+			const result = await window.electronAPI.approveOrbSoulProposal();
+			if (!result.ok) error = result.error;
+			await reload();
+		} finally {
+			busy = false;
+		}
 	}
 
 	async function reject() {
 		error = '';
-		await orbSoulProposalStore.reject();
+		if (!window.electronAPI?.rejectOrbSoulProposal) return;
+		busy = true;
+		try {
+			await window.electronAPI.rejectOrbSoulProposal();
+			await reload();
+		} finally {
+			busy = false;
+		}
 	}
 
 	async function restore(id: string) {
 		error = '';
-		const result = await orbSoulProposalStore.restoreHistory(id);
-		if (!result.ok) error = result.error;
+		if (!window.electronAPI?.restoreOrbSoulHistory) return;
+		busy = true;
+		try {
+			const result = await window.electronAPI.restoreOrbSoulHistory(id);
+			if (!result.ok) error = result.error;
+			await reload();
+		} finally {
+			busy = false;
+		}
 	}
 </script>
 
@@ -39,7 +70,7 @@
 				<button
 					type="button"
 					class="secondary"
-					disabled={orbSoulProposalStore.busy}
+					disabled={busy}
 					onclick={() => void reject()}
 				>
 					Reject
@@ -47,7 +78,7 @@
 				<button
 					type="button"
 					class="primary"
-					disabled={orbSoulProposalStore.busy || proposal.stale}
+					disabled={busy || proposal.stale}
 					onclick={() => void approve()}
 				>
 					Approve
@@ -73,14 +104,10 @@
 				<pre>{proposal.proposedContent}</pre>
 			</div>
 		</div>
-		<details class="orb-soul-unified-diff">
-			<summary>Unified diff</summary>
-			<pre>{diffText}</pre>
-		</details>
 	</div>
 {/if}
 
-{#if orbSoulProposalStore.history.length > 0}
+{#if history.length > 0}
 	<div class="orb-soul-history settings-section">
 		<div class="settings-section-heading">
 			<div>
@@ -89,13 +116,13 @@
 			</div>
 		</div>
 		<ul class="orb-soul-history-list">
-			{#each orbSoulProposalStore.history as entry (entry.id)}
+			{#each history as entry (entry.id)}
 				<li>
 					<span>{new Date(entry.createdAt * 1000).toLocaleString()}</span>
 					<button
 						type="button"
 						class="secondary"
-						disabled={orbSoulProposalStore.busy}
+						disabled={busy}
 						onclick={() => void restore(entry.id)}
 					>
 						Restore
@@ -134,8 +161,7 @@
 		font-size: 0.85rem;
 	}
 
-	.orb-soul-diff-grid pre,
-	.orb-soul-unified-diff pre {
+	.orb-soul-diff-grid pre {
 		margin: 0;
 		max-height: 16rem;
 		overflow: auto;
@@ -146,10 +172,6 @@
 		font-size: 0.75rem;
 		line-height: 1.4;
 		white-space: pre-wrap;
-	}
-
-	.orb-soul-unified-diff {
-		margin-top: 0.75rem;
 	}
 
 	.orb-soul-history-list {
