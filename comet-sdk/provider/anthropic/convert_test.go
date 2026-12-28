@@ -29,7 +29,11 @@ func TestConvertRequest_Basic(t *testing.T) {
 	require.NoError(t, json.Unmarshal(data, &out))
 
 	require.Equal(t, "claude-sonnet-4-5", out.Model)
-	require.Equal(t, "You are helpful.", out.System)
+	require.Equal(t, []anthropicSystemBlock{{
+		Type:         "text",
+		Text:         "You are helpful.",
+		CacheControl: &anthropicCacheControl{Type: "ephemeral"},
+	}}, out.System)
 	require.True(t, out.Stream)
 	require.Equal(t, 4096, out.MaxTokens) // default
 	require.Len(t, out.Messages, 1)

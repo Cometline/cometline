@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 
 	cometsdk "github.com/Cometline/cometline/comet-sdk"
 	"github.com/Cometline/cometline/comet-sdk/internal/providerbase"
@@ -86,6 +87,9 @@ func (p *provider) doRequest(ctx context.Context, req *cometsdk.Request, disable
 
 	header := http.Header{}
 	header.Set("Authorization", "Bearer "+p.apiKey)
+	if key := strings.TrimSpace(req.CacheKey); key != "" {
+		header.Set("session-id", key)
+	}
 	return providerbase.PostSSE(ctx, p.httpClient(), providerbase.SSERequest{
 		ProviderID: p.id,
 		ErrPrefix:  "openairesponses",

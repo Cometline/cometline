@@ -44,6 +44,11 @@ type Request struct {
 	// System is the system prompt. Empty string means no system prompt.
 	System string
 
+	// CacheKey routes prompt-cache affinity for one conversation. Providers
+	// that can place a stable prefix use it so later steps of the same
+	// session reuse that prefix. Empty means no affinity hint.
+	CacheKey string
+
 	// MaxTokens caps the output. 0 means use the provider default.
 	MaxTokens int
 
