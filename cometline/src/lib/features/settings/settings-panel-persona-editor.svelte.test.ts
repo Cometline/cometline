@@ -160,7 +160,10 @@ describe('persona avatar editor', () => {
 			sessions: [{ id: 'sess-1', personaId: 'orb' }]
 		} as never);
 		const deleteSession = vi.spyOn(cometmind, 'deleteSession').mockResolvedValue(undefined);
-		const editor = createSettingsPanelPersonaEditor({ saveCustomPersona: vi.fn(), deleteCustomPersona });
+		const editor = createSettingsPanelPersonaEditor({
+			saveCustomPersona: vi.fn(),
+			deleteCustomPersona
+		});
 
 		await editor.removeCustomPersona('orb');
 
