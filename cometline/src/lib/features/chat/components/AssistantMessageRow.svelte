@@ -18,7 +18,6 @@
 		threadItems,
 		index,
 		avatarSrc,
-		avatarSrcset,
 		avatarToken = '',
 		seed = '',
 		active = false,
@@ -32,7 +31,6 @@
 		threadItems: readonly ChatItem[];
 		index: number;
 		avatarSrc: string;
-		avatarSrcset?: string;
 		avatarToken?: string;
 		seed?: string;
 		active?: boolean;
@@ -52,7 +50,6 @@
 		<ThreadAvatar
 			variant="avatar"
 			{avatarSrc}
-			{avatarSrcset}
 			{avatarToken}
 			{seed}
 			{active}
@@ -60,7 +57,7 @@
 			flightHidden={hideAvatarForFirstTurn}
 		/>
 	{:else}
-		<ThreadAvatar variant="gutter" {avatarSrc} {avatarSrcset} />
+		<ThreadAvatar variant="gutter" {avatarSrc} />
 	{/if}
 	<div class={['assistant-column', { 'first-turn-destination-hidden': hideAvatarForFirstTurn }]}>
 		<AssistantStack

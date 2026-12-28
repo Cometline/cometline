@@ -135,7 +135,7 @@
 			>
 				<span class={['avatar', { face }]} aria-hidden="true">
 					<PersonaMark
-						avatarSrc={personaAvatarCache.avatarSrcFor(option, 96)}
+						avatarSrc={personaAvatarCache.avatarSrcFor(option)}
 						avatarToken={personaAvatarToken(option, custom)}
 						seed={`${option.id}:${pose.current?.id ?? ''}`}
 						animated={selected || face}

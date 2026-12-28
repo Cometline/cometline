@@ -1,6 +1,6 @@
 # Cometline
 
-![Minako](./static/preview.png)
+<img src="./cometline/static/app_icon.png" alt="Cometline" width="104" />
 
 **An AI companion for your workspace.**
 
@@ -8,16 +8,17 @@ Cometline is a local-first AI companion with a native desktop chat UI and a powe
 
 ## Personas
 
-Pick the companion personality that fits your workflow in Settings → About. Switching personas updates the chat avatar and the SOUL system prompt CometMind uses. The Dock and menu bar icons stay on the product mark.
+Orb is ready on first launch. Open **Settings → Appearance → Persona** to add Minako or Souma, or create a persona of your own. Switch spaces from the sidebar. Each persona has its own chats, memories, and SOUL prompt. The app icon stays Orb.
 
-| Persona | Avatar | Description |
+| Persona | Avatar | Style |
 | --- | :---: | --- |
-| **Minako** (default) | <img src="./static/minako.png" width="96" alt="Minako" /> | Warm, cute AI companion |
-| **Souma** | <img src="./static/souma.png" width="96" alt="Souma" /> | Warm, humorous AI companion |
+| **Orb** (default) | <img src="./static/orb-face.png" width="80" alt="Round cobalt Orb" /> | Keeps track of your team and hands work to the right persona. |
+| **Minako** | <img src="./static/minako-face.png" width="80" alt="Minako with soft curls" /> | Warm, expressive, and quick to encourage you. |
+| **Souma** | <img src="./static/souma-face.png" width="80" alt="Souma with a swept fringe" /> | Steady, understated, and fond of dry humor. |
 
 ## Why Cometline?
 
-- **Persona switch** — Choose between companion personas (e.g. Minako or Souma) in Settings; each persona has its own avatar, tone, and SOUL system prompt
+- **Live avatars** — See when a persona is thinking, using an MCP tool, or writing a reply.
 - **Semantic memory** — Automatically retrieves and learns context across sessions; compact, search, and re-embed when you change embedding models
 - **LLM wiki** — Persistent Karpathy-style knowledge wiki at `~/.cometmind/wiki/` (`@runtime/wiki`), with backlinks, browse/edit in the workspace panel, and the built-in `/llm-wiki` skill
 - **Inbox** — Agents leave short notes via `leave_inbox_message` (bell icon); reply later to internalize as memory, or dismiss

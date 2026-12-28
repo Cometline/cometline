@@ -12,7 +12,7 @@ describe('UserMessageRow', () => {
 		render(UserMessageRow, {
 			props: {
 				item: { id: 'u1', type: 'user', text: 'Hello Cometline' },
-				avatarSrc: '/project_avatar_192.png',
+				avatarSrc: '',
 				copiedId: null,
 				onCopyMessage: () => {}
 			}
@@ -25,7 +25,7 @@ describe('UserMessageRow', () => {
 		render(UserMessageRow, {
 			props: {
 				item: { id: 'u-mixed', type: 'user', text: '[Pasted ~12805 lines] hihi' },
-				avatarSrc: '/project_avatar_192.png',
+				avatarSrc: '',
 				copiedId: null,
 				onCopyMessage: () => {}
 			}
@@ -42,7 +42,7 @@ describe('UserMessageRow', () => {
 		render(UserMessageRow, {
 			props: {
 				item: { id: 'u-long', type: 'user', text },
-				avatarSrc: '/project_avatar_192.png',
+				avatarSrc: '',
 				copiedId: null,
 				onCopyMessage
 			}
@@ -61,7 +61,7 @@ describe('UserMessageRow', () => {
 		render(UserMessageRow, {
 			props: {
 				item: { id: 'u-long', type: 'user', text: 'Short but tall' },
-				avatarSrc: '/project_avatar_192.png',
+				avatarSrc: '',
 				copiedId: null,
 				onCopyMessage: () => {}
 			}

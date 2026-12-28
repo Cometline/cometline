@@ -15,7 +15,6 @@
 	let {
 		item,
 		avatarSrc,
-		avatarSrcset,
 		continuationRow = false,
 		copiedId,
 		onCopyMessage,
@@ -24,7 +23,6 @@
 	}: {
 		item: Extract<ChatItem, { type: 'user' }>;
 		avatarSrc: string;
-		avatarSrcset?: string;
 		continuationRow?: boolean;
 		copiedId: string | null;
 		onCopyMessage: (id: string, text: string) => void | Promise<void>;
@@ -68,7 +66,7 @@
 {/snippet}
 
 <ThreadRow variant="user" {continuationRow} data-user-item-id={item.id}>
-	<ThreadAvatar variant="gutter" {avatarSrc} {avatarSrcset} />
+	<ThreadAvatar variant="gutter" {avatarSrc} />
 	<div class="user-stack">
 		{#if item.contexts?.length}
 			<div
