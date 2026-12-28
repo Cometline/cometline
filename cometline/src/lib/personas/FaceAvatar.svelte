@@ -9,6 +9,7 @@
 		type FaceFrame
 	} from './face-motion';
 	import { trackFaceGaze, type GazePose } from './face-gaze';
+	import { FACE_HAIR, FACE_HAIR_SHADE, faceHair, faceHairId, hairAnchor } from './face-hair';
 	import { faceTexture } from './face-texture';
 	import {
 		FACE_INK,
@@ -39,6 +40,8 @@
 	const shape = $derived(shapeById(spec.shape) ?? shapeById('circle')!);
 	const color = $derived(faceColor(spec.color));
 	const texture = $derived(faceTexture(color.id));
+	const hairId = $derived(faceHairId(spec, seed));
+	const hair = $derived(hairId ? faceHair(hairId) : undefined);
 	const target = $derived(faceTarget(shape.id, expression, active));
 
 	let live = $state.raw<FaceFrame>();
@@ -174,6 +177,33 @@
 					</g>
 				</g>
 				<path d={frame.ink} fill={FACE_INK} fill-rule="evenodd" />
+				{#if hair}
+					<g class="hair" transform="translate(0 {hairAnchor(frame.body)})">
+						{#each hair.locks as lock (lock)}
+							<path
+								d={lock}
+								fill={FACE_HAIR}
+								stroke={FACE_INK}
+								stroke-width="0.9"
+								stroke-linejoin="round"
+							/>
+						{/each}
+						<path
+							d={hair.cap}
+							fill={FACE_HAIR}
+							stroke={FACE_INK}
+							stroke-width="0.9"
+							stroke-linejoin="round"
+						/>
+						<path
+							d={hair.hatch}
+							fill="none"
+							stroke={FACE_HAIR_SHADE}
+							stroke-width="0.42"
+							stroke-linecap="round"
+						/>
+					</g>
+				{/if}
 				<g transform="translate(16 {shape.eyeY}) scale({shape.eyeScale})">
 					<g class="gaze" style:transform="translate({gazePose.ex}px, {gazePose.ey}px)">
 						<g class={['eyes', expression]} stroke={color.eye}>

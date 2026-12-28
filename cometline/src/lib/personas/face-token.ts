@@ -98,20 +98,6 @@ export const FACE_SHAPES = [
 		eyeY: 13.6,
 		eyeScale: 0.86,
 		path: 'M16 4.2 C22.4 4.2 27.2 8.6 27.2 14.2 C27.2 17.4 25.2 19.2 22.8 19.2 C21.6 19.2 20.8 20.2 21.2 21.6 C21.8 23.6 20.6 25.8 18.8 26.6 C17.4 27.2 16.2 26.2 16 24.8 C15.8 26.2 14.6 27.2 13.2 26.6 C11.4 25.8 10.2 23.6 10.8 21.6 C11.2 20.2 10.4 19.2 9.2 19.2 C6.8 19.2 4.8 17.4 4.8 14.2 C4.8 8.6 9.6 4.2 16 4.2 Z'
-	},
-	{
-		id: 'minako',
-		label: 'Minako',
-		eyeY: 15.2,
-		eyeScale: 1,
-		path: 'M16 3.5 C22.7 3.5 27.8 8.2 28.2 14.0 C29.4 16.0 29.6 18.4 28.4 20.4 C30.0 22.0 30.2 24.6 28.6 26.2 C30.0 28.0 28.8 30.4 26.6 30.6 C25.0 31.8 22.8 30.8 22.4 29.0 C20.8 28.4 18.8 28.2 17.2 28.6 C16.6 28.8 16.2 28.6 16 28.2 C15.8 28.6 15.4 28.8 14.8 28.6 C13.2 28.2 11.2 28.4 9.6 29.0 C9.2 30.8 7.0 31.8 5.4 30.6 C3.2 30.4 2.0 28.0 3.4 26.2 C1.8 24.6 2.0 22.0 3.6 20.4 C2.4 18.4 2.6 16.0 3.8 14.0 C4.2 8.2 9.3 3.5 16 3.5 Z'
-	},
-	{
-		id: 'souma',
-		label: 'Souma',
-		eyeY: 16.4,
-		eyeScale: 1,
-		path: 'M16 3.8 C17.6 1.8 20.0 1.6 20.8 4.2 C22.4 2.8 24.4 3.8 24.0 6.2 C27.0 7.4 28.5 10.6 28.4 14.6 C28.5 20.8 25.6 25.8 21.4 27.6 C19.8 28.3 17.9 28.6 16 28.6 C10.4 28.6 5.8 24.6 4.4 19.4 C3.4 15.6 4.0 11.8 6.4 9.2 C4.6 7.8 5.2 5.6 7.4 5.2 C7.6 2.8 10.4 2.2 11.6 4.6 C12.6 3.2 14.4 3.0 16 3.8 Z'
 	}
 ] as const;
 
@@ -154,10 +140,9 @@ export const FACE_COLORS = [
 	{ id: 'cobalt', label: 'Cobalt', fill: '#2864c4', eye: '#ffffff' },
 	{ id: 'orb', label: 'Terracotta', fill: '#c8694a', eye: '#faf5ea' }
 ] as const;
-export const FACE_SHAPE_PALETTE = FACE_SHAPES.filter(
-	(shape) => shape.id !== 'minako' && shape.id !== 'souma'
-);
 export type FaceColorId = (typeof FACE_COLORS)[number]['id'];
+export const FACE_HAIRS = ['minako', 'souma'] as const;
+export type FaceHairId = (typeof FACE_HAIRS)[number];
 export const PERSONA_AVATAR_MAX_BYTES = 20 * 1024 * 1024;
 
 export function faceColor(id?: string) {
@@ -169,6 +154,7 @@ export type FaceSpec = {
 	shape: FaceShapeId;
 	expression: FaceExpressionId;
 	color?: FaceColorId;
+	hair?: FaceHairId;
 	token: string;
 };
 
@@ -186,8 +172,16 @@ export function hashSeed(seed: string): number {
 }
 
 export function defaultFaceShape(seed: string): FaceShapeId {
-	if (!seed) return FACE_SHAPE_PALETTE[0]!.id;
-	return FACE_SHAPE_PALETTE[hashSeed(seed) % FACE_SHAPE_PALETTE.length]!.id;
+	if (!seed) return FACE_SHAPES[0].id;
+	return FACE_SHAPES[hashSeed(seed) % FACE_SHAPES.length].id;
+}
+
+export function hairById(id: string): FaceHairId | undefined {
+	return FACE_HAIRS.find((hair) => hair === id);
+}
+
+export function hairToken(hair: FaceHairId, expression: FaceExpressionId): string {
+	return `f:${hair}:${expression}:cobalt`;
 }
 
 export function faceToken(
@@ -214,7 +208,11 @@ export function sanitizeAvatarToken(raw: unknown): string {
 	const spec = resolveAvatarToken(value, '');
 	if (spec.kind === 'face') {
 		const [shapeId = '', expressionId = ''] = value.slice(2).split(':');
-		if (shapeById(shapeId)?.id !== shapeId || !expressionById(expressionId)) return '';
+		if (
+			(shapeById(shapeId)?.id !== shapeId && !hairById(shapeId)) ||
+			!expressionById(expressionId)
+		)
+			return '';
 		return spec.token;
 	}
 	if (spec.kind === 'glyph') return spec.glyph;
@@ -246,19 +244,22 @@ export function resolveAvatarToken(raw: string | null | undefined, seed: string)
 	if (!value) return { kind: 'image' };
 	if (!value.startsWith('f:')) return { kind: 'glyph', glyph: value };
 	const [shapeId = '', second = '', third] = value.slice(2).split(':');
-	const shape = shapeById(shapeId)?.id ?? defaultFaceShape(seed);
+	const hair = hairById(shapeId);
+	const shape = hair ? 'circle' : (shapeById(shapeId)?.id ?? defaultFaceShape(seed));
 	const colorInSecond = !third && faceColor(second).id === second && second !== 'slate';
 	const expressionId = colorInSecond ? '' : second;
 	const colorId = colorInSecond ? second : third;
 	const stored = expressionById(expressionId)?.id;
 	const expression = !stored || stored === 'calm' ? DEFAULT_FACE_EXPRESSION : stored;
-	const color = faceColor(colorId).id;
+	// Hair tokens always wear Orb's cobalt, including the retired sand tokens.
+	const color = hair ? 'cobalt' : faceColor(colorId).id;
 	return {
 		kind: 'face',
 		shape,
 		expression,
 		...(color === 'slate' ? {} : { color }),
-		token: faceToken(shape, expression, color)
+		...(hair ? { hair } : {}),
+		token: hair ? hairToken(hair, expression) : faceToken(shape, expression, color)
 	};
 }
 

@@ -10,8 +10,9 @@ import {
 import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
 import {
 	FACE_COLORS,
-	FACE_SHAPE_PALETTE,
+	FACE_SHAPES,
 	faceToken,
+	hairToken,
 	resolveAvatarToken,
 	type FaceColorId,
 	type FaceShapeId
@@ -94,7 +95,10 @@ export function createSettingsPanelPersonaEditor(deps: {
 
 	function faceFromToken(token: string, seed: string): string {
 		const spec = resolveAvatarToken(token, seed);
-		if (spec.kind === 'face') return faceToken(spec.shape, DEFAULT_FACE_EXPRESSION, spec.color);
+		if (spec.kind === 'face') {
+			if (spec.hair) return hairToken(spec.hair, DEFAULT_FACE_EXPRESSION);
+			return faceToken(spec.shape, DEFAULT_FACE_EXPRESSION, spec.color);
+		}
 		return faceToken('circle', DEFAULT_FACE_EXPRESSION);
 	}
 
@@ -266,7 +270,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		personaEditorAvatarMode = 'face';
 		personaEditorAvatarDataUrl = undefined;
 		personaEditorAvatarToken = faceToken(
-			pick(FACE_SHAPE_PALETTE).id as FaceShapeId,
+			pick(FACE_SHAPES).id as FaceShapeId,
 			DEFAULT_FACE_EXPRESSION,
 			pick(FACE_COLORS).id as FaceColorId
 		);

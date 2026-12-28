@@ -23,8 +23,8 @@ export function isBuiltinPersonaId(value: unknown): value is BuiltinPersonaId {
 }
 
 export const ORB_FACE_TOKEN = 'f:circle:cobalt';
-export const MINAKO_FACE_TOKEN = 'f:minako:sand';
-export const SOUMA_FACE_TOKEN = 'f:souma:sand';
+export const MINAKO_FACE_TOKEN = 'f:minako:cobalt';
+export const SOUMA_FACE_TOKEN = 'f:souma:cobalt';
 export const ORB_JOB = 'Keeps the roster, and hands work out only when another job matches';
 
 export function builtinPersonaFaceToken(id: BuiltinPersonaId): string {

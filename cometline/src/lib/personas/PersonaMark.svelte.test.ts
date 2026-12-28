@@ -50,26 +50,29 @@ describe('persona marks', () => {
 
 	it('draws catalog personas as blob faces instead of a picture', () => {
 		const minako = render(PersonaMark, {
-			props: { avatarSrc: '', avatarToken: 'f:minako:sand' }
+			props: { avatarSrc: '', avatarToken: 'f:minako:cobalt', seed: 'minako' }
 		});
 		expect(minako.container.querySelector('path')).toHaveAttribute(
 			'fill',
-			faceColor('sand').fill
+			faceColor('cobalt').fill
 		);
+		expect(minako.container.querySelector('.hair')).toBeTruthy();
 		expect(minako.container.querySelector('.eyes.curious')).toBeTruthy();
 		expect(minako.container.querySelector('img')).toBeNull();
 		const souma = render(PersonaMark, {
-			props: { avatarSrc: '', avatarToken: 'f:souma:sand' }
+			props: { avatarSrc: '', avatarToken: 'f:souma:cobalt', seed: 'souma' }
 		});
 		expect(souma.container.querySelector('path')).toHaveAttribute(
 			'fill',
-			faceColor('sand').fill
+			faceColor('cobalt').fill
 		);
+		expect(souma.container.querySelector('.hair')).toBeTruthy();
 		expect(souma.container.querySelector('.eyes.curious')).toBeTruthy();
 		const orb = render(PersonaMark, {
-			props: { avatarSrc: '', avatarToken: 'f:circle:cobalt' }
+			props: { avatarSrc: '', avatarToken: 'f:circle:cobalt', seed: 'orb' }
 		});
 		expect(orb.container.querySelector('.eyes.curious')).toBeTruthy();
+		expect(orb.container.querySelector('.hair')).toBeNull();
 	});
 
 	it('paints the live expression instead of the stored token expression', () => {
