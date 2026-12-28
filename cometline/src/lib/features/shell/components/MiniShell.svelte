@@ -31,11 +31,11 @@
 		return () => document.removeEventListener('visibilitychange', revealOverlayIfStillBooting);
 	});
 
-	async function createSession() {
+	async function createSession(workspacePath?: string) {
 		if (creatingSession) return;
 		creatingSession = true;
 		try {
-			await createMiniWindowSession();
+			await createMiniWindowSession(workspacePath);
 			miniShellStore.closeSidebar();
 		} finally {
 			creatingSession = false;
@@ -120,7 +120,7 @@
 				bind:this={sidebarRef}
 				onClose={() => miniShellStore.closeSidebar()}
 				onSelectSession={selectSession}
-				onNewChat={() => void createSession()}
+				onNewChat={(workspacePath) => void createSession(workspacePath)}
 			/>
 		</div>
 	{/if}

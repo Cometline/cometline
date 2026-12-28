@@ -121,11 +121,11 @@ export async function navigateMiniToSession(session: Session) {
 	shellStore.requestComposerFocus(session.id);
 }
 
-export async function createMiniWindowSession() {
+export async function createMiniWindowSession(workspacePath?: string) {
 	let createdSessionId = '';
 	miniShellStore.startOpening();
 	try {
-		const session = await createNewSession();
+		const session = await createNewSession(workspacePath);
 		createdSessionId = session.id;
 		await window.electronAPI?.saveMiniWindowState?.({ sessionId: session.id });
 		miniShellStore.requestNewSession(session.id);
