@@ -189,9 +189,9 @@
 		</g>
 		<g class="marks" stroke={FACE_INK}>
 			{#if expression === 'link'}
-				<g class="wrench" stroke-width="1.35" stroke-linejoin="round">
+				<g class="wrench" stroke="none">
 					<path
-						fill="#fff8ea"
+						fill="color-mix(in srgb, {color.fill} 54%, white)"
 						d="M25.4 14.4 A4.1 4.1 0 0 1 27 7 L26.5 10.5 L29 11.5 L31 9 A4.1 4.1 0 0 1 28.5 15.4 L25.4 25 A1.9 1.9 0 0 1 21.8 23.8 Z"
 					/>
 					<path
@@ -250,20 +250,6 @@
 	}
 
 	@media (prefers-reduced-motion: no-preference) {
-		.animated.active .wrench {
-			transform-origin: 27.5px 11px;
-			animation: ratchet 950ms ease-in-out infinite;
-		}
-		@keyframes ratchet {
-			0%,
-			100% {
-				transform: rotate(-18deg);
-			}
-			35%,
-			52% {
-				transform: rotate(5deg);
-			}
-		}
 		.animated .turn,
 		.animated .gaze {
 			transition: transform 110ms ease-out;

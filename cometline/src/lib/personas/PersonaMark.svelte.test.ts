@@ -19,12 +19,21 @@ describe('persona marks', () => {
 			const { container, rerender } = render(PersonaMark, {
 				props: { ...props, expression: 'link' }
 			});
+			expect(container.querySelector('.marks .wrench')).toHaveAttribute('stroke', 'none');
 			expect(container.querySelectorAll('.marks .wrench path')).toHaveLength(2);
 			expect(container.querySelectorAll('.eye')).toHaveLength(2);
 			await rerender({ ...props, expression: 'keen' });
 			expect(container.querySelector('.wrench')).toBeNull();
 		}
 	);
+	it.each(['berry', 'sand', 'cobalt'])('tints both the wrench and grip with %s', (color) => {
+		const { container } = render(PersonaMark, {
+			props: { avatarSrc: '', avatarToken: `f:circle:${color}`, expression: 'link' }
+		});
+		const [tool, grip] = container.querySelectorAll('.wrench path');
+		expect(tool?.getAttribute('fill')).toContain(faceColor(color).fill);
+		expect(grip).toHaveAttribute('fill', faceColor(color).fill);
+	});
 	it('uses the override name and token without trying to read a file', () => {
 		const readPersonaAvatar = vi.fn();
 		vi.stubGlobal('electronAPI', { readPersonaAvatar });

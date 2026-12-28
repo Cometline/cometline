@@ -135,7 +135,7 @@
 			{page === 'actions'
 				? '64 + 32 px · Check eye clearance and compare tools with mcp.'
 				: page === 'mcp'
-					? '128 + 32 px · Look for the grip and a turning open jaw, not three lines.'
+					? '128 + 32 px · Look for the grip and a steady open jaw, not three lines.'
 					: page === 'reference'
 						? '160 + 32 px · Compare the curls and side part, not the portrait details.'
 						: '128 + 32 px · Cover the names. Can you identify all three silhouettes?'}

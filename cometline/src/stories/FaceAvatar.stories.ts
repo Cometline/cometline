@@ -30,7 +30,7 @@ export const AllActions: Story = {
 	parameters: {
 		docs: {
 			description: {
-				story: 'Watch all three rows at 64 and 32 px. Eyes stay clear, and MCP has a moving wrench unlike tools.'
+				story: 'Watch all three rows at 64 and 32 px. Eyes stay clear, and MCP has a steady wrench unlike tools.'
 			}
 		}
 	}
@@ -42,7 +42,7 @@ export const McpBeforeAfter: Story = {
 	parameters: {
 		docs: {
 			description: {
-				story: 'Compare the reconstructed pulsing link strokes with the moving wrench. The grip and jaw must read at 32 px.'
+				story: 'Compare the reconstructed pulsing link strokes with the steady, outline-free wrench. The grip and jaw must read at 32 px.'
 			}
 		}
 	}
