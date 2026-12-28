@@ -5,6 +5,7 @@ import { createSettingsPanelPersonaEditor } from './settings-panel-persona-edito
 import Dialogs from './components/settings-panel/SettingsPanelPersonaDialogs.svelte';
 import { resolveAvatarToken } from '#lib/personas/face-token.js';
 import { personaAvatarToken } from '#lib/personas/index.js';
+import * as cometmind from '#lib/client/cometmind.js';
 
 const ren = {
 	id: 'souma',
@@ -151,6 +152,24 @@ describe('persona avatar editor', () => {
 		const { editor } = setup();
 		await editor.installCatalogPersona('minako', 'Minako', 'data:image/png;base64,YQ==', '');
 		expect(editor.personaEditorError).toBe('SOUL content cannot be empty.');
+	});
+
+	it('does not delete sessions when removing a built-in persona id', async () => {
+		const deleteCustomPersona = vi.fn().mockResolvedValue({ ok: true });
+		const listAllSessions = vi.spyOn(cometmind, 'listAllSessions').mockResolvedValue({
+			sessions: [{ id: 'sess-1', personaId: 'orb' }]
+		} as never);
+		const deleteSession = vi.spyOn(cometmind, 'deleteSession').mockResolvedValue(undefined);
+		const editor = createSettingsPanelPersonaEditor({ saveCustomPersona: vi.fn(), deleteCustomPersona });
+
+		await editor.removeCustomPersona('orb');
+
+		expect(deleteCustomPersona).not.toHaveBeenCalled();
+		expect(listAllSessions).not.toHaveBeenCalled();
+		expect(deleteSession).not.toHaveBeenCalled();
+
+		listAllSessions.mockRestore();
+		deleteSession.mockRestore();
 	});
 
 	it('ignores delayed uploads after mode changes or cancel', async () => {

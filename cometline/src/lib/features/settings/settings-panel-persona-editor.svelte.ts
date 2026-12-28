@@ -1,7 +1,7 @@
 import { deleteSession, listAllSessions } from '#lib/client/cometmind.js';
 import type { DeleteCustomPersonaResult, SaveCustomPersonaResult } from '#lib/electron-api.js';
 import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
-import { ORB_FACE_TOKEN, ORB_JOB } from '#lib/personas/builtins.js';
+import { ORB_FACE_TOKEN, ORB_JOB, isBuiltinPersonaId } from '#lib/personas/builtins.js';
 import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
 import {
 	FACE_COLORS,
@@ -341,6 +341,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 	}
 
 	async function removeCustomPersona(id: string) {
+		if (isBuiltinPersonaId(id)) return;
 		const result = await deps.deleteCustomPersona(id);
 		if (!result.ok) return;
 		const listed = await listAllSessions(id).catch(() => null);

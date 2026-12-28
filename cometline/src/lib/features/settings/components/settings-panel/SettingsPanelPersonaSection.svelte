@@ -53,6 +53,14 @@
 	const availableCatalog = $derived(
 		CATALOG_PERSONAS.filter((persona) => !installedIds.has(persona.id))
 	);
+	const customPersonaCards = $derived(
+		[
+			...app.personas.custom,
+			...editor.customPersonas.filter(
+				(persona) => !app.personas.custom.some((saved) => saved.id === persona.id)
+			)
+		].filter((persona) => persona.id !== 'orb')
+	);
 </script>
 
 <section class="settings-panel-frame">
@@ -113,7 +121,7 @@
 					</div>
 				</div>
 			{/each}
-			{#each [...app.personas.custom, ...editor.customPersonas.filter((persona) => !app.personas.custom.some((saved) => saved.id === persona.id))] as persona (persona.id)}
+			{#each customPersonaCards as persona (persona.id)}
 				<div
 					class="icon-variant-chip custom-persona-chip"
 					class:selected={app.personaId === persona.id}
