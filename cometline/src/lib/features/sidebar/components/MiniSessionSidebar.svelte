@@ -62,7 +62,8 @@
 	);
 	let totalSessions = $derived(filteredSessions.length);
 
-	function isCollapsed(key: string) {
+	function isCollapsed(key: string, sessionCount = 1) {
+		if (sessionCount === 0) return true;
 		if (searchQuery.trim()) return false;
 		if (key in collapsedGroups) return Boolean(collapsedGroups[key]);
 		return key === DISCORD_GROUP_KEY;
@@ -189,15 +190,38 @@
 					class:active={group.workspacePath === shellStore.workspacePath}
 					class="session-section"
 				>
-					<button
-						class="section-header"
-						aria-expanded={!isCollapsed(group.workspacePath)}
-						onclick={() => toggleGroup(group.workspacePath)}
-						title={group.workspacePath}
-					>
-						<span>{group.label}</span><span>{group.sessions.length}</span>
-					</button>
-					{#if !isCollapsed(group.workspacePath)}
+					<div class="section-header-row">
+						<button
+							class="section-header"
+							aria-expanded={!isCollapsed(group.workspacePath, group.sessions.length)}
+							onclick={() => toggleGroup(group.workspacePath)}
+							title={group.workspacePath}
+						>
+							<span>{group.label}</span>
+						</button>
+						{#if group.canDelete}
+							<button
+								type="button"
+								class="workspace-add workspace-delete"
+								aria-label={`Delete workspace ${group.label}`}
+								title={`Delete workspace ${group.label}`}
+								onclick={() => requestDeleteWorkspace(group.workspacePath)}
+							>
+								<Trash2 size={13} stroke-width={1.9} />
+							</button>
+						{/if}
+						<button
+							type="button"
+							class="workspace-add"
+							aria-label={`New chat in ${group.label}`}
+							title={`New chat in ${group.label}`}
+							onclick={() => newChatInWorkspace(group.workspacePath)}
+						>
+							<Plus size={13} stroke-width={2.2} />
+						</button>
+						<span class="workspace-count">{group.sessions.length}</span>
+					</div>
+					{#if !isCollapsed(group.workspacePath, group.sessions.length)}
 						{#each group.sessions as session (session.id)}
 							<SessionRow
 								{session}

@@ -99,7 +99,8 @@
 		collapsedGroups = { ...collapsedGroups, [path]: !isGroupCollapsed(path) };
 	}
 
-	function isGroupCollapsed(path: string): boolean {
+	function isGroupCollapsed(path: string, sessionCount = 1): boolean {
+		if (sessionCount === 0) return true;
 		if (searchQuery.trim()) return false;
 		if (path in collapsedGroups) {
 			return Boolean(collapsedGroups[path]);
@@ -172,7 +173,8 @@
 					label={group.label}
 					workspacePath={group.workspacePath}
 					sessions={group.sessions}
-					collapsed={isGroupCollapsed(group.workspacePath)}
+					canDelete={group.canDelete}
+					collapsed={isGroupCollapsed(group.workspacePath, group.sessions.length)}
 					active={group.workspacePath === highlightWorkspacePath}
 					searchActive={!!searchQuery.trim()}
 					{currentSessionId}
