@@ -33,7 +33,6 @@ type RequestOptions struct {
 type Request struct {
 	Model           string      `json:"model"`
 	Input           []InputItem `json:"input"`
-	Instructions    string      `json:"instructions,omitempty"`
 	Tools           []Tool      `json:"tools,omitempty"`
 	Reasoning       *Reasoning  `json:"reasoning,omitempty"`
 	MaxOutputTokens int         `json:"max_output_tokens,omitempty"`
@@ -131,13 +130,20 @@ func BuildRequest(req *cometsdk.Request, opts RequestOptions) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Top-level instructions are appended after input and billed uncached.
+	// A developer message at the start of input is part of the reusable prefix.
+	if system := strings.TrimSpace(req.System); system != "" {
+		input = append([]InputItem{{
+			Role:    "developer",
+			Content: []ContentPart{{Type: "input_text", Text: system}},
+		}}, input...)
+	}
 	out := Request{
-		Model:        req.Model,
-		Input:        input,
-		Instructions: req.System,
-		Store:        false,
-		Stream:       true,
-		Temperature:  req.Temperature,
+		Model:       req.Model,
+		Input:       input,
+		Store:       false,
+		Stream:      true,
+		Temperature: req.Temperature,
 	}
 	if !opts.DisableReasoningSummary || req.ReasoningEffort != "" {
 		// Ask for a displayable summary when the model supports it. Providers

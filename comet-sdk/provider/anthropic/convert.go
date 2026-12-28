@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strings"
 
 	cometsdk "github.com/Cometline/cometline/comet-sdk"
 	"github.com/Cometline/cometline/comet-sdk/internal/providerbase"
@@ -14,7 +15,7 @@ import (
 type anthropicRequest struct {
 	Model        string                 `json:"model"`
 	MaxTokens    int                    `json:"max_tokens"`
-	System       string                 `json:"system,omitempty"`
+	System       []anthropicSystemBlock `json:"system,omitempty"`
 	Messages     []anthropicMessage     `json:"messages"`
 	Tools        []anthropicTool        `json:"tools,omitempty"`
 	OutputConfig *anthropicOutputConfig `json:"output_config,omitempty"`
@@ -23,6 +24,16 @@ type anthropicRequest struct {
 
 type anthropicOutputConfig struct {
 	Effort string `json:"effort,omitempty"`
+}
+
+type anthropicCacheControl struct {
+	Type string `json:"type"`
+}
+
+type anthropicSystemBlock struct {
+	Type         string                 `json:"type"`
+	Text         string                 `json:"text"`
+	CacheControl *anthropicCacheControl `json:"cache_control,omitempty"`
 }
 
 type anthropicMessage struct {
@@ -67,6 +78,20 @@ type anthropicTool struct {
 // toolIDRe matches valid Anthropic tool call ID characters.
 var toolIDRe = regexp.MustCompile(`[^a-zA-Z0-9_\-]`)
 
+// systemBlocks marks the system prompt as a cache breakpoint. Anthropic only
+// caches a prefix when a block asks for it. An empty prompt stays omitted.
+func systemBlocks(system string) []anthropicSystemBlock {
+	text := strings.TrimSpace(system)
+	if text == "" {
+		return nil
+	}
+	return []anthropicSystemBlock{{
+		Type:         "text",
+		Text:         text,
+		CacheControl: &anthropicCacheControl{Type: "ephemeral"},
+	}}
+}
+
 // sanitiseToolCallID strips any characters not in [a-zA-Z0-9_-].
 func sanitiseToolCallID(id string) string {
 	return toolIDRe.ReplaceAllString(id, "_")
@@ -93,7 +118,7 @@ func toAnthropicRequest(req *cometsdk.Request) ([]byte, error) {
 	ar := anthropicRequest{
 		Model:     req.Model,
 		MaxTokens: maxTokens,
-		System:    req.System,
+		System:    systemBlocks(req.System),
 		Messages:  msgs,
 		Stream:    true,
 	}

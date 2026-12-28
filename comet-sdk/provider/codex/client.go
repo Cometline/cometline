@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 
 	cometsdk "github.com/Cometline/cometline/comet-sdk"
 	"github.com/Cometline/cometline/comet-sdk/internal/providerbase"
@@ -98,6 +99,12 @@ func (p *provider) doRequest(ctx context.Context, req *cometsdk.Request, disable
 	header := http.Header{}
 	header.Set("Authorization", "Bearer "+token.AccessToken)
 	addCodexResponseHeaders(header, token, req.Model == "gpt-5.6-luna")
+	// ChatGPT's Codex backend routes prompt-cache affinity from these headers,
+	// not from a body field. A body prompt_cache_key is rejected.
+	if key := strings.TrimSpace(req.CacheKey); key != "" {
+		header.Set("session-id", key)
+		header.Set("thread-id", key)
+	}
 	return providerbase.PostSSE(ctx, client, providerbase.SSERequest{
 		ProviderID: providerID,
 		ErrPrefix:  "codex",

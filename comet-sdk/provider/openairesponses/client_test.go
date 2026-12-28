@@ -63,7 +63,8 @@ func TestStream_RequestShape(t *testing.T) {
 	require.Equal(t, "/v1/responses", gotPath)
 	require.Equal(t, "Bearer test-key", gotAuth)
 	require.Equal(t, "gpt-5.6-luna", body["model"])
-	require.Equal(t, "Be concise.", body["instructions"])
+	_, hasInstructions := body["instructions"]
+	require.False(t, hasInstructions)
 	require.Equal(t, false, body["store"])
 	require.Equal(t, true, body["stream"])
 	require.Equal(t, float64(512), body["max_output_tokens"])
@@ -72,8 +73,10 @@ func TestStream_RequestShape(t *testing.T) {
 
 	input, ok := body["input"].([]any)
 	require.True(t, ok)
-	require.Len(t, input, 1)
-	user := input[0].(map[string]any)
+	require.Len(t, input, 2)
+	developer := input[0].(map[string]any)
+	require.Equal(t, "developer", developer["role"])
+	user := input[1].(map[string]any)
 	require.Equal(t, "user", user["role"])
 	parts := user["content"].([]any)
 	require.Equal(t, map[string]any{"type": "input_text", "text": "hello"}, parts[0])
