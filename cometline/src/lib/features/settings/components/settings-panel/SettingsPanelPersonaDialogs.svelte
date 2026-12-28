@@ -202,6 +202,18 @@
 						</div>
 					</div>
 				{/if}
+				{#if editor.personaEditorSoulStale}
+					<div class="persona-editor-soul-stale" role="status">
+						The live SOUL changed while this editor was open.
+						<button
+							type="button"
+							class="secondary"
+							onclick={() => editor.reloadPersonaEditorSoul()}
+						>
+							Reload SOUL
+						</button>
+					</div>
+				{/if}
 				<label class="settings-field">
 					<span>SOUL.md content</span>
 					<textarea rows="10" bind:value={editor.personaEditorSoul}></textarea>

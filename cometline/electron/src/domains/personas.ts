@@ -12,6 +12,7 @@ import type {
 	ReadPersonaSoulResult,
 	SaveCustomPersonaResult
 } from '../shared/api.js';
+import { cometmindDataDir } from './terminal-env.js';
 
 type PersonaFileSystem = Pick<
 	typeof import('node:fs'),
@@ -113,7 +114,10 @@ export function createPersonas(dependencies: PersonaDependencies) {
 	}
 
 	function getPersonasDir() {
-		const directory = path.join(dependencies.homedir(), '.cometmind', 'personas');
+		const directory = path.join(
+			cometmindDataDir(dependencies.environment, dependencies.homedir()),
+			'personas'
+		);
 		if (!fs.existsSync(directory)) fs.mkdirSync(directory, { recursive: true });
 		return directory;
 	}

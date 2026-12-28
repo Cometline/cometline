@@ -235,3 +235,20 @@ describe('persona avatar editor', () => {
 		expect(saveCustomPersona).not.toHaveBeenCalled();
 	});
 });
+
+describe('persona soul editor freshness', () => {
+	it('blocks save when the live SOUL changed underneath the editor', async () => {
+		const { editor, saveCustomPersona } = setup();
+		let soul = 'initial';
+		vi.stubGlobal('electronAPI', {
+			listCustomPersonas: async () => [ren],
+			readBuiltinSoul: async () => ({ ok: true, content: soul })
+		});
+		await editor.openBuiltinPersonaEditor('orb', 'Orb');
+		soul = 'approved elsewhere';
+		await editor.submitPersonaEditor();
+		expect(saveCustomPersona).not.toHaveBeenCalled();
+		expect(editor.personaEditorSoulStale).toBe(true);
+		expect(editor.personaEditorError).toContain('SOUL changed');
+	});
+});

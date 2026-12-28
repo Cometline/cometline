@@ -14,6 +14,7 @@ import {
 	openScreenCaptureSettings,
 	requestScreenCaptureAccess
 } from './media-permissions.js';
+import type { createOrbSoulProposal } from './orb-soul-proposal.js';
 import type { createPersonas } from './personas.js';
 import type { createPdfPreviewRegistry } from './pdf-preview.js';
 import type { createProviderAuth } from './provider-auth.js';
@@ -57,6 +58,7 @@ export interface RuntimeIpcDependencies {
 	terminals: Terminals;
 	settings: SettingsDomain;
 	personas: Personas;
+	orbSoulProposal: ReturnType<typeof createOrbSoulProposal>;
 	providerAuth: ProviderAuth;
 	ollama: OllamaService;
 	cometMind: CometMindLifecycle;
@@ -215,6 +217,11 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			dependencies.personas.readPersonaSoul(personaId),
 		resetBuiltinPersona: (_event: IpcMainInvokeEvent, id: unknown) =>
 			dependencies.personas.resetBuiltinPersona(id),
+		getOrbSoulProposal: () => dependencies.orbSoulProposal.getOrbSoulProposal(),
+		approveOrbSoulProposal: () => dependencies.orbSoulProposal.approveOrbSoulProposal(),
+		rejectOrbSoulProposal: () => dependencies.orbSoulProposal.rejectOrbSoulProposal(),
+		restoreOrbSoulHistory: (_event: IpcMainInvokeEvent, id: unknown) =>
+			dependencies.orbSoulProposal.restoreOrbSoulHistory(String(id ?? '')),
 		saveCustomPersona: (_event: IpcMainInvokeEvent, payload: unknown) =>
 			dependencies.personas.saveCustomPersona(record(payload)),
 		deleteCustomPersona: (_event: IpcMainInvokeEvent, id: unknown) =>

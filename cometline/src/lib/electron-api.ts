@@ -3,6 +3,9 @@ export type {
 	DeleteCustomPersonaResult,
 	ElectronAPI,
 	MiniWindowState,
+	OrbSoulHistoryEntry,
+	OrbSoulProposalMeta,
+	OrbSoulProposalState,
 	RuntimeReloadOutcome,
 	SaveCustomPersonaResult,
 	UpdateState
