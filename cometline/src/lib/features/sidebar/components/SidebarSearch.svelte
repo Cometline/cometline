@@ -9,7 +9,7 @@
 	}: {
 		searchQuery?: string;
 		searchInput?: HTMLInputElement | null;
-		onNewChat: () => void;
+		onNewChat: (workspacePath?: string) => void;
 	} = $props();
 </script>
 

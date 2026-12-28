@@ -1,8 +1,11 @@
 <script lang="ts">
-	import { X } from '@lucide/svelte';
+	import { onMount } from 'svelte';
+	import { Plus, Trash2, X } from '@lucide/svelte';
 	import { flip } from 'svelte/animate';
 	import type { Session } from '#lib/types.js';
 	import { deleteSession, updateSession } from '#lib/client/cometmind.js';
+	import { loadWorkspacePaths } from '#lib/workspaces/load-workspace-paths.js';
+	import { deleteEmptyWorkspaceRegistration } from '#lib/features/sidebar/delete-empty-workspace.js';
 	import {
 		createMiniWindowSession,
 		navigateMiniToSession
@@ -20,7 +23,8 @@
 		layoutSessionsForSidebar,
 		PINNED_GROUP_KEY,
 		DISCORD_GROUP_KEY,
-		isDiscordSession
+		isDiscordSession,
+		workspaceLabel
 	} from '#lib/sessions/group-by-workspace.js';
 	import SidebarSearch from '#lib/features/sidebar/components/SidebarSearch.svelte';
 	import SessionRow from '#lib/features/sidebar/components/SessionRow.svelte';
@@ -36,7 +40,7 @@
 	}: {
 		onClose: () => void;
 		onSelectSession: (session: Session) => void;
-		onNewChat: () => void;
+		onNewChat: (workspacePath?: string) => void;
 	} = $props();
 
 	let searchQuery = $state('');
@@ -45,6 +49,9 @@
 	let deletingID = $state<string | null>(null);
 	let pinningID = $state<string | null>(null);
 	let pendingDelete = $state<Session | null>(null);
+	let registeredWorkspacePaths = $state<string[]>([]);
+	let removedWorkspacePaths = $state<string[]>([]);
+	let pendingWorkspaceDelete = $state<string | null>(null);
 	let terminalDeleteSession = $state<Session | null>(null);
 	let filteredSessions = $derived.by(() => {
 		const query = searchQuery.trim().toLowerCase();
@@ -57,10 +64,61 @@
 		layoutSessionsForSidebar(
 			filteredSessions,
 			shellStore.sidebarOrderWorkspacePath,
-			shellStore.sidebarOrderDiscordActive
+			shellStore.sidebarOrderDiscordActive,
+			visibleRegisteredPaths(),
+			sessionStore.sessions
 		)
 	);
 	let totalSessions = $derived(filteredSessions.length);
+
+	function visibleRegisteredPaths(): string[] {
+		const removed = new Set(removedWorkspacePaths);
+		return registeredWorkspacePaths.filter((path) => !removed.has(path));
+	}
+
+	async function refreshRegisteredWorkspaces() {
+		try {
+			const result = await loadWorkspacePaths(
+				shellStore.sidebarOrderWorkspacePath || undefined
+			);
+			registeredWorkspacePaths = result.paths;
+		} catch {
+			registeredWorkspacePaths = shellStore.sidebarOrderWorkspacePath
+				? [shellStore.sidebarOrderWorkspacePath]
+				: [];
+		}
+	}
+
+	function canDeleteWorkspace(workspacePath: string): boolean {
+		return (
+			sidebarLayout.workspaceGroups.find((item) => item.workspacePath === workspacePath)
+				?.canDelete ?? false
+		);
+	}
+
+	function requestDeleteWorkspace(workspacePath: string) {
+		if (!canDeleteWorkspace(workspacePath)) return;
+		pendingWorkspaceDelete = workspacePath;
+	}
+
+	async function confirmDeleteWorkspace() {
+		const workspacePath = pendingWorkspaceDelete;
+		pendingWorkspaceDelete = null;
+		if (!workspacePath || !canDeleteWorkspace(workspacePath)) return;
+		const removed = await deleteEmptyWorkspaceRegistration(workspacePath);
+		if (!removed) {
+			await refreshRegisteredWorkspaces();
+			return;
+		}
+		removedWorkspacePaths = [...removedWorkspacePaths, workspacePath];
+		registeredWorkspacePaths = registeredWorkspacePaths.filter(
+			(path) => path !== workspacePath
+		);
+	}
+
+	onMount(() => {
+		void refreshRegisteredWorkspaces();
+	});
 
 	function isCollapsed(key: string) {
 		if (searchQuery.trim()) return false;
@@ -74,6 +132,10 @@
 
 	function selectSession(session: Session) {
 		onSelectSession(session);
+	}
+
+	function newChatInWorkspace(workspacePath: string) {
+		onNewChat(workspacePath);
 	}
 
 	export function focusSearch() {
@@ -189,14 +251,37 @@
 					class:active={group.workspacePath === shellStore.workspacePath}
 					class="session-section"
 				>
-					<button
-						class="section-header"
-						aria-expanded={!isCollapsed(group.workspacePath)}
-						onclick={() => toggleGroup(group.workspacePath)}
-						title={group.workspacePath}
-					>
-						<span>{group.label}</span><span>{group.sessions.length}</span>
-					</button>
+					<div class="section-header-row">
+						<button
+							class="section-header"
+							aria-expanded={!isCollapsed(group.workspacePath)}
+							onclick={() => toggleGroup(group.workspacePath)}
+							title={group.workspacePath}
+						>
+							<span>{group.label}</span>
+						</button>
+						{#if group.canDelete}
+							<button
+								type="button"
+								class="workspace-add workspace-delete"
+								aria-label={`Delete workspace ${group.label}`}
+								title={`Delete workspace ${group.label}`}
+								onclick={() => requestDeleteWorkspace(group.workspacePath)}
+							>
+								<Trash2 size={13} stroke-width={1.9} />
+							</button>
+						{/if}
+						<button
+							type="button"
+							class="workspace-add"
+							aria-label={`New chat in ${group.label}`}
+							title={`New chat in ${group.label}`}
+							onclick={() => newChatInWorkspace(group.workspacePath)}
+						>
+							<Plus size={13} stroke-width={2.2} />
+						</button>
+						<span class="workspace-count">{group.sessions.length}</span>
+					</div>
 					{#if !isCollapsed(group.workspacePath)}
 						{#each group.sessions as session (session.id)}
 							<SessionRow
@@ -242,12 +327,21 @@
 			</section>
 		{/if}
 
-		{#if totalSessions === 0}
+		{#if totalSessions === 0 && sidebarLayout.workspaceGroups.length === 0}
 			<p class="session-empty">
 				{searchQuery.trim() ? 'No chats match your search' : 'No chats yet'}
 			</p>
 		{/if}
 	</div>
+
+	<ConfirmActionModal
+		open={Boolean(pendingWorkspaceDelete)}
+		title={`Remove ${pendingWorkspaceDelete ? workspaceLabel(pendingWorkspaceDelete) : ''}?`}
+		description="This removes the empty workspace from the sidebar. It does not delete files on disk."
+		confirmLabel="Remove"
+		onCancel={() => (pendingWorkspaceDelete = null)}
+		onConfirm={() => void confirmDeleteWorkspace()}
+	/>
 
 	<ConfirmActionModal
 		open={Boolean(pendingDelete)}
@@ -342,6 +436,62 @@
 		);
 	}
 
+	.section-header-row {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		min-width: 0;
+	}
+
+	.section-header-row .section-header {
+		flex: 1;
+		width: auto;
+	}
+
+	.workspace-add {
+		display: grid;
+		place-items: center;
+		flex-shrink: 0;
+		width: 18px;
+		height: 18px;
+		padding: 0;
+		border: none;
+		border-radius: 5px;
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+
+	.workspace-add:hover {
+		background: rgba(15, 23, 42, 0.08);
+		color: var(--text-main);
+	}
+
+	.workspace-count {
+		flex-shrink: 0;
+		margin-right: 6px;
+		padding: 1px 5px;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--text-main) 7%, transparent);
+		color: var(--text-muted);
+		font-size: 11px;
+		font-weight: 650;
+	}
+
+	.workspace-delete {
+		opacity: 0;
+	}
+
+	.section-header-row:hover .workspace-delete,
+	.section-header-row:focus-within .workspace-delete {
+		opacity: 1;
+	}
+
+	.workspace-delete:hover {
+		background: rgba(180, 35, 24, 0.08);
+		color: var(--status-error);
+	}
+
 	.session-section.pinned {
 		background: color-mix(
 			in srgb,
@@ -377,7 +527,7 @@
 		cursor: pointer;
 	}
 
-	.section-header span:last-child {
+	.section-header > span:last-child:not(:first-child) {
 		padding: 1px 5px;
 		border-radius: 999px;
 		background: color-mix(in srgb, var(--text-main) 7%, transparent);

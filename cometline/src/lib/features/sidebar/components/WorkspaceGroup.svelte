@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ChevronDown, ChevronRight, Folder, Plus } from '@lucide/svelte';
+	import { ChevronDown, ChevronRight, Folder, Plus, Trash2 } from '@lucide/svelte';
 	import type { Session } from '#lib/types.js';
 	import WorkspaceSessionList from '#lib/features/sidebar/components/sidebar/WorkspaceSessionList.svelte';
 
@@ -7,6 +7,7 @@
 		label,
 		workspacePath,
 		sessions,
+		canDelete = false,
 		collapsed,
 		active = false,
 		searchActive = false,
@@ -15,6 +16,7 @@
 		pinningID,
 		onToggle,
 		onNewSession,
+		onDeleteWorkspace,
 		onSelectSession,
 		onDeleteSession,
 		onPinSession,
@@ -24,6 +26,7 @@
 		label: string;
 		workspacePath: string;
 		sessions: Session[];
+		canDelete?: boolean;
 		collapsed: boolean;
 		active?: boolean;
 		searchActive?: boolean;
@@ -32,6 +35,7 @@
 		pinningID: string | null;
 		onToggle: () => void;
 		onNewSession?: (workspacePath: string) => void;
+		onDeleteWorkspace?: (workspacePath: string) => void;
 		onSelectSession: (session: Session) => void;
 		onDeleteSession: (session: Session) => void;
 		onPinSession: (session: Session) => void;
@@ -60,6 +64,17 @@
 				<Folder size={13} stroke-width={1.8} class="workspace-folder" />
 				<span class="workspace-label">{label}</span>
 			</button>
+			{#if onDeleteWorkspace && canDelete}
+				<button
+					type="button"
+					class="workspace-add workspace-delete"
+					aria-label={`Delete workspace ${label}`}
+					title={`Delete workspace ${label}`}
+					onclick={() => onDeleteWorkspace(workspacePath)}
+				>
+					<Trash2 size={13} stroke-width={1.9} />
+				</button>
+			{/if}
 			{#if onNewSession}
 				<button
 					type="button"
@@ -207,7 +222,9 @@
 	}
 
 	.workspace-group:hover .workspace-header,
-	.workspace-group:hover .workspace-add {
+	.workspace-group:hover .workspace-add,
+	.workspace-header-row:hover .workspace-delete,
+	.workspace-header-row:focus-within .workspace-delete {
 		color: var(--text-muted);
 	}
 
@@ -225,9 +242,23 @@
 		cursor: pointer;
 	}
 
+	.workspace-delete {
+		opacity: 0;
+	}
+
+	.workspace-header-row:hover .workspace-delete,
+	.workspace-header-row:focus-within .workspace-delete {
+		opacity: 1;
+	}
+
 	.workspace-add:hover {
 		background: rgba(15, 23, 42, 0.08);
 		color: var(--text-main);
+	}
+
+	.workspace-delete:hover {
+		background: rgba(180, 35, 24, 0.08);
+		color: var(--status-error);
 	}
 
 	.workspace-group.active .workspace-add {
