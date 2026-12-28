@@ -3,7 +3,7 @@
 	import { BUILTIN_PERSONAS, builtinPersonaFaceToken } from '#lib/personas/builtins.js';
 	import { faceExpressionForAction, type FaceAction } from '#lib/personas/face-action.js';
 	import {
-		FACE_PALETTE,
+		FACE_COLORS,
 		FACE_SHAPES,
 		faceToken,
 		type FaceColorId,
@@ -86,6 +86,23 @@
 				</figure>
 			{/each}
 		</div>
+		<div class="row">
+			{#each BOTS as bot (bot.id)}
+				<figure>
+					{@render mark(
+						'circle',
+						'orb',
+						'idle',
+						32,
+						bot.token,
+						bot.src,
+						bot.srcset,
+						`${bot.id}:chat`
+					)}
+					<figcaption>{bot.label} 32</figcaption>
+				</figure>
+			{/each}
+		</div>
 		{#if !live}
 			{#each BOTS as bot (bot.id)}
 				<div class="row">
@@ -113,22 +130,12 @@
 		<p>{ACTIONS[at]}</p>
 		<div class="row">
 			{#each FACE_SHAPES as shape, i (shape.id)}
-				{@render mark(
-					shape.id,
-					FACE_PALETTE[i % FACE_PALETTE.length]!.id,
-					ACTIONS[at]!,
-					96
-				)}
+				{@render mark(shape.id, FACE_COLORS[i % FACE_COLORS.length]!.id, ACTIONS[at]!, 96)}
 			{/each}
 		</div>
 		<div class="row">
 			{#each FACE_SHAPES as shape, i (shape.id)}
-				{@render mark(
-					shape.id,
-					FACE_PALETTE[i % FACE_PALETTE.length]!.id,
-					ACTIONS[at]!,
-					40
-				)}
+				{@render mark(shape.id, FACE_COLORS[i % FACE_COLORS.length]!.id, ACTIONS[at]!, 40)}
 			{/each}
 		</div>
 	{:else}
@@ -138,7 +145,7 @@
 		{#each FACE_SHAPES as shape, i (shape.id)}
 			<div class="row">
 				{#each ACTIONS as action (action)}
-					{@render mark(shape.id, FACE_PALETTE[i % FACE_PALETTE.length]!.id, action, 72)}
+					{@render mark(shape.id, FACE_COLORS[i % FACE_COLORS.length]!.id, action, 72)}
 				{/each}
 			</div>
 		{/each}

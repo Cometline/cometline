@@ -131,8 +131,6 @@ const TEXTURES: Record<FaceColorId, Texture> = {
 			join([0, 1, 2], (i) => hair(9.4 + i * 4, 24 - i * 4, 8 - i, 8, 0.9, 0.36)),
 		light: join([0, 1, 2], (i) => hair(9 + i * 4, 23.6 - i * 4.4, 7.4 - i, -100, -0.9, 0.36))
 	},
-	minako: { dark: '', light: '' },
-	souma: { dark: '', light: '' },
 	// Terrazzo.
 	sand: {
 		dark: join([0, 1, 2, 3, 4, 5, 6, 7, 8], (i) =>

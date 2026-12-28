@@ -48,22 +48,27 @@ describe('persona marks', () => {
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
-	it('draws catalog looks on the shared face instead of a picture', () => {
+	it('draws catalog personas as blob faces instead of a picture', () => {
 		const minako = render(PersonaMark, {
-			props: { avatarSrc: '', avatarToken: 'f:circle:minako' }
+			props: { avatarSrc: '', avatarToken: 'f:minako:sand' }
 		});
-		expect(minako.container.querySelector('.look-eyes')).toBeTruthy();
-		expect(minako.container.querySelector('.sky')).toBeTruthy();
+		expect(minako.container.querySelector('path')).toHaveAttribute(
+			'fill',
+			faceColor('sand').fill
+		);
+		expect(minako.container.querySelector('.eyes.curious')).toBeTruthy();
 		expect(minako.container.querySelector('img')).toBeNull();
 		const souma = render(PersonaMark, {
-			props: { avatarSrc: '', avatarToken: 'f:circle:souma' }
+			props: { avatarSrc: '', avatarToken: 'f:souma:sand' }
 		});
-		expect(souma.container.querySelector('.look-eyes')).toBeTruthy();
+		expect(souma.container.querySelector('path')).toHaveAttribute(
+			'fill',
+			faceColor('sand').fill
+		);
+		expect(souma.container.querySelector('.eyes.curious')).toBeTruthy();
 		const orb = render(PersonaMark, {
 			props: { avatarSrc: '', avatarToken: 'f:circle:cobalt' }
 		});
-		expect(orb.container.querySelector('.look-eyes')).toBeNull();
-		expect(orb.container.querySelector('.sky')).toBeNull();
 		expect(orb.container.querySelector('.eyes.curious')).toBeTruthy();
 	});
 

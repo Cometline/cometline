@@ -9,8 +9,8 @@ import {
 } from '#lib/personas/builtins.js';
 import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
 import {
-	FACE_PALETTE,
-	FACE_SHAPES,
+	FACE_COLORS,
+	FACE_SHAPE_PALETTE,
 	faceToken,
 	resolveAvatarToken,
 	type FaceColorId,
@@ -266,9 +266,9 @@ export function createSettingsPanelPersonaEditor(deps: {
 		personaEditorAvatarMode = 'face';
 		personaEditorAvatarDataUrl = undefined;
 		personaEditorAvatarToken = faceToken(
-			pick(FACE_SHAPES).id as FaceShapeId,
+			pick(FACE_SHAPE_PALETTE).id as FaceShapeId,
 			DEFAULT_FACE_EXPRESSION,
-			pick(FACE_PALETTE).id as FaceColorId
+			pick(FACE_COLORS).id as FaceColorId
 		);
 	}
 

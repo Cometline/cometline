@@ -67,20 +67,26 @@ describe('resolveAvatarToken', () => {
 			expression: 'curious',
 			color: 'orb'
 		});
-		expect(resolveAvatarToken('f:circle:minako', 'seed')).toMatchObject({
-			shape: 'circle',
+		expect(resolveAvatarToken('f:minako:sand', 'seed')).toMatchObject({
+			shape: 'minako',
 			expression: 'curious',
-			color: 'minako'
+			color: 'sand'
 		});
-		expect(resolveAvatarToken('f:circle:souma', 'seed')).toMatchObject({
-			shape: 'circle',
+		expect(resolveAvatarToken('f:souma:sand', 'seed')).toMatchObject({
+			shape: 'souma',
 			expression: 'curious',
-			color: 'souma'
+			color: 'sand'
+		});
+		expect(resolveAvatarToken('f:minako:curious:sand', 'seed')).toMatchObject({
+			token: 'f:minako:curious:sand'
+		});
+		expect(resolveAvatarToken('f:souma:curious:sand', 'seed')).toMatchObject({
+			token: 'f:souma:curious:sand'
 		});
 	});
 
 	it('stores blink as a paint substitute, not an expression', () => {
-		expect(FACE_SHAPES).toHaveLength(14);
+		expect(FACE_SHAPES).toHaveLength(16);
 		expect(FACE_SHAPES.map((shape) => shape.id)).toEqual([
 			'circle',
 			'pebble',
@@ -95,7 +101,9 @@ describe('resolveAvatarToken', () => {
 			'pentagon',
 			'ghost',
 			'jellyfish',
-			'octopus'
+			'octopus',
+			'minako',
+			'souma'
 		]);
 		expect(FACE_EXPRESSIONS.map((expression) => expression.id)).toContain('curious');
 		expect(FACE_EXPRESSIONS.map((expression) => expression.id)).not.toContain('blink');

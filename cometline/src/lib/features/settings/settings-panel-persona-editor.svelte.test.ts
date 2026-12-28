@@ -37,15 +37,15 @@ describe('persona avatar editor', () => {
 		});
 		await editor.openBuiltinPersonaEditor('minako', 'Minako');
 		expect(resolveAvatarToken(editor.personaEditorAvatarToken, 'minako')).toMatchObject({
-			shape: 'circle',
+			shape: 'minako',
 			expression: 'curious',
-			color: 'minako'
+			color: 'sand'
 		});
 		await editor.openBuiltinPersonaEditor('souma', 'Souma');
 		expect(resolveAvatarToken(editor.personaEditorAvatarToken, 'souma')).toMatchObject({
-			shape: 'circle',
+			shape: 'souma',
 			expression: 'curious',
-			color: 'souma'
+			color: 'sand'
 		});
 	});
 
@@ -151,19 +151,19 @@ describe('persona avatar editor', () => {
 
 	it('installs a catalog persona as a face token, not a picture', async () => {
 		const { editor, saveCustomPersona } = setup();
-		await editor.installCatalogPersona('minako', 'Minako', 'f:circle:minako', 'SOUL');
+		await editor.installCatalogPersona('minako', 'Minako', 'f:minako:sand', 'SOUL');
 		expect(saveCustomPersona).toHaveBeenCalledWith(
 			expect.objectContaining({
 				id: 'minako',
 				job: '',
-				avatarToken: 'f:circle:minako'
+				avatarToken: 'f:minako:sand'
 			})
 		);
 	});
 
 	it('shows the catalog save error instead of leaving the add button in place', async () => {
 		const { editor } = setup();
-		await editor.installCatalogPersona('minako', 'Minako', 'f:circle:minako', '');
+		await editor.installCatalogPersona('minako', 'Minako', 'f:minako:sand', '');
 		expect(editor.personaEditorError).toBe('SOUL content cannot be empty.');
 	});
 

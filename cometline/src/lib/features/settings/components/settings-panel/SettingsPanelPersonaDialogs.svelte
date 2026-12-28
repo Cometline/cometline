@@ -4,7 +4,7 @@
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
 	import {
-		FACE_PALETTE,
+		FACE_COLORS,
 		FACE_SHAPES,
 		faceToken,
 		resolveAvatarToken,
@@ -189,7 +189,7 @@
 							role="group"
 							aria-labelledby="persona-editor-color"
 						>
-							{#each FACE_PALETTE as color (color.id)}
+							{#each FACE_COLORS as color (color.id)}
 								<button
 									type="button"
 									aria-pressed={faceColor === color.id}
