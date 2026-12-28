@@ -17,6 +17,7 @@ func TestProposeSoulUpdateMainOrbOnly(t *testing.T) {
 		"main":   {ID: "main", PersonaID: "orb"},
 		"child":  {ID: "child", PersonaID: "orb", ParentSessionID: "main"},
 		"auto":   {ID: "auto", PersonaID: "orb", Origin: "autonomy"},
+		"inbox":  {ID: "inbox", PersonaID: "orb", Origin: "inbox"},
 		"minako": {ID: "minako", PersonaID: "minako"},
 	}}, SessionID: "main"}
 	ctx := toolkit.WithToolSession(context.Background(), "main")
@@ -31,7 +32,7 @@ func TestProposeSoulUpdateMainOrbOnly(t *testing.T) {
 	_ = os.Remove(filepath.Join(dir, "personas", orbPersonaID, proposedSoulFilename))
 	_ = os.Remove(filepath.Join(dir, "personas", orbPersonaID, proposalMetaFilename))
 
-	for _, id := range []string{"child", "auto", "minako"} {
+	for _, id := range []string{"child", "auto", "inbox", "minako"} {
 		tool.SessionID = id
 		ctx = toolkit.WithToolSession(context.Background(), id)
 		result, err := tool.Execute(ctx, json.RawMessage(`{"soul_markdown":"next","reason":"test"}`))

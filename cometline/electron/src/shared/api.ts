@@ -268,6 +268,7 @@ export type OrbSoulProposalState =
 			currentContent: string;
 			proposedContent: string;
 			stale: boolean;
+			oversized: boolean;
 			history: OrbSoulHistoryEntry[];
 	  }
 	| { ok: false; error: string };

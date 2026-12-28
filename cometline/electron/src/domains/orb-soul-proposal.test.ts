@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { createOrbSoulProposal, ORB_SOUL_PROPOSAL_META_FILENAME } from './orb-soul-proposal.js';
+import {
+	createOrbSoulProposal,
+	isOrbSoulProposalOversized,
+	ORB_SOUL_PROPOSAL_MAX_BYTES,
+	ORB_SOUL_PROPOSAL_META_FILENAME
+} from './orb-soul-proposal.js';
 
 function memoryFs(files: Map<string, string | Buffer>) {
 	return {
@@ -98,5 +103,42 @@ describe('orb soul proposal review', () => {
 		}
 		expect(saved).toEqual([]);
 		expect(files.has(`${orbDir}/SOUL.proposed.md`)).toBe(true);
+	});
+
+	it('marks proposals at the byte limit as approvable and larger ones as oversized', async () => {
+		const exact = 'a'.repeat(ORB_SOUL_PROPOSAL_MAX_BYTES);
+		expect(isOrbSoulProposalOversized(exact)).toBe(false);
+		expect(isOrbSoulProposalOversized(`${exact}x`)).toBe(true);
+
+		const files = new Map<string, string | Buffer>();
+		const livePath = '/home/test/live.md';
+		files.set(livePath, 'current soul\n');
+		const { proposal, orbDir } = proposalHarness(files, livePath);
+		const { createHash } = await import('node:crypto');
+		const hash = createHash('sha256').update('current soul\n').digest('hex');
+		const writeProposal = async (body: string) => {
+			files.set(
+				`${orbDir}/${ORB_SOUL_PROPOSAL_META_FILENAME}`,
+				JSON.stringify({ reason: 'big', proposed_at: 1, base_hash: hash })
+			);
+			files.set(`${orbDir}/SOUL.proposed.md`, body);
+		};
+
+		await writeProposal(`${exact}x`);
+		const over = await proposal.getOrbSoulProposal();
+		expect(over.ok).toBe(true);
+		if (!over.ok || !over.hasProposal) throw new Error('expected proposal');
+		expect(over.oversized).toBe(true);
+		const blocked = await proposal.approveOrbSoulProposal();
+		expect(blocked.ok).toBe(false);
+		if (blocked.ok) throw new Error('expected failure');
+		expect(blocked.error).toContain('size limit');
+
+		await writeProposal(exact);
+		const atLimit = await proposal.getOrbSoulProposal();
+		expect(atLimit.ok).toBe(true);
+		if (!atLimit.ok || !atLimit.hasProposal) throw new Error('expected proposal');
+		expect(atLimit.oversized).toBe(false);
+		expect(isOrbSoulProposalOversized('a'.repeat(ORB_SOUL_PROPOSAL_MAX_BYTES + 1))).toBe(true);
 	});
 });

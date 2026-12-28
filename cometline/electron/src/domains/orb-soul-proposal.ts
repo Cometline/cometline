@@ -35,6 +35,7 @@ export type OrbSoulProposalState =
 			currentContent: string;
 			proposedContent: string;
 			stale: boolean;
+			oversized: boolean;
 			history: OrbSoulHistoryEntry[];
 	  }
 	| { ok: false; error: string };
@@ -74,6 +75,10 @@ function displaySoulText(raw: string) {
 	return raw.endsWith('\n') ? raw.slice(0, -1) : raw;
 }
 
+export function isOrbSoulProposalOversized(displayedProposedSoul: string) {
+	return Buffer.byteLength(displayedProposedSoul, 'utf8') > ORB_SOUL_PROPOSAL_MAX_BYTES;
+}
+
 async function liveSoulHash(deps: OrbSoulProposalDeps): Promise<string> {
 	const soulPath = deps.resolveSystemPromptPath('orb', deps.getSettings());
 	const raw = await deps.fs.promises.readFile(soulPath);
@@ -107,10 +112,6 @@ async function listHistory(deps: OrbSoulProposalDeps): Promise<OrbSoulHistoryEnt
 	return out.sort((a, b) => b.createdAt - a.createdAt);
 }
 
-function notifyChanged(deps: OrbSoulProposalDeps) {
-	deps.broadcastOrbSoulProposalChanged?.();
-}
-
 export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 	async function getOrbSoulProposal(): Promise<OrbSoulProposalState> {
 		const history = await listHistory(deps);
@@ -128,9 +129,7 @@ export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 			return { ok: false, error: 'Proposal metadata exists but SOUL text is missing.' };
 		}
 		const proposedContent = displaySoulText(proposedRaw);
-		if (Buffer.byteLength(proposedContent, 'utf8') > ORB_SOUL_PROPOSAL_MAX_BYTES) {
-			return { ok: false, error: 'Proposed SOUL exceeds size limit.' };
-		}
+		const oversized = isOrbSoulProposalOversized(proposedContent);
 		const current = await deps.readPersonaSoul('orb');
 		if (!current.ok) {
 			return { ok: false, error: current.error };
@@ -148,6 +147,7 @@ export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 			currentContent: displaySoulText(current.content),
 			proposedContent,
 			stale,
+			oversized,
 			history
 		};
 	}
@@ -160,7 +160,7 @@ export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 				force: true
 			})
 		]);
-		notifyChanged(deps);
+		deps.broadcastOrbSoulProposalChanged?.();
 		return { ok: true };
 	}
 
@@ -185,7 +185,7 @@ export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 				error: 'This proposal is stale because the live SOUL changed. Reject it and ask Orb to propose again.'
 			};
 		}
-		if (Buffer.byteLength(state.proposedContent, 'utf8') > ORB_SOUL_PROPOSAL_MAX_BYTES) {
+		if (state.oversized) {
 			return { ok: false, error: 'Proposed SOUL exceeds size limit.' };
 		}
 		await backupLiveSoul();
@@ -200,7 +200,6 @@ export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 		});
 		if (!result.ok) return result;
 		await rejectOrbSoulProposal();
-		notifyChanged(deps);
 		return result;
 	}
 

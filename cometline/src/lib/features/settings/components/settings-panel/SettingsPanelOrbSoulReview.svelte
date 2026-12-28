@@ -13,49 +13,50 @@
 
 	onMount(() => {
 		void reload();
-		return window.electronAPI?.onOrbSoulProposalChanged?.(() => {
+		const onFocus = () => {
+			void reload();
+		};
+		window.addEventListener('focus', onFocus);
+		const stopChanged = window.electronAPI?.onOrbSoulProposalChanged?.(() => {
 			void reload();
 		});
+		return () => {
+			window.removeEventListener('focus', onFocus);
+			stopChanged?.();
+		};
 	});
 
 	const history = $derived(proposal?.ok ? proposal.history : ([] as OrbSoulHistoryEntry[]));
 
-	async function approve() {
+	async function runReviewAction(
+		action: () => Promise<{ ok: boolean; error?: string } | undefined>
+	) {
 		error = '';
+		busy = true;
+		try {
+			const result = await action();
+			if (result && !result.ok && result.error) error = result.error;
+			await reload();
+		} finally {
+			busy = false;
+		}
+	}
+
+	function approve() {
 		if (!window.electronAPI?.approveOrbSoulProposal) return;
-		busy = true;
-		try {
-			const result = await window.electronAPI.approveOrbSoulProposal();
-			if (!result.ok) error = result.error;
-			await reload();
-		} finally {
-			busy = false;
-		}
+		return runReviewAction(() => window.electronAPI!.approveOrbSoulProposal());
 	}
 
-	async function reject() {
-		error = '';
+	function reject() {
 		if (!window.electronAPI?.rejectOrbSoulProposal) return;
-		busy = true;
-		try {
-			await window.electronAPI.rejectOrbSoulProposal();
-			await reload();
-		} finally {
-			busy = false;
-		}
+		return runReviewAction(async () => {
+			await window.electronAPI!.rejectOrbSoulProposal();
+		});
 	}
 
-	async function restore(id: string) {
-		error = '';
+	function restore(id: string) {
 		if (!window.electronAPI?.restoreOrbSoulHistory) return;
-		busy = true;
-		try {
-			const result = await window.electronAPI.restoreOrbSoulHistory(id);
-			if (!result.ok) error = result.error;
-			await reload();
-		} finally {
-			busy = false;
-		}
+		return runReviewAction(() => window.electronAPI!.restoreOrbSoulHistory(id));
 	}
 </script>
 
@@ -78,7 +79,7 @@
 				<button
 					type="button"
 					class="primary"
-					disabled={busy || proposal.stale}
+					disabled={busy || proposal.stale || proposal.oversized}
 					onclick={() => void approve()}
 				>
 					Approve
@@ -89,6 +90,12 @@
 			<p class="orb-soul-review-warning">
 				The live SOUL changed after this proposal was created. Reject it and ask Orb to
 				propose again.
+			</p>
+		{/if}
+		{#if proposal.oversized}
+			<p class="orb-soul-review-warning">
+				The proposed SOUL exceeds the 16 KiB limit. Reject it and ask Orb to propose a
+				smaller edit.
 			</p>
 		{/if}
 		{#if error}
