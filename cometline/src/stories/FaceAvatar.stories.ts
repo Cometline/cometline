@@ -47,15 +47,3 @@ export const McpBeforeAfter: Story = {
 		}
 	}
 };
-
-export const Reference: Story = {
-	name: 'Reference',
-	args: { page: 'reference', live: true },
-	parameters: {
-		docs: {
-			description: {
-				story: 'Compare the original PNGs with the two silhouettes. Look for full curls and short swept spikes, not a separate wig.'
-			}
-		}
-	}
-};

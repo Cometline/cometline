@@ -13,7 +13,6 @@
 		threadItems,
 		index,
 		avatarSrc,
-		avatarSrcset,
 		sessionId,
 		toolFoldLabel,
 		fold,
@@ -24,7 +23,6 @@
 		threadItems: readonly ChatItem[];
 		index: number;
 		avatarSrc: string;
-		avatarSrcset?: string;
 		sessionId: string;
 		toolFoldLabel: (tool: Extract<ChatItem, { type: 'tool' }>) => string;
 		fold: AssistantStackFoldController;
@@ -38,7 +36,7 @@
 	class="tool-row"
 	continuationRow={!startsSpeakerRun(threadItems, index, 'assistant')}
 >
-	<ThreadAvatar variant="gutter" {avatarSrc} {avatarSrcset} />
+	<ThreadAvatar variant="gutter" {avatarSrc} />
 	<div class="tool-stack">
 		<ToolFoldPanel
 			{item}

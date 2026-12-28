@@ -1,10 +1,6 @@
 <script lang="ts">
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
-	import {
-		BUILTIN_PERSONAS,
-		builtinPersonaAvatarSrc,
-		builtinFaceToken
-	} from '#lib/personas/builtins.js';
+	import { BUILTIN_PERSONAS, builtinFaceToken } from '#lib/personas/builtins.js';
 	import {
 		FACE_ACTIONS as ACTIONS,
 		faceExpressionForAction,
@@ -19,10 +15,7 @@
 		type FaceShapeId
 	} from '#lib/personas/face-token.js';
 
-	let {
-		live = false,
-		page
-	}: { live?: boolean; page?: 'roster' | 'actions' | 'mcp' | 'reference' } = $props();
+	let { live = false, page }: { live?: boolean; page?: 'roster' | 'actions' | 'mcp' } = $props();
 	const BOTS = BUILTIN_PERSONAS.map((bot) => ({ ...bot, token: builtinFaceToken(bot.id) }));
 	let at = $state(0);
 
@@ -96,38 +89,25 @@
 		{:else}
 			<div class="cards">
 				{#each BOTS as bot (bot.id)}
-					{#if page !== 'reference' || bot.id !== 'orb'}
-						<figure>
-							<h3>{bot.label}</h3>
-							<div class="pair">
-								{#if page === 'reference'}<img
-										src={builtinPersonaAvatarSrc(bot.id)}
-										alt={bot.label}
-										width="160"
-										height="160"
-									/>{/if}
-								{#each page === 'mcp' ? [true, false] : [false] as before (before)}
-									{@const action = page === 'mcp' ? 'mcp' : 'idle'}
-									<figure>
-										{@render sample(
-											bot,
-											action,
-											page === 'reference' ? 160 : 128,
-											before
-										)}
-										{@render sample(bot, action, 32, before)}
-										<figcaption>
-											{page === 'mcp'
-												? before
-													? 'Before · lines'
-													: 'After · wrench'
-												: bot.token}
-										</figcaption>
-									</figure>
-								{/each}
-							</div>
-						</figure>
-					{/if}
+					<figure>
+						<h3>{bot.label}</h3>
+						<div class="pair">
+							{#each page === 'mcp' ? [true, false] : [false] as before (before)}
+								{@const action = page === 'mcp' ? 'mcp' : 'idle'}
+								<figure>
+									{@render sample(bot, action, 128, before)}
+									{@render sample(bot, action, 32, before)}
+									<figcaption>
+										{page === 'mcp'
+											? before
+												? 'Before · lines'
+												: 'After · wrench'
+											: bot.token}
+									</figcaption>
+								</figure>
+							{/each}
+						</div>
+					</figure>
 				{/each}
 			</div>
 		{/if}
@@ -136,9 +116,7 @@
 				? '64 + 32 px · Check eye clearance and compare tools with mcp.'
 				: page === 'mcp'
 					? '128 + 32 px · Look for the grip and a steady open jaw, not three lines.'
-					: page === 'reference'
-						? '160 + 32 px · Compare the curls and side part, not the portrait details.'
-						: '128 + 32 px · Cover the names. Can you identify all three silhouettes?'}
+					: '128 + 32 px · Cover the names. Can you identify all three silhouettes?'}
 		</footer>
 	</article>
 {:else}

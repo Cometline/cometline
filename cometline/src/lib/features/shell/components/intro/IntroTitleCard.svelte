@@ -4,7 +4,6 @@
 
 	let {
 		avatarSrc,
-		avatarSrcset,
 		avatarToken = '',
 		seed = '',
 		showWordmark,
@@ -13,7 +12,6 @@
 		projectIconRef = $bindable(null)
 	}: {
 		avatarSrc: string;
-		avatarSrcset: string | undefined;
 		avatarToken?: string;
 		seed?: string;
 		showWordmark: boolean;
@@ -37,13 +35,7 @@
 		{@attach registerIcon}
 		class={['project-icon', { in: showWordmark, 'is-flying': showFlyIcon, face }]}
 	>
-		<PersonaMark
-			{avatarSrc}
-			{avatarSrcset}
-			{avatarToken}
-			{seed}
-			animated={showWordmark && !showFlyIcon}
-		/>
+		<PersonaMark {avatarSrc} {avatarToken} {seed} animated={showWordmark && !showFlyIcon} />
 	</div>
 	<h1 class={['wordmark', { in: showWordmark }]}>
 		<span class="lead">Comet</span><span class="trail">line</span>

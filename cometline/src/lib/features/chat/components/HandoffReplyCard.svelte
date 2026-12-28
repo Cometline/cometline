@@ -17,7 +17,7 @@
 			handoff.personaId
 	);
 	const avatarToken = $derived(personaAvatarToken(resolved, custom));
-	const avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolved, 96));
+	const avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolved));
 	let opening = $state(false);
 
 	async function openConversation() {

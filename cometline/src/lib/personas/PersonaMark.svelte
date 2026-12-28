@@ -5,8 +5,6 @@
 
 	let {
 		avatarSrc,
-		avatarSrcset,
-		sizes,
 		avatarToken = '',
 		seed = '',
 		animated = false,
@@ -15,8 +13,6 @@
 		expression
 	}: {
 		avatarSrc: string;
-		avatarSrcset?: string;
-		sizes?: string;
 		avatarToken?: string;
 		seed?: string;
 		animated?: boolean;
@@ -36,7 +32,7 @@
 {:else if spec.kind === 'glyph'}
 	<span class="glyph" aria-hidden="true"><span>{spec.glyph}</span></span>
 {:else if avatarSrc}
-	<img src={avatarSrc} srcset={avatarSrcset} {sizes} alt="" />
+	<img src={avatarSrc} alt="" />
 {/if}
 
 <style>

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resolvePersona } from './index';
+import { personaAvatarToken, resolvePersona } from './index';
 import { personaAvatarCache } from './avatar-cache.svelte';
 import { faceColor } from './face-token';
 import PersonaMark from './PersonaMark.svelte';
@@ -58,6 +58,26 @@ describe('persona marks', () => {
 		expect(readPersonaAvatar).not.toHaveBeenCalled();
 	});
 
+	it('uses a face only when no uploaded image is set', async () => {
+		const person = {
+			id: 'reader',
+			name: 'Reader',
+			avatarToken: '',
+			avatarPath: '',
+			soulPath: 'SOUL.md',
+			createdAt: 1
+		};
+		expect(personaAvatarToken(resolvePersona(person.id, [person]))).toMatch(/^f:.*:cobalt$/);
+		const uploaded = resolvePersona(person.id, [{ ...person, avatarPath: 'avatar.png' }]);
+		const dataUrl = 'data:image/png;base64,YQ==';
+		vi.stubGlobal('electronAPI', {
+			readPersonaAvatar: vi.fn().mockResolvedValue({ ok: true, dataUrl })
+		});
+		expect(personaAvatarToken(uploaded)).toBe('');
+		await personaAvatarCache.ensureCustomAvatar(person.id);
+		expect(personaAvatarCache.avatarSrcFor(uploaded)).toBe(dataUrl);
+		personaAvatarCache.invalidate(person.id);
+	});
 	it('orbits only the outer marks, not the clipped texture, during swirl', () => {
 		const { container } = render(PersonaMark, {
 			props: {

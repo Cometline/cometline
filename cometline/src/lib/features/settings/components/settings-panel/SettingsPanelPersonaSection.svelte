@@ -70,7 +70,7 @@
 						onclick={() => onSelectPersona(option.id)}
 					>
 						<PersonaMark
-							avatarSrc={personaAvatarCache.avatarSrcFor(resolved, 96)}
+							avatarSrc={personaAvatarCache.avatarSrcFor(resolved)}
 							avatarToken={personaAvatarToken(resolved)}
 							seed={option.id}
 						/>
@@ -121,7 +121,7 @@
 						onclick={() => onSelectPersona(persona.id)}
 					>
 						<PersonaMark
-							avatarSrc={personaAvatarCache.avatarSrcFor(resolved, 96)}
+							avatarSrc={personaAvatarCache.avatarSrcFor(resolved)}
 							avatarToken={personaAvatarToken(resolved)}
 							seed={persona.id}
 						/>
