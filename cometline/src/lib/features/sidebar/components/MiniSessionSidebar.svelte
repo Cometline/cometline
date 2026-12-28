@@ -120,7 +120,8 @@
 		void refreshRegisteredWorkspaces();
 	});
 
-	function isCollapsed(key: string) {
+	function isCollapsed(key: string, sessionCount = 1) {
+		if (sessionCount === 0) return true;
 		if (searchQuery.trim()) return false;
 		if (key in collapsedGroups) return Boolean(collapsedGroups[key]);
 		return key === DISCORD_GROUP_KEY;
@@ -254,7 +255,7 @@
 					<div class="section-header-row">
 						<button
 							class="section-header"
-							aria-expanded={!isCollapsed(group.workspacePath)}
+							aria-expanded={!isCollapsed(group.workspacePath, group.sessions.length)}
 							onclick={() => toggleGroup(group.workspacePath)}
 							title={group.workspacePath}
 						>
@@ -282,7 +283,7 @@
 						</button>
 						<span class="workspace-count">{group.sessions.length}</span>
 					</div>
-					{#if !isCollapsed(group.workspacePath)}
+					{#if !isCollapsed(group.workspacePath, group.sessions.length)}
 						{#each group.sessions as session (session.id)}
 							<SessionRow
 								{session}

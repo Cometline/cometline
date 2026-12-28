@@ -158,7 +158,8 @@
 		void refreshRegisteredWorkspaces();
 	});
 
-	function isGroupCollapsed(path: string): boolean {
+	function isGroupCollapsed(path: string, sessionCount = 1): boolean {
+		if (sessionCount === 0) return true;
 		if (searchQuery.trim()) return false;
 		if (path in collapsedGroups) {
 			return Boolean(collapsedGroups[path]);
@@ -234,7 +235,7 @@
 					workspacePath={group.workspacePath}
 					sessions={group.sessions}
 					canDelete={group.canDelete}
-					collapsed={isGroupCollapsed(group.workspacePath)}
+					collapsed={isGroupCollapsed(group.workspacePath, group.sessions.length)}
 					active={group.workspacePath === highlightWorkspacePath}
 					searchActive={!!searchQuery.trim()}
 					{currentSessionId}
