@@ -1,14 +1,9 @@
 <script lang="ts">
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
-	import {
-		BUILTIN_PERSONAS,
-		builtinPersonaAvatarSrc,
-		builtinPersonaAvatarSrcset,
-		ORB_FACE_TOKEN
-	} from '#lib/personas/builtins.js';
+	import { BUILTIN_PERSONAS, builtinPersonaFaceToken } from '#lib/personas/builtins.js';
 	import { faceExpressionForAction, type FaceAction } from '#lib/personas/face-action.js';
 	import {
-		FACE_COLORS,
+		FACE_PALETTE,
 		FACE_SHAPES,
 		faceToken,
 		type FaceColorId,
@@ -34,9 +29,9 @@
 	const BOTS = BUILTIN_PERSONAS.map((persona) => ({
 		id: persona.id,
 		label: persona.label,
-		token: persona.id === 'orb' ? ORB_FACE_TOKEN : '',
-		src: persona.id === 'orb' ? '' : builtinPersonaAvatarSrc(persona.id),
-		srcset: persona.id === 'orb' ? undefined : builtinPersonaAvatarSrcset(persona.id)
+		token: builtinPersonaFaceToken(persona.id),
+		src: '',
+		srcset: undefined
 	}));
 	let at = $state(0);
 
@@ -91,18 +86,49 @@
 				</figure>
 			{/each}
 		</div>
+		{#if !live}
+			{#each BOTS as bot (bot.id)}
+				<div class="row">
+					{#each ACTIONS as action (action)}
+						<figure>
+							{@render mark(
+								'circle',
+								'orb',
+								action,
+								72,
+								bot.token,
+								bot.src,
+								bot.srcset,
+								`${bot.id}:${action}`
+							)}
+							<figcaption>{bot.label} {action}</figcaption>
+						</figure>
+					{/each}
+				</div>
+			{/each}
+		{/if}
 	</section>
 
 	{#if live}
 		<p>{ACTIONS[at]}</p>
 		<div class="row">
 			{#each FACE_SHAPES as shape, i (shape.id)}
-				{@render mark(shape.id, FACE_COLORS[i % FACE_COLORS.length]!.id, ACTIONS[at]!, 96)}
+				{@render mark(
+					shape.id,
+					FACE_PALETTE[i % FACE_PALETTE.length]!.id,
+					ACTIONS[at]!,
+					96
+				)}
 			{/each}
 		</div>
 		<div class="row">
 			{#each FACE_SHAPES as shape, i (shape.id)}
-				{@render mark(shape.id, FACE_COLORS[i % FACE_COLORS.length]!.id, ACTIONS[at]!, 40)}
+				{@render mark(
+					shape.id,
+					FACE_PALETTE[i % FACE_PALETTE.length]!.id,
+					ACTIONS[at]!,
+					40
+				)}
 			{/each}
 		</div>
 	{:else}
@@ -112,7 +138,7 @@
 		{#each FACE_SHAPES as shape, i (shape.id)}
 			<div class="row">
 				{#each ACTIONS as action (action)}
-					{@render mark(shape.id, FACE_COLORS[i % FACE_COLORS.length]!.id, action, 72)}
+					{@render mark(shape.id, FACE_PALETTE[i % FACE_PALETTE.length]!.id, action, 72)}
 				{/each}
 			</div>
 		{/each}

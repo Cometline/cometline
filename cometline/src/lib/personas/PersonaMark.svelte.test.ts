@@ -48,6 +48,25 @@ describe('persona marks', () => {
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
+	it('draws catalog looks on the shared face instead of a picture', () => {
+		const minako = render(PersonaMark, {
+			props: { avatarSrc: '', avatarToken: 'f:circle:minako' }
+		});
+		expect(minako.container.querySelector('.look-eyes')).toBeTruthy();
+		expect(minako.container.querySelector('.sky')).toBeTruthy();
+		expect(minako.container.querySelector('img')).toBeNull();
+		const souma = render(PersonaMark, {
+			props: { avatarSrc: '', avatarToken: 'f:circle:souma' }
+		});
+		expect(souma.container.querySelector('.look-eyes')).toBeTruthy();
+		const orb = render(PersonaMark, {
+			props: { avatarSrc: '', avatarToken: 'f:circle:cobalt' }
+		});
+		expect(orb.container.querySelector('.look-eyes')).toBeNull();
+		expect(orb.container.querySelector('.sky')).toBeNull();
+		expect(orb.container.querySelector('.eyes.curious')).toBeTruthy();
+	});
+
 	it('paints the live expression instead of the stored token expression', () => {
 		const stored = render(PersonaMark, {
 			props: { avatarSrc: '', avatarToken: 'f:circle:wink' }

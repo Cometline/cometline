@@ -138,8 +138,13 @@ export const FACE_COLORS = [
 	{ id: 'pine', label: 'Olive', fill: '#757b4b', eye: '#faf5ea' },
 	{ id: 'sand', label: 'Sand', fill: '#dcc8a4', eye: '#35302b' },
 	{ id: 'cobalt', label: 'Cobalt', fill: '#2864c4', eye: '#ffffff' },
-	{ id: 'orb', label: 'Terracotta', fill: '#c8694a', eye: '#faf5ea' }
+	{ id: 'orb', label: 'Terracotta', fill: '#c8694a', eye: '#faf5ea' },
+	{ id: 'minako', label: 'Minako', fill: '#f6e3cc', eye: '#3d78d4' },
+	{ id: 'souma', label: 'Souma', fill: '#f6e3cc', eye: '#3d78d4' }
 ] as const;
+export const FACE_PALETTE = FACE_COLORS.filter(
+	(color) => color.id !== 'minako' && color.id !== 'souma'
+);
 export type FaceColorId = (typeof FACE_COLORS)[number]['id'];
 export const PERSONA_AVATAR_MAX_BYTES = 20 * 1024 * 1024;
 

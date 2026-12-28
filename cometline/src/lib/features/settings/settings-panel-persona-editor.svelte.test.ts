@@ -30,6 +30,25 @@ function setup() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('persona avatar editor', () => {
+	it('opens catalog builtins on their shipped faces when nothing has been saved', async () => {
+		const editor = createSettingsPanelPersonaEditor({
+			saveCustomPersona: vi.fn(),
+			deleteCustomPersona: vi.fn()
+		});
+		await editor.openBuiltinPersonaEditor('minako', 'Minako');
+		expect(resolveAvatarToken(editor.personaEditorAvatarToken, 'minako')).toMatchObject({
+			shape: 'circle',
+			expression: 'curious',
+			color: 'minako'
+		});
+		await editor.openBuiltinPersonaEditor('souma', 'Souma');
+		expect(resolveAvatarToken(editor.personaEditorAvatarToken, 'souma')).toMatchObject({
+			shape: 'circle',
+			expression: 'curious',
+			color: 'souma'
+		});
+	});
+
 	it('opens Orb on his current face when nothing has been saved', async () => {
 		const editor = createSettingsPanelPersonaEditor({
 			saveCustomPersona: vi.fn(),
@@ -130,27 +149,21 @@ describe('persona avatar editor', () => {
 		);
 	});
 
-	it('installs a catalog persona as an image, not a face token', async () => {
+	it('installs a catalog persona as a face token, not a picture', async () => {
 		const { editor, saveCustomPersona } = setup();
-		await editor.installCatalogPersona(
-			'minako',
-			'Minako',
-			'data:image/png;base64,YQ==',
-			'SOUL'
-		);
+		await editor.installCatalogPersona('minako', 'Minako', 'f:circle:minako', 'SOUL');
 		expect(saveCustomPersona).toHaveBeenCalledWith(
 			expect.objectContaining({
 				id: 'minako',
 				job: '',
-				avatarDataUrl: 'data:image/png;base64,YQ==',
-				avatarToken: ''
+				avatarToken: 'f:circle:minako'
 			})
 		);
 	});
 
 	it('shows the catalog save error instead of leaving the add button in place', async () => {
 		const { editor } = setup();
-		await editor.installCatalogPersona('minako', 'Minako', 'data:image/png;base64,YQ==', '');
+		await editor.installCatalogPersona('minako', 'Minako', 'f:circle:minako', '');
 		expect(editor.personaEditorError).toBe('SOUL content cannot be empty.');
 	});
 

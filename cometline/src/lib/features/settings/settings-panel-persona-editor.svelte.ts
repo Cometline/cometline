@@ -1,10 +1,15 @@
 import { deleteSession, listAllSessions } from '#lib/client/cometmind.js';
 import type { DeleteCustomPersonaResult, SaveCustomPersonaResult } from '#lib/electron-api.js';
 import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
-import { DEFAULT_PERSONA_ID, ORB_FACE_TOKEN, ORB_JOB } from '#lib/personas/builtins.js';
+import {
+	DEFAULT_PERSONA_ID,
+	ORB_JOB,
+	builtinPersonaFaceToken,
+	isBuiltinPersonaId
+} from '#lib/personas/builtins.js';
 import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
 import {
-	FACE_COLORS,
+	FACE_PALETTE,
 	FACE_SHAPES,
 	faceToken,
 	resolveAvatarToken,
@@ -157,7 +162,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		personaEditorAvatarDataUrl = undefined;
 		personaEditorAvatarToken =
 			personaOverrides.find((persona) => persona.id === id)?.avatarToken ??
-			(id === 'orb' ? ORB_FACE_TOKEN : '');
+			(isBuiltinPersonaId(id) ? builtinPersonaFaceToken(id) : '');
 		if (personaEditorAvatarToken) {
 			personaEditorAvatarToken = faceFromToken(personaEditorAvatarToken, id);
 		}
@@ -263,7 +268,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		personaEditorAvatarToken = faceToken(
 			pick(FACE_SHAPES).id as FaceShapeId,
 			DEFAULT_FACE_EXPRESSION,
-			pick(FACE_COLORS).id as FaceColorId
+			pick(FACE_PALETTE).id as FaceColorId
 		);
 	}
 
@@ -351,7 +356,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 	async function installCatalogPersona(
 		id: string,
 		name: string,
-		avatarDataUrl: string,
+		avatarToken: string,
 		soulMarkdown: string
 	) {
 		personaEditorError = '';
@@ -360,8 +365,8 @@ export function createSettingsPanelPersonaEditor(deps: {
 			personaEditorError = 'SOUL content cannot be empty.';
 			return;
 		}
-		if (!avatarDataUrl.startsWith('data:image/')) {
-			personaEditorError = 'Choose an image for this persona.';
+		if (!avatarToken.startsWith('f:')) {
+			personaEditorError = 'Choose a face for this persona.';
 			return;
 		}
 		const result = await deps.saveCustomPersona({
@@ -369,8 +374,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 			name,
 			job: '',
 			soulMarkdown,
-			avatarDataUrl,
-			avatarToken: ''
+			avatarToken
 		});
 		if (!result.ok) {
 			personaEditorError = result.error;

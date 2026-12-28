@@ -67,6 +67,16 @@ describe('resolveAvatarToken', () => {
 			expression: 'curious',
 			color: 'orb'
 		});
+		expect(resolveAvatarToken('f:circle:minako', 'seed')).toMatchObject({
+			shape: 'circle',
+			expression: 'curious',
+			color: 'minako'
+		});
+		expect(resolveAvatarToken('f:circle:souma', 'seed')).toMatchObject({
+			shape: 'circle',
+			expression: 'curious',
+			color: 'souma'
+		});
 	});
 
 	it('stores blink as a paint substitute, not an expression', () => {

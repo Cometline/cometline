@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { DEFAULT_FACE_EXPRESSION } from './face-action';
+	import FaceLook from './FaceLook.svelte';
+	import { faceLook, lookEye } from './face-look';
 	import {
 		createFaceMotion,
 		faceFrame,
@@ -38,6 +40,7 @@
 	const clipId = $props.id();
 	const shape = $derived(shapeById(spec.shape) ?? shapeById('circle')!);
 	const color = $derived(faceColor(spec.color));
+	const look = $derived(faceLook(color.id));
 	const texture = $derived(faceTexture(color.id));
 	const target = $derived(faceTarget(shape.id, expression, active));
 
@@ -48,6 +51,7 @@
 		const parked = parkedFace(seed);
 		return faceFrame(parked?.value ?? target, parked?.clock ?? { phase: 0, turn: 0 }, seed);
 	});
+	const eyes = $derived(look ? frame.eyes.map(lookEye) : []);
 
 	let retarget: ((next: Float64Array) => void) | undefined;
 	$effect(() => {
@@ -163,26 +167,110 @@
 	{@attach gaze}
 >
 	<g class="turn" style:transform="rotateX({gazePose.x}rad) rotateY({gazePose.y}rad)">
+		{#if look}
+			<circle class="sky" cx="16" cy="16" r="15.4" fill={look.sky} />
+		{/if}
 		<g class="body">
 			<g transform={frame.transform}>
-				<path d={frame.body} fill={color.fill} />
-				<clipPath id="{clipId}-clip"><path d={frame.body} /></clipPath>
-				<g clip-path="url(#{clipId}-clip)">
-					<g transform="rotate({frame.turn} 16 16)">
-						<path d={texture.dark} fill={FACE_INK} opacity="0.34" />
-						<path d={texture.light} fill="#fff8ea" opacity="0.5" />
-					</g>
-				</g>
-				<path d={frame.ink} fill={FACE_INK} fill-rule="evenodd" />
-				<g transform="translate(16 {shape.eyeY}) scale({shape.eyeScale})">
-					<g class="gaze" style:transform="translate({gazePose.ex}px, {gazePose.ey}px)">
-						<g class={['eyes', expression]} stroke={color.eye}>
-							{#each frame.eyes as eye, i (i)}
-								<path class="eye" d={eye.d} stroke-width={eye.width} />
-							{/each}
+				{#if look}
+					<FaceLook {look} layer="back" />
+				{/if}
+				<g
+					transform={look
+						? 'translate(16 14.6) scale(0.84) translate(-16 -16)'
+						: undefined}
+				>
+					<path d={frame.body} fill={color.fill} />
+					{#if !look}
+						<clipPath id="{clipId}-clip"><path d={frame.body} /></clipPath>
+						<g clip-path="url(#{clipId}-clip)">
+							<g transform="rotate({frame.turn} 16 16)">
+								<path d={texture.dark} fill={FACE_INK} opacity="0.34" />
+								<path d={texture.light} fill="#fff8ea" opacity="0.5" />
+							</g>
+						</g>
+						<path d={frame.ink} fill={FACE_INK} fill-rule="evenodd" />
+					{/if}
+					{#if look}
+						<ellipse
+							cx="10.4"
+							cy="18.6"
+							rx="2.3"
+							ry="1.35"
+							fill={look.blush}
+							opacity="0.55"
+						/>
+						<ellipse
+							cx="21.6"
+							cy="18.6"
+							rx="2.3"
+							ry="1.35"
+							fill={look.blush}
+							opacity="0.55"
+						/>
+					{/if}
+					<g transform="translate(16 {shape.eyeY}) scale({shape.eyeScale})">
+						<g
+							class="gaze"
+							style:transform="translate({gazePose.ex}px, {gazePose.ey}px)"
+						>
+							{#if look}
+								<g class={['eyes', 'look-eyes', expression]}>
+									{#each eyes as eye, i (i)}
+										{#if eye.kind === 'open'}
+											<g class="eye">
+												<ellipse
+													cx={eye.cx}
+													cy={eye.cy}
+													rx={eye.rx}
+													ry={eye.ry}
+													fill={look.sclera}
+												/>
+												<ellipse
+													cx={eye.cx}
+													cy={eye.cy + eye.ry * 0.06}
+													rx={eye.rx * 0.72}
+													ry={eye.ry * 0.74}
+													fill={look.iris}
+												/>
+												<ellipse
+													cx={eye.cx}
+													cy={eye.cy + eye.ry * 0.1}
+													rx={eye.rx * 0.38}
+													ry={eye.ry * 0.42}
+													fill={look.pupil}
+												/>
+												<circle
+													cx={eye.cx - eye.rx * 0.28}
+													cy={eye.cy - eye.ry * 0.32}
+													r={Math.max(0.38, eye.rx * 0.28)}
+													fill={look.sclera}
+												/>
+											</g>
+										{:else}
+											<path
+												class="eye"
+												d={eye.d}
+												stroke={look.lid}
+												stroke-width={eye.width}
+												fill="none"
+											/>
+										{/if}
+									{/each}
+								</g>
+							{:else}
+								<g class={['eyes', expression]} stroke={color.eye}>
+									{#each frame.eyes as eye, i (i)}
+										<path class="eye" d={eye.d} stroke-width={eye.width} />
+									{/each}
+								</g>
+							{/if}
 						</g>
 					</g>
 				</g>
+				{#if look}
+					<FaceLook {look} layer="front" />
+				{/if}
 			</g>
 		</g>
 		<g class="marks" stroke={FACE_INK}>
@@ -217,6 +305,10 @@
 
 	.eyes {
 		fill: none;
+	}
+
+	.look-eyes {
+		fill: unset;
 	}
 
 	.eyes,

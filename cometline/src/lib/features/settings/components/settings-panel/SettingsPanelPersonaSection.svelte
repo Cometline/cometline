@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { ProviderSettings } from '#lib/types.js';
 	import { CATALOG_PERSONAS } from '#lib/personas/catalog.js';
-	import { ORB_JOB, builtinPersonaAvatarSrc, personaAvatarToken } from '#lib/personas/index.js';
+	import { ORB_JOB, builtinPersonaFaceToken, personaAvatarToken } from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import SettingsButton from '../SettingsButton.svelte';
@@ -20,27 +20,12 @@
 	} = $props();
 
 	const residentPersonas = [{ id: 'orb' as const, label: 'Orb', soulFilename: 'SOUL_ORB.md' }];
-	async function catalogAvatarDataUrl(id: (typeof CATALOG_PERSONAS)[number]['id']) {
-		const response = await fetch(builtinPersonaAvatarSrc(id, 384));
-		if (!response.ok) return '';
-		const blob = await response.blob();
-		return await new Promise<string>((resolve, reject) => {
-			const reader = new FileReader();
-			reader.onload = () => resolve(String(reader.result));
-			reader.onerror = () => reject(reader.error);
-			reader.readAsDataURL(blob);
-		});
-	}
-
 	async function installCatalog(persona: (typeof CATALOG_PERSONAS)[number]) {
-		const [soul, avatarDataUrl] = await Promise.all([
-			window.electronAPI?.readBuiltinSoul(persona.id),
-			catalogAvatarDataUrl(persona.id).catch(() => '')
-		]);
+		const soul = await window.electronAPI?.readBuiltinSoul(persona.id);
 		await editor.installCatalogPersona(
 			persona.id,
 			persona.name,
-			avatarDataUrl,
+			builtinPersonaFaceToken(persona.id),
 			soul?.ok ? soul.content : ''
 		);
 	}
