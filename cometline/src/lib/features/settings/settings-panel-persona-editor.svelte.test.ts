@@ -5,6 +5,7 @@ import { createSettingsPanelPersonaEditor } from './settings-panel-persona-edito
 import Dialogs from './components/settings-panel/SettingsPanelPersonaDialogs.svelte';
 import { resolveAvatarToken } from '#lib/personas/face-token.js';
 import { personaAvatarToken } from '#lib/personas/index.js';
+import * as cometmind from '#lib/client/cometmind.js';
 
 const ren = {
 	id: 'souma',
@@ -153,6 +154,49 @@ describe('persona avatar editor', () => {
 		expect(editor.personaEditorError).toBe('SOUL content cannot be empty.');
 	});
 
+	it('refuses orb removal without deleting sessions', async () => {
+		const deleteCustomPersona = vi.fn().mockResolvedValue({ ok: true });
+		const listAllSessions = vi.spyOn(cometmind, 'listAllSessions').mockResolvedValue({
+			sessions: [{ id: 'sess-1', personaId: 'orb' }]
+		} as never);
+		const deleteSession = vi.spyOn(cometmind, 'deleteSession').mockResolvedValue(undefined);
+		const editor = createSettingsPanelPersonaEditor({
+			saveCustomPersona: vi.fn(),
+			deleteCustomPersona
+		});
+
+		await editor.removeCustomPersona('orb');
+
+		expect(deleteCustomPersona).not.toHaveBeenCalled();
+		expect(listAllSessions).not.toHaveBeenCalled();
+		expect(deleteSession).not.toHaveBeenCalled();
+
+		listAllSessions.mockRestore();
+		deleteSession.mockRestore();
+	});
+
+	it('deletes sessions when removing an installed minako persona', async () => {
+		const deleteCustomPersona = vi.fn().mockResolvedValue({ ok: true });
+		const listAllSessions = vi
+			.spyOn(cometmind, 'listAllSessions')
+			.mockResolvedValue({ sessions: [{ id: 'sess-minako', personaId: 'minako' }] } as never);
+		const deleteSession = vi.spyOn(cometmind, 'deleteSession').mockResolvedValue(undefined);
+		const editor = createSettingsPanelPersonaEditor({
+			saveCustomPersona: vi.fn(),
+			deleteCustomPersona
+		});
+		vi.stubGlobal('electronAPI', { listCustomPersonas: async () => [] });
+
+		await editor.removeCustomPersona('minako');
+
+		expect(deleteCustomPersona).toHaveBeenCalledWith('minako');
+		expect(listAllSessions).toHaveBeenCalledWith('minako');
+		expect(deleteSession).toHaveBeenCalledWith('sess-minako');
+
+		listAllSessions.mockRestore();
+		deleteSession.mockRestore();
+	});
+
 	it('ignores delayed uploads after mode changes or cancel', async () => {
 		const { editor, saveCustomPersona } = setup();
 		const readers: FileReader[] = [];
@@ -189,5 +233,22 @@ describe('persona avatar editor', () => {
 		readers[1].onload?.call(readers[1], new ProgressEvent('load') as ProgressEvent<FileReader>);
 		expect(editor.personaEditorAvatarToken).toBe('f:circle:curious');
 		expect(saveCustomPersona).not.toHaveBeenCalled();
+	});
+});
+
+describe('persona soul editor freshness', () => {
+	it('blocks save when the live SOUL changed underneath the editor', async () => {
+		const { editor, saveCustomPersona } = setup();
+		let soul = 'initial';
+		vi.stubGlobal('electronAPI', {
+			listCustomPersonas: async () => [ren],
+			readBuiltinSoul: async () => ({ ok: true, content: soul })
+		});
+		await editor.openBuiltinPersonaEditor('orb', 'Orb');
+		soul = 'approved elsewhere';
+		await editor.submitPersonaEditor();
+		expect(saveCustomPersona).not.toHaveBeenCalled();
+		expect(editor.personaEditorSoulStale).toBe(true);
+		expect(editor.personaEditorError).toContain('SOUL changed');
 	});
 });

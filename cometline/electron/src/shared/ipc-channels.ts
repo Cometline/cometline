@@ -28,6 +28,10 @@ export const INVOKE_CHANNELS = {
 	readPersonaAvatar: 'cometline:read-persona-avatar',
 	readBuiltinSoul: 'cometline:read-builtin-soul',
 	resetBuiltinPersona: 'cometline:reset-builtin-persona',
+	getOrbSoulProposal: 'cometline:get-orb-soul-proposal',
+	approveOrbSoulProposal: 'cometline:approve-orb-soul-proposal',
+	rejectOrbSoulProposal: 'cometline:reject-orb-soul-proposal',
+	restoreOrbSoulHistory: 'cometline:restore-orb-soul-history',
 	getProviderSettings: 'cometline:get-provider-settings',
 	saveProviderSettings: 'cometline:save-provider-settings',
 	getCodexAuthStatus: 'cometline:get-codex-auth-status',
@@ -90,6 +94,7 @@ export const EVENT_CHANNELS = {
 	onCommandEnter: 'cometline:command-enter',
 	onProviderSettingsChanged: 'cometline:provider-settings-changed',
 	onPersonaAvatarChanged: 'cometline:persona-avatar-changed',
+	onOrbSoulProposalChanged: 'cometline:orb-soul-proposal-changed',
 	onReplayIntro: 'cometline:replay-intro',
 	onRunSetupWizard: 'cometline:run-setup-wizard',
 	onOpenSession: 'cometline:open-session'

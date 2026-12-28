@@ -256,6 +256,142 @@ describe('TestPersonaSaveDoesNotChangeProductIcon', () => {
 	});
 });
 
+describe('deleteCustomPersona', () => {
+	it('refuses orb without removing stored overrides', async () => {
+		const files = new Map<string, string>();
+		const orbOverride: CustomPersona = {
+			id: 'orb',
+			name: 'Orb',
+			avatarPath: '',
+			avatarToken: 'f:pebble:curious:cobalt',
+			job: '',
+			soulPath: '/home/.cometmind/personas/orb/SOUL.md',
+			createdAt: 1
+		};
+		let settings = {
+			app: { personaId: 'orb', personas: { custom: [orbOverride] } }
+		};
+		const rm = vi.fn();
+		const baseFs = memoryPersonaFs(files);
+		const personas = createPersonas({
+			fs: { ...baseFs, promises: { ...baseFs.promises, rm } } as never,
+			path: memoryPersonaPath,
+			homedir: () => '/home',
+			environment: {},
+			platform: 'darwin',
+			app: { getAppPath: () => '/app', isPackaged: false, dock: null } as never,
+			resourcesPath: '/resources',
+			nativeImage: { createFromPath: () => ({ isEmpty: () => true }) } as never,
+			runtimeDirectory: '/runtime',
+			getMainWindow: () => null,
+			getMiniWindow: () => null,
+			getTray: () => null,
+			getSettings: () => settings as never,
+			writeSettings: (next) => {
+				settings = next as typeof settings;
+				return next;
+			},
+			broadcastProviderSettingsChanged: () => undefined,
+			broadcastPersonaAvatarChanged: () => undefined,
+			now: () => 10
+		});
+
+		const result = await personas.deleteCustomPersona('orb');
+		expect(result).toEqual({ ok: false, error: 'Orb cannot be deleted.' });
+		expect(settings.app.personas.custom).toEqual([orbOverride]);
+		expect(rm).not.toHaveBeenCalled();
+	});
+
+	it('deletes installed catalog personas such as minako', async () => {
+		const files = new Map<string, string>();
+		const minako: CustomPersona = {
+			id: 'minako',
+			name: 'Minako',
+			avatarPath: '/home/.cometmind/personas/minako/avatar.png',
+			avatarToken: '',
+			job: '',
+			soulPath: '/home/.cometmind/personas/minako/SOUL.md',
+			createdAt: 1
+		};
+		let settings = {
+			app: { personaId: 'minako', personas: { custom: [minako] } }
+		};
+		const rm = vi.fn();
+		const baseFs = memoryPersonaFs(files);
+		const personas = createPersonas({
+			fs: { ...baseFs, promises: { ...baseFs.promises, rm } } as never,
+			path: memoryPersonaPath,
+			homedir: () => '/home',
+			environment: {},
+			platform: 'darwin',
+			app: { getAppPath: () => '/app', isPackaged: false, dock: null } as never,
+			resourcesPath: '/resources',
+			nativeImage: { createFromPath: () => ({ isEmpty: () => true }) } as never,
+			runtimeDirectory: '/runtime',
+			getMainWindow: () => null,
+			getMiniWindow: () => null,
+			getTray: () => null,
+			getSettings: () => settings as never,
+			writeSettings: (next) => {
+				settings = next as typeof settings;
+				return next;
+			},
+			broadcastProviderSettingsChanged: () => undefined,
+			broadcastPersonaAvatarChanged: () => undefined,
+			now: () => 10
+		});
+
+		const result = await personas.deleteCustomPersona('minako');
+		expect(result).toEqual({ ok: true });
+		expect(settings.app.personas.custom).toEqual([]);
+		expect(settings.app.personaId).toBe('orb');
+		expect(rm).toHaveBeenCalled();
+	});
+
+	it('deletes non-built-in custom personas', async () => {
+		const files = new Map<string, string>();
+		const nova: CustomPersona = {
+			id: 'nova',
+			name: 'Nova',
+			avatarPath: '/home/.cometmind/personas/nova/avatar.png',
+			avatarToken: '',
+			job: '',
+			soulPath: '/home/.cometmind/personas/nova/SOUL.md',
+			createdAt: 1
+		};
+		let settings = {
+			app: { personaId: 'nova', personas: { custom: [nova] } }
+		};
+		const personas = createPersonas({
+			fs: memoryPersonaFs(files),
+			path: memoryPersonaPath,
+			homedir: () => '/home',
+			environment: {},
+			platform: 'darwin',
+			app: { getAppPath: () => '/app', isPackaged: false, dock: null } as never,
+			resourcesPath: '/resources',
+			nativeImage: { createFromPath: () => ({ isEmpty: () => true }) } as never,
+			runtimeDirectory: '/runtime',
+			getMainWindow: () => null,
+			getMiniWindow: () => null,
+			getTray: () => null,
+			getSettings: () => settings as never,
+			writeSettings: (next) => {
+				settings = next as typeof settings;
+				return next;
+			},
+			broadcastProviderSettingsChanged: () => undefined,
+			broadcastPersonaAvatarChanged: () => undefined,
+			now: () => 10
+		});
+
+		const result = await personas.deleteCustomPersona('nova');
+		expect(result).toEqual({ ok: true });
+		expect(settings.app.personas.custom).toEqual([]);
+		expect(settings.app.personaId).toBe('orb');
+	});
+});
+
 describe('custom persona avatar token', () => {
 	function setup() {
 		const files = new Map<string, string>();

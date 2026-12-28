@@ -12,6 +12,7 @@ import type {
 	ReadPersonaSoulResult,
 	SaveCustomPersonaResult
 } from '../shared/api.js';
+import { cometmindDataDir } from './terminal-env.js';
 
 type PersonaFileSystem = Pick<
 	typeof import('node:fs'),
@@ -113,7 +114,10 @@ export function createPersonas(dependencies: PersonaDependencies) {
 	}
 
 	function getPersonasDir() {
-		const directory = path.join(dependencies.homedir(), '.cometmind', 'personas');
+		const directory = path.join(
+			cometmindDataDir(dependencies.environment, dependencies.homedir()),
+			'personas'
+		);
 		if (!fs.existsSync(directory)) fs.mkdirSync(directory, { recursive: true });
 		return directory;
 	}
@@ -454,6 +458,9 @@ export function createPersonas(dependencies: PersonaDependencies) {
 	async function deleteCustomPersona(id: unknown): Promise<DeleteCustomPersonaResult> {
 		const cleanId = normalizePersonaSlug(id);
 		if (!cleanId) return { ok: false, error: 'Invalid persona id.' };
+		if (cleanId === 'orb') {
+			return { ok: false, error: 'Orb cannot be deleted.' };
+		}
 		const settings = dependencies.getSettings();
 		const customPersonas = customPersonasFromSettings(settings);
 		const existing = customPersonas.find((persona) => persona.id === cleanId);
