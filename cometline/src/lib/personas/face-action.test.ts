@@ -114,6 +114,15 @@ describe('faceActionFromItems', () => {
 		expect(faceActionFromItems([user, mcp], true, false, 1_500)).toBe('mcp');
 		expect(faceActionFromItems([user, search], true, false, 1_500)).toBe('mcp');
 		expect(faceExpressionForAction('mcp')).toBe('link');
+		expect(faceExpressionForAction('mcp')).not.toBe(faceExpressionForAction('tools'));
+		expect(
+			faceActionFromItems(
+				[user, { ...mcp, toolName: 'mcp_calendar_list' }],
+				true,
+				false,
+				1500
+			)
+		).toBe('mcp');
 		expect(faceActionFromItems([user, mcp], false, false, 1_500)).toBe('mcp');
 		expect(faceActionFromItems([user, mcp], true, false, 1_000 + TOOL_SWIRL_AFTER_MS)).toBe(
 			'swirl'

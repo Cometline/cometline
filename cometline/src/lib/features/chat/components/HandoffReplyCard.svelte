@@ -2,12 +2,8 @@
 	import { switchSpace } from '#lib/actions/switch-space.js';
 
 	import type { HandoffReply } from '#lib/features/chat/parse-handoff-reply.js';
-	import {
-		BUILTIN_PERSONAS,
-		personaAvatarSrc,
-		personaAvatarToken,
-		resolvePersona
-	} from '#lib/personas/index.js';
+	import { BUILTIN_PERSONAS, personaAvatarToken, resolvePersona } from '#lib/personas/index.js';
+	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
 
@@ -21,7 +17,7 @@
 			handoff.personaId
 	);
 	const avatarToken = $derived(personaAvatarToken(resolved, custom));
-	const avatarSrc = $derived(avatarToken.startsWith('f:') ? '' : personaAvatarSrc(resolved, 96));
+	const avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolved, 96));
 	let opening = $state(false);
 
 	async function openConversation() {

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { ProviderSettings } from '#lib/types.js';
 	import { CATALOG_PERSONAS } from '#lib/personas/catalog.js';
-	import { ORB_JOB, builtinPersonaAvatarSrc, personaAvatarToken } from '#lib/personas/index.js';
+	import { ORB_JOB, resolvePersona, personaAvatarToken } from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import SettingsButton from '../SettingsButton.svelte';
@@ -20,29 +20,9 @@
 	} = $props();
 
 	const residentPersonas = [{ id: 'orb' as const, label: 'Orb', soulFilename: 'SOUL_ORB.md' }];
-	async function catalogAvatarDataUrl(id: (typeof CATALOG_PERSONAS)[number]['id']) {
-		const response = await fetch(builtinPersonaAvatarSrc(id, 384));
-		if (!response.ok) return '';
-		const blob = await response.blob();
-		return await new Promise<string>((resolve, reject) => {
-			const reader = new FileReader();
-			reader.onload = () => resolve(String(reader.result));
-			reader.onerror = () => reject(reader.error);
-			reader.readAsDataURL(blob);
-		});
-	}
-
 	async function installCatalog(persona: (typeof CATALOG_PERSONAS)[number]) {
-		const [soul, avatarDataUrl] = await Promise.all([
-			window.electronAPI?.readBuiltinSoul(persona.id),
-			catalogAvatarDataUrl(persona.id).catch(() => '')
-		]);
-		await editor.installCatalogPersona(
-			persona.id,
-			persona.name,
-			avatarDataUrl,
-			soul?.ok ? soul.content : ''
-		);
+		const soul = await window.electronAPI?.readBuiltinSoul(persona.id);
+		await editor.installCatalogPersona(persona.id, persona.name, soul?.ok ? soul.content : '');
 	}
 
 	const installedIds = $derived(
@@ -76,6 +56,7 @@
 		</div>
 		<div class="icon-variant-options" role="radiogroup" aria-label="Persona">
 			{#each residentPersonas as option (option.id)}
+				{@const resolved = resolvePersona(option.id, editor.personaOverrides)}
 				<div
 					class="icon-variant-chip custom-persona-chip"
 					class:selected={app.personaId === option.id}
@@ -89,14 +70,8 @@
 						onclick={() => onSelectPersona(option.id)}
 					>
 						<PersonaMark
-							avatarSrc={personaAvatarCache.avatarSrcFor(
-								{ kind: 'builtin', id: option.id, label: option.label },
-								96
-							)}
-							avatarToken={personaAvatarToken(
-								{ kind: 'builtin', id: option.id, label: option.label },
-								editor.personaOverrides
-							)}
+							avatarSrc={personaAvatarCache.avatarSrcFor(resolved, 96)}
+							avatarToken={personaAvatarToken(resolved)}
 							seed={option.id}
 						/>
 						<span class="custom-persona-copy">
@@ -132,6 +107,7 @@
 				</div>
 			{/each}
 			{#each customPersonaCards as persona (persona.id)}
+				{@const resolved = resolvePersona(persona.id, [persona])}
 				<div
 					class="icon-variant-chip custom-persona-chip"
 					class:selected={app.personaId === persona.id}
@@ -145,16 +121,8 @@
 						onclick={() => onSelectPersona(persona.id)}
 					>
 						<PersonaMark
-							avatarSrc={personaAvatarCache.avatarSrcFor(
-								{
-									kind: 'custom',
-									id: persona.id,
-									label: persona.name,
-									persona
-								},
-								96
-							)}
-							avatarToken={persona.avatarToken}
+							avatarSrc={personaAvatarCache.avatarSrcFor(resolved, 96)}
+							avatarToken={personaAvatarToken(resolved)}
 							seed={persona.id}
 						/>
 						<span class="custom-persona-copy">

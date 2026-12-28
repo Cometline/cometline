@@ -12,6 +12,19 @@ afterEach(() => {
 });
 
 describe('persona marks', () => {
+	it.each(['circle', 'minako', 'souma'])(
+		'holds the wrench only during link on %s',
+		async (shape) => {
+			const props = { avatarSrc: '', avatarToken: `f:${shape}:cobalt`, active: true };
+			const { container, rerender } = render(PersonaMark, {
+				props: { ...props, expression: 'link' }
+			});
+			expect(container.querySelectorAll('.marks .wrench path')).toHaveLength(2);
+			expect(container.querySelectorAll('.eye')).toHaveLength(2);
+			await rerender({ ...props, expression: 'keen' });
+			expect(container.querySelector('.wrench')).toBeNull();
+		}
+	);
 	it('uses the override name and token without trying to read a file', () => {
 		const readPersonaAvatar = vi.fn();
 		vi.stubGlobal('electronAPI', { readPersonaAvatar });
@@ -32,10 +45,24 @@ describe('persona marks', () => {
 		personaAvatarCache.avatarSrcFor(resolved);
 		const nameOnly = resolvePersona('souma', [{ ...ren, avatarToken: '' }]);
 		expect(nameOnly.label).toBe('Ren');
-		expect(personaAvatarCache.avatarSrcFor(nameOnly)).toBe('/project_avatar_man_192.png');
+		expect(personaAvatarCache.avatarSrcFor(nameOnly)).toBe('');
 		expect(readPersonaAvatar).not.toHaveBeenCalled();
 	});
 
+	it('orbits only the outer marks, not the clipped texture, during swirl', () => {
+		const { container } = render(PersonaMark, {
+			props: {
+				avatarSrc: '',
+				avatarToken: 'f:circle:cobalt',
+				active: true,
+				expression: 'swirl'
+			}
+		});
+		const texture = container.querySelector('.body [clip-path]');
+		expect(texture?.querySelectorAll('path')).toHaveLength(2);
+		expect(texture?.querySelector('[transform]')).toBeNull();
+		expect(container.querySelectorAll('.marks [transform^="rotate"] path')).toHaveLength(3);
+	});
 	it('keeps static faces centered, painted in the selected palette and timer-free', () => {
 		vi.useFakeTimers();
 		const { container } = render(PersonaMark, {

@@ -130,27 +130,23 @@ describe('persona avatar editor', () => {
 		);
 	});
 
-	it('installs a catalog persona as an image, not a face token', async () => {
-		const { editor, saveCustomPersona } = setup();
-		await editor.installCatalogPersona(
-			'minako',
-			'Minako',
-			'data:image/png;base64,YQ==',
-			'SOUL'
-		);
-		expect(saveCustomPersona).toHaveBeenCalledWith(
-			expect.objectContaining({
-				id: 'minako',
+	it.each(['minako', 'souma'] as const)(
+		'installs %s with a cobalt token instead of a PNG',
+		async (id) => {
+			const { editor, saveCustomPersona } = setup();
+			await editor.installCatalogPersona(id, id, 'SOUL');
+			expect(saveCustomPersona).toHaveBeenCalledWith({
+				id,
+				name: id,
 				job: '',
-				avatarDataUrl: 'data:image/png;base64,YQ==',
-				avatarToken: ''
-			})
-		);
-	});
-
+				soulMarkdown: 'SOUL',
+				avatarToken: `f:${id}:cobalt`
+			});
+		}
+	);
 	it('shows the catalog save error instead of leaving the add button in place', async () => {
 		const { editor } = setup();
-		await editor.installCatalogPersona('minako', 'Minako', 'data:image/png;base64,YQ==', '');
+		await editor.installCatalogPersona('minako', 'Minako', '');
 		expect(editor.personaEditorError).toBe('SOUL content cannot be empty.');
 	});
 
