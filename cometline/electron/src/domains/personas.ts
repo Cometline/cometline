@@ -454,8 +454,8 @@ export function createPersonas(dependencies: PersonaDependencies) {
 	async function deleteCustomPersona(id: unknown): Promise<DeleteCustomPersonaResult> {
 		const cleanId = normalizePersonaSlug(id);
 		if (!cleanId) return { ok: false, error: 'Invalid persona id.' };
-		if (isBuiltinPersonaId(cleanId)) {
-			return { ok: false, error: 'Built-in persona cannot be deleted.' };
+		if (cleanId === 'orb') {
+			return { ok: false, error: 'Orb cannot be deleted.' };
 		}
 		const settings = dependencies.getSettings();
 		const customPersonas = customPersonasFromSettings(settings);

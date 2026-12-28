@@ -154,7 +154,7 @@ describe('persona avatar editor', () => {
 		expect(editor.personaEditorError).toBe('SOUL content cannot be empty.');
 	});
 
-	it('does not delete sessions when removing a built-in persona id', async () => {
+	it('refuses orb removal without deleting sessions', async () => {
 		const deleteCustomPersona = vi.fn().mockResolvedValue({ ok: true });
 		const listAllSessions = vi.spyOn(cometmind, 'listAllSessions').mockResolvedValue({
 			sessions: [{ id: 'sess-1', personaId: 'orb' }]
@@ -170,6 +170,28 @@ describe('persona avatar editor', () => {
 		expect(deleteCustomPersona).not.toHaveBeenCalled();
 		expect(listAllSessions).not.toHaveBeenCalled();
 		expect(deleteSession).not.toHaveBeenCalled();
+
+		listAllSessions.mockRestore();
+		deleteSession.mockRestore();
+	});
+
+	it('deletes sessions when removing an installed minako persona', async () => {
+		const deleteCustomPersona = vi.fn().mockResolvedValue({ ok: true });
+		const listAllSessions = vi
+			.spyOn(cometmind, 'listAllSessions')
+			.mockResolvedValue({ sessions: [{ id: 'sess-minako', personaId: 'minako' }] } as never);
+		const deleteSession = vi.spyOn(cometmind, 'deleteSession').mockResolvedValue(undefined);
+		const editor = createSettingsPanelPersonaEditor({
+			saveCustomPersona: vi.fn(),
+			deleteCustomPersona
+		});
+		vi.stubGlobal('electronAPI', { listCustomPersonas: async () => [] });
+
+		await editor.removeCustomPersona('minako');
+
+		expect(deleteCustomPersona).toHaveBeenCalledWith('minako');
+		expect(listAllSessions).toHaveBeenCalledWith('minako');
+		expect(deleteSession).toHaveBeenCalledWith('sess-minako');
 
 		listAllSessions.mockRestore();
 		deleteSession.mockRestore();

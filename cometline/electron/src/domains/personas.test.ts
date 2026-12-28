@@ -257,7 +257,7 @@ describe('TestPersonaSaveDoesNotChangeProductIcon', () => {
 });
 
 describe('deleteCustomPersona', () => {
-	it('refuses built-in persona ids without removing settings or sessions', async () => {
+	it('refuses orb without removing stored overrides', async () => {
 		const files = new Map<string, string>();
 		const orbOverride: CustomPersona = {
 			id: 'orb',
@@ -296,12 +296,56 @@ describe('deleteCustomPersona', () => {
 			now: () => 10
 		});
 
-		for (const id of ['orb', 'minako', 'souma'] as const) {
-			const result = await personas.deleteCustomPersona(id);
-			expect(result).toEqual({ ok: false, error: 'Built-in persona cannot be deleted.' });
-		}
+		const result = await personas.deleteCustomPersona('orb');
+		expect(result).toEqual({ ok: false, error: 'Orb cannot be deleted.' });
 		expect(settings.app.personas.custom).toEqual([orbOverride]);
 		expect(rm).not.toHaveBeenCalled();
+	});
+
+	it('deletes installed catalog personas such as minako', async () => {
+		const files = new Map<string, string>();
+		const minako: CustomPersona = {
+			id: 'minako',
+			name: 'Minako',
+			avatarPath: '/home/.cometmind/personas/minako/avatar.png',
+			avatarToken: '',
+			job: '',
+			soulPath: '/home/.cometmind/personas/minako/SOUL.md',
+			createdAt: 1
+		};
+		let settings = {
+			app: { personaId: 'minako', personas: { custom: [minako] } }
+		};
+		const rm = vi.fn();
+		const baseFs = memoryPersonaFs(files);
+		const personas = createPersonas({
+			fs: { ...baseFs, promises: { ...baseFs.promises, rm } } as never,
+			path: memoryPersonaPath,
+			homedir: () => '/home',
+			environment: {},
+			platform: 'darwin',
+			app: { getAppPath: () => '/app', isPackaged: false, dock: null } as never,
+			resourcesPath: '/resources',
+			nativeImage: { createFromPath: () => ({ isEmpty: () => true }) } as never,
+			runtimeDirectory: '/runtime',
+			getMainWindow: () => null,
+			getMiniWindow: () => null,
+			getTray: () => null,
+			getSettings: () => settings as never,
+			writeSettings: (next) => {
+				settings = next as typeof settings;
+				return next;
+			},
+			broadcastProviderSettingsChanged: () => undefined,
+			broadcastPersonaAvatarChanged: () => undefined,
+			now: () => 10
+		});
+
+		const result = await personas.deleteCustomPersona('minako');
+		expect(result).toEqual({ ok: true });
+		expect(settings.app.personas.custom).toEqual([]);
+		expect(settings.app.personaId).toBe('orb');
+		expect(rm).toHaveBeenCalled();
 	});
 
 	it('deletes non-built-in custom personas', async () => {
