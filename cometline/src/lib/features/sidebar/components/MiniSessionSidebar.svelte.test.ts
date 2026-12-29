@@ -9,7 +9,7 @@ vi.mock('$app/paths', () => ({ resolve: (path: string) => `/${path}` }));
 vi.mock('$app/env', () => ({ browser: false }));
 const { listRecentWorkspaces, listWorkspaces } = vi.hoisted(() => ({
 	listRecentWorkspaces: vi.fn(async () => [] as string[]),
-	listWorkspaces: vi.fn(async () => [])
+	listWorkspaces: vi.fn(async () => [] as Array<{ id: string; path: string; session_count: number }>)
 }));
 vi.mock('#lib/client/cometmind.js', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('#lib/client/cometmind.js')>();
