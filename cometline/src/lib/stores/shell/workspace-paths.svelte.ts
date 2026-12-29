@@ -1,5 +1,11 @@
 import { getActiveSessionId } from '#lib/active-session.js';
 
+/** `/` is the store placeholder until Electron supplies the real workspace path. */
+export function workspacePathReady(path: string): boolean {
+	const clean = path.trim();
+	return clean !== '' && clean !== '/';
+}
+
 export function createWorkspacePathsStore() {
 	let defaultWorkspacePath = $state('/');
 	let workspacePath = $state('/');

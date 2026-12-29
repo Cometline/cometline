@@ -25,8 +25,8 @@
 	import SidebarFooter from '#lib/features/sidebar/components/sidebar/SidebarFooter.svelte';
 	import { createSidebarSessionActions } from '#lib/features/sidebar/sidebar-session-actions.svelte.js';
 	import { activeSpaceId, switchSpace } from '#lib/actions/switch-space.js';
-	import { onMount } from 'svelte';
 	import { loadWorkspacePaths } from '#lib/workspaces/load-workspace-paths.js';
+	import { workspacePathReady } from '#lib/stores/shell/workspace-paths.svelte.js';
 	import { deleteEmptyWorkspaceRegistration } from '#lib/features/sidebar/delete-empty-workspace.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
 	import { resolvePersona } from '#lib/personas/index.js';
@@ -107,13 +107,12 @@
 	}
 
 	async function refreshRegisteredWorkspaces() {
-		const currentPath =
-			orderWorkspacePath && orderWorkspacePath !== '/' ? orderWorkspacePath : undefined;
+		if (!workspacePathReady(orderWorkspacePath)) return;
 		try {
-			const result = await loadWorkspacePaths(currentPath);
+			const result = await loadWorkspacePaths(orderWorkspacePath);
 			registeredWorkspacePaths = result.paths;
 		} catch {
-			registeredWorkspacePaths = currentPath ? [currentPath] : [];
+			registeredWorkspacePaths = [orderWorkspacePath];
 		}
 	}
 
@@ -142,7 +141,7 @@
 		return (
 			layoutSessionsForSidebar(
 				sessions,
-				orderWorkspacePath,
+				workspacePathReady(orderWorkspacePath) ? orderWorkspacePath : '',
 				orderDiscordActive,
 				visibleRegisteredPaths(),
 				sessions
@@ -156,7 +155,8 @@
 		return registeredWorkspacePaths.filter((path) => !removed.has(path));
 	}
 
-	onMount(() => {
+	$effect(() => {
+		if (!workspacePathReady(orderWorkspacePath)) return;
 		void refreshRegisteredWorkspaces();
 	});
 
@@ -174,7 +174,7 @@
 	{@const filteredSessions = sessionsFor(id)}
 	{@const sidebarLayout = layoutSessionsForSidebar(
 		filteredSessions,
-		orderWorkspacePath,
+		workspacePathReady(orderWorkspacePath) ? orderWorkspacePath : '',
 		orderDiscordActive,
 		visibleRegisteredPaths(),
 		spaceSessions(id)

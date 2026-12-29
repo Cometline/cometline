@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { Plus, Trash2, X } from '@lucide/svelte';
 	import { flip } from 'svelte/animate';
 	import type { Session } from '#lib/types.js';
 	import { deleteSession, updateSession } from '#lib/client/cometmind.js';
 	import { loadWorkspacePaths } from '#lib/workspaces/load-workspace-paths.js';
+	import { workspacePathReady } from '#lib/stores/shell/workspace-paths.svelte.js';
 	import { deleteEmptyWorkspaceRegistration } from '#lib/features/sidebar/delete-empty-workspace.js';
 	import {
 		createMiniWindowSession,
@@ -63,7 +63,9 @@
 	let sidebarLayout = $derived(
 		layoutSessionsForSidebar(
 			filteredSessions,
-			shellStore.sidebarOrderWorkspacePath,
+			workspacePathReady(shellStore.sidebarOrderWorkspacePath)
+				? shellStore.sidebarOrderWorkspacePath
+				: '',
 			shellStore.sidebarOrderDiscordActive,
 			visibleRegisteredPaths(),
 			sessionStore.sessions
@@ -77,15 +79,13 @@
 	}
 
 	async function refreshRegisteredWorkspaces() {
-		const currentPath =
-			shellStore.sidebarOrderWorkspacePath && shellStore.sidebarOrderWorkspacePath !== '/'
-				? shellStore.sidebarOrderWorkspacePath
-				: undefined;
+		const currentPath = shellStore.sidebarOrderWorkspacePath;
+		if (!workspacePathReady(currentPath)) return;
 		try {
 			const result = await loadWorkspacePaths(currentPath);
 			registeredWorkspacePaths = result.paths;
 		} catch {
-			registeredWorkspacePaths = currentPath ? [currentPath] : [];
+			registeredWorkspacePaths = [currentPath];
 		}
 	}
 
@@ -116,7 +116,8 @@
 		);
 	}
 
-	onMount(() => {
+	$effect(() => {
+		if (!workspacePathReady(shellStore.sidebarOrderWorkspacePath)) return;
 		void refreshRegisteredWorkspaces();
 	});
 

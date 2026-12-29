@@ -143,25 +143,43 @@ function session(id: string, title: string, personaId: string): Session {
 }
 
 describe('sidebar workspace groups', () => {
-	it('does not show a "/" workspace when the list loads before the real path arrives', async () => {
+	it('does not load or show "/" while the placeholder path is still set', async () => {
 		vi.useRealTimers();
 		shellStore.initializeDefaultWorkspace('/');
-		listRecentWorkspaces.mockResolvedValue(['/']);
+		listRecentWorkspaces.mockResolvedValue(['/keep']);
 
 		const { queryByTitle, queryByRole } = render(Sidebar);
+		await tick();
+		await Promise.resolve();
+
+		expect(listRecentWorkspaces).not.toHaveBeenCalled();
+		expect(queryByTitle('/')).toBeNull();
+		expect(queryByRole('button', { name: 'Delete workspace /' })).toBeNull();
+
+		shellStore.initializeDefaultWorkspace('/Users/me/cometline');
 		await waitFor(() => {
 			expect(listRecentWorkspaces).toHaveBeenCalled();
 		});
 		await tick();
 
 		expect(queryByTitle('/')).toBeNull();
-		expect(queryByRole('button', { name: 'Delete workspace /' })).toBeNull();
+		expect(queryByTitle('/Users/me/cometline')).toBeTruthy();
+	});
+
+	it('shows a manually added "/" workspace after the real path arrives', async () => {
+		vi.useRealTimers();
+		shellStore.initializeDefaultWorkspace('/');
+		listRecentWorkspaces.mockResolvedValue(['/', '/Users/me/cometline']);
+		listWorkspaces.mockResolvedValue([{ id: 'root', path: '/', session_count: 0 }]);
+
+		const { queryByTitle } = render(Sidebar);
+		await tick();
+		expect(queryByTitle('/')).toBeNull();
 
 		shellStore.initializeDefaultWorkspace('/Users/me/cometline');
-		await tick();
-
-		expect(queryByTitle('/')).toBeNull();
-		expect(queryByRole('button', { name: 'Delete workspace /' })).toBeNull();
+		await waitFor(() => {
+			expect(queryByTitle('/')).toBeTruthy();
+		});
 		expect(queryByTitle('/Users/me/cometline')).toBeTruthy();
 	});
 });

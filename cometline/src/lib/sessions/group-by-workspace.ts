@@ -70,7 +70,7 @@ export function groupSessionsByWorkspace(
 
 	const ensureGroup = (path: string) => {
 		const clean = path.trim();
-		if (!clean || clean === '/') return;
+		if (!clean) return;
 		let group = groups.get(clean);
 		if (!group) {
 			group = {
