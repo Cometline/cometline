@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '#lib/types.js';
 
@@ -7,14 +8,22 @@ vi.mock('$app/state', () => ({ page: { params: {}, url: { pathname: '/' } } }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => `/${path}` }));
 vi.mock('$app/env', () => ({ browser: false }));
-const { previewSpace, switchSpace, sessions } = vi.hoisted(() => ({
-	sessions: [] as Session[],
-	previewSpace: vi.fn<(id: string) => Promise<void>>().mockResolvedValue(undefined),
-	switchSpace: vi.fn(async (id: string) => {
-		settingsStore.settings.app.personaId = id;
-		return true;
+const { previewSpace, switchSpace, sessions, listRecentWorkspaces, listWorkspaces } = vi.hoisted(
+	() => ({
+		sessions: [] as Session[],
+		previewSpace: vi.fn<(id: string) => Promise<void>>().mockResolvedValue(undefined),
+		switchSpace: vi.fn(async (id: string) => {
+			settingsStore.settings.app.personaId = id;
+			return true;
+		}),
+		listRecentWorkspaces: vi.fn(async () => [] as string[]),
+		listWorkspaces: vi.fn(async () => [])
 	})
-}));
+);
+vi.mock('#lib/client/cometmind.js', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('#lib/client/cometmind.js')>();
+	return { ...actual, listWorkspaces };
+});
 vi.mock('#lib/actions/switch-space.js', () => ({
 	activeSpaceId: () => settingsStore.settings.app.personaId,
 	spaceSessions: (id: string) => sessions.filter((item) => item.persona_id === id),
@@ -24,6 +33,7 @@ vi.mock('#lib/actions/switch-space.js', () => ({
 
 import Sidebar from './Sidebar.svelte';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
+import { shellStore } from '#lib/stores/shell.svelte.js';
 import { unreadSessionOutputStore } from '#lib/stores/unread-session-output.svelte.js';
 
 const footerLabels = ['Settings', 'Jobs', 'Skills', 'Gallery', 'Usage', 'Inbox'];
@@ -38,15 +48,23 @@ const custom = {
 
 beforeEach(() => {
 	vi.useFakeTimers();
+	listRecentWorkspaces.mockResolvedValue([]);
+	listWorkspaces.mockResolvedValue([]);
+	vi.stubGlobal('electronAPI', {
+		listRecentWorkspaces,
+		filterExistingWorkspacePaths: async (paths: string[]) => paths
+	});
 });
 
 afterEach(() => {
 	cleanup();
 	vi.useRealTimers();
 	vi.clearAllMocks();
+	vi.unstubAllGlobals();
 	settingsStore.settings.app.personaId = 'orb';
 	settingsStore.settings.app.personas.custom = [];
 	sessions.length = 0;
+	shellStore.initializeDefaultWorkspace('/');
 	for (const id of unreadSessionOutputStore.unreadSessionIds) unreadSessionOutputStore.remove(id);
 });
 
@@ -123,6 +141,30 @@ function session(id: string, title: string, personaId: string): Session {
 		token_usage: { input_tokens: 0, output_tokens: 0, cache_read: 0, cache_write: 0 }
 	};
 }
+
+describe('sidebar workspace groups', () => {
+	it('does not show a "/" workspace when the list loads before the real path arrives', async () => {
+		vi.useRealTimers();
+		shellStore.initializeDefaultWorkspace('/');
+		listRecentWorkspaces.mockResolvedValue(['/']);
+
+		const { queryByTitle, queryByRole } = render(Sidebar);
+		await waitFor(() => {
+			expect(listRecentWorkspaces).toHaveBeenCalled();
+		});
+		await tick();
+
+		expect(queryByTitle('/')).toBeNull();
+		expect(queryByRole('button', { name: 'Delete workspace /' })).toBeNull();
+
+		shellStore.initializeDefaultWorkspace('/Users/me/cometline');
+		await tick();
+
+		expect(queryByTitle('/')).toBeNull();
+		expect(queryByRole('button', { name: 'Delete workspace /' })).toBeNull();
+		expect(queryByTitle('/Users/me/cometline')).toBeTruthy();
+	});
+});
 
 describe('sidebar spaces', () => {
 	it('keeps the session list below the search row', () => {

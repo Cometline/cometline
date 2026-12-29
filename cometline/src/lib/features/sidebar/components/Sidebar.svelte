@@ -107,11 +107,13 @@
 	}
 
 	async function refreshRegisteredWorkspaces() {
+		const currentPath =
+			orderWorkspacePath && orderWorkspacePath !== '/' ? orderWorkspacePath : undefined;
 		try {
-			const result = await loadWorkspacePaths(orderWorkspacePath || undefined);
+			const result = await loadWorkspacePaths(currentPath);
 			registeredWorkspacePaths = result.paths;
 		} catch {
-			registeredWorkspacePaths = orderWorkspacePath ? [orderWorkspacePath] : [];
+			registeredWorkspacePaths = currentPath ? [currentPath] : [];
 		}
 	}
 

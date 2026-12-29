@@ -77,15 +77,15 @@
 	}
 
 	async function refreshRegisteredWorkspaces() {
+		const currentPath =
+			shellStore.sidebarOrderWorkspacePath && shellStore.sidebarOrderWorkspacePath !== '/'
+				? shellStore.sidebarOrderWorkspacePath
+				: undefined;
 		try {
-			const result = await loadWorkspacePaths(
-				shellStore.sidebarOrderWorkspacePath || undefined
-			);
+			const result = await loadWorkspacePaths(currentPath);
 			registeredWorkspacePaths = result.paths;
 		} catch {
-			registeredWorkspacePaths = shellStore.sidebarOrderWorkspacePath
-				? [shellStore.sidebarOrderWorkspacePath]
-				: [];
+			registeredWorkspacePaths = currentPath ? [currentPath] : [];
 		}
 	}
 
