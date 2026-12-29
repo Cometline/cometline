@@ -17,7 +17,9 @@ const { previewSpace, switchSpace, sessions, listRecentWorkspaces, listWorkspace
 			return true;
 		}),
 		listRecentWorkspaces: vi.fn(async () => [] as string[]),
-		listWorkspaces: vi.fn(async () => [] as Array<{ id: string; path: string; session_count: number }>)
+		listWorkspaces: vi.fn(
+			async () => [] as Array<{ id: string; path: string; session_count: number }>
+		)
 	})
 );
 vi.mock('#lib/client/cometmind.js', async (importOriginal) => {
