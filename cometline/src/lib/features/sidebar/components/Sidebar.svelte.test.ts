@@ -66,7 +66,7 @@ afterEach(() => {
 	settingsStore.settings.app.personaId = 'orb';
 	settingsStore.settings.app.personas.custom = [];
 	sessions.length = 0;
-	shellStore.initializeDefaultWorkspace('/');
+	shellStore.resetWorkspacePaths();
 	for (const id of unreadSessionOutputStore.unreadSessionIds) unreadSessionOutputStore.remove(id);
 });
 
@@ -147,7 +147,7 @@ function session(id: string, title: string, personaId: string): Session {
 describe('sidebar workspace groups', () => {
 	it('does not load or show "/" while the placeholder path is still set', async () => {
 		vi.useRealTimers();
-		shellStore.initializeDefaultWorkspace('/');
+		shellStore.resetWorkspacePaths();
 		listRecentWorkspaces.mockResolvedValue(['/keep']);
 
 		const { queryByTitle, queryByRole } = render(Sidebar);
@@ -170,7 +170,7 @@ describe('sidebar workspace groups', () => {
 
 	it('shows a manually added "/" workspace after the real path arrives', async () => {
 		vi.useRealTimers();
-		shellStore.initializeDefaultWorkspace('/');
+		shellStore.resetWorkspacePaths();
 		listRecentWorkspaces.mockResolvedValue(['/', '/Users/me/cometline']);
 		listWorkspaces.mockResolvedValue([{ id: 'root', path: '/', session_count: 0 }]);
 
@@ -183,6 +183,45 @@ describe('sidebar workspace groups', () => {
 			expect(queryByTitle('/')).toBeTruthy();
 		});
 		expect(queryByTitle('/Users/me/cometline')).toBeTruthy();
+	});
+
+	it('loads and shows "/" when the delivered workspace path is "/"', async () => {
+		vi.useRealTimers();
+		shellStore.resetWorkspacePaths();
+		listRecentWorkspaces.mockResolvedValue(['/keep']);
+		listWorkspaces.mockResolvedValue([
+			{ id: 'keep', path: '/keep', session_count: 0 },
+			{ id: 'root', path: '/', session_count: 0 }
+		]);
+
+		const { queryByTitle } = render(Sidebar);
+		await tick();
+		expect(listRecentWorkspaces).not.toHaveBeenCalled();
+		expect(queryByTitle('/')).toBeNull();
+
+		shellStore.initializeDefaultWorkspace('/');
+		await waitFor(() => {
+			expect(listRecentWorkspaces).toHaveBeenCalled();
+			expect(queryByTitle('/keep')).toBeTruthy();
+			expect(queryByTitle('/')).toBeTruthy();
+		});
+	});
+
+	it('shows the "/" group after switching to "/" with no session open', async () => {
+		vi.useRealTimers();
+		shellStore.initializeDefaultWorkspace('/Users/me/cometline');
+		listRecentWorkspaces.mockResolvedValue(['/Users/me/cometline']);
+
+		const { queryByTitle } = render(Sidebar);
+		await waitFor(() => {
+			expect(queryByTitle('/Users/me/cometline')).toBeTruthy();
+		});
+		expect(queryByTitle('/')).toBeNull();
+
+		shellStore.commitActiveWorkspace('/');
+		await tick();
+
+		expect(queryByTitle('/')).toBeTruthy();
 	});
 });
 

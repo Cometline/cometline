@@ -26,7 +26,6 @@
 	import { createSidebarSessionActions } from '#lib/features/sidebar/sidebar-session-actions.svelte.js';
 	import { activeSpaceId, switchSpace } from '#lib/actions/switch-space.js';
 	import { loadWorkspacePaths } from '#lib/workspaces/load-workspace-paths.js';
-	import { workspacePathReady } from '#lib/stores/shell/workspace-paths.svelte.js';
 	import { deleteEmptyWorkspaceRegistration } from '#lib/features/sidebar/delete-empty-workspace.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
 	import { resolvePersona } from '#lib/personas/index.js';
@@ -107,7 +106,7 @@
 	}
 
 	async function refreshRegisteredWorkspaces() {
-		if (!workspacePathReady(orderWorkspacePath)) return;
+		if (!shellStore.workspacePathReceived) return;
 		try {
 			const result = await loadWorkspacePaths(orderWorkspacePath);
 			registeredWorkspacePaths = result.paths;
@@ -141,7 +140,7 @@
 		return (
 			layoutSessionsForSidebar(
 				sessions,
-				workspacePathReady(orderWorkspacePath) ? orderWorkspacePath : '',
+				shellStore.workspacePathReceived ? orderWorkspacePath : '',
 				orderDiscordActive,
 				visibleRegisteredPaths(),
 				sessions
@@ -156,7 +155,8 @@
 	}
 
 	$effect(() => {
-		if (!workspacePathReady(orderWorkspacePath)) return;
+		if (!shellStore.workspacePathReceived) return;
+		void orderWorkspacePath;
 		void refreshRegisteredWorkspaces();
 	});
 
@@ -174,7 +174,7 @@
 	{@const filteredSessions = sessionsFor(id)}
 	{@const sidebarLayout = layoutSessionsForSidebar(
 		filteredSessions,
-		workspacePathReady(orderWorkspacePath) ? orderWorkspacePath : '',
+		shellStore.workspacePathReceived ? orderWorkspacePath : '',
 		orderDiscordActive,
 		visibleRegisteredPaths(),
 		spaceSessions(id)

@@ -36,13 +36,13 @@ afterEach(() => {
 	cleanup();
 	vi.clearAllMocks();
 	vi.unstubAllGlobals();
-	shellStore.initializeDefaultWorkspace('/');
+	shellStore.resetWorkspacePaths();
 	sessionStore.setSessions([]);
 });
 
 describe('mini sidebar workspace groups', () => {
 	it('does not load or show "/" while the placeholder path is still set', async () => {
-		shellStore.initializeDefaultWorkspace('/');
+		shellStore.resetWorkspacePaths();
 		listRecentWorkspaces.mockResolvedValue(['/keep']);
 
 		const { queryByTitle } = render(MiniSessionSidebar, {
@@ -67,7 +67,7 @@ describe('mini sidebar workspace groups', () => {
 	});
 
 	it('shows a manually added "/" workspace after the real path arrives', async () => {
-		shellStore.initializeDefaultWorkspace('/');
+		shellStore.resetWorkspacePaths();
 		listRecentWorkspaces.mockResolvedValue(['/', '/Users/me/cometline']);
 		listWorkspaces.mockResolvedValue([{ id: 'root', path: '/', session_count: 0 }]);
 
@@ -84,5 +84,50 @@ describe('mini sidebar workspace groups', () => {
 			expect(queryByTitle('/')).toBeTruthy();
 		});
 		expect(queryByTitle('/Users/me/cometline')).toBeTruthy();
+	});
+
+	it('loads and shows "/" when the delivered workspace path is "/"', async () => {
+		shellStore.resetWorkspacePaths();
+		listRecentWorkspaces.mockResolvedValue(['/keep']);
+		listWorkspaces.mockResolvedValue([
+			{ id: 'keep', path: '/keep', session_count: 0 },
+			{ id: 'root', path: '/', session_count: 0 }
+		]);
+
+		const { queryByTitle } = render(MiniSessionSidebar, {
+			onClose: () => {},
+			onSelectSession: () => {},
+			onNewChat: () => {}
+		});
+		await tick();
+		expect(listRecentWorkspaces).not.toHaveBeenCalled();
+		expect(queryByTitle('/')).toBeNull();
+
+		shellStore.initializeDefaultWorkspace('/');
+		await waitFor(() => {
+			expect(listRecentWorkspaces).toHaveBeenCalled();
+			expect(queryByTitle('/keep')).toBeTruthy();
+			expect(queryByTitle('/')).toBeTruthy();
+		});
+	});
+
+	it('shows the "/" group after switching to "/" with no session open', async () => {
+		shellStore.initializeDefaultWorkspace('/Users/me/cometline');
+		listRecentWorkspaces.mockResolvedValue(['/Users/me/cometline']);
+
+		const { queryByTitle } = render(MiniSessionSidebar, {
+			onClose: () => {},
+			onSelectSession: () => {},
+			onNewChat: () => {}
+		});
+		await waitFor(() => {
+			expect(queryByTitle('/Users/me/cometline')).toBeTruthy();
+		});
+		expect(queryByTitle('/')).toBeNull();
+
+		shellStore.commitActiveWorkspace('/');
+		await tick();
+
+		expect(queryByTitle('/')).toBeTruthy();
 	});
 });

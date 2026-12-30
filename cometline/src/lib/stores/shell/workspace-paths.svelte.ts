@@ -1,16 +1,11 @@
 import { getActiveSessionId } from '#lib/active-session.js';
 
-/** `/` is the store placeholder until Electron supplies the real workspace path. */
-export function workspacePathReady(path: string): boolean {
-	const clean = path.trim();
-	return clean !== '' && clean !== '/';
-}
-
 export function createWorkspacePathsStore() {
 	let defaultWorkspacePath = $state('/');
 	let workspacePath = $state('/');
 	let sidebarOrderWorkspacePath = $state('/');
 	let sidebarOrderDiscordActive = $state(false);
+	let workspacePathReceived = $state(false);
 
 	return {
 		get defaultWorkspacePath() {
@@ -25,6 +20,9 @@ export function createWorkspacePathsStore() {
 		get sidebarOrderDiscordActive() {
 			return sidebarOrderDiscordActive;
 		},
+		get workspacePathReceived() {
+			return workspacePathReceived;
+		},
 		setDefaultWorkspacePath(path: string) {
 			defaultWorkspacePath = path;
 			if (!getActiveSessionId()) {
@@ -38,6 +36,14 @@ export function createWorkspacePathsStore() {
 			workspacePath = path;
 			sidebarOrderWorkspacePath = path;
 			sidebarOrderDiscordActive = false;
+			workspacePathReceived = true;
+		},
+		resetWorkspacePaths() {
+			defaultWorkspacePath = '/';
+			workspacePath = '/';
+			sidebarOrderWorkspacePath = '/';
+			sidebarOrderDiscordActive = false;
+			workspacePathReceived = false;
 		},
 		setActiveWorkspacePath(path: string) {
 			workspacePath = path;

@@ -4,7 +4,6 @@
 	import type { Session } from '#lib/types.js';
 	import { deleteSession, updateSession } from '#lib/client/cometmind.js';
 	import { loadWorkspacePaths } from '#lib/workspaces/load-workspace-paths.js';
-	import { workspacePathReady } from '#lib/stores/shell/workspace-paths.svelte.js';
 	import { deleteEmptyWorkspaceRegistration } from '#lib/features/sidebar/delete-empty-workspace.js';
 	import {
 		createMiniWindowSession,
@@ -63,9 +62,7 @@
 	let sidebarLayout = $derived(
 		layoutSessionsForSidebar(
 			filteredSessions,
-			workspacePathReady(shellStore.sidebarOrderWorkspacePath)
-				? shellStore.sidebarOrderWorkspacePath
-				: '',
+			shellStore.workspacePathReceived ? shellStore.sidebarOrderWorkspacePath : '',
 			shellStore.sidebarOrderDiscordActive,
 			visibleRegisteredPaths(),
 			sessionStore.sessions
@@ -80,7 +77,7 @@
 
 	async function refreshRegisteredWorkspaces() {
 		const currentPath = shellStore.sidebarOrderWorkspacePath;
-		if (!workspacePathReady(currentPath)) return;
+		if (!shellStore.workspacePathReceived) return;
 		try {
 			const result = await loadWorkspacePaths(currentPath);
 			registeredWorkspacePaths = result.paths;
@@ -117,7 +114,8 @@
 	}
 
 	$effect(() => {
-		if (!workspacePathReady(shellStore.sidebarOrderWorkspacePath)) return;
+		if (!shellStore.workspacePathReceived) return;
+		void shellStore.sidebarOrderWorkspacePath;
 		void refreshRegisteredWorkspaces();
 	});
 
