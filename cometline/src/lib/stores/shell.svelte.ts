@@ -72,6 +72,9 @@ function createShellStore() {
 		get sidebarOrderDiscordActive() {
 			return paths.sidebarOrderDiscordActive;
 		},
+		get workspacePathReceived() {
+			return paths.workspacePathReceived;
+		},
 		get bootMessage() {
 			return chrome.bootMessage;
 		},
@@ -171,6 +174,7 @@ function createShellStore() {
 		getSurfaceContent: view.getSurfaceContent,
 		setDefaultWorkspacePath: paths.setDefaultWorkspacePath,
 		initializeDefaultWorkspace: paths.initializeDefaultWorkspace,
+		resetWorkspacePaths: paths.resetWorkspacePaths,
 		setActiveWorkspacePath: paths.setActiveWorkspacePath,
 		setSidebarOrderWorkspacePath: paths.setSidebarOrderWorkspacePath,
 		setSidebarOrderDiscordActive: paths.setSidebarOrderDiscordActive,
