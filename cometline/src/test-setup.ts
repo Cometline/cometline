@@ -24,4 +24,8 @@ if (typeof window !== 'undefined') {
 			pause: vi.fn()
 		});
 	}
+
+	if (!Element.prototype.getAnimations) {
+		Element.prototype.getAnimations = () => [];
+	}
 }

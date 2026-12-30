@@ -37,4 +37,13 @@ describe('loadWorkspacePaths', () => {
 		expect(result.paths).toEqual(['/keep', '/current']);
 		expect(result.sessionCountByPath.get('/keep')).toBe(3);
 	});
+
+	it('keeps a manually added root workspace in the loaded list', async () => {
+		const result = await loadWorkspacePaths('/current', {
+			listRecentWorkspaces: async () => ['/', '/keep'],
+			listRegisteredWorkspaces: async () => [{ path: '/', session_count: 0 }],
+			filterExistingWorkspacePaths: async (paths) => paths
+		});
+		expect(result.paths).toEqual(['/', '/keep', '/current']);
+	});
 });

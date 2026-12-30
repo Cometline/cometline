@@ -25,7 +25,6 @@
 	import SidebarFooter from '#lib/features/sidebar/components/sidebar/SidebarFooter.svelte';
 	import { createSidebarSessionActions } from '#lib/features/sidebar/sidebar-session-actions.svelte.js';
 	import { activeSpaceId, switchSpace } from '#lib/actions/switch-space.js';
-	import { onMount } from 'svelte';
 	import { loadWorkspacePaths } from '#lib/workspaces/load-workspace-paths.js';
 	import { deleteEmptyWorkspaceRegistration } from '#lib/features/sidebar/delete-empty-workspace.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
@@ -107,11 +106,12 @@
 	}
 
 	async function refreshRegisteredWorkspaces() {
+		if (!shellStore.workspacePathReceived) return;
 		try {
-			const result = await loadWorkspacePaths(orderWorkspacePath || undefined);
+			const result = await loadWorkspacePaths(orderWorkspacePath);
 			registeredWorkspacePaths = result.paths;
 		} catch {
-			registeredWorkspacePaths = orderWorkspacePath ? [orderWorkspacePath] : [];
+			registeredWorkspacePaths = [orderWorkspacePath];
 		}
 	}
 
@@ -140,7 +140,7 @@
 		return (
 			layoutSessionsForSidebar(
 				sessions,
-				orderWorkspacePath,
+				shellStore.workspacePathReceived ? orderWorkspacePath : '',
 				orderDiscordActive,
 				visibleRegisteredPaths(),
 				sessions
@@ -154,7 +154,9 @@
 		return registeredWorkspacePaths.filter((path) => !removed.has(path));
 	}
 
-	onMount(() => {
+	$effect(() => {
+		if (!shellStore.workspacePathReceived) return;
+		void orderWorkspacePath;
 		void refreshRegisteredWorkspaces();
 	});
 
@@ -172,7 +174,7 @@
 	{@const filteredSessions = sessionsFor(id)}
 	{@const sidebarLayout = layoutSessionsForSidebar(
 		filteredSessions,
-		orderWorkspacePath,
+		shellStore.workspacePathReceived ? orderWorkspacePath : '',
 		orderDiscordActive,
 		visibleRegisteredPaths(),
 		spaceSessions(id)
