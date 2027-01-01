@@ -3,11 +3,9 @@
 		Brain,
 		Cable,
 		Keyboard,
-		Palette,
 		Users,
 		Power,
-		Settings,
-		Workflow
+		Settings
 	} from '@lucide/svelte';
 	import type { SettingsSection } from '../../settings-controller.svelte';
 
@@ -24,10 +22,8 @@
 	const items = [
 		{ section: 'models', label: 'Models', icon: Settings, tracksPending: true },
 		{ section: 'memory', label: 'Memory', icon: Brain, tracksPending: true },
-		{ section: 'agent', label: 'Agent', icon: Workflow, tracksPending: true },
 		{ section: 'connector', label: 'Connector', icon: Cable, tracksPending: true },
 		{ section: 'personas', label: 'Personas', icon: Users, tracksPending: false },
-		{ section: 'appearance', label: 'Appearance', icon: Palette, tracksPending: true },
 		{ section: 'shortcuts', label: 'Shortcuts', icon: Keyboard, tracksPending: false },
 		{ section: 'app', label: 'App', icon: Power, tracksPending: true }
 	] as const;

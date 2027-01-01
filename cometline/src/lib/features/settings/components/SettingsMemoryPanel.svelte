@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { MemorySettings } from '#lib/client/cometmind.js';
 	import type { SavedEmbeddingRef } from '#lib/embedding-models.js';
-	import SettingsMemoryLibrary from './memory/SettingsMemoryLibrary.svelte';
+	import EmbeddingModelSection from './model-roles/EmbeddingModelSection.svelte';
 	import SettingsMemoryRetrieval from './memory/SettingsMemoryRetrieval.svelte';
 	import { createSettingsMemoryPanel } from '#lib/features/settings/settings-memory-panel.svelte.js';
 	import type { ProviderConfig } from '#lib/types.js';
@@ -63,7 +63,7 @@
 				</p>
 			{/if}
 			<SettingsMemoryRetrieval {panel} />
-			<SettingsMemoryLibrary {panel} />
+			<EmbeddingModelSection {panel} />
 		</div>
 	</section>
 {:else}

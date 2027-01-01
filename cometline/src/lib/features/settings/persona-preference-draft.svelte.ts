@@ -24,7 +24,8 @@ export function createPreferenceDraft(
 		heroComposer:
 			changes.heroComposer === undefined
 				? current().heroComposer
-				: (changes.heroComposer ?? undefined)
+				: (changes.heroComposer ?? undefined),
+		discord: changes.discord === undefined ? current().discord : (changes.discord ?? undefined)
 	});
 	function setModel(model: PreferencePatch['defaultModel']) {
 		const saved = current().defaultModel;
@@ -49,6 +50,16 @@ export function createPreferenceDraft(
 		} else {
 			if (changes.heroComposer === undefined) expected.heroComposer = $state.snapshot(saved);
 			changes.heroComposer = glow;
+		}
+	}
+	function setDiscord(discord: PreferencePatch['discord']) {
+		const saved = current().discord ?? null;
+		if (JSON.stringify(discord) === JSON.stringify(saved)) {
+			delete changes.discord;
+			delete expected.discord;
+		} else {
+			if (changes.discord === undefined) expected.discord = $state.snapshot(saved);
+			changes.discord = discord ?? null;
 		}
 	}
 	function reset() {
@@ -85,6 +96,7 @@ export function createPreferenceDraft(
 			setGlow(value);
 		},
 		setModel,
+		setDiscord,
 		resetGlow: () => setGlow(null),
 		reset,
 		save

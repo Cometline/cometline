@@ -225,7 +225,7 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 				)
 					throw new Error('Mismatched legacy model.');
 			}
-			for (const key of ['defaultModel', 'heroComposer'] as const) {
+			for (const key of ['defaultModel', 'heroComposer', 'discord'] as const) {
 				if (changes[key] === undefined) continue;
 				if (
 					expected?.[key] !== undefined &&
@@ -245,6 +245,10 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			if (changes.heroComposer !== undefined) {
 				if (changes.heroComposer) next.heroComposer = changes.heroComposer;
 				else delete next.heroComposer;
+			}
+			if (changes.discord !== undefined) {
+				if (changes.discord) next.discord = changes.discord;
+				else delete next.discord;
 			}
 			dependencies.settings.writeProviderSettings({
 				app: {

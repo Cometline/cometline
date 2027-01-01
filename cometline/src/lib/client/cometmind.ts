@@ -1260,8 +1260,11 @@ export function listMemories(personaId = activeSpaceId()): Promise<ListMemoriesR
 	return callApi(listMemoriesApi, { query: { persona_id: personaId } });
 }
 
-export function createMemory(body: CreateMemoryRequest): Promise<MemoryResource> {
-	return callApi(createMemoryApi, { body: inSpace(body) });
+export function createMemory(
+	body: CreateMemoryRequest,
+	personaId = activeSpaceId()
+): Promise<MemoryResource> {
+	return callApi(createMemoryApi, { body: { ...inSpace(body), persona_id: personaId } });
 }
 
 export function deleteMemory(id: string, personaId = activeSpaceId()): Promise<void> {

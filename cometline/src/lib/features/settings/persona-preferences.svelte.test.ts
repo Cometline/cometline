@@ -62,19 +62,18 @@ describe('persona preferences', () => {
 		const { app, editor } = setup();
 		const onSelect = vi.fn();
 		render(Nav, {
-			props: { activeSection: 'appearance', navSectionDirty: () => false, onSelect }
+			props: { activeSection: 'app', navSectionDirty: () => false, onSelect }
 		});
 		await fireEvent.click(screen.getByRole('button', { name: 'Personas' }));
 		expect(onSelect).toHaveBeenCalledWith('personas');
 		app.personas.custom.push({ ...souma, id: 'orb', name: 'Orb', job: '' });
 		app.personas.preferences = { souma: { defaultModel: first } };
 		render(Section, { props: { app, editor } });
-		const orb = screen.getByRole('article', { name: 'Orb' });
-		expect(orb).toHaveTextContent(/Active.*No job set/i);
-		expect(orb).not.toHaveTextContent(/Global default|Override|Provider/);
-		const card = screen.getByRole('article', { name: 'Souma' });
+		const orb = screen.getByRole('button', { name: 'Orb' });
+		expect(orb).not.toHaveTextContent(/Active|No job set|Global default|Override|Provider/);
+		const card = screen.getByRole('button', { name: 'Souma' });
 		expect(card).not.toHaveTextContent(/Override|Provider|family:one/);
-		await fireEvent.click(screen.getByRole('button', { name: 'Edit Orb' }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Orb' }));
 		expect(editor.personaEditorJob).toBe('');
 	});
 	it('edits another persona through the model select and glow controls without touching the profile', async () => {

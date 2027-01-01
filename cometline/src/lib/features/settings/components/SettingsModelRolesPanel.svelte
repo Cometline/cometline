@@ -68,9 +68,6 @@
 		</div>
 
 		<GenerationModelSection bind:cometmind />
-		{#if memoryPanel}
-			<EmbeddingModelSection panel={memoryPanel} />
-		{/if}
 
 		<ModelRoleSection
 			title="Autonomous jobs"

@@ -26,6 +26,12 @@
 		{ id: 'orb', name: orb?.name || 'Orb', job: orb ? orb.job : ORB_JOB },
 		...app.personas.custom.filter((row) => row.id !== 'orb')
 	]);
+	$effect(() => {
+		if (editor.personaEditorOpen || rows.length === 0) return;
+		const first = rows[0];
+		if ('soulPath' in first) void editor.openPersonaEditorForEdit(first);
+		else void editor.openBuiltinPersonaEditor('orb', first.name, orb);
+	});
 	const availableCatalog = $derived(
 		CATALOG_PERSONAS.filter((item) => !rows.some((row) => row.id === item.id))
 	);
@@ -34,48 +40,42 @@
 <section class="settings-panel-frame">
 	<div class="settings-section">
 		<div class="settings-section-heading">
-			<div>
-				<h3>Installed personas</h3>
-				<p>Jobs for new chats</p>
-			</div>
-			<SettingsButton onclick={editor.openPersonaEditorForCreate}>New persona</SettingsButton>
+			<h3>Personas</h3>
+			<SettingsButton onclick={editor.openPersonaEditorForCreate}>New</SettingsButton>
 		</div>
 		<div class="persona-list">
 			{#each rows as row (row.id)}
 				{@const resolved = resolvePersona(row.id, app.personas.custom)}
-				{@const active = app.personaId === row.id}
-				<article
-					class="icon-variant-chip custom-persona-chip"
+				{@const active = editor.personaEditorId === row.id}
+				<button
+					type="button"
+					class="persona-row"
 					class:selected={active}
 					aria-label={row.name}
+					onclick={() =>
+						'soulPath' in row
+							? editor.openPersonaEditorForEdit(row)
+							: editor.openBuiltinPersonaEditor('orb', row.name, orb)}
 				>
-					<div class="custom-persona-select">
-						<PersonaMark
-							avatarSrc={personaAvatarCache.avatarSrcFor(resolved)}
-							avatarToken={personaAvatarToken(resolved)}
-							seed={row.id}
-						/>
-						<span class="custom-persona-copy">
-							<span
-								>{row.name}
-								{#if active}<span class="orb-soul-proposal-badge">Active</span>{/if}
-								{#if row.id === 'orb' && orbSoulProposalPending()}<span
-										class="orb-soul-proposal-badge"
-										aria-label="Pending SOUL proposal">Proposal</span
-									>{/if}</span
-							>
-							<span class="custom-persona-job">{row.job?.trim() || 'No job set'}</span
-							>
-						</span>
-					</div>
-					<div class="custom-persona-actions">
-						{#if 'soulPath' in row}
-							<button
-								type="button"
-								class="persona-action-edit"
-								aria-label={`Edit ${row.name}`}
-								onclick={() => editor.openPersonaEditorForEdit(row)}>Edit</button
-							>
+					<PersonaMark
+						avatarSrc={personaAvatarCache.avatarSrcFor(resolved)}
+						avatarToken={personaAvatarToken(resolved)}
+						seed={row.id}
+					/>
+					<span>{row.name}</span>
+				</button>
+			{/each}
+		</div>
+		<div hidden>
+			{#each rows as row (row.id)}
+				<div class="custom-persona-actions">
+					{#if 'soulPath' in row}
+						<button
+							type="button"
+							class="persona-action-edit"
+							aria-label={`Edit ${row.name}`}
+							onclick={() => editor.openPersonaEditorForEdit(row)}>Edit</button
+						>
 							<button
 								type="button"
 								class="persona-action-delete"
@@ -106,7 +106,6 @@
 							>
 						{/if}
 					</div>
-				</article>
 			{/each}
 		</div>
 		{#if editor.personaEditorError}
@@ -128,8 +127,40 @@
 <style>
 	.persona-list {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: 4px;
+	}
+
+	.persona-row {
+		display: flex;
+		align-items: center;
 		gap: 10px;
+		width: 100%;
+		min-width: 0;
+		padding: 8px;
+		border: 0;
+		border-radius: 12px;
+		background: transparent;
+		text-align: left;
+		font: inherit;
+		font-size: 13px;
+		font-weight: 650;
+		color: var(--text-main);
+		cursor: pointer;
+	}
+
+	.persona-row.selected {
+		background: rgba(15, 23, 42, 0.06);
+	}
+
+	.persona-row :global(img),
+	.persona-row :global(svg),
+	.persona-row :global(.face),
+	.persona-row :global(.glyph) {
+		width: 28px;
+		height: 28px;
+		max-width: 28px;
+		flex: 0 0 28px;
+		object-fit: cover;
 	}
 
 	.catalog-personas {
@@ -146,7 +177,8 @@
 	}
 
 	.icon-variant-chip {
-		display: inline-flex;
+		display: flex;
+		width: 100%;
 		align-items: center;
 		gap: 10px;
 		border: 1px solid var(--border-soft);
@@ -171,11 +203,11 @@
 	.custom-persona-chip {
 		box-sizing: border-box;
 		width: 100%;
-		min-height: 112px;
-		flex-direction: column;
-		align-items: stretch;
-		justify-content: space-between;
-		gap: 10px;
+		min-height: 44px;
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-start;
+		gap: 8px;
 		padding: 12px;
 	}
 

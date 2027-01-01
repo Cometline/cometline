@@ -222,18 +222,6 @@
 							</div>
 						{/key}
 					</div>
-				{:else if settingsController.activeSection === 'agent'}
-					<div class="settings-panel-stack">
-						<SettingsTabPersistence section="agent" />
-						{#key panelController.cometmindPanelKey}
-							<SettingsCometMindPanel
-								bind:this={cometmindPanel}
-								bind:cometmind={draft.cometmind}
-								providers={draft.providers}
-								onPickWorkspace={panelController.pickGatewayWorkspace}
-							/>
-						{/key}
-					</div>
 				{:else if settingsController.activeSection === 'connector'}
 					<div class="settings-panel-stack">
 						<SettingsTabPersistence section="connector" />
@@ -245,25 +233,20 @@
 							/>
 						{/key}
 					</div>
-				{:else if settingsController.activeSection === 'appearance'}
-					<div class="settings-panel-stack">
-						<SettingsTabPersistence section="appearance" />
-						<SettingsAppearancePanel
-							bind:caretTrail={draft.appearance.caretTrail}
-							bind:terminal={draft.appearance.terminal}
-							bind:responseCompleteSound={draft.appearance.responseCompleteSound}
-						/>
-					</div>
 				{:else if settingsController.activeSection === 'personas'}
-					<div class="settings-panel-stack">
+					<div class="persona-page">
 						<SettingsTabPersistence section="personas" />
-						{#if !personaEditor.personaEditorOpen}
-							<SettingsPanelPersonaSection
-								app={settingsStore.settings.app}
-								editor={personaEditor}
-							/>
-						{/if}
-						<SettingsPanelPersonaDialogs editor={personaEditor} showSave={false} />
+						<div class="persona-shell">
+							<aside class="persona-sidebar">
+								<SettingsPanelPersonaSection
+									app={settingsStore.settings.app}
+									editor={personaEditor}
+								/>
+							</aside>
+							<section class="persona-detail scrollbar-none">
+								<SettingsPanelPersonaDialogs editor={personaEditor} showSave={false} />
+							</section>
+						</div>
 					</div>
 				{:else if settingsController.activeSection === 'shortcuts'}
 					<div class="settings-panel-stack">
@@ -276,6 +259,17 @@
 				{:else}
 					<div class="settings-panel-stack">
 						<SettingsTabPersistence section="app" />
+						<SettingsCometMindPanel
+							bind:this={cometmindPanel}
+							bind:cometmind={draft.cometmind}
+							providers={draft.providers}
+							onPickWorkspace={panelController.pickGatewayWorkspace}
+						/>
+						<SettingsAppearancePanel
+							bind:caretTrail={draft.appearance.caretTrail}
+							bind:terminal={draft.appearance.terminal}
+							bind:responseCompleteSound={draft.appearance.responseCompleteSound}
+						/>
 						<SettingsGeneralPanel
 							bind:openAtLogin={draft.app.openAtLogin}
 							bind:screenCapturePreferred={draft.app.screenCapturePreferred}
@@ -309,7 +303,8 @@
 			saveDisabled={settingsController.saveDisabled}
 			onDiscard={panelController.discardSettings}
 			onSave={panelController.save}
-			personaSave={personaEditor.personaEditorOpen
+			personaSave={settingsController.activeSection === 'personas' &&
+			personaEditor.personaEditorOpen
 				? {
 						busy: personaEditor.personaEditorBusy,
 						save: () => void personaEditor.submitPersonaEditor()
@@ -402,6 +397,51 @@
 
 	.memory-panel-host[hidden] {
 		display: none;
+	}
+
+	.persona-page {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		min-width: 0;
+	}
+
+	.persona-shell {
+		display: grid;
+		grid-template-columns: 220px minmax(0, 1fr);
+		gap: 14px;
+		min-height: 480px;
+		align-items: start;
+	}
+
+	.persona-sidebar {
+		min-width: 0;
+		padding-right: 12px;
+		border-right: 1px solid var(--border-soft);
+	}
+
+	.persona-detail {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		min-width: 0;
+		max-height: min(640px, calc(100vh - 220px));
+		overflow: hidden;
+		padding: 4px 4px 16px;
+	}
+
+	.persona-detail :global(.persona-filters) {
+		position: sticky;
+		top: 0;
+		z-index: 2;
+		flex: 0 0 auto;
+	}
+
+	.persona-detail :global(.persona-editor-panel),
+	.persona-detail :global([aria-label='Persona memories']),
+	.persona-detail :global([aria-label='Persona Discord gateway']) {
+		min-height: 0;
+		overflow: auto;
 	}
 
 	@media (max-width: 780px) {

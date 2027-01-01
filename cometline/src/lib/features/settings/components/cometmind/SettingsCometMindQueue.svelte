@@ -183,7 +183,8 @@
 	</label>
 </div>
 
-<div class="settings-section">
+<!-- Discord gateway fields moved to the persona Agent filter. -->
+<div class="settings-section" hidden>
 	<div class="settings-section-heading">
 		<h3>Discord gateway</h3>
 		<p>

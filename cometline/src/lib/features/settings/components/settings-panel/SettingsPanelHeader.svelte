@@ -20,18 +20,14 @@
 			{:else if activeSection === 'personas'}
 				Manage jobs, avatars, SOUL, new-chat models and composer glow without switching
 				spaces.
-			{:else if activeSection === 'appearance'}
-				Customize the terminal, caret trail and response sound.
-			{:else if activeSection === 'agent'}
-				Configure the runtime, OpenCode subagents, skills, and the Discord gateway.
 			{:else if activeSection === 'connector'}
 				Connect verified services or add your own MCP servers.
 			{:else if activeSection === 'memory'}
-				Manage global memories, retrieval thresholds, and compaction.
+				Shared retrieval, embedding, and compaction. A persona's records are on Personas.
 			{:else if activeSection === 'shortcuts'}
 				Customize keyboard shortcuts.
 			{:else}
-				Startup, storage, updates, and workspace.
+				Startup, agent behavior, appearance, storage, updates, and workspace.
 			{/if}
 		</p>
 	</div>

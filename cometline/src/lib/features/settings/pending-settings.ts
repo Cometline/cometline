@@ -4,10 +4,8 @@ import type { ProviderConfig, ProviderSettings } from '#lib/types.js';
 export type SettingsSection =
 	| 'models'
 	| 'memory'
-	| 'agent'
 	| 'connector'
 	| 'personas'
-	| 'appearance'
 	| 'shortcuts'
 	| 'app';
 
@@ -106,14 +104,14 @@ export function sectionPendingDirty(
 	switch (section) {
 		case 'models':
 			return modelsSectionSnapshot(draft) !== modelsSectionSnapshot(persisted);
-		case 'agent':
-			return agentSectionSnapshot(draft) !== agentSectionSnapshot(persisted);
 		case 'connector':
 			return connectorSectionSnapshot(draft) !== connectorSectionSnapshot(persisted);
-		case 'appearance':
-			return appearanceSectionSnapshot(draft) !== appearanceSectionSnapshot(persisted);
 		case 'app':
-			return appSectionSnapshot(draft) !== appSectionSnapshot(persisted);
+			return (
+				appSectionSnapshot(draft) !== appSectionSnapshot(persisted) ||
+				agentSectionSnapshot(draft) !== agentSectionSnapshot(persisted) ||
+				appearanceSectionSnapshot(draft) !== appearanceSectionSnapshot(persisted)
+			);
 		case 'shortcuts':
 			return false;
 		case 'memory':
@@ -136,24 +134,16 @@ export const SECTION_PERSISTENCE_HINTS: Record<
 		instant: 'Adding or deleting individual memories',
 		action: 'Compaction preview and run'
 	},
-	agent: {
-		pending: 'Runtime, skills, and Discord fields',
-		instant: 'Discord gateway Run toggle',
-		action: 'Discord gateway actions'
-	},
 	connector: {
 		pending: 'Default and custom MCP connectors',
 		action: 'Connect, test, and refresh MCP servers'
-	},
-	appearance: {
-		pending: 'Terminal, caret trail, and response sound'
 	},
 	personas: { instant: 'Save each persona in its editor' },
 	shortcuts: {
 		instant: 'Every shortcut binding'
 	},
 	app: {
-		pending: 'Session storage, retention, and mini window timeout',
+		pending: 'Runtime, skills, appearance, session storage, and mini window timeout',
 		instant: 'Open at login, screen capture preference',
 		action: 'Export, import, workspace, and updates'
 	}

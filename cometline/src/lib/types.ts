@@ -121,15 +121,28 @@ export interface CustomPersona {
 	createdAt: number;
 }
 
+export interface PersonaDiscordGateway {
+	enabled: boolean;
+	botToken: string;
+	botTokenEnv: string;
+	providerId: string;
+	modelId: string;
+	allowedUsers: string[];
+	allowedChannels: string[];
+	requireMention: boolean;
+	workspacePath: string;
+}
+
 export interface PersonaPreferences {
 	defaultModel?: { providerId: string; modelId: string };
 	heroComposer?: HeroComposerAppearance;
+	discord?: PersonaDiscordGateway;
 	legacyModelId?: string;
 	modelImported?: boolean;
 }
 
 export type PersonaPreferenceChanges = {
-	[Key in 'defaultModel' | 'heroComposer']?: NonNullable<PersonaPreferences[Key]> | null;
+	[Key in 'defaultModel' | 'heroComposer' | 'discord']?: NonNullable<PersonaPreferences[Key]> | null;
 };
 
 export interface AppSettings {

@@ -2,7 +2,8 @@
 	import { LoaderCircle, Trash2 } from '@lucide/svelte';
 	import type { SettingsMemoryPanel } from '#lib/features/settings/settings-memory-panel.svelte.js';
 
-	let { panel }: { panel: SettingsMemoryPanel } = $props();
+	let { panel, personaName = '' }: { panel: SettingsMemoryPanel; personaName?: string } = $props();
+	const owner = $derived(personaName.trim() || 'this persona');
 </script>
 
 {#if panel.s.settings}
@@ -10,11 +11,11 @@
 		<div class="settings-section-heading">
 			<div>
 				<h3>Compaction</h3>
-				<p>Preview or run memory compaction to merge and prune stored memories.</p>
+				<p>Compaction for {owner}. This count is not the total across bots.</p>
 			</div>
 			<div class="memory-total" aria-label={`${panel.s.fullMemories.length} total memories`}>
 				<strong>{panel.s.fullMemories.length}</strong>
-				<span>total memories</span>
+				<span>{owner} memories</span>
 			</div>
 		</div>
 
@@ -64,7 +65,7 @@
 		<div class="settings-section-heading">
 			<div>
 				<h3>Memories</h3>
-				<p>Search, add, or remove individual memories stored for this workspace.</p>
+				<p>Search, add, or remove memories stored for {owner}.</p>
 			</div>
 		</div>
 

@@ -1,8 +1,13 @@
 <script lang="ts">
 	import HeroGlowSection from '../appearance/HeroGlowSection.svelte';
+	import SettingsMemoryLibrary from '../memory/SettingsMemoryLibrary.svelte';
+	import { createSettingsMemoryPanel } from '../../settings-memory-panel.svelte.js';
 	import { modelStore } from '#lib/stores/model.svelte.js';
 	import { modelLabel, overrideLabel, selectedOverride } from '../../persona-model';
 	import { fade, fly } from 'svelte/transition';
+	import SettingsToggle from '../SettingsToggle.svelte';
+	import { loadWorkspacePaths } from '#lib/workspaces/load-workspace-paths.js';
+	import type { PersonaDiscordGateway } from '#lib/types.js';
 	import type { createSettingsPanelPersonaEditor } from '../../settings-panel-persona-editor.svelte';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
@@ -23,6 +28,45 @@
 		showSave?: boolean;
 	} = $props();
 
+	const personaMemory = createSettingsMemoryPanel({
+		getProviders: () => [],
+		getSavedEmbedding: () => undefined,
+		getPersonaId: () => editor.personaEditorId
+	});
+	let loadedPersonaId = '';
+	$effect(() => {
+		const id = editor.personaEditorId ?? '';
+		if (id === loadedPersonaId) return;
+		loadedPersonaId = id;
+		personaMemory.s.newContent = '';
+		void personaMemory.reload();
+	});
+	const emptyDiscord = (): PersonaDiscordGateway => ({
+		enabled: false,
+		botToken: '',
+		botTokenEnv: '',
+		providerId: '',
+		modelId: '',
+		allowedUsers: [],
+		allowedChannels: [],
+		requireMention: true,
+		workspacePath: ''
+	});
+	let discord = $state<PersonaDiscordGateway>(emptyDiscord());
+	let workspacePaths = $state<string[]>([]);
+	$effect(() => {
+		void loadWorkspacePaths().then((result) => {
+			workspacePaths = result.paths;
+		});
+	});
+	let discordUsers = $state('');
+	let discordChannels = $state('');
+	$effect(() => {
+		const saved = editor.preferences.values.discord ?? emptyDiscord();
+		discord = { ...saved, allowedUsers: [...saved.allowedUsers], allowedChannels: [...saved.allowedChannels] };
+		discordUsers = saved.allowedUsers.join('\n');
+		discordChannels = saved.allowedChannels.join('\n');
+	});
 	const selected = $derived(selectedOverride(editor.preferences.values, modelStore.options));
 	const requested = $derived(overrideLabel(editor.preferences.values));
 	function selectModel(event: Event) {
@@ -78,13 +122,16 @@
 {/if}
 
 {#if editor.personaEditorOpen}
+	<div class="persona-filters" role="tablist" aria-label="Persona settings">
+		<button type="button" role="tab" class:selected={editor.personaFilter === 'identity'} aria-selected={editor.personaFilter === 'identity'} onclick={() => editor.setPersonaFilter('identity')}>Identity</button>
+		<button type="button" role="tab" class:selected={editor.personaFilter === 'memory'} aria-selected={editor.personaFilter === 'memory'} onclick={() => editor.setPersonaFilter('memory')}>Memory</button>
+		<button type="button" role="tab" class:selected={editor.personaFilter === 'agent'} aria-selected={editor.personaFilter === 'agent'} onclick={() => editor.setPersonaFilter('agent')}>Agent</button>
+	</div>
+	{#if editor.personaFilter === 'identity'}
 	<section class="persona-editor-panel settings-panel-frame" aria-label="Persona editor">
 		<div class="settings-section">
 			<div class="soul-preview-header">
 				<h4>{editor.personaEditorId ? 'Edit persona' : 'New persona'}</h4>
-				<button type="button" class="secondary" onclick={editor.closePersonaEditor}
-					>Back</button
-				>
 			</div>
 			{#if editor.personaEditorError}
 				<p class="persona-editor-error">{editor.personaEditorError}</p>
@@ -269,6 +316,72 @@
 			{/if}
 		</div>
 	</section>
+	{:else if editor.personaFilter === 'memory'}
+		<section class="settings-panel-frame" aria-label="Persona memories">
+			<SettingsMemoryLibrary panel={personaMemory} personaName={editor.personaEditorName} />
+		</section>
+	{:else}
+		<section class="settings-panel-frame" aria-label="Persona Discord gateway">
+			<div class="settings-section">
+			<div class="settings-section-heading">
+				<h3>Discord gateway</h3>
+				<p>Only {editor.personaEditorName || 'this persona'}.</p>
+			</div>
+			<div class="settings-row">
+				<div class="settings-row-copy">
+					<span class="settings-row-label">Run Discord gateway</span>
+					<p class="settings-row-hint">Start this persona's Discord bot while this app is running.</p>
+				</div>
+				<SettingsToggle
+					label="Run Discord gateway"
+					bind:checked={discord.enabled}
+				/>
+			</div>
+			<p class="settings-field-hint">Status: {discord.enabled ? 'Enabled' : 'Stopped'}</p>
+			<label class="settings-field">
+				<span>Bot Token</span>
+				<input type="password" bind:value={discord.botToken} placeholder="Paste from Discord Developer Portal" spellcheck="false" autocomplete="off" />
+			</label>
+			<label class="settings-field">
+				<span>Default provider</span>
+				<select bind:value={discord.providerId}>
+					{#each modelStore.options as option (option.id)}
+						<option value={option.providerId}>{option.providerId}</option>
+					{/each}
+				</select>
+			</label>
+			<label class="settings-field">
+				<span>Default model</span>
+				<select bind:value={discord.modelId}>
+					{#each modelStore.options.filter((option) => option.providerId === discord.providerId) as option (option.id)}
+						<option value={option.modelId}>{option.modelId}</option>
+					{/each}
+				</select>
+			</label>
+			<label class="settings-field">
+				<span>Workspace path</span>
+				<select bind:value={discord.workspacePath}>
+					<option value="">Select a workspace</option>
+					{#each workspacePaths as path (path)}
+						<option value={path}>{path}</option>
+					{/each}
+				</select>
+			</label>
+			<label class="settings-field">
+				<span>Allowed user IDs</span>
+				<textarea bind:value={discordUsers} rows="3" spellcheck="false"></textarea>
+			</label>
+			<label class="settings-field">
+				<span>Allowed channel IDs</span>
+				<textarea bind:value={discordChannels} rows="3" spellcheck="false"></textarea>
+			</label>
+			<label class="checkbox-row">
+				<input type="checkbox" bind:checked={discord.requireMention} />
+				<span>Require @mention in server channels</span>
+			</label>
+			</div>
+		</section>
+	{/if}
 {/if}
 
 <style>
@@ -373,6 +486,48 @@
 		display: flex;
 		align-items: center;
 		gap: 12px;
+	}
+
+	.checkbox-row {
+		flex-direction: row;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.checkbox-row input {
+		width: auto;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		box-shadow: none;
+	}
+
+	.persona-filters {
+		display: flex;
+		gap: 6px;
+		width: fit-content;
+		padding: 4px;
+		border-radius: 12px;
+		background: rgba(15, 23, 42, 0.05);
+	}
+
+	.persona-filters button {
+		border: 0;
+		border-radius: 9px;
+		background: transparent;
+		padding: 6px 12px;
+		font: inherit;
+		font-size: 13px;
+		font-weight: 650;
+		color: color-mix(in srgb, var(--text-main) 62%, transparent);
+		cursor: pointer;
+	}
+
+	.persona-filters button.selected {
+		background: white;
+		color: var(--text-main);
+		box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 	}
 
 	.persona-editor-modes,

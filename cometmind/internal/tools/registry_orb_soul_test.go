@@ -73,8 +73,11 @@ func TestRegistryOrbSoulToolsRequireMainChatOrb(t *testing.T) {
 		SpaceSessions: store,
 		SessionID:     "other",
 	})
-	if otherReg.Has("propose_soul_update") || otherReg.Has("save_persona") {
-		t.Fatal("non-orb persona must not get orb soul tools")
+	if !otherReg.Has("propose_soul_update") {
+		t.Fatal("installed persona main chat must be able to propose its own SOUL")
+	}
+	if otherReg.Has("save_persona") {
+		t.Fatal("non-orb persona must not edit another persona")
 	}
 	sub := NewSubagentRegistry(dir, nil, nil, SubagentModeResearch)
 	if sub.Has("propose_soul_update") || sub.Has("save_persona") {

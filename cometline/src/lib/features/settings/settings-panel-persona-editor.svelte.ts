@@ -39,6 +39,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 	let soulPreviewLabel = $state('');
 	let soulPreviewCopied = $state(false);
 	let personaEditorOpen = $state(false);
+	let personaFilter = $state<'identity' | 'memory' | 'agent'>('identity');
 	let personaEditorId = $state<string | undefined>(undefined);
 	let original = $state<CustomPersona>();
 	let nameDraft = $state<string>();
@@ -466,6 +467,12 @@ export function createSettingsPanelPersonaEditor(deps: {
 		},
 		get personaEditorOpen() {
 			return personaEditorOpen;
+		},
+		get personaFilter() {
+			return personaFilter;
+		},
+		setPersonaFilter(next: 'identity' | 'memory' | 'agent') {
+			personaFilter = next;
 		},
 		get personaEditorId() {
 			return personaEditorId;

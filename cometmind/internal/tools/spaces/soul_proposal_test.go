@@ -31,7 +31,7 @@ func setupOrbLiveSoul(t *testing.T, soul string) string {
 
 func TestWriteOrbSoulProposalRejectsOversize(t *testing.T) {
 	setupOrbLiveSoul(t, "x\n")
-	_, err := writeOrbSoulProposal(strings.Repeat("a", maxProposedSoulBytes+1), "ok")
+	_, err := writePersonaSoulProposal("orb", strings.Repeat("a", maxProposedSoulBytes+1), "ok")
 	if !errors.Is(err, errProposalTooLarge) {
 		t.Fatalf("writeOrbSoulProposal large = %v", err)
 	}
@@ -40,7 +40,7 @@ func TestWriteOrbSoulProposalRejectsOversize(t *testing.T) {
 func TestWriteOrbSoulProposalAllowsExactSizeLimit(t *testing.T) {
 	dir := setupOrbLiveSoul(t, "x\n")
 	body := strings.Repeat("a", maxProposedSoulBytes)
-	if _, err := writeOrbSoulProposal(body, "fits"); err != nil {
+	if _, err := writePersonaSoulProposal("orb", body, "fits"); err != nil {
 		t.Fatalf("writeOrbSoulProposal at limit = %v", err)
 	}
 	proposed, err := os.ReadFile(filepath.Join(dir, "personas", orbPersonaID, proposedSoulFilename))
@@ -54,7 +54,7 @@ func TestWriteOrbSoulProposalAllowsExactSizeLimit(t *testing.T) {
 
 func TestWriteOrbSoulProposalRejectsLongReason(t *testing.T) {
 	setupOrbLiveSoul(t, "x\n")
-	_, err := writeOrbSoulProposal("ok", strings.Repeat("r", maxProposalReasonRunes+1))
+	_, err := writePersonaSoulProposal("orb", "ok", strings.Repeat("r", maxProposalReasonRunes+1))
 	if err == nil || err.Error() != "reason is too long" {
 		t.Fatalf("writeOrbSoulProposal long reason = %v", err)
 	}
