@@ -48,7 +48,7 @@
 	<div class="workspace-group" class:active>
 		<div class="workspace-header-row">
 			<button
-				class="workspace-header"
+				class="workspace-header section-trigger"
 				aria-expanded={!collapsed}
 				aria-current={active ? 'true' : undefined}
 				onclick={onToggle}
@@ -67,7 +67,7 @@
 			{#if onDeleteWorkspace && canDelete}
 				<button
 					type="button"
-					class="workspace-add workspace-delete"
+					class="workspace-add sidebar-action workspace-delete"
 					aria-label={`Delete workspace ${label}`}
 					title={`Delete workspace ${label}`}
 					onclick={() => onDeleteWorkspace(workspacePath)}
@@ -78,7 +78,7 @@
 			{#if onNewSession}
 				<button
 					type="button"
-					class="workspace-add"
+					class="workspace-add sidebar-action"
 					aria-label={`New chat in ${label}`}
 					title={`New chat in ${label}`}
 					onclick={() => onNewSession(workspacePath)}
@@ -109,15 +109,15 @@
 	.workspace-entry {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: var(--space-2);
 	}
 
 	.workspace-group {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		border-radius: 8px;
-		padding: 2px;
+		gap: var(--space-4);
+		border-radius: var(--radius-8);
+		padding: var(--space-2);
 		border: 1px solid transparent;
 		transition:
 			background var(--duration-fast) var(--ease-smooth),
@@ -197,28 +197,16 @@
 	.workspace-header-row {
 		display: flex;
 		align-items: center;
-		gap: 2px;
+		gap: var(--space-2);
 		width: 100%;
 		min-width: 0;
 	}
 
 	.workspace-header {
-		display: flex;
-		align-items: center;
-		gap: 6px;
 		min-width: 0;
 		flex: 1;
-		padding: 6px 4px 6px 8px;
-		border: none;
-		border-radius: 7px;
-		background: transparent;
+		padding: var(--space-6) var(--space-4) var(--space-6) var(--space-8);
 		color: var(--workspace-inactive-color, var(--workspace-group-color));
-		font-size: 11px;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.02em;
-		cursor: pointer;
-		text-align: left;
 	}
 
 	.workspace-group:hover .workspace-header,
@@ -229,36 +217,12 @@
 	}
 
 	.workspace-add {
-		display: grid;
-		place-items: center;
-		flex-shrink: 0;
-		width: 18px;
-		height: 18px;
-		padding: 0;
-		border: none;
-		border-radius: 5px;
-		background: transparent;
 		color: var(--workspace-inactive-color, var(--workspace-group-color));
-		cursor: pointer;
-	}
-
-	.workspace-delete {
-		opacity: 0;
 	}
 
 	.workspace-header-row:hover .workspace-delete,
 	.workspace-header-row:focus-within .workspace-delete {
 		opacity: 1;
-	}
-
-	.workspace-add:hover {
-		background: rgba(15, 23, 42, 0.08);
-		color: var(--text-main);
-	}
-
-	.workspace-delete:hover {
-		background: rgba(180, 35, 24, 0.08);
-		color: var(--status-error);
 	}
 
 	.workspace-group.active .workspace-add {
@@ -290,12 +254,12 @@
 
 	.workspace-count {
 		flex-shrink: 0;
-		margin-right: 6px;
+		margin-right: var(--space-6);
 		font-size: 11px;
 		font-weight: 600;
 		color: var(--text-soft);
-		background: rgba(15, 23, 42, 0.06);
-		border-radius: 999px;
-		padding: 1px 6px;
+		background: var(--ink-alpha-6);
+		border-radius: var(--radius-pill);
+		padding: var(--space-1) var(--space-6);
 	}
 </style>

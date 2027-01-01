@@ -374,7 +374,7 @@
 	.composer-stack {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-8);
 		width: 100%;
 		min-width: 0;
 	}
@@ -385,10 +385,10 @@
 		border: 1px solid var(--border-soft);
 		border-radius: var(--radius-card);
 		box-shadow: var(--shadow-card);
-		padding: 14px 14px 10px;
+		padding: var(--space-14) var(--space-14) var(--space-10);
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: var(--space-10);
 		min-width: 0;
 		max-width: 100%;
 		box-sizing: border-box;
@@ -402,11 +402,11 @@
 	}
 
 	.composer.dragging {
-		border-color: rgba(37, 99, 235, 0.26);
+		border-color: var(--blue-alpha-26);
 		background: var(--color-f8fbff);
 		box-shadow:
 			var(--shadow-card),
-			0 0 0 4px rgba(37, 99, 235, 0.08);
+			0 0 0 4px var(--blue-alpha-8);
 	}
 
 	.composer.cstack {
@@ -418,16 +418,16 @@
 
 	.composer.cstack.hero {
 		box-shadow:
-			0 18px 60px rgba(15, 23, 42, 0.08),
+			0 18px 60px var(--ink-alpha-8),
 			0 0 0 3px var(--hero-composer-glow-ring),
 			0 0 28px var(--hero-composer-glow-soft);
 	}
 
 	.composer.cstack.dragging {
-		border-color: rgba(37, 99, 235, 0.26);
+		border-color: var(--blue-alpha-26);
 		box-shadow:
 			var(--shadow-card),
-			0 0 0 4px rgba(37, 99, 235, 0.08);
+			0 0 0 4px var(--blue-alpha-8);
 	}
 
 	.vision-capability-hint {
@@ -438,7 +438,7 @@
 	}
 
 	.composer.has-activity {
-		padding-top: 8px;
+		padding-top: var(--space-8);
 	}
 
 	.composer-activity {
@@ -450,12 +450,12 @@
 	}
 
 	.composer.hero {
-		padding: 24px 24px 16px;
-		border-radius: 24px;
-		box-shadow: 0 18px 60px rgba(15, 23, 42, 0.12);
+		padding: var(--space-24) var(--space-24) var(--space-16);
+		border-radius: var(--radius-24);
+		box-shadow: 0 18px 60px var(--ink-alpha-12);
 	}
 
 	.composer.hero.has-activity {
-		padding-top: 10px;
+		padding-top: var(--space-10);
 	}
 </style>

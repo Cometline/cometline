@@ -60,8 +60,10 @@
 	style:top="{y}px"
 	role="menu"
 >
-	<button class="menu-item" role="menuitem" onclick={handleRename}>Rename</button>
-	<button class="menu-item" role="menuitem" onclick={handlePin}>
+	<button class="menu-item context-menu-option" role="menuitem" onclick={handleRename}
+		>Rename</button
+	>
+	<button class="menu-item context-menu-option" role="menuitem" onclick={handlePin}>
 		{session.pinned ? 'Unpin session' : 'Pin session'}
 	</button>
 </div>
@@ -71,28 +73,14 @@
 		position: fixed;
 		z-index: 100;
 		min-width: 148px;
-		padding: 4px;
-		border-radius: 8px;
+		padding: var(--space-4);
+		border-radius: var(--radius-8);
 		border: 1px solid var(--border-soft);
 		background: var(--surface-elevated, var(--panel-bg));
-		box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
-	}
-
-	.menu-item {
-		display: block;
-		width: 100%;
-		padding: 7px 10px;
-		border: none;
-		border-radius: 6px;
-		background: transparent;
-		color: var(--text-main);
-		font-size: 13px;
-		line-height: 1.35;
-		text-align: left;
-		cursor: pointer;
+		box-shadow: 0 8px 24px var(--ink-alpha-12);
 	}
 
 	.menu-item:hover {
-		background: rgba(0, 0, 0, 0.06);
+		background: var(--shadow-alpha-6);
 	}
 </style>

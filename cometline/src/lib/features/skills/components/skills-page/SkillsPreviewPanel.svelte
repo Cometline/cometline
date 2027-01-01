@@ -70,7 +70,7 @@
 
 	.preview-header p,
 	.page-muted {
-		margin: 6px 0 0;
+		margin: var(--space-6) 0 0;
 		font-size: 12px;
 		line-height: 1.5;
 		color: var(--text-muted);
@@ -80,8 +80,8 @@
 		display: flex;
 		flex-direction: column;
 		align-items: stretch;
-		gap: 10px;
-		margin-bottom: 12px;
+		gap: var(--space-10);
+		margin-bottom: var(--space-12);
 	}
 
 	.item-preview {
@@ -100,7 +100,7 @@
 
 	.preview-actions {
 		display: flex;
-		gap: 8px;
+		gap: var(--space-8);
 		flex-wrap: wrap;
 		justify-content: flex-end;
 		width: 100%;
@@ -108,8 +108,8 @@
 
 	.item-markdown {
 		margin: 0;
-		padding: 12px;
-		border-radius: 12px;
+		padding: var(--space-12);
+		border-radius: var(--radius-12);
 		border: 1px solid var(--border-soft);
 		background: var(--app-bg);
 		white-space: pre-wrap;

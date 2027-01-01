@@ -35,7 +35,7 @@
 			<span class="page-title surface-title">{view.surfaceTitle}</span>
 			<input
 				use:panel.trackFileTreeFilterInput
-				class="address-input browse-filter-input"
+				class="address-input workspace-address browse-filter-input"
 				type="text"
 				spellcheck="false"
 				autocomplete="off"
@@ -89,14 +89,14 @@
 		display: flex;
 		flex-direction: column;
 		justify-content: center;
-		gap: 1px;
-		padding: 0 4px;
+		gap: var(--space-1);
+		padding: 0 var(--space-4);
 	}
 
 	.url-field-row {
 		display: flex;
 		align-items: center;
-		gap: 10px;
+		gap: var(--space-10);
 		min-width: 0;
 	}
 
@@ -114,30 +114,9 @@
 		max-width: 7.5rem;
 	}
 
-	.address-input {
-		flex: 1;
-		width: 100%;
-		min-width: 0;
-		border: none;
-		background: transparent;
-		font-size: 11px;
-		color: var(--text-muted);
-		padding: 0;
-		outline: none;
-	}
-
 	.browse-filter-input {
 		font-size: 12px;
 		color: var(--text-main);
-	}
-
-	.address-input:focus {
-		color: var(--text-main);
-	}
-
-	.address-input::placeholder {
-		color: var(--text-muted);
-		opacity: 0.7;
 	}
 
 	.file-path-display {

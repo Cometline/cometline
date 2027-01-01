@@ -119,11 +119,11 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
 		grid-template-areas: 'info files';
-		gap: 12px;
-		margin: 0 8px 8px;
-		padding: 10px 28px 10px 12px;
-		border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.08));
-		border-radius: 8px;
+		gap: var(--space-12);
+		margin: 0 var(--space-8) var(--space-8);
+		padding: var(--space-10) var(--space-28) var(--space-10) var(--space-12);
+		border: 1px solid var(--border-subtle, var(--shadow-alpha-8));
+		border-radius: var(--radius-8);
 		background: color-mix(in srgb, var(--text-main) 3%, var(--panel-bg));
 	}
 
@@ -159,13 +159,13 @@
 
 	.field,
 	.muted {
-		margin: 0 0 4px;
+		margin: 0 0 var(--space-4);
 	}
 
 	.field {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr);
-		gap: 4px 6px;
+		gap: var(--space-4) var(--space-6);
 		align-items: start;
 	}
 
@@ -195,7 +195,7 @@
 	}
 
 	.body {
-		margin-top: 8px;
+		margin-top: var(--space-8);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
@@ -203,12 +203,12 @@
 	.file {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: var(--space-2);
 		width: 100%;
 		max-width: 100%;
 		border: none;
 		background: transparent;
-		padding: 3px 0;
+		padding: var(--space-3) 0;
 		text-align: left;
 		color: inherit;
 		cursor: pointer;
@@ -225,7 +225,7 @@
 	.file-main {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 		min-width: 0;
 		width: 100%;
 	}
@@ -233,7 +233,7 @@
 	.name {
 		display: inline-flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-6);
 		flex: 1 1 auto;
 		min-width: 0;
 		overflow: hidden;

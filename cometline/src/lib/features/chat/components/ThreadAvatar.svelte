@@ -62,15 +62,15 @@
 	}
 
 	.avatar-mini:not(.face) {
-		border-radius: 50%;
+		border-radius: var(--radius-circle);
 		background: linear-gradient(145deg, var(--panel-bg), var(--color-eef2f6));
-		box-shadow: 0 5px 14px rgba(15, 23, 42, 0.06);
+		box-shadow: 0 5px 14px var(--ink-alpha-6);
 		overflow: hidden;
 	}
 
 	@media (min-width: 1024px) {
 		.avatar-mini:not(.face) {
-			box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+			box-shadow: 0 6px 18px var(--ink-alpha-8);
 		}
 	}
 </style>

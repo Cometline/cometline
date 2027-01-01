@@ -71,10 +71,10 @@
 			'.cm-scroller': {
 				fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
 				lineHeight: '1.5',
-				padding: '12px 0 24px'
+				padding: 'var(--space-12) 0 var(--space-24)'
 			},
 			'.cm-content': {
-				padding: '0 18px'
+				padding: '0 var(--space-18)'
 			},
 			'.cm-gutters': {
 				backgroundColor: 'var(--panel-bg)',
@@ -82,16 +82,16 @@
 				color: 'var(--text-muted)'
 			},
 			'.cm-lineNumbers .cm-gutterElement': {
-				padding: '0 8px 0 12px'
+				padding: '0 var(--space-8) 0 var(--space-12)'
 			},
 			'.cm-activeLineGutter, .cm-activeLine': {
-				backgroundColor: 'rgba(15, 23, 42, 0.035)'
+				backgroundColor: 'var(--editor-active-line)'
 			},
 			'.cm-focused': {
 				outline: 'none'
 			},
 			'.cm-selectionBackground, ::selection': {
-				backgroundColor: 'rgba(59, 130, 246, 0.18)'
+				backgroundColor: 'var(--azure-alpha-18)'
 			},
 			'& .cm-panels-top': {
 				position: 'sticky',
@@ -113,7 +113,7 @@
 			'& .cm-panel.cm-search label': {
 				display: 'inline-flex',
 				alignItems: 'center',
-				gap: '4px'
+				gap: 'var(--space-4)'
 			}
 		});
 	}

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SettingsField from '../SettingsField.svelte';
+	import SettingsSection from '../SettingsSection.svelte';
 	import SettingsToggle from '../SettingsToggle.svelte';
 	import type { CometMindStorageSettings } from '#lib/features/settings/schema.js';
 	import { nonNegativeIntFromInput } from '#lib/features/settings/general-panel-inputs.js';
@@ -10,18 +12,16 @@
 	}
 </script>
 
-<div class="settings-section">
-	<div class="settings-section-heading">
-		<h3>Storage & retention</h3>
-		<p>Control how long CometMind keeps archived sessions and memory before purging.</p>
-	</div>
+<SettingsSection
+	inline
+	title="Storage & retention"
+	description="Control how long CometMind keeps archived sessions and memory before purging."
+>
 	<p class="settings-field-hint">
 		Automatic cleanup runs on a CometMind schedule. Set a retention field to 0 to disable that
 		rule. Interval changes apply on Save without restarting the sidecar.
 	</p>
-
-	<label class="field">
-		<span>Cleanup interval (minutes)</span>
+	<SettingsField label="Cleanup interval (minutes)" compact>
 		<input
 			type="number"
 			min="0"
@@ -39,10 +39,8 @@
 					: 's'}.
 			{/if}
 		</small>
-	</label>
-
-	<label class="field">
-		<span>Session retention (days)</span>
+	</SettingsField>
+	<SettingsField label="Session retention (days)" compact>
 		<input
 			type="number"
 			min="0"
@@ -57,10 +55,8 @@
 				Delete sessions with no activity for {storage.retentionDays} days.
 			{/if}
 		</small>
-	</label>
-
-	<label class="field">
-		<span>Media after chat deletion (days)</span>
+	</SettingsField>
+	<SettingsField label="Media after chat deletion (days)" compact>
 		<input
 			type="number"
 			min="0"
@@ -79,10 +75,8 @@
 					: 's'} after its chat is deleted.
 			{/if}
 		</small>
-	</label>
-
-	<label class="field">
-		<span>Max sessions per workspace</span>
+	</SettingsField>
+	<SettingsField label="Max sessions per workspace" compact>
 		<input
 			type="number"
 			min="0"
@@ -98,10 +92,8 @@
 				ones.
 			{/if}
 		</small>
-	</label>
-
-	<label class="field">
-		<span>Purge archived memories (days)</span>
+	</SettingsField>
+	<SettingsField label="Purge archived memories (days)" compact>
 		<input
 			type="number"
 			min="0"
@@ -116,10 +108,8 @@
 				Hard-delete archived memories older than {storage.archivedMemoryPurgeDays} days.
 			{/if}
 		</small>
-	</label>
-
-	<label class="field">
-		<span>Purge tool-output files (days)</span>
+	</SettingsField>
+	<SettingsField label="Purge tool-output files (days)" compact>
 		<input
 			type="number"
 			min="0"
@@ -135,10 +125,8 @@
 				days.
 			{/if}
 		</small>
-	</label>
-
-	<label class="field">
-		<span>Purge agent-tmp files (days)</span>
+	</SettingsField>
+	<SettingsField label="Purge agent-tmp files (days)" compact>
 		<input
 			type="number"
 			min="0"
@@ -154,48 +142,27 @@
 				days.
 			{/if}
 		</small>
-	</label>
-
+	</SettingsField>
 	<SettingsToggle
 		label="Vacuum database after purge"
 		description="Reclaim disk space in cometmind.db after sessions or memories are deleted."
 		checked={storage.vacuumAfterPurge}
 		onchange={(enabled) => patchStorage({ vacuumAfterPurge: enabled })}
 	/>
-
 	<p class="settings-field-hint">
 		Sidecar logs live under <code>~/.cometmind/logs/</code> (10MB rotate).
 	</p>
-
 	<p class="discord-note">
 		Deleting a session also removes its Discord channel mapping. The next message in that
 		channel starts a fresh session without prior Cometline history.
 	</p>
-</div>
+</SettingsSection>
 
 <style>
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		font-size: 13px;
-		color: var(--text-main);
-	}
-
-	.field input {
-		max-width: 160px;
-	}
-
-	.field small {
-		font-size: 12px;
-		line-height: 1.45;
-		color: var(--text-muted);
-	}
-
 	.discord-note {
-		margin: 4px 0 0;
-		padding: 10px 12px;
-		border-radius: 8px;
+		margin: var(--space-4) 0 0;
+		padding: var(--space-10) var(--space-12);
+		border-radius: var(--radius-8);
 		background: color-mix(in srgb, var(--text-muted) 8%, transparent);
 		font-size: 12px;
 		line-height: 1.5;

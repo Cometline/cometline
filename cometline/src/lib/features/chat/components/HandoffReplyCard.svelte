@@ -58,9 +58,9 @@
 		align-items: center;
 		width: fit-content;
 		max-width: 100%;
-		gap: 8px;
+		gap: var(--space-8);
 		margin-inline: 0;
-		color: var(--text-main, #222);
+		color: var(--text-main, var(--handoff-ink));
 		opacity: 1;
 		font-size: 12px;
 		line-height: 1.4;
@@ -71,32 +71,25 @@
 	.fold :global(.glyph) {
 		width: 16px;
 		height: 16px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		object-fit: cover;
 	}
 
 	.chip:hover {
-		background: var(--surface-muted, #f3f3f3);
+		background: var(--surface-muted, var(--handoff-muted));
 	}
 
 	.fold {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: inherit;
-		font: inherit;
+		gap: var(--space-8);
 	}
 
 	.chip {
 		display: inline-flex;
 		align-items: center;
-		gap: 6px;
-		padding: 1px 8px 1px 2px;
-		border-radius: 999px;
+		gap: var(--space-6);
+		padding: var(--space-1) var(--space-8) var(--space-1) var(--space-2);
+		border-radius: var(--radius-pill);
 		background: transparent;
-		color: var(--text-main, #222);
+		color: var(--text-main, var(--handoff-ink));
 	}
 </style>

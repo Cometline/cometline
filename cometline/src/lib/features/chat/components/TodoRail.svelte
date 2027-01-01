@@ -68,29 +68,24 @@
 		position: relative;
 		min-width: 0;
 		max-width: min(220px, 42vw);
-		margin-left: 4px;
+		margin-left: var(--space-4);
 		-webkit-app-region: no-drag;
 	}
 
 	.todo-toggle {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-6);
 		height: 26px;
 		max-width: 220px;
-		padding: 0 8px;
+		padding: 0 var(--space-8);
 		border: none;
-		border-radius: 6px;
+		border-radius: var(--radius-6);
 		background: transparent;
 		color: var(--text-muted);
 		font: inherit;
 		font-size: 12px;
 		cursor: pointer;
-	}
-
-	.todo-toggle:hover {
-		background: rgba(0, 0, 0, 0.04);
-		color: var(--text-main);
 	}
 
 	.count {
@@ -114,20 +109,20 @@
 		width: min(280px, 70vw);
 		max-width: 100%;
 		margin: 0;
-		padding: 6px;
+		padding: var(--space-6);
 		list-style: none;
 		border: 1px solid var(--border-soft);
-		border-radius: 8px;
+		border-radius: var(--radius-8);
 		background: var(--panel-bg);
 		box-shadow: var(--shadow-card);
 	}
 
 	li {
 		display: flex;
-		gap: 8px;
+		gap: var(--space-8);
 		min-width: 0;
-		padding: 5px 6px;
-		border-radius: 6px;
+		padding: var(--space-5) var(--space-6);
+		border-radius: var(--radius-6);
 		color: var(--text-muted);
 		font-size: 12px;
 		line-height: 1.35;
@@ -141,7 +136,7 @@
 	}
 
 	li.active {
-		background: rgba(15, 23, 42, 0.03);
+		background: var(--ink-alpha-3);
 		color: var(--text-main);
 	}
 

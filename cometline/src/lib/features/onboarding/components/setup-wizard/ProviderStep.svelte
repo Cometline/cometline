@@ -59,36 +59,36 @@
 <style>
 	.provider-list {
 		display: grid;
-		gap: 8px;
+		gap: var(--space-8);
 	}
 
 	.provider-option {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 		border: 1px solid var(--border-soft);
-		border-radius: 10px;
-		background: var(--panel-bg, var(--panel-bg));
+		border-radius: var(--radius-10);
+		background: var(--panel-bg);
 		transition: border-color 0.15s ease;
 	}
 
 	.provider-option:hover {
-		border-color: rgba(0, 102, 204, 0.3);
+		border-color: var(--accent-alpha-30);
 	}
 
 	.provider-option.is-default {
 		border-color: var(--accent);
-		box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.12);
+		box-shadow: 0 0 0 2px var(--accent-alpha-12);
 	}
 
 	.provider-select {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
+		gap: var(--space-12);
 		min-width: 0;
 		flex: 1;
-		padding: 12px 14px;
+		padding: var(--space-12) var(--space-14);
 		border: 0;
 		background: transparent;
 		color: inherit;
@@ -102,10 +102,10 @@
 
 	.default-provider {
 		flex-shrink: 0;
-		margin-right: 10px;
-		padding: 5px 8px;
+		margin-right: var(--space-10);
+		padding: var(--space-5) var(--space-8);
 		border: 1px solid var(--border-soft);
-		border-radius: 7px;
+		border-radius: var(--radius-7);
 		background: transparent;
 		color: var(--text-muted);
 		font: inherit;
@@ -115,13 +115,13 @@
 
 	.default-provider.active {
 		border-color: transparent;
-		background: rgba(0, 102, 204, 0.09);
+		background: var(--accent-alpha-9);
 		color: var(--accent);
 	}
 
 	.provider-option-copy {
 		display: grid;
-		gap: 2px;
+		gap: var(--space-2);
 	}
 
 	.provider-option-copy strong {

@@ -196,7 +196,7 @@
 	.panel-tabs {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-6);
 		min-width: 0;
 		flex: 1;
 		overflow: hidden;
@@ -205,7 +205,7 @@
 	.panel-tab-list {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-6);
 		min-width: 0;
 		flex: 1 1 auto;
 		overflow-x: auto;
@@ -222,7 +222,7 @@
 		flex: 1 1 auto;
 		border: 1px solid
 			color-mix(in srgb, var(--hero-composer-glow-color) 22%, var(--border-soft));
-		border-radius: 6px;
+		border-radius: var(--radius-6);
 		background: color-mix(in srgb, var(--hero-composer-glow-color) 6%, transparent);
 		box-shadow: none;
 	}
@@ -239,7 +239,7 @@
 	.panel-tab-button {
 		display: inline-flex;
 		align-items: center;
-		gap: 2px;
+		gap: var(--space-2);
 		min-width: 0;
 		flex: 1;
 		border: 0;
@@ -247,7 +247,7 @@
 		color: var(--text-muted);
 		font-size: 12px;
 		font-weight: 600;
-		padding: 4px 6px;
+		padding: var(--space-4) var(--space-6);
 		cursor: pointer;
 	}
 
@@ -266,7 +266,7 @@
 		flex-shrink: 0;
 		width: 14px;
 		height: 14px;
-		margin-right: 3px;
+		margin-right: var(--space-3);
 		align-items: center;
 		color: var(--text-soft);
 	}
@@ -298,7 +298,7 @@
 		display: inline-grid;
 		place-items: center;
 		border: 0;
-		border-radius: 4px;
+		border-radius: var(--radius-4);
 		width: 22px;
 		height: 22px;
 		padding: 0;
@@ -311,10 +311,6 @@
 	}
 	.tab-audio:hover {
 		background: color-mix(in srgb, var(--text-main) 10%, transparent);
-	}
-	.tab-audio:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: -2px;
 	}
 	.tab-audio:disabled {
 		opacity: 0.5;
@@ -340,7 +336,7 @@
 		width: 18px;
 		height: 18px;
 		border: 0;
-		border-radius: 4px;
+		border-radius: var(--radius-4);
 		background: transparent;
 		color: var(--text-muted);
 		cursor: pointer;
@@ -352,7 +348,7 @@
 	}
 
 	.panel-tab-close {
-		margin-right: 4px;
+		margin-right: var(--space-4);
 	}
 
 	.panel-tab .panel-tab-action,
@@ -401,7 +397,7 @@
 		height: 26px;
 		border: 1px dashed
 			color-mix(in srgb, var(--hero-composer-glow-color) 28%, var(--border-soft));
-		border-radius: 6px;
+		border-radius: var(--radius-6);
 		background: transparent;
 		color: var(--text-muted);
 		cursor: pointer;

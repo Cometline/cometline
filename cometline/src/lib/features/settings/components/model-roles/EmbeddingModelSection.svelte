@@ -1,4 +1,7 @@
 <script lang="ts">
+	import SettingsField from '../SettingsField.svelte';
+	import SettingsSection from '../SettingsSection.svelte';
+	import SettingsButton from '../SettingsButton.svelte';
 	import { LoaderCircle } from '@lucide/svelte';
 	import { cancelMemoryReembed } from '#lib/client/cometmind.js';
 	import { embeddingOptionKey } from '#lib/embedding-models.js';
@@ -7,11 +10,11 @@
 	let { panel }: { panel: SettingsMemoryPanel } = $props();
 </script>
 
-<div class="settings-section">
-	<div class="settings-section-heading">
-		<h3>Embedding model</h3>
-		<p>The model used to store and search semantic memories.</p>
-	</div>
+<SettingsSection
+	inline
+	title="Embedding model"
+	description="The model used to store and search semantic memories."
+>
 	{#if panel.s.loading}
 		<p class="settings-field-hint">Loading memory settings…</p>
 	{:else if !panel.s.settings}
@@ -21,8 +24,7 @@
 	{:else}
 		<div class="embedding-row">
 			<div class="embedding-control-row">
-				<label>
-					<span>Embedding model</span>
+				<SettingsField label="Embedding model">
 					{#if panel.embeddingDropdownOptions.length === 0}
 						<p class="empty-embedding">
 							No embedding models enabled. Enable an embedding model under Models
@@ -46,10 +48,9 @@
 							{/each}
 						</select>
 					{/if}
-				</label>
-				<button
-					type="button"
-					class="secondary reembed-button"
+				</SettingsField>
+				<SettingsButton
+					class="reembed-button"
 					onclick={() => void panel.forceReembed()}
 					disabled={panel.s.reembedding ||
 						panel.s.saving ||
@@ -60,7 +61,7 @@
 					{#if panel.s.reembedding}<span class="spin"><LoaderCircle size={14} /></span
 						>{/if}
 					Re-embed
-				</button>
+				</SettingsButton>
 			</div>
 			{#if panel.s.reembedStatus || (panel.s.reembedJob?.status && ['pending', 'running'].includes(panel.s.reembedJob.status))}
 				<div class="reembed-status">
@@ -69,27 +70,23 @@
 							`Re-embedding… ${panel.s.reembedJob?.completed ?? 0}/${panel.s.reembedJob?.total ?? 0}`}
 					</p>
 					{#if panel.s.reembedJob?.status === 'running'}
-						<button
-							type="button"
-							class="secondary"
-							onclick={() => void cancelMemoryReembed()}
-						>
+						<SettingsButton onclick={() => void cancelMemoryReembed()}>
 							Cancel re-embed
-						</button>
+						</SettingsButton>
 					{/if}
 				</div>
 			{/if}
 		</div>
 	{/if}
-</div>
+</SettingsSection>
 
 <style>
 	.empty-embedding {
 		margin: 0;
-		padding: 10px 11px;
+		padding: var(--space-10) var(--space-11);
 		border: 1px dashed var(--border-soft);
-		border-radius: 11px;
-		background: rgba(255, 255, 255, 0.5);
+		border-radius: var(--radius-11);
+		background: var(--surface-alpha-50);
 		font-size: 12px;
 		font-weight: 500;
 		color: var(--text-muted);
@@ -97,39 +94,20 @@
 
 	.embedding-row {
 		display: grid;
-		gap: 12px;
+		gap: var(--space-12);
 	}
 
 	.embedding-control-row {
 		display: flex;
 		align-items: flex-end;
-		gap: 8px;
-	}
-
-	.embedding-control-row label {
-		display: grid;
-		min-width: 0;
-		flex: 1 1 auto;
-		gap: 6px;
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--text-muted);
-	}
-
-	.reembed-button {
-		flex: 0 0 auto;
-		height: 38px;
-		padding: 5px 9px;
-		font-size: 11px;
-		line-height: 1.2;
-		white-space: nowrap;
+		gap: var(--space-8);
 	}
 
 	.reembed-status {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 10px;
+		gap: var(--space-10);
 	}
 
 	.reembed-status p {
@@ -141,7 +119,7 @@
 
 	.spin {
 		display: inline-flex;
-		margin-right: 4px;
+		margin-right: var(--space-4);
 		animation: spin 0.8s linear infinite;
 	}
 

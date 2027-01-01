@@ -155,10 +155,10 @@
 	.scheduled-panel {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: var(--space-12);
 		min-height: 0;
 		height: 100%;
-		padding: 14px;
+		padding: var(--space-14);
 		overflow: hidden;
 	}
 
@@ -166,13 +166,13 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
+		gap: var(--space-8);
 	}
 
 	.scheduled-header-actions {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 		flex-wrap: wrap;
 		justify-content: flex-end;
 	}
@@ -186,21 +186,21 @@
 	.scheduled-list {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: var(--space-10);
 		overflow-y: auto;
 		min-height: 0;
-		padding-right: 2px;
+		padding-right: var(--space-2);
 	}
 
 	.scheduled-card {
 		display: flex;
 		flex-direction: column;
 		align-items: stretch;
-		gap: 10px;
+		gap: var(--space-10);
 		border: 1px solid var(--border-soft);
-		border-radius: 10px;
+		border-radius: var(--radius-10);
 		background: var(--panel-bg);
-		padding: 10px 12px;
+		padding: var(--space-10) var(--space-12);
 	}
 
 	.scheduled-card.disabled {
@@ -211,7 +211,7 @@
 		display: flex;
 		flex: 1;
 		flex-direction: column;
-		gap: 6px;
+		gap: var(--space-6);
 		min-width: 0;
 	}
 
@@ -230,43 +230,30 @@
 	.scheduled-card-meta {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 5px;
+		gap: var(--space-5);
 	}
 
 	.chip {
 		display: inline-flex;
 		align-items: center;
-		gap: 3px;
+		gap: var(--space-3);
 		font-size: 10px;
 		font-weight: 600;
-		padding: 2px 7px;
-		border-radius: 999px;
-		background: rgba(15, 23, 42, 0.06);
+		padding: var(--space-2) var(--space-7);
+		border-radius: var(--radius-pill);
+		background: var(--ink-alpha-6);
 		color: var(--text-muted);
 	}
 
 	.chip.overdue {
-		background: rgba(180, 83, 9, 0.12);
+		background: var(--ochre-alpha-12);
 		color: var(--status-warning);
 	}
 
 	.scheduled-card-actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
-	}
-
-	.scheduled-card-actions button {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		border: 1px solid var(--border-soft);
-		border-radius: 8px;
-		background: transparent;
-		color: var(--text-main);
-		font-size: 11px;
-		padding: 5px 8px;
-		cursor: pointer;
+		gap: var(--space-6);
 	}
 
 	.scheduled-card-actions button.danger {

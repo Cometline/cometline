@@ -27,8 +27,8 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 12px;
-		padding: 28px 34px;
+		gap: var(--space-12);
+		padding: var(--space-28) 34px;
 		background: var(--panel-bg);
 		border: 1px solid var(--border-soft);
 		border-radius: var(--radius-card);

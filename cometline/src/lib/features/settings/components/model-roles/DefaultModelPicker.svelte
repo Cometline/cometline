@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsButton from '../SettingsButton.svelte';
 	import { tick } from 'svelte';
 	import { fly, fade } from 'svelte/transition';
 	import { Check, ChevronDown, Sparkles } from '@lucide/svelte';
@@ -67,7 +68,7 @@
 </script>
 
 <div class="default-model-picker" onfocusout={closeModelMenu}>
-	<button
+	<SettingsButton
 		class="model-button"
 		aria-label="Select default model"
 		aria-expanded={modelMenuOpen}
@@ -77,7 +78,7 @@
 		<Sparkles size={14} stroke-width={1.8} />
 		<span>{selectedLabel}</span>
 		<ChevronDown size={12} stroke-width={2} />
-	</button>
+	</SettingsButton>
 	{#if modelMenuOpen}
 		<div class="model-menu scrollbar-none" transition:fly={{ y: 6, duration: 120 }}>
 			<input
@@ -119,35 +120,7 @@
 		position: relative;
 		display: flex;
 		align-items: center;
-		gap: 8px;
-	}
-
-	.model-button {
-		display: inline-flex;
-		align-items: center;
-		gap: 7px;
-		padding: 8px 12px;
-		border-radius: 11px;
-		border: 1px solid var(--border-soft);
-		background: rgba(255, 255, 255, 0.76);
-		color: var(--text-main);
-		font: inherit;
-		font-size: 13px;
-		font-weight: 500;
-		cursor: pointer;
-		transition:
-			border-color 0.15s,
-			box-shadow 0.15s;
-	}
-
-	.model-button:hover:not(:disabled) {
-		background: rgba(15, 23, 42, 0.08);
-		border-color: rgba(15, 23, 42, 0.18);
-	}
-
-	.model-button:disabled {
-		opacity: 0.5;
-		cursor: default;
+		gap: var(--space-8);
 	}
 
 	.model-menu {
@@ -158,28 +131,28 @@
 		min-width: 280px;
 		max-height: 320px;
 		overflow-y: auto;
-		padding: 6px;
-		border-radius: 12px;
+		padding: var(--space-6);
+		border-radius: var(--radius-12);
 		border: 1px solid var(--border-soft);
-		background: rgba(255, 255, 255, 0.96);
-		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+		background: var(--surface-alpha-96);
+		box-shadow: 0 8px 24px var(--shadow-alpha-12);
 		backdrop-filter: blur(20px);
 	}
 
 	.model-search {
 		width: 100%;
-		padding: 8px 10px;
-		border-radius: 8px;
+		padding: var(--space-8) var(--space-10);
+		border-radius: var(--radius-8);
 		border: 1px solid var(--border-soft);
-		background: rgba(255, 255, 255, 0.8);
+		background: var(--surface-alpha-80);
 		font: inherit;
 		font-size: 12px;
 		outline: none;
-		margin-bottom: 4px;
+		margin-bottom: var(--space-4);
 	}
 
 	.model-search:focus {
-		border-color: rgba(0, 102, 204, 0.35);
+		border-color: var(--accent-alpha-35);
 	}
 
 	.model-search::placeholder {
@@ -187,36 +160,16 @@
 	}
 
 	.model-group {
-		margin-top: 4px;
+		margin-top: var(--space-4);
 	}
 
 	.model-group-heading {
-		padding: 4px 8px 2px;
+		padding: var(--space-4) var(--space-8) var(--space-2);
 		font-size: 11px;
 		font-weight: 600;
 		color: var(--text-muted);
 		text-transform: uppercase;
 		letter-spacing: 0.03em;
-	}
-
-	.model-option {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		width: 100%;
-		padding: 7px 8px;
-		border: none;
-		border-radius: 8px;
-		background: transparent;
-		color: var(--text-main);
-		font: inherit;
-		font-size: 13px;
-		cursor: pointer;
-		text-align: left;
-	}
-
-	.model-option:hover {
-		background: rgba(0, 102, 204, 0.08);
 	}
 
 	.model-check {
@@ -225,13 +178,13 @@
 		justify-content: center;
 		width: 18px;
 		flex-shrink: 0;
-		color: rgba(0, 102, 204, 0.8);
+		color: var(--accent-alpha-80);
 	}
 
 	.model-option-copy {
 		display: flex;
 		flex-direction: column;
-		gap: 1px;
+		gap: var(--space-1);
 		min-width: 0;
 	}
 
@@ -246,7 +199,7 @@
 	}
 
 	.model-empty {
-		padding: 12px 8px;
+		padding: var(--space-12) var(--space-8);
 		margin: 0;
 		text-align: center;
 		font-size: 12px;

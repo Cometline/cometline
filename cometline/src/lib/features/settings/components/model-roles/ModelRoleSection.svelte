@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SettingsField from '../SettingsField.svelte';
+	import SettingsSection from '../SettingsSection.svelte';
 	import type { ProviderConfig } from '#lib/types.js';
 	import { providerOptionLabel } from '#lib/features/settings/model-roles-panel-roles.js';
 
@@ -29,23 +31,17 @@
 	} = $props();
 </script>
 
-<div class="settings-section">
-	<div class="settings-section-heading">
-		<h3>{title}</h3>
-		<p>{description}</p>
-	</div>
-	<label>
-		<span>{providerLabel}</span>
+<SettingsSection inline {title} {description}>
+	<SettingsField label={providerLabel}>
 		<select value={providerId} onchange={(e) => onProviderChange(e.currentTarget.value)}>
 			<option value="">Use default model</option>
 			{#each providers as provider (provider.id)}
 				<option value={provider.id}>{providerOptionLabel(provider)}</option>
 			{/each}
 		</select>
-	</label>
+	</SettingsField>
 	{#if providerId}
-		<label>
-			<span>{modelLabel}</span>
+		<SettingsField label={modelLabel}>
 			<select
 				value={modelId || models[0] || ''}
 				onchange={(e) => onModelChange(e.currentTarget.value)}
@@ -55,6 +51,6 @@
 				{/each}
 			</select>
 			<p class="settings-field-hint">{hint}</p>
-		</label>
+		</SettingsField>
 	{/if}
-</div>
+</SettingsSection>

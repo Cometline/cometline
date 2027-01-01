@@ -150,7 +150,7 @@
 		></button>
 	{:else}
 		<button
-			class="model-button"
+			class="model-button composer-picker"
 			aria-label="Select model"
 			aria-expanded={modelOpen}
 			title={modelStore.options.length > 0
@@ -266,7 +266,7 @@
 		position: absolute;
 		inset: 0;
 		max-width: none;
-		border-radius: 50%;
+		border-radius: var(--radius-circle);
 	}
 	.avatar-trigger,
 	.star {
@@ -286,7 +286,7 @@
 	}
 	.default-title {
 		display: block;
-		padding: 6px 8px;
+		padding: var(--space-6) var(--space-8);
 	}
 	.model-row {
 		display: flex;
@@ -299,9 +299,9 @@
 	.star {
 		display: grid;
 		place-items: center;
-		padding: 8px;
+		padding: var(--space-8);
 		color: var(--text-soft);
-		border-radius: 7px;
+		border-radius: var(--radius-7);
 	}
 	.star:hover,
 	.star.chosen {
@@ -317,41 +317,7 @@
 	}
 
 	.model-button {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		min-width: 0;
 		max-width: 100%;
-		padding: 5px 8px;
-		border: none;
-		border-radius: 7px;
-		background: transparent;
-		font-size: 13px;
-		font-weight: 500;
-		line-height: 1;
-		color: var(--text-muted);
-		white-space: nowrap;
-		cursor: pointer;
-	}
-
-	.model-button span {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-
-	.model-button:hover:not(:disabled) {
-		background: rgba(0, 0, 0, 0.04);
-		color: var(--text-main);
-	}
-
-	.model-button:disabled {
-		opacity: 0.4;
-		cursor: not-allowed;
-	}
-
-	.model-button :global(svg) {
-		flex-shrink: 0;
 	}
 
 	.model-menu {
@@ -362,20 +328,20 @@
 		width: min(320px, calc(100vw - 48px));
 		max-height: 280px;
 		overflow: auto;
-		padding: 8px;
+		padding: var(--space-8);
 		border: 1px solid var(--border-soft);
-		border-radius: 14px;
+		border-radius: var(--radius-14);
 		background: var(--panel-bg);
 		box-shadow: var(--shadow-card);
 	}
 
 	.model-search {
 		width: 100%;
-		margin-bottom: 8px;
+		margin-bottom: var(--space-8);
 		border: 1px solid var(--border-soft);
-		border-radius: 9px;
+		border-radius: var(--radius-9);
 		background: var(--panel-bg);
-		padding: 8px 10px;
+		padding: var(--space-8) var(--space-10);
 		font: inherit;
 		font-size: 12px;
 		color: var(--text-main);
@@ -383,21 +349,21 @@
 	}
 
 	.model-search:focus {
-		border-color: rgba(0, 102, 204, 0.35);
-		box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
+		border-color: var(--accent-alpha-35);
+		box-shadow: 0 0 0 3px var(--accent-alpha-10);
 	}
 
 	.model-group + .model-group {
-		margin-top: 8px;
-		padding-top: 8px;
+		margin-top: var(--space-8);
+		padding-top: var(--space-8);
 		border-top: 1px solid var(--border-soft);
 	}
 
 	.model-group-heading {
 		display: flex;
 		align-items: baseline;
-		gap: 8px;
-		padding: 4px 8px 6px;
+		gap: var(--space-8);
+		padding: var(--space-4) var(--space-8) var(--space-6);
 	}
 
 	.model-group-heading strong {
@@ -415,18 +381,18 @@
 	.model-option {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 		width: 100%;
-		padding: 8px;
+		padding: var(--space-8);
 		border: none;
-		border-radius: 9px;
+		border-radius: var(--radius-9);
 		background: transparent;
 		text-align: left;
 		cursor: pointer;
 	}
 
 	.model-option:hover {
-		background: rgba(15, 23, 42, 0.06);
+		background: var(--ink-alpha-6);
 	}
 
 	.model-check {
@@ -442,7 +408,7 @@
 		display: flex;
 		flex: 1 1 auto;
 		flex-direction: column;
-		gap: 2px;
+		gap: var(--space-2);
 		min-width: 0;
 		overflow: hidden;
 	}
@@ -451,7 +417,7 @@
 		display: inline-flex;
 		align-items: center;
 		flex-wrap: wrap;
-		gap: 4px;
+		gap: var(--space-4);
 		min-width: 0;
 		max-width: 100%;
 		font-size: 12px;
@@ -462,7 +428,7 @@
 	.model-option-label {
 		display: inline-flex;
 		align-items: center;
-		gap: 5px;
+		gap: var(--space-5);
 		min-width: 0;
 		max-width: 100%;
 		overflow: hidden;
@@ -490,7 +456,7 @@
 
 	.model-empty {
 		margin: 0;
-		padding: 10px 8px;
+		padding: var(--space-10) var(--space-8);
 		font-size: 12px;
 		color: var(--text-muted);
 	}

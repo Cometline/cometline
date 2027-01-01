@@ -57,7 +57,7 @@
 		</div>
 		<button
 			type="button"
-			class="git-refresh"
+			class="git-refresh git-toolbar-button"
 			onclick={() => void onRefresh()}
 			disabled={loading || mutating || !workspaceAvailable}
 			aria-label="Refresh git status"
@@ -131,23 +131,23 @@
 	.git-changes-header {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		padding: 10px 12px;
-		border-bottom: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.08));
+		gap: var(--space-8);
+		padding: var(--space-10) var(--space-12);
+		border-bottom: 1px solid var(--border-subtle, var(--shadow-alpha-8));
 	}
 
 	.git-meta-row {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
+		gap: var(--space-8);
 	}
 
 	.git-meta {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
-		gap: 8px;
+		gap: var(--space-8);
 		min-width: 0;
 	}
 
@@ -163,22 +163,8 @@
 		color: var(--text-muted);
 	}
 
-	.git-refresh {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 28px;
-		height: 28px;
-		border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.1));
-		border-radius: 7px;
-		background: var(--surface-elevated, var(--panel-bg));
-		color: var(--text-muted);
-		cursor: pointer;
-	}
-
 	.git-refresh:disabled {
 		opacity: 0.5;
-		cursor: not-allowed;
 	}
 
 	.git-refresh :global(.spin) {
@@ -194,7 +180,7 @@
 	.git-commit-box {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-6);
 	}
 
 	.git-commit-input {
@@ -202,9 +188,9 @@
 		min-width: 0;
 		box-sizing: border-box;
 		height: 34px;
-		border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.1));
-		border-radius: 8px;
-		padding: 0 10px;
+		border: 1px solid var(--border-subtle, var(--shadow-alpha-10));
+		border-radius: var(--radius-8);
+		padding: 0 var(--space-10);
 		font-size: 13px;
 		font-family: inherit;
 		line-height: 1.4;
@@ -224,9 +210,9 @@
 	.git-commit-btn {
 		flex: 0 0 auto;
 		border: none;
-		border-radius: 8px;
+		border-radius: var(--radius-8);
 		height: 34px;
-		padding: 0 14px;
+		padding: 0 var(--space-14);
 		background: color-mix(
 			in srgb,
 			var(--hero-composer-glow-color, var(--accent)) 72%,
@@ -257,7 +243,7 @@
 	.git-filter-row {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-6);
 	}
 
 	.git-filter {
@@ -265,9 +251,9 @@
 		min-width: 0;
 		width: auto;
 		box-sizing: border-box;
-		border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.1));
-		border-radius: 8px;
-		padding: 7px 10px;
+		border: 1px solid var(--border-subtle, var(--shadow-alpha-10));
+		border-radius: var(--radius-8);
+		padding: var(--space-7) var(--space-10);
 		font-size: 13px;
 		background: var(--surface-elevated, var(--panel-bg));
 		color: var(--text-primary, var(--color-111111));
@@ -282,8 +268,8 @@
 		flex: 0 0 auto;
 		height: 34px;
 		border: none;
-		border-radius: 8px;
-		padding: 0 14px;
+		border-radius: var(--radius-8);
+		padding: 0 var(--space-14);
 		background: color-mix(
 			in srgb,
 			var(--hero-composer-glow-color, var(--accent)) 72%,

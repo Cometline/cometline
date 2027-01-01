@@ -91,8 +91,8 @@
 		min-width: 0;
 		border: 1px solid var(--status-error-border);
 		background: var(--status-error-bg);
-		border-radius: 12px;
-		padding: 10px 12px;
+		border-radius: var(--radius-12);
+		padding: var(--space-10) var(--space-12);
 		color: var(--status-error);
 	}
 
@@ -103,8 +103,8 @@
 	.activity-error-title {
 		display: flex;
 		align-items: center;
-		gap: 7px;
-		margin-bottom: 6px;
+		gap: var(--space-7);
+		margin-bottom: var(--space-6);
 		font-size: 12px;
 		font-weight: 650;
 		color: var(--text-main);

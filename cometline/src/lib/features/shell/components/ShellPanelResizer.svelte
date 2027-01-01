@@ -51,7 +51,7 @@
 		transform: translate(-50%, -50%);
 		width: 4px;
 		height: 36px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		opacity: 0;
 		transition: opacity var(--duration-fast) var(--ease-smooth);
 	}

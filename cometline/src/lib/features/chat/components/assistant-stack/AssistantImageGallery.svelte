@@ -143,7 +143,7 @@
 
 	.assistant-images {
 		display: flex;
-		gap: 8px;
+		gap: var(--space-8);
 		width: 100%;
 		overflow-x: auto;
 		overflow-y: hidden;
@@ -201,11 +201,11 @@
 		right: 8px;
 		display: inline-flex;
 		align-items: center;
-		gap: 4px;
-		padding: 4px 8px;
+		gap: var(--space-4);
+		padding: var(--space-4) var(--space-8);
 		border: 1px solid transparent;
-		border-radius: 7px;
-		background: rgba(255, 255, 255, 0.92);
+		border-radius: var(--radius-7);
+		background: var(--surface-alpha-92);
 		color: var(--text-soft);
 		font-size: 11px;
 		font-weight: 600;
@@ -244,15 +244,15 @@
 		display: block;
 		width: min(420px, 100%);
 		max-height: 360px;
-		border-radius: 12px;
+		border-radius: var(--radius-12);
 		background: var(--color-000000);
 	}
 
 	.media-missing {
 		display: none;
 		margin: 0;
-		padding: 18px 14px;
-		border-radius: 12px;
+		padding: var(--space-18) var(--space-14);
+		border-radius: var(--radius-12);
 		background: color-mix(in srgb, var(--border-soft) 55%, transparent);
 		color: var(--text-muted);
 		font-size: 12px;

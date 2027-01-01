@@ -34,10 +34,10 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 8px;
-		border: 1px dashed rgba(37, 99, 235, 0.34);
-		border-radius: calc(var(--radius-card) - 6px);
-		background: rgba(255, 255, 255, 0.78);
+		gap: var(--space-8);
+		border: 1px dashed var(--blue-alpha-34);
+		border-radius: calc(var(--radius-card) - var(--radius-6));
+		background: var(--surface-alpha-78);
 		color: var(--color-1d4ed8);
 		font-size: 13px;
 		font-weight: 600;
@@ -52,10 +52,10 @@
 		bottom: calc(100% + 8px);
 		z-index: 25;
 		max-width: min(360px, calc(100vw - 32px));
-		padding: 7px 10px;
+		padding: var(--space-7) var(--space-10);
 		border: 1px solid var(--border-soft);
-		border-radius: 10px;
-		background: rgba(255, 255, 255, 0.96);
+		border-radius: var(--radius-10);
+		background: var(--surface-alpha-96);
 		box-shadow: var(--shadow-card);
 		color: var(--text-muted);
 		font-size: 12px;

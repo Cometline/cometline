@@ -218,10 +218,14 @@
 		<div class="file-search-panel">
 			<div class="file-search-header">
 				<h2 id="file-search-title" class="file-search-title">Search files</h2>
-				<div class="source-toggle" role="group" aria-label="File search source">
+				<div
+					class="source-toggle workspace-switch"
+					role="group"
+					aria-label="File search source"
+				>
 					<button
 						type="button"
-						class="source-toggle-btn"
+						class="source-toggle-btn workspace-switch-option"
 						class:active={mode === 'wiki'}
 						onclick={() => setMode('wiki')}
 					>
@@ -229,7 +233,7 @@
 					</button>
 					<button
 						type="button"
-						class="source-toggle-btn"
+						class="source-toggle-btn workspace-switch-option"
 						class:active={mode === 'workspace'}
 						disabled={!workspaceAvailable}
 						title={workspaceAvailable
@@ -241,7 +245,7 @@
 					</button>
 					<button
 						type="button"
-						class="source-toggle-btn"
+						class="source-toggle-btn workspace-switch-option"
 						class:active={mode === 'content'}
 						onclick={() => setMode('content')}
 					>
@@ -314,26 +318,26 @@
 	}
 
 	.file-search-modal::backdrop {
-		background: rgba(17, 24, 39, 0.32);
+		background: var(--charcoal-alpha-32);
 		backdrop-filter: blur(8px);
 	}
 
 	.file-search-panel {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
-		padding: 14px;
+		gap: var(--space-10);
+		padding: var(--space-14);
 		border: 1px solid color-mix(in srgb, var(--border-soft) 80%, transparent);
-		border-radius: 16px;
-		background: rgba(250, 250, 249, 0.98);
-		box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18);
+		border-radius: var(--radius-card);
+		background: var(--stone-alpha-98);
+		box-shadow: 0 18px 48px var(--ink-alpha-18);
 	}
 
 	.file-search-header {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
+		gap: var(--space-12);
 	}
 
 	.file-search-title {
@@ -343,42 +347,17 @@
 		color: var(--text-main, var(--color-111111));
 	}
 
-	.source-toggle {
-		display: flex;
-		gap: 2px;
-		padding: 2px;
-		border-radius: 8px;
-		background: var(--surface-muted, rgba(0, 0, 0, 0.04));
-	}
-
-	.source-toggle-btn {
-		border: none;
-		border-radius: 6px;
-		padding: 5px 10px;
-		background: transparent;
-		color: var(--text-muted);
-		font-size: 12px;
-		font-weight: 550;
-		cursor: pointer;
-	}
-
 	.source-toggle-btn:disabled {
 		opacity: 0.45;
 		cursor: not-allowed;
 	}
 
-	.source-toggle-btn.active {
-		background: var(--surface-elevated, var(--panel-bg));
-		color: var(--text-primary, var(--color-111111));
-		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
-	}
-
 	.file-search-input {
 		width: 100%;
 		box-sizing: border-box;
-		border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.1));
-		border-radius: 10px;
-		padding: 10px 12px;
+		border: 1px solid var(--border-subtle, var(--shadow-alpha-10));
+		border-radius: var(--radius-10);
+		padding: var(--space-10) var(--space-12);
 		font-size: 14px;
 		background: var(--surface-elevated, var(--panel-bg));
 		color: var(--text-primary, var(--color-111111));
@@ -393,9 +372,9 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 8px;
+		gap: var(--space-8);
 		min-height: 88px;
-		padding: 16px;
+		padding: var(--space-16);
 		color: var(--text-muted);
 		font-size: 13px;
 		text-align: center;
@@ -411,7 +390,7 @@
 
 	.file-search-hint {
 		margin: 0;
-		padding: 0 2px;
+		padding: 0 var(--space-2);
 		color: var(--text-soft, var(--workspace-group-color));
 		font-size: 11px;
 	}

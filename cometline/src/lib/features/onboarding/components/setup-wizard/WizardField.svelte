@@ -12,8 +12,8 @@
 <style>
 	.field {
 		display: grid;
-		gap: 6px;
-		margin-bottom: 16px;
+		gap: var(--space-6);
+		margin-bottom: var(--space-16);
 	}
 
 	.field-label {

@@ -73,13 +73,13 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
-		padding: 16px 20px;
+		gap: var(--space-12);
+		padding: var(--space-16) var(--space-20);
 		border-top: 1px solid var(--border-soft);
 	}
 
 	.footer-right {
 		display: flex;
-		gap: 8px;
+		gap: var(--space-8);
 	}
 </style>

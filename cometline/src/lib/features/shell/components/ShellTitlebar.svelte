@@ -99,7 +99,7 @@
 		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 		align-items: center;
 		box-sizing: border-box;
-		padding: 0 10px;
+		padding: 0 var(--space-10);
 		border-bottom: 1px solid color-mix(in srgb, var(--border-soft) 80%, transparent);
 		background: transparent;
 		-webkit-app-region: drag;
@@ -147,25 +147,13 @@
 	.shell-titlebar-btn {
 		width: 26px;
 		height: 26px;
-		padding: 0;
-		border: none;
-		border-radius: 6px;
-		background: transparent;
-		color: var(--text-muted);
 		display: grid;
-		place-items: center;
-		cursor: pointer;
 		flex-shrink: 0;
 		-webkit-app-region: no-drag;
 	}
 
-	.shell-titlebar-btn:hover:not(:disabled) {
-		background: rgba(0, 0, 0, 0.04);
-		color: var(--text-main);
-	}
-
 	.shell-titlebar-btn:active:not(:disabled) {
-		background: rgba(0, 0, 0, 0.07);
+		background: var(--shadow-alpha-7);
 	}
 
 	.shell-titlebar-btn:disabled {

@@ -124,9 +124,9 @@
 		box-sizing: border-box;
 		min-width: 0;
 		border: 1px solid var(--border-soft);
-		border-radius: 10px;
-		padding: 8px 10px;
-		background: rgba(0, 102, 204, 0.04);
+		border-radius: var(--radius-10);
+		padding: var(--space-8) var(--space-10);
+		background: var(--accent-alpha-4);
 	}
 
 	.memory-sections,
@@ -138,12 +138,12 @@
 	}
 
 	.memory-sections {
-		gap: 10px;
+		gap: var(--space-10);
 	}
 
 	.memory-section,
 	.memory-chips {
-		gap: 6px;
+		gap: var(--space-6);
 	}
 
 	.memory-section-title {
@@ -157,15 +157,15 @@
 	.memory-chip {
 		display: flex;
 		align-items: baseline;
-		gap: 7px;
+		gap: var(--space-7);
 		width: 100%;
 		min-width: 0;
 		overflow: hidden;
 		white-space: nowrap;
 		text-overflow: ellipsis;
-		padding: 5px 10px;
-		border-radius: 10px;
-		background: rgba(0, 102, 204, 0.08);
+		padding: var(--space-5) var(--space-10);
+		border-radius: var(--radius-10);
+		background: var(--accent-alpha-8);
 		color: var(--text-main);
 		font-size: 11px;
 		line-height: 1.45;

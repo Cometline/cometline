@@ -42,7 +42,7 @@
 		display: flex;
 		width: 100%;
 		max-height: min(52vh, 420px);
-		padding: 10px 12px;
+		padding: var(--space-10) var(--space-12);
 		border: 1px solid var(--border-soft);
 		border-radius: var(--radius-card);
 		background: var(--panel-bg);

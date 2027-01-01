@@ -112,15 +112,20 @@
 		{/if}
 		<div class="actions">
 			{#if secondaryLabel}
-				<button type="button" class="btn muted" onclick={() => onSecondary?.()}
+				<button type="button" class="dialog-action muted" onclick={() => onSecondary?.()}
 					>{secondaryLabel}</button
 				>
 			{/if}
-			<button type="button" class="btn muted" onclick={onCancel}>
+			<button type="button" class="dialog-action muted" onclick={onCancel}>
 				Cancel
 				<span class="key-hint" aria-hidden="true">esc</span>
 			</button>
-			<button type="button" class="btn {confirmTone}" data-confirm-action onclick={onConfirm}>
+			<button
+				type="button"
+				class="dialog-action {confirmTone}"
+				data-confirm-action
+				onclick={onConfirm}
+			>
 				{confirmLabel}
 				<span class="key-hint key-hint-light" aria-hidden="true">↵</span>
 			</button>
@@ -136,15 +141,15 @@
 		margin: 0;
 		transform: translate(-50%, -50%);
 		width: min(440px, calc(100vw - 48px));
-		padding: 22px 22px 16px;
+		padding: var(--space-22) var(--space-22) var(--space-16);
 		border: 1px solid color-mix(in srgb, var(--border-soft) 80%, transparent);
-		border-radius: 18px;
-		background: rgba(250, 250, 249, 0.98);
-		box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18);
+		border-radius: var(--radius-18);
+		background: var(--stone-alpha-98);
+		box-shadow: 0 18px 48px var(--ink-alpha-18);
 		text-align: left;
 	}
 	.confirm-modal::backdrop {
-		background: rgba(17, 24, 39, 0.32);
+		background: var(--charcoal-alpha-32);
 		backdrop-filter: blur(8px);
 	}
 	.app-icon {
@@ -152,10 +157,10 @@
 		width: 56px;
 		height: 56px;
 		max-width: none;
-		margin: 0 0 18px;
+		margin: 0 0 var(--space-18);
 		border-radius: 0;
-		filter: drop-shadow(0 3px 4px rgba(15, 23, 42, 0.1))
-			drop-shadow(0 12px 20px rgba(15, 23, 42, 0.16));
+		filter: drop-shadow(0 3px 4px var(--ink-alpha-10))
+			drop-shadow(0 12px 20px var(--ink-alpha-16));
 	}
 	h2 {
 		margin: 0;
@@ -165,7 +170,7 @@
 		line-height: 1.3;
 	}
 	p {
-		margin: 8px 0 0;
+		margin: var(--space-8) 0 0;
 		color: var(--text-muted);
 		font-size: 13px;
 		line-height: 1.45;
@@ -174,11 +179,11 @@
 		display: block;
 		width: 100%;
 		box-sizing: border-box;
-		margin: 14px 0 0;
-		padding: 9px 11px;
+		margin: var(--space-14) 0 0;
+		padding: var(--space-9) var(--space-11);
 		border: 1px solid var(--border-soft);
-		border-radius: 10px;
-		background: var(--panel-bg, var(--panel-bg));
+		border-radius: var(--radius-10);
+		background: var(--panel-bg);
 		color: var(--text-main);
 		font: inherit;
 		font-size: 13px;
@@ -193,44 +198,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: stretch;
-		gap: 8px;
-		margin-top: 18px;
-	}
-	.btn {
-		flex: 1 1 0;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 6px;
-		min-height: 34px;
-		padding: 0 12px;
-		border: none;
-		border-radius: 10px;
-		font-size: 13px;
-		font-weight: 600;
-		white-space: nowrap;
-		cursor: pointer;
-	}
-	.btn.muted {
-		background: rgba(15, 23, 42, 0.06);
-		color: var(--text-main);
-	}
-	.btn.muted:hover {
-		background: rgba(15, 23, 42, 0.1);
-	}
-	.btn.danger {
-		background: var(--color-e11d48);
-		color: var(--panel-bg);
-	}
-	.btn.danger:hover {
-		background: var(--color-be123c);
-	}
-	.btn.accent {
-		background: var(--accent);
-		color: var(--panel-bg);
-	}
-	.btn.accent:hover {
-		filter: brightness(0.92);
+		gap: var(--space-8);
+		margin-top: var(--space-18);
 	}
 	.key-hint {
 		display: inline-flex;
@@ -238,9 +207,9 @@
 		justify-content: center;
 		min-width: 1.4rem;
 		height: 1.15rem;
-		padding: 0 4px;
-		border: 1px solid rgba(15, 23, 42, 0.14);
-		border-radius: 5px;
+		padding: 0 var(--space-4);
+		border: 1px solid var(--ink-alpha-14);
+		border-radius: var(--radius-5);
 		font-size: 10px;
 		font-weight: 600;
 		line-height: 1;
@@ -248,7 +217,7 @@
 		text-transform: lowercase;
 	}
 	.key-hint-light {
-		border-color: rgba(255, 255, 255, 0.35);
-		color: rgba(255, 255, 255, 0.92);
+		border-color: var(--surface-alpha-35);
+		color: var(--surface-alpha-92);
 	}
 </style>

@@ -103,10 +103,10 @@
 	.git-file-row {
 		display: flex;
 		align-items: center;
-		gap: 2px;
+		gap: var(--space-2);
 		width: 100%;
-		border-radius: 8px;
-		padding: 0 4px 0 0;
+		border-radius: var(--radius-8);
+		padding: 0 var(--space-4) 0 0;
 		color: var(--text-primary, var(--color-111111));
 		font-size: 13px;
 		transition:
@@ -115,8 +115,8 @@
 	}
 
 	.git-file-row:hover {
-		background: var(--session-row-bg-hover, rgba(0, 0, 0, 0.04));
-		box-shadow: inset 0 0 0 1px var(--session-row-ring, rgba(0, 0, 0, 0.06));
+		background: var(--session-row-bg-hover, var(--shadow-alpha-4));
+		box-shadow: inset 0 0 0 1px var(--session-row-ring, var(--shadow-alpha-6));
 	}
 
 	.git-file-row:hover .git-row-actions {
@@ -126,12 +126,12 @@
 	.git-file-main {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 		flex: 1;
 		min-width: 0;
 		border: none;
-		border-radius: 8px;
-		padding: 6px 6px 6px 8px;
+		border-radius: var(--radius-8);
+		padding: var(--space-6) var(--space-6) var(--space-6) var(--space-8);
 		background: transparent;
 		color: inherit;
 		font: inherit;
@@ -151,7 +151,7 @@
 	.git-file-labels {
 		display: flex;
 		align-items: baseline;
-		gap: 6px;
+		gap: var(--space-6);
 		flex: 1;
 		min-width: 0;
 		overflow: hidden;
@@ -180,8 +180,8 @@
 	.git-badge {
 		flex: 0 0 auto;
 		min-width: 18px;
-		margin-left: 2px;
-		padding: 0 2px;
+		margin-left: var(--space-2);
+		padding: 0 var(--space-2);
 		text-align: center;
 		font-size: 11px;
 		font-weight: 700;
@@ -200,7 +200,7 @@
 
 	.git-row-actions {
 		display: inline-flex;
-		gap: 1px;
+		gap: var(--space-1);
 		opacity: 0;
 		flex: 0 0 auto;
 	}
@@ -212,20 +212,20 @@
 		width: 24px;
 		height: 24px;
 		border: none;
-		border-radius: 5px;
+		border-radius: var(--radius-5);
 		background: transparent;
 		color: var(--text-muted);
 		cursor: pointer;
 	}
 
 	.git-icon-btn:hover:not(:disabled) {
-		background: rgba(0, 0, 0, 0.06);
+		background: var(--shadow-alpha-6);
 		color: var(--text-primary, var(--color-111111));
 	}
 
 	.git-icon-btn.danger:hover:not(:disabled) {
 		color: var(--color-b91c1c);
-		background: rgba(239, 68, 68, 0.1);
+		background: var(--red-alpha-10);
 	}
 
 	.git-icon-btn:disabled {

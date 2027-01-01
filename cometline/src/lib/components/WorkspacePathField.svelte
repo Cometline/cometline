@@ -204,13 +204,13 @@
 	.workspace-path-field {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-8);
 		min-width: 0;
 	}
 
 	.path-row {
 		display: flex;
-		gap: 8px;
+		gap: var(--space-8);
 		align-items: center;
 	}
 
@@ -218,8 +218,8 @@
 		flex: 1;
 		min-width: 0;
 		border: 1px solid var(--border-soft);
-		border-radius: 10px;
-		padding: 8px 10px;
+		border-radius: var(--radius-10);
+		padding: var(--space-8) var(--space-10);
 		font: inherit;
 		font-size: 12px;
 		background: var(--app-bg);
@@ -229,7 +229,7 @@
 
 	.path-input:read-only {
 		color: var(--text-muted);
-		background: rgba(15, 23, 42, 0.04);
+		background: var(--ink-alpha-4);
 	}
 
 	.path-input:read-only:not(:disabled):hover {
@@ -238,8 +238,8 @@
 
 	.path-input:focus {
 		outline: none;
-		border-color: rgba(0, 102, 204, 0.35);
-		box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
+		border-color: var(--accent-alpha-35);
+		box-shadow: 0 0 0 3px var(--accent-alpha-10);
 	}
 
 	.path-input:disabled {
@@ -260,7 +260,7 @@
 	.workspace-shortcuts {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-12);
 	}
 
 	.current-workspace-link {
@@ -286,10 +286,10 @@
 	.workspace-panel {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
-		padding: 10px;
+		gap: var(--space-6);
+		padding: var(--space-10);
 		border: 1px solid var(--border-soft);
-		border-radius: 12px;
+		border-radius: var(--radius-12);
 		background: var(--panel-bg);
 		max-height: 220px;
 		overflow-y: auto;
@@ -298,8 +298,8 @@
 	.workspace-search {
 		width: 100%;
 		border: 1px solid var(--border-soft);
-		border-radius: 8px;
-		padding: 6px 8px;
+		border-radius: var(--radius-8);
+		padding: var(--space-6) var(--space-8);
 		font: inherit;
 		font-size: 12px;
 		background: var(--app-bg);
@@ -308,19 +308,19 @@
 
 	.workspace-panel-empty {
 		margin: 0;
-		padding: 8px 4px;
+		padding: var(--space-8) var(--space-4);
 		font-size: 12px;
 		color: var(--text-muted);
 	}
 
 	.workspace-option {
 		display: grid;
-		gap: 2px;
+		gap: var(--space-2);
 		width: 100%;
 		text-align: left;
 		border: 1px solid transparent;
-		border-radius: 8px;
-		padding: 8px 10px;
+		border-radius: var(--radius-8);
+		padding: var(--space-8) var(--space-10);
 		background: transparent;
 		cursor: pointer;
 		transition:
@@ -329,14 +329,14 @@
 	}
 
 	.workspace-option:hover {
-		background: rgba(15, 23, 42, 0.05);
+		background: var(--ink-alpha-5);
 		border-color: var(--border-soft);
 	}
 
 	.workspace-option.browse {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 	}
 
 	.workspace-option-label {

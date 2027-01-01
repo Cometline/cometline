@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsButton from '../SettingsButton.svelte';
 	import type { HeroComposerAppearance } from '#lib/types.js';
 	import {
 		HERO_COMPOSER_PRESETS,
@@ -25,10 +26,10 @@
 	<span class="field-label">Presets</span>
 	<div class="preset-row" role="group" aria-label="Hero glow presets">
 		{#each HERO_COMPOSER_PRESETS as preset (preset.id)}
-			<button
-				type="button"
+			<SettingsButton
+				variant="tile"
 				class="preset-chip"
-				class:selected={activePreset === preset.id}
+				selected={activePreset === preset.id}
 				aria-pressed={activePreset === preset.id}
 				onclick={() => onApplyPreset(preset)}
 			>
@@ -39,12 +40,12 @@
 					aria-hidden="true"
 				></span>
 				{preset.label}
-			</button>
+			</SettingsButton>
 		{/each}
-		<button
-			type="button"
+		<SettingsButton
+			variant="tile"
 			class="preset-chip custom-preset-chip"
-			class:selected={activePreset === 'custom'}
+			selected={activePreset === 'custom'}
 			aria-pressed={activePreset === 'custom'}
 			onclick={onSelectCustom}
 		>
@@ -57,7 +58,7 @@
 				aria-hidden="true"
 			></span>
 			Custom
-		</button>
+		</SettingsButton>
 	</div>
 </div>
 
@@ -69,7 +70,7 @@
 
 	.preset-group {
 		display: grid;
-		gap: 8px;
+		gap: var(--space-8);
 	}
 
 	.field-label {
@@ -80,59 +81,22 @@
 
 	.preset-row {
 		flex-wrap: wrap;
-		gap: 8px;
-	}
-
-	.preset-chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		border: 1px solid var(--border-soft);
-		border-radius: 999px;
-		background: rgba(255, 255, 255, 0.76);
-		padding: 6px 12px 6px 6px;
-		font: inherit;
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--text-main);
-	}
-
-	.preset-chip.selected {
-		border-color: rgba(0, 102, 204, 0.4);
-		box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.08);
-	}
-
-	.preset-chip:hover {
-		background: rgba(15, 23, 42, 0.08);
-	}
-
-	.custom-preset-chip {
-		padding-right: 12px;
+		gap: var(--space-8);
 	}
 
 	.preset-swatch {
 		width: 22px;
 		height: 22px;
-		border-radius: 999px;
-		border: 1px solid rgba(255, 255, 255, 0.8);
-		box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08);
+		border-radius: var(--radius-pill);
+		border: 1px solid var(--surface-alpha-80);
+		box-shadow: inset 0 0 0 1px var(--ink-alpha-8);
 		flex-shrink: 0;
 	}
 
 	.preset-swatch.empty {
 		background:
-			linear-gradient(
-				90deg,
-				transparent 9px,
-				rgba(15, 23, 42, 0.16) 9px 11px,
-				transparent 11px
-			),
-			linear-gradient(
-				0deg,
-				transparent 9px,
-				rgba(15, 23, 42, 0.16) 9px 11px,
-				transparent 11px
-			),
-			rgba(15, 23, 42, 0.04);
+			linear-gradient(90deg, transparent 9px, var(--ink-alpha-16) 9px 11px, transparent 11px),
+			linear-gradient(0deg, transparent 9px, var(--ink-alpha-16) 9px 11px, transparent 11px),
+			var(--ink-alpha-4);
 	}
 </style>

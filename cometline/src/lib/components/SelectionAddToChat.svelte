@@ -55,14 +55,14 @@
 	.selection-add-chat {
 		position: fixed;
 		z-index: 10000;
-		padding: 6px 10px;
+		padding: var(--space-6) var(--space-10);
 		border: 1px solid var(--border-soft);
-		border-radius: 8px;
+		border-radius: var(--radius-8);
 		background: var(--panel-bg);
 		color: var(--text-main);
 		font-size: 12px;
 		font-weight: 600;
-		box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+		box-shadow: 0 8px 24px var(--ink-alpha-12);
 		cursor: pointer;
 	}
 

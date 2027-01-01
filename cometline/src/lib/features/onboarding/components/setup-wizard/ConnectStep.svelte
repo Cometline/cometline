@@ -49,10 +49,10 @@
 <style>
 	.review {
 		display: grid;
-		gap: 10px;
-		padding: 16px;
+		gap: var(--space-10);
+		padding: var(--space-16);
 		border: 1px solid var(--border-soft);
-		border-radius: 10px;
+		border-radius: var(--radius-10);
 	}
 
 	.review-row {
@@ -72,7 +72,7 @@
 	}
 
 	.wizard-error {
-		margin: 12px 0 0;
+		margin: var(--space-12) 0 0;
 		font-size: 12px;
 		color: var(--status-error);
 	}

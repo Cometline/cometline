@@ -266,7 +266,7 @@
 		display: flex;
 		flex: 1;
 		flex-direction: column;
-		gap: 10px;
+		gap: var(--space-10);
 		min-height: 0;
 		outline: none;
 	}
@@ -275,7 +275,7 @@
 		display: flex;
 		flex: 1;
 		flex-direction: column;
-		gap: 6px;
+		gap: var(--space-6);
 		min-height: 0;
 	}
 
@@ -303,18 +303,18 @@
 		display: flex;
 		flex: 1;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-4);
 		min-height: 0;
 		overflow: auto;
 	}
 
 	.option {
 		display: flex;
-		gap: 8px;
+		gap: var(--space-8);
 		align-items: flex-start;
-		padding: 6px 8px;
+		padding: var(--space-6) var(--space-8);
 		border: 1px solid transparent;
-		border-radius: 8px;
+		border-radius: var(--radius-8);
 		background: transparent;
 		color: var(--text-main);
 		text-align: left;
@@ -322,7 +322,7 @@
 	}
 
 	.option:hover {
-		background: rgba(15, 23, 42, 0.04);
+		background: var(--ink-alpha-4);
 	}
 
 	.option.selected {
@@ -341,7 +341,7 @@
 	.key {
 		flex: 0 0 auto;
 		min-width: 1rem;
-		padding-top: 1px;
+		padding-top: var(--space-1);
 		color: var(--text-soft);
 		font-size: 10px;
 		font-weight: 700;
@@ -359,7 +359,7 @@
 	}
 
 	.desc {
-		margin-top: 1px;
+		margin-top: var(--space-1);
 		color: var(--text-muted);
 		font-size: 11px;
 		line-height: 1.35;
@@ -367,9 +367,9 @@
 
 	.other-input {
 		width: 100%;
-		padding: 6px 8px;
+		padding: var(--space-6) var(--space-8);
 		border: 1px solid var(--border-soft);
-		border-radius: 8px;
+		border-radius: var(--radius-8);
 		background: transparent;
 		color: var(--text-main);
 		font: inherit;
@@ -395,13 +395,13 @@
 		flex: 0 0 auto;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
+		gap: var(--space-8);
 	}
 
 	.keys {
 		display: flex;
 		align-items: center;
-		gap: 4px;
+		gap: var(--space-4);
 		margin: 0;
 		color: var(--text-muted);
 		font-size: 11px;
@@ -412,9 +412,9 @@
 		align-items: center;
 		justify-content: center;
 		min-width: 1.1rem;
-		padding: 1px 5px;
+		padding: var(--space-1) var(--space-5);
 		border: 1px solid var(--border-soft);
-		border-radius: 5px;
+		border-radius: var(--radius-5);
 		color: var(--text-muted);
 		font: inherit;
 		font-size: 11px;
@@ -424,13 +424,13 @@
 	.primary {
 		display: inline-flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-6);
 		align-self: flex-end;
 		height: 26px;
-		padding: 0 10px;
+		padding: 0 var(--space-10);
 		border: none;
-		border-radius: 6px;
-		background: rgba(15, 23, 42, 0.04);
+		border-radius: var(--radius-6);
+		background: var(--ink-alpha-4);
 		color: var(--text-main);
 		font: inherit;
 		font-size: 12px;
@@ -438,6 +438,6 @@
 	}
 
 	.primary:hover:not(:disabled) {
-		background: rgba(15, 23, 42, 0.07);
+		background: var(--ink-alpha-7);
 	}
 </style>

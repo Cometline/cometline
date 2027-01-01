@@ -84,8 +84,8 @@
 <style>
 	.progress-track {
 		height: 3px;
-		border-radius: 999px;
-		background: rgba(15, 23, 42, 0.08);
+		border-radius: var(--radius-pill);
+		background: var(--ink-alpha-8);
 		overflow: hidden;
 	}
 
@@ -105,16 +105,16 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 10px;
-		padding: 9px 10px;
+		gap: var(--space-10);
+		padding: var(--space-9) var(--space-10);
 		border: 1px solid var(--border-soft);
-		border-radius: 10px;
-		background: rgba(255, 255, 255, 0.55);
+		border-radius: var(--radius-10);
+		background: var(--surface-alpha-55);
 	}
 
 	.catalog-item.pulling {
-		border-color: rgba(0, 102, 204, 0.22);
-		background: rgba(0, 102, 204, 0.04);
+		border-color: var(--accent-alpha-22);
+		background: var(--accent-alpha-4);
 	}
 
 	.catalog-item-body {
@@ -132,7 +132,7 @@
 
 	.catalog-item-body small {
 		display: block;
-		margin-top: 2px;
+		margin-top: var(--space-2);
 		font-size: 10px;
 		line-height: 1.35;
 		color: var(--text-soft);
@@ -152,16 +152,10 @@
 		align-items: center;
 	}
 
-	.catalog-item-action :global(.catalog-btn) {
-		padding: 5px 10px;
-		min-width: 4.5rem;
-		justify-content: center;
-	}
-
 	.pull-inline {
 		display: grid;
-		gap: 3px;
-		margin-top: 6px;
+		gap: var(--space-3);
+		margin-top: var(--space-6);
 		max-width: 220px;
 	}
 
@@ -174,6 +168,6 @@
 		font-size: 11px;
 		font-weight: 600;
 		color: var(--status-success);
-		padding: 0 4px;
+		padding: 0 var(--space-4);
 	}
 </style>

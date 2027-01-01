@@ -24,13 +24,13 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 2px;
+		gap: var(--space-2);
 		height: 12px;
 	}
 	.equalizer i {
 		width: 2px;
 		height: 10px;
-		border-radius: 1px;
+		border-radius: var(--radius-1);
 		background: currentColor;
 		animation: audio-bars 900ms ease-in-out infinite alternate;
 	}

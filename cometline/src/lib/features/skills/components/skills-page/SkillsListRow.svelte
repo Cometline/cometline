@@ -44,9 +44,9 @@
 	.item-row {
 		width: 100%;
 		text-align: left;
-		padding: 10px 12px;
+		padding: var(--space-10) var(--space-12);
 		border: none;
-		border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+		border-bottom: 1px solid var(--shadow-alpha-6);
 		background: transparent;
 		cursor: pointer;
 	}
@@ -56,20 +56,20 @@
 	}
 
 	.item-row.active {
-		background: rgba(0, 102, 204, 0.08);
+		background: var(--accent-alpha-8);
 	}
 
 	.item-row strong {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: var(--space-6);
 		align-items: center;
 		font-size: 12px;
 		color: var(--text-main);
 	}
 
 	.item-row p {
-		margin: 4px 0 0;
+		margin: var(--space-4) 0 0;
 		font-size: 11px;
 		line-height: 1.45;
 		color: var(--text-muted);
@@ -83,16 +83,16 @@
 	.unseen-dot {
 		width: 6px;
 		height: 6px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: var(--accent);
 	}
 
 	.skill-badge {
 		font-size: 10px;
 		font-weight: 700;
-		padding: 1px 6px;
-		border-radius: 999px;
-		background: rgba(15, 23, 42, 0.08);
+		padding: var(--space-1) var(--space-6);
+		border-radius: var(--radius-pill);
+		background: var(--ink-alpha-8);
 		color: var(--text-muted);
 	}
 </style>

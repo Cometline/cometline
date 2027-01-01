@@ -157,9 +157,9 @@
 		display: flex;
 		justify-content: center;
 		align-items: flex-end;
-		gap: 8px;
+		gap: var(--space-8);
 		flex-shrink: 0;
-		padding: 8px 10px 6px;
+		padding: var(--space-8) var(--space-10) var(--space-6);
 		overflow-x: auto;
 	}
 
@@ -168,9 +168,9 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		padding: 2px;
+		padding: var(--space-2);
 		border: none;
-		border-radius: 50%;
+		border-radius: var(--radius-circle);
 		background: transparent;
 		cursor: pointer;
 		transition: background 160ms ease;
@@ -211,11 +211,6 @@
 		cursor: default;
 	}
 
-	button:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 1px;
-	}
-
 	.avatar {
 		display: block;
 		width: 1em;
@@ -230,13 +225,13 @@
 		right: 1px;
 		width: 6px;
 		height: 6px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: var(--session-unread-color);
 		box-shadow: 0 0 0 1.5px var(--panel-bg);
 	}
 
 	.avatar:not(.face) {
-		border-radius: 50%;
+		border-radius: var(--radius-circle);
 		overflow: hidden;
 	}
 

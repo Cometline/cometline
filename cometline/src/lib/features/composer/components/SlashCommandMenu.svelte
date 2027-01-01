@@ -39,10 +39,10 @@
 		align-items: stretch;
 		max-height: 260px;
 		overflow: auto;
-		padding: 6px;
+		padding: var(--space-6);
 		border: 1px solid var(--border-soft);
-		border-radius: 14px;
-		background: rgba(246, 249, 252, 0.98);
+		border-radius: var(--radius-14);
+		background: var(--mist-alpha-98);
 		box-shadow: var(--shadow-card);
 	}
 
@@ -54,10 +54,10 @@
 		display: flex;
 		width: 100%;
 		flex-direction: column;
-		gap: 3px;
-		padding: 9px 10px;
+		gap: var(--space-3);
+		padding: var(--space-9) var(--space-10);
 		border: none;
-		border-radius: 10px;
+		border-radius: var(--radius-10);
 		background: transparent;
 		text-align: left;
 		cursor: pointer;
@@ -65,7 +65,7 @@
 
 	.skill-command-menu :global(.skill-command-option:hover),
 	.skill-command-menu :global(.skill-command-option.highlighted) {
-		background: rgba(15, 23, 42, 0.06);
+		background: var(--ink-alpha-6);
 	}
 
 	.skill-command-menu :global(.skill-command-name) {
@@ -87,7 +87,7 @@
 
 	.skill-command-menu :global(.skill-command-empty) {
 		margin: 0;
-		padding: 10px 12px;
+		padding: var(--space-10) var(--space-12);
 		font-size: 12px;
 		color: var(--text-muted);
 	}
@@ -95,16 +95,16 @@
 	.skill-command-menu :global(.skill-command-loading) {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 		margin: 0;
-		padding: 10px 12px;
+		padding: var(--space-10) var(--space-12);
 		font-size: 12px;
 		color: var(--text-muted);
 	}
 
 	.skill-command-menu :global(.slash-group-heading) {
 		margin: 0;
-		padding: 8px 10px 4px;
+		padding: var(--space-8) var(--space-10) var(--space-4);
 		font-size: 10px;
 		font-weight: 700;
 		text-transform: uppercase;
@@ -113,20 +113,20 @@
 	}
 
 	.skill-command-menu :global(.slash-group-heading:first-child) {
-		padding-top: 4px;
+		padding-top: var(--space-4);
 	}
 
 	.skill-command-menu :global(.workspace-option-row) {
 		display: flex;
 		align-items: stretch;
-		gap: 4px;
-		border-radius: 10px;
+		gap: var(--space-4);
+		border-radius: var(--radius-10);
 	}
 
 	.skill-command-menu :global(.workspace-option-row.highlighted),
 	.skill-command-menu :global(.workspace-option-row:hover),
 	.skill-command-menu :global(.workspace-option-row:focus-within) {
-		background: rgba(15, 23, 42, 0.06);
+		background: var(--ink-alpha-6);
 	}
 
 	.skill-command-menu :global(.workspace-option-row .skill-command-option) {
@@ -147,9 +147,9 @@
 		justify-content: center;
 		width: 28px;
 		height: 28px;
-		margin-right: 4px;
+		margin-right: var(--space-4);
 		border: none;
-		border-radius: 8px;
+		border-radius: var(--radius-8);
 		background: transparent;
 		color: var(--text-soft);
 		cursor: pointer;
@@ -164,7 +164,7 @@
 	}
 
 	.skill-command-menu :global(.workspace-delete-btn:hover) {
-		background: rgba(180, 35, 24, 0.1);
+		background: var(--error-alpha-10);
 		color: var(--status-error);
 	}
 

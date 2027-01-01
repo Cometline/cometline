@@ -45,7 +45,7 @@
 				}
 			}}
 			use:panel.trackAddressInput
-			class="address-input web-search-input"
+			class="address-input workspace-address web-search-input"
 			class:trail-enabled={view.searchCaretTrailEnabled}
 			type="text"
 			inputmode="search"
@@ -63,27 +63,6 @@
 </div>
 
 <style>
-	.address-input {
-		flex: 1;
-		width: 100%;
-		min-width: 0;
-		border: none;
-		background: transparent;
-		font-size: 11px;
-		color: var(--text-muted);
-		padding: 0;
-		outline: none;
-	}
-
-	.address-input:focus {
-		color: var(--text-main);
-	}
-
-	.address-input::placeholder {
-		color: var(--text-muted);
-		opacity: 0.7;
-	}
-
 	.address-input.trail-enabled {
 		caret-color: transparent;
 	}
@@ -119,9 +98,9 @@
 		width: min(32rem, calc(100% - 48px));
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		padding: 12px 16px;
-		border-radius: 12px;
+		gap: var(--space-10);
+		padding: var(--space-12) var(--space-16);
+		border-radius: var(--radius-12);
 		border: 1px solid var(--border-soft);
 		background: var(--panel-bg);
 		box-shadow: var(--shadow-card);
@@ -129,8 +108,8 @@
 	}
 
 	.web-search-stage.overlay .web-search-box {
-		padding: 8px 12px;
-		border-radius: 8px;
+		padding: var(--space-8) var(--space-12);
+		border-radius: var(--radius-8);
 	}
 
 	.web-search-input {
@@ -142,7 +121,7 @@
 		flex-shrink: 0;
 		width: 20px;
 		height: 20px;
-		border-radius: 5px;
+		border-radius: var(--radius-5);
 		object-fit: cover;
 	}
 
@@ -196,7 +175,7 @@
 		left: 0;
 		width: 2px;
 		height: 1.2em;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: var(--rce-caret-color);
 		box-shadow: 0 0 9px var(--rce-caret-color);
 		will-change: transform;
@@ -211,7 +190,7 @@
 		content: '';
 		position: absolute;
 		inset: -5px -4px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: var(--rce-caret-color);
 		opacity: 0.14;
 		filter: blur(5px);

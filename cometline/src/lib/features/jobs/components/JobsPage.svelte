@@ -139,7 +139,7 @@
 		min-width: 0;
 		width: 100%;
 		max-width: 100%;
-		padding: 20px 24px;
+		padding: var(--space-20) var(--space-24);
 		overflow: hidden;
 	}
 
@@ -150,20 +150,20 @@
 		width: 100%;
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: var(--space-12);
 	}
 
 	.jobs-loading {
 		display: inline-flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 		font-size: 13px;
 		color: var(--text-muted);
 	}
 
 	.jobs-error {
-		margin: 0 0 12px;
-		padding-left: 14px;
+		margin: 0 0 var(--space-12);
+		padding-left: var(--space-14);
 		font-size: 12px;
 		color: var(--status-error);
 	}
@@ -180,13 +180,13 @@
 
 	@media (max-width: 900px) {
 		.jobs-page {
-			padding: 16px;
+			padding: var(--space-16);
 		}
 	}
 
 	@container main-pane (max-width: 760px) {
 		.jobs-page {
-			padding: 16px;
+			padding: var(--space-16);
 		}
 	}
 </style>

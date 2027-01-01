@@ -149,7 +149,7 @@
 			<div class="api-key-row">
 				<input
 					type={showApiKey ? 'text' : 'password'}
-					class="field-input"
+					class="field-input wizard-input"
 					placeholder="Paste your API key"
 					value={provider.apiKey}
 					oninput={(e) => onPatchProvider(provider.id, { apiKey: e.currentTarget.value })}
@@ -162,7 +162,7 @@
 		<WizardField label="Base URL">
 			<input
 				type="text"
-				class="field-input"
+				class="field-input wizard-input"
 				value={provider.baseURL}
 				oninput={(e) => onPatchProvider(provider.id, { baseURL: e.currentTarget.value })}
 			/>
@@ -171,55 +171,23 @@
 {/if}
 
 <style>
-	.field-input {
-		width: 100%;
-		padding: 9px 11px;
-		border: 1px solid var(--border-soft);
-		border-radius: 8px;
-		background: var(--panel-bg, var(--panel-bg));
-		color: var(--text-main);
-		font: inherit;
-		font-size: 13px;
-	}
-
-	.field-input:focus {
-		outline: none;
-		border-color: var(--accent);
-		box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.12);
-	}
-
 	.api-key-row {
 		display: flex;
-		gap: 8px;
+		gap: var(--space-8);
 	}
 
 	.api-key-row .field-input {
 		flex: 1;
 	}
 
-	.toggle-visibility {
-		border: 1px solid var(--border-soft);
-		border-radius: 8px;
-		background: var(--panel-bg, var(--panel-bg));
-		color: var(--text-muted);
-		font: inherit;
-		font-size: 12px;
-		padding: 0 12px;
-		cursor: pointer;
-	}
-
-	.toggle-visibility:hover {
-		color: var(--text-main);
-	}
-
 	.wizard-error {
-		margin: 12px 0 0;
+		margin: var(--space-12) 0 0;
 		font-size: 12px;
 		color: var(--status-error);
 	}
 
 	.codex-status {
-		margin: 0 0 14px;
+		margin: 0 0 var(--space-14);
 		font-size: 13px;
 		color: var(--status-error);
 	}
@@ -230,7 +198,7 @@
 
 	.inline-actions {
 		display: flex;
-		gap: 10px;
+		gap: var(--space-10);
 		flex-wrap: wrap;
 	}
 </style>

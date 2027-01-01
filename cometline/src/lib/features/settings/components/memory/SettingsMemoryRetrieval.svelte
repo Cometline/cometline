@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SettingsField from '../SettingsField.svelte';
+	import SettingsSection from '../SettingsSection.svelte';
 	import SettingsToggle from '../SettingsToggle.svelte';
 	import type { SettingsMemoryPanel } from '#lib/features/settings/settings-memory-panel.svelte.js';
 
@@ -6,14 +8,10 @@
 </script>
 
 {#if panel.s.settings}
-	<div class="settings-section">
-		<div class="settings-section-heading">
-			<div>
-				<h3>Retrieval & lifecycle</h3>
-				<p>Control when memories are retrieved, extracted, and aged out.</p>
-			</div>
-		</div>
-
+	<SettingsSection
+		title="Retrieval & lifecycle"
+		description="Control when memories are retrieved, extracted, and aged out."
+	>
 		<div class="settings-grid">
 			<div class="memory-composition-note">
 				<strong>What gets added to a prompt</strong>
@@ -38,12 +36,11 @@
 			</div>
 
 			<div class="sliders">
-				<label>
-					<span
-						>Similarity threshold ({Math.round(
-							panel.s.settings.similarity_threshold * 100
-						)}%)</span
-					>
+				<SettingsField
+					label="Similarity threshold ({Math.round(
+						panel.s.settings.similarity_threshold * 100
+					)}%)"
+				>
 					<input
 						type="range"
 						min="0"
@@ -51,18 +48,20 @@
 						step="0.05"
 						bind:value={panel.s.settings.similarity_threshold}
 					/>
-				</label>
-				<label>
-					<span>Semantic memories in prompt ({panel.s.settings.max_retrieved})</span>
+				</SettingsField>
+				<SettingsField
+					label="Semantic memories in prompt ({panel.s.settings.max_retrieved})"
+				>
 					<input
 						type="range"
 						min="1"
 						max="20"
 						bind:value={panel.s.settings.max_retrieved}
 					/>
-				</label>
-				<label>
-					<span>Task outcomes in prompt ({panel.s.settings.task_outcome_limit})</span>
+				</SettingsField>
+				<SettingsField
+					label="Task outcomes in prompt ({panel.s.settings.task_outcome_limit})"
+				>
 					<input
 						type="range"
 						min="1"
@@ -73,21 +72,19 @@
 						Semantically relevant task outcomes, up to {panel.s.settings
 							.task_outcome_limit}.
 					</p>
-				</label>
-				<label>
-					<span
-						>Decay half-life (days): {panel.s.settings.lifecycle
-							.decay_half_life_days}</span
-					>
+				</SettingsField>
+				<SettingsField
+					label="Decay half-life (days): {panel.s.settings.lifecycle
+						.decay_half_life_days}"
+				>
 					<input
 						type="range"
 						min="7"
 						max="90"
 						bind:value={panel.s.settings.lifecycle.decay_half_life_days}
 					/>
-				</label>
-				<label>
-					<span>Max memories: {panel.s.settings.lifecycle.max_memories}</span>
+				</SettingsField>
+				<SettingsField label="Max memories: {panel.s.settings.lifecycle.max_memories}">
 					<input
 						type="range"
 						min="100"
@@ -95,25 +92,20 @@
 						step="50"
 						bind:value={panel.s.settings.lifecycle.max_memories}
 					/>
-				</label>
+				</SettingsField>
 			</div>
 		</div>
-	</div>
+	</SettingsSection>
 {/if}
 
 <style>
-	.settings-grid {
-		display: grid;
-		gap: 14px;
-	}
-
 	.memory-composition-note {
 		display: grid;
-		gap: 3px;
-		padding: 10px 12px;
+		gap: var(--space-3);
+		padding: var(--space-10) var(--space-12);
 		border: 1px solid var(--border-soft);
-		border-radius: 11px;
-		background: rgba(0, 102, 204, 0.04);
+		border-radius: var(--radius-11);
+		background: var(--accent-alpha-4);
 		font-size: 12px;
 		line-height: 1.45;
 	}
@@ -130,21 +122,13 @@
 	.toggles {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 12px;
+		gap: var(--space-12);
 	}
 
 	.sliders {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 12px;
-	}
-
-	label {
-		display: grid;
-		gap: 6px;
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--text-muted);
+		gap: var(--space-12);
 	}
 
 	input[type='range'] {

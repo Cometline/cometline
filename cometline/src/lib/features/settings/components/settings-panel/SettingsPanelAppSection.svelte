@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsButton from '../SettingsButton.svelte';
 	import {
 		Download,
 		FolderOpen,
@@ -26,10 +27,10 @@
 				</span>
 			</div>
 			<div class="settings-row-actions">
-				<button class="secondary" onclick={controller.changeWorkspace}>
+				<SettingsButton onclick={controller.changeWorkspace}>
 					<FolderOpen size={14} />
 					Change
-				</button>
+				</SettingsButton>
 			</div>
 		</div>
 
@@ -44,8 +45,7 @@
 				{/if}
 			</div>
 			<div class="settings-row-actions">
-				<button
-					class="secondary"
+				<SettingsButton
 					onclick={controller.cleanupWorkspaces}
 					disabled={controller.workspacePruning}
 				>
@@ -55,7 +55,7 @@
 						<Trash2 size={14} />
 					{/if}
 					Clean up
-				</button>
+				</SettingsButton>
 			</div>
 		</div>
 
@@ -75,8 +75,8 @@
 			</div>
 			<div class="settings-row-actions">
 				{#if controller.updateState.status === 'ready'}
-					<button
-						class="primary"
+					<SettingsButton
+						variant="primary"
 						onclick={controller.installUpdate}
 						disabled={controller.installingUpdate}
 					>
@@ -84,10 +84,9 @@
 								><LoaderCircle size={14} /></span
 							>{:else}<Download size={14} />{/if}
 						Install update
-					</button>
+					</SettingsButton>
 				{:else}
-					<button
-						class="secondary"
+					<SettingsButton
 						onclick={controller.checkForUpdates}
 						disabled={!controller.canCheckUpdates}
 					>
@@ -95,7 +94,7 @@
 								class="spin"><LoaderCircle size={14} /></span
 							>{:else}<RefreshCw size={14} />{/if}
 						Check for updates
-					</button>
+					</SettingsButton>
 				{/if}
 			</div>
 		</div>
@@ -106,10 +105,10 @@
 				<span class="settings-row-hint">Replay the first-run animation</span>
 			</div>
 			<div class="settings-row-actions">
-				<button class="secondary" onclick={controller.replayIntro}>
+				<SettingsButton onclick={controller.replayIntro}>
 					<Sparkles size={14} />
 					Replay intro
-				</button>
+				</SettingsButton>
 			</div>
 		</div>
 		<div class="settings-row">
@@ -118,10 +117,10 @@
 				<span class="settings-row-hint">Guided provider and model configuration</span>
 			</div>
 			<div class="settings-row-actions">
-				<button class="secondary" onclick={controller.runSetupWizard}>
+				<SettingsButton onclick={controller.runSetupWizard}>
 					<Sparkles size={14} />
 					Run setup wizard
-				</button>
+				</SettingsButton>
 			</div>
 		</div>
 		<div class="settings-row">
@@ -135,7 +134,7 @@
 	.update-status {
 		display: inline-flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-6);
 		font-size: 13px;
 		font-weight: 650;
 		color: var(--text-main);

@@ -123,19 +123,19 @@
 	}
 
 	.content-search-modal::backdrop {
-		background: rgba(17, 24, 39, 0.32);
+		background: var(--charcoal-alpha-32);
 		backdrop-filter: blur(8px);
 	}
 
 	.content-search-panel {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
-		padding: 14px;
+		gap: var(--space-10);
+		padding: var(--space-14);
 		border: 1px solid color-mix(in srgb, var(--border-soft) 80%, transparent);
-		border-radius: 16px;
-		background: rgba(250, 250, 249, 0.98);
-		box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18);
+		border-radius: var(--radius-card);
+		background: var(--stone-alpha-98);
+		box-shadow: 0 18px 48px var(--ink-alpha-18);
 	}
 
 	h2 {
@@ -145,9 +145,9 @@
 	}
 
 	input {
-		border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.1));
-		border-radius: 10px;
-		padding: 10px 12px;
+		border: 1px solid var(--border-subtle, var(--shadow-alpha-10));
+		border-radius: var(--radius-10);
+		padding: var(--space-10) var(--space-12);
 		font-size: 14px;
 	}
 
@@ -161,16 +161,16 @@
 
 	button {
 		width: 100%;
-		padding: 8px 10px;
+		padding: var(--space-8) var(--space-10);
 		border: none;
-		border-radius: 8px;
+		border-radius: var(--radius-8);
 		background: transparent;
 		text-align: left;
 		cursor: pointer;
 	}
 
 	button:hover {
-		background: var(--surface-muted, rgba(0, 0, 0, 0.04));
+		background: var(--surface-muted, var(--shadow-alpha-4));
 	}
 
 	.content-search-state,
@@ -185,6 +185,6 @@
 	}
 
 	li + li {
-		margin-top: 6px;
+		margin-top: var(--space-6);
 	}
 </style>

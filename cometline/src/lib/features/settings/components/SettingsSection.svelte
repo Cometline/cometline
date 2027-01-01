@@ -3,25 +3,46 @@
 
 	let {
 		title,
-		description = '',
-		children
+		description,
+		actions,
+		children,
+		hidden = false,
+		inline = false,
+		subsection = false,
+		class: className
 	}: {
 		title: string;
-		description?: string;
-		children: Snippet;
+		description?: string | Snippet;
+		actions?: Snippet;
+		children?: Snippet;
+		hidden?: boolean;
+		inline?: boolean;
+		subsection?: boolean;
+		class?: string;
 	} = $props();
 </script>
 
-<section class="settings-section">
+{#snippet heading()}
+	{#if subsection}
+		<h4>{title}</h4>
+	{:else}
+		<h3>{title}</h3>
+	{/if}
+	{#if description}
+		<p>
+			{#if typeof description === 'string'}{description}{:else}{@render description()}{/if}
+		</p>
+	{/if}
+{/snippet}
+
+<section class={['settings-section', className, { subsection }]} {hidden}>
 	<div class="settings-section-heading">
-		<div>
-			<h3>{title}</h3>
-			{#if description}
-				<p>{description}</p>
-			{/if}
-		</div>
+		{#if inline}
+			{@render heading()}
+		{:else}
+			<div>{@render heading()}</div>
+		{/if}
+		{@render actions?.()}
 	</div>
-	<div class="settings-fields">
-		{@render children()}
-	</div>
+	{@render children?.()}
 </section>

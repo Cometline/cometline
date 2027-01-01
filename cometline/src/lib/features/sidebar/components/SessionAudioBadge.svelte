@@ -175,7 +175,7 @@
 		height: 24px;
 		padding: 0;
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--radius-6);
 		color: var(--accent);
 		background: transparent;
 		cursor: pointer;
@@ -188,10 +188,6 @@
 	.reveal:hover {
 		background: color-mix(in srgb, var(--text-main) 8%, transparent);
 	}
-	button:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: -2px;
-	}
 	button:disabled {
 		opacity: 0.5;
 		cursor: default;
@@ -203,14 +199,14 @@
 		max-height: min(320px, calc(100dvh - 16px));
 		overflow-y: auto;
 		box-sizing: border-box;
-		padding: 8px;
+		padding: var(--space-8);
 		border: 1px solid var(--border-soft);
-		border-radius: 10px;
+		border-radius: var(--radius-10);
 		background: var(--panel-bg);
 		box-shadow: var(--shadow-card);
 	}
 	.heading {
-		margin: 2px 8px 6px;
+		margin: var(--space-2) var(--space-8) var(--space-6);
 		font-size: 11px;
 		font-weight: 600;
 		color: var(--text-muted);
@@ -218,16 +214,16 @@
 	.audio-row {
 		display: flex;
 		align-items: center;
-		gap: 4px;
+		gap: var(--space-4);
 	}
 	.reveal {
 		min-width: 0;
 		flex: 1;
 		display: grid;
-		gap: 2px;
-		padding: 8px;
+		gap: var(--space-2);
+		padding: var(--space-8);
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--radius-6);
 		text-align: left;
 		color: var(--text-main);
 		background: transparent;
@@ -246,6 +242,6 @@
 	.error {
 		color: var(--status-error);
 		font-size: 12px;
-		margin: 8px;
+		margin: var(--space-8);
 	}
 </style>

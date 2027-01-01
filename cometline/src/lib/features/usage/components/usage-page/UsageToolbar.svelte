@@ -26,7 +26,7 @@
 	</div>
 	<div class="usage-controls">
 		<p class="usage-range">{formatRangeLabel(controller.range.from, controller.range.to)}</p>
-		<label class="field field-workspace">
+		<label class="field usage-field field-workspace">
 			<span>Workspace</span>
 			<select bind:value={controller.workspaceId} onchange={() => void controller.refresh(0)}>
 				<option value="">All workspaces</option>
@@ -47,7 +47,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 10px 16px;
+		gap: var(--space-10) var(--space-16);
 		flex-shrink: 0;
 	}
 
@@ -56,28 +56,14 @@
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: flex-end;
-		gap: 8px 12px;
+		gap: var(--space-8) var(--space-12);
 		min-width: 0;
 	}
 
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
-	}
-
-	.field {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		min-width: 0;
-		margin: 0;
-		font-size: 11px;
-		color: var(--text-muted);
-	}
-
-	.field > span {
-		flex-shrink: 0;
+		gap: var(--space-6);
 	}
 
 	.usage-range {
@@ -92,28 +78,8 @@
 		width: 11.5rem;
 	}
 
-	.chips button {
-		border: 1px solid var(--border-soft);
-		background: var(--panel-bg);
-		color: var(--text-main);
-		border-radius: 8px;
-		padding: 6px 10px;
-		font-size: 12px;
-	}
-
 	.chips button.active {
 		border-color: var(--accent);
-	}
-
-	select {
-		box-sizing: border-box;
-		max-width: 100%;
-		border: 1px solid var(--border-soft);
-		background: var(--panel-bg);
-		color: var(--text-main);
-		border-radius: 8px;
-		padding: 6px 8px;
-		font-size: 12px;
 	}
 
 	@container main-pane (max-width: 760px) {

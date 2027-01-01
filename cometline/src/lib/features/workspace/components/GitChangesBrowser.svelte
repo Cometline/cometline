@@ -57,10 +57,10 @@
 {/snippet}
 
 <div class="git-changes">
-	<div class="source-toggle" role="group" aria-label="Git panel">
+	<div class="source-toggle workspace-switch" role="group" aria-label="Git panel">
 		<button
 			type="button"
-			class="source-toggle-btn"
+			class="source-toggle-btn workspace-switch-option"
 			class:active={tab === 'changes'}
 			aria-pressed={tab === 'changes'}
 			onclick={() => (tab = 'changes')}
@@ -69,7 +69,7 @@
 		</button>
 		<button
 			type="button"
-			class="source-toggle-btn"
+			class="source-toggle-btn workspace-switch-option"
 			class:active={tab === 'graph'}
 			aria-pressed={tab === 'graph'}
 			onclick={() => (tab = 'graph')}
@@ -183,38 +183,16 @@
 	}
 
 	.source-toggle {
-		display: flex;
-		gap: 2px;
 		width: fit-content;
-		margin: 8px 12px 0;
-		padding: 2px;
-		border-radius: 8px;
-		background: var(--surface-muted, rgba(0, 0, 0, 0.04));
-	}
-
-	.source-toggle-btn {
-		border: none;
-		border-radius: 6px;
-		padding: 5px 10px;
-		background: transparent;
-		color: var(--text-muted);
-		font-size: 12px;
-		font-weight: 550;
-		cursor: pointer;
-	}
-
-	.source-toggle-btn.active {
-		background: var(--surface-elevated, var(--panel-bg));
-		color: var(--text-primary, var(--color-111111));
-		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
+		margin: var(--space-8) var(--space-12) 0;
 	}
 
 	.git-state {
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 8px;
-		padding: 24px;
+		gap: var(--space-8);
+		padding: var(--space-24);
 		color: var(--text-muted);
 		font-size: 13px;
 		text-align: center;
@@ -238,14 +216,14 @@
 		flex: 1;
 		min-height: 0;
 		overflow: auto;
-		padding: 6px 8px 12px;
+		padding: var(--space-6) var(--space-8) var(--space-12);
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: var(--space-6);
 	}
 
 	.git-truncated {
-		margin: 8px 12px 0;
+		margin: var(--space-8) var(--space-12) 0;
 		font-size: 12px;
 		color: var(--text-muted);
 	}

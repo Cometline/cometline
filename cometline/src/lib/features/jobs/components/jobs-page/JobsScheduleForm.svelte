@@ -40,8 +40,9 @@
 		<span>Workspace path</span>
 		<WorkspacePathField bind:value={schedule.workspacePath} />
 	</div>
-	<div class="schedule-kind" role="group" aria-label="Schedule type">
+	<div class="schedule-kind segment-group" role="group" aria-label="Schedule type">
 		<button
+			class="segment-option"
 			type="button"
 			class:active={schedule.mode === 'one-shot'}
 			onclick={schedule.selectOneShot}
@@ -49,6 +50,7 @@
 			One time
 		</button>
 		<button
+			class="segment-option"
 			type="button"
 			class:active={schedule.mode === 'recurring'}
 			onclick={() => (schedule.mode = 'recurring')}
@@ -123,11 +125,11 @@
 	.schedule-form {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: var(--space-10);
 		min-height: 0;
 		overflow-y: auto;
-		padding: 12px;
-		border-radius: 10px;
+		padding: var(--space-12);
+		border-radius: var(--radius-10);
 		background: var(--panel-bg);
 		border: 1px solid var(--border-soft);
 	}
@@ -135,7 +137,7 @@
 	.form-field {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-4);
 		font-size: 12px;
 		color: var(--text-muted);
 	}
@@ -146,9 +148,9 @@
 		font: inherit;
 		font-size: 13px;
 		color: var(--text-main);
-		padding: 7px 9px;
+		padding: var(--space-7) var(--space-9);
 		border: 1px solid var(--border-soft);
-		border-radius: 7px;
+		border-radius: var(--radius-7);
 		background: var(--panel-bg);
 		min-height: 34px;
 		resize: vertical;
@@ -173,45 +175,17 @@
 
 	.schedule-mode {
 		display: grid;
-		gap: 10px;
-	}
-
-	.schedule-kind {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		width: fit-content;
-		padding: 3px;
-		border-radius: 999px;
-		background: rgba(15, 23, 42, 0.05);
-	}
-
-	.schedule-kind button {
-		border: none;
-		background: transparent;
-		color: var(--text-muted);
-		font: inherit;
-		font-size: 11px;
-		font-weight: 650;
-		padding: 5px 10px;
-		border-radius: 999px;
-		cursor: pointer;
-	}
-
-	.schedule-kind button.active {
-		background: var(--panel-bg);
-		color: var(--text-main);
-		box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+		gap: var(--space-10);
 	}
 
 	.schedule-generated {
 		display: flex;
 		flex-direction: column;
 		flex-shrink: 0;
-		gap: 4px;
+		gap: var(--space-4);
 		justify-content: center;
-		padding: 8px 10px;
-		border-radius: 8px;
+		padding: var(--space-8) var(--space-10);
+		border-radius: var(--radius-8);
 		background: color-mix(in srgb, var(--accent) 8%, transparent);
 		border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border-soft));
 		font-size: 11px;

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import SettingsField from '../SettingsField.svelte';
+	import SettingsSection from '../SettingsSection.svelte';
+	import SettingsButton from '../SettingsButton.svelte';
 	import { LoaderCircle, Trash2 } from '@lucide/svelte';
 	import type { SettingsMemoryPanel } from '#lib/features/settings/settings-memory-panel.svelte.js';
 
@@ -8,33 +11,30 @@
 </script>
 
 {#if panel.s.settings}
-	<div class="settings-section">
-		<div class="settings-section-heading">
-			<div>
-				<h3>Compaction</h3>
-				<p>Compaction for {owner}. This count is not the total across bots.</p>
-			</div>
-			<div class="memory-total" aria-label={`${panel.s.fullMemories.length} total memories`}>
+	<SettingsSection
+		title="Compaction"
+		description="Compaction for {owner}. This count is not the total across bots."
+	>
+		{#snippet actions()}<div
+				class="memory-total"
+				aria-label={`${panel.s.fullMemories.length} total memories`}
+			>
 				<strong>{panel.s.fullMemories.length}</strong>
 				<span>{owner} memories</span>
-			</div>
-		</div>
-
+			</div>{/snippet}
 		<div class="actions">
-			<button
-				class="secondary"
+			<SettingsButton
 				onclick={panel.previewCompact}
 				disabled={panel.s.previewing || panel.s.compacting}
 			>
 				{#if panel.s.previewing}<span class="spin"><LoaderCircle size={14} /></span>{/if}
 				Preview compaction
-			</button>
-			<button class="secondary" onclick={panel.runCompact} disabled={panel.s.compacting}>
+			</SettingsButton>
+			<SettingsButton onclick={panel.runCompact} disabled={panel.s.compacting}>
 				{#if panel.s.compacting}<span class="spin"><LoaderCircle size={14} /></span>{/if}
 				Run compaction
-			</button>
+			</SettingsButton>
 		</div>
-
 		{#if panel.s.compactionPreview}
 			<div class="compaction-feedback" data-testid="compaction-preview">
 				<strong>Preview</strong>
@@ -46,7 +46,6 @@
 				</span>
 			</div>
 		{/if}
-
 		{#if panel.s.compactionResult}
 			<div class="compaction-feedback success" data-testid="compaction-result">
 				<strong>Compaction complete</strong>
@@ -56,20 +55,15 @@
 				</span>
 			</div>
 		{/if}
-
 		{#if panel.s.compactionError}
 			<p class="compaction-error">{panel.s.compactionError}</p>
 		{/if}
-	</div>
+	</SettingsSection>
 
-	<div class="settings-section">
-		<div class="settings-section-heading">
-			<div>
-				<h3>Memories</h3>
-				<p>Search, add, or remove memories stored for {owner}.</p>
-			</div>
-		</div>
-
+	<SettingsSection
+		title="Memories"
+		description="Search, add, or remove memories stored for {owner}."
+	>
 		<div class="add-row">
 			<div class="add-row-header">
 				<span>Add memory</span>
@@ -81,8 +75,7 @@
 				aria-label="Memory content"
 			></textarea>
 			<div class="add-memory-controls">
-				<label>
-					<span>Kind</span>
+				<SettingsField label="Kind">
 					<select
 						value={panel.s.newKind}
 						onchange={(event) => panel.selectNewKind(event.currentTarget.value)}
@@ -91,10 +84,9 @@
 						<option value="project">Project</option>
 						<option value="preference">Preference</option>
 					</select>
-				</label>
+				</SettingsField>
 				{#if panel.s.newKind === 'preference'}
-					<label>
-						<span>Application</span>
+					<SettingsField label="Application">
 						<select
 							value={panel.s.newApplicationPolicy}
 							onchange={(event) =>
@@ -105,10 +97,9 @@
 							<option value="relevant">When relevant</option>
 							<option value="always">Always</option>
 						</select>
-					</label>
+					</SettingsField>
 				{/if}
-				<label>
-					<span>Retention</span>
+				<SettingsField label="Retention">
 					<select
 						bind:value={panel.s.newRetentionPolicy}
 						disabled={panel.retentionLocked}
@@ -120,15 +111,12 @@
 					{#if panel.retentionLocked}
 						<small>Always-applied preferences are protected.</small>
 					{/if}
-				</label>
+				</SettingsField>
 				<div class="add-row-actions">
-					<button type="button" class="secondary" onclick={panel.addMemory}
-						>Add memory</button
-					>
+					<SettingsButton onclick={panel.addMemory}>Add memory</SettingsButton>
 				</div>
 			</div>
 		</div>
-
 		<div class="search-row">
 			<input
 				type="search"
@@ -138,7 +126,6 @@
 				aria-busy={panel.visibleSearching}
 			/>
 		</div>
-
 		<div class="memory-list scrollbar-none">
 			{#each panel.visibleMemories as memory (memory.id)}
 				<article class="memory-card">
@@ -154,23 +141,23 @@
 							times
 						</small>
 					</div>
-					<button
-						class="icon danger"
+					<SettingsButton
+						variant="icon"
+						class="memory-remove"
 						aria-label="Delete memory"
 						onclick={() => panel.removeMemory(memory.id)}
 					>
 						<Trash2 size={14} />
-					</button>
+					</SettingsButton>
 				</article>
 			{:else}
 				<p class="muted">No memories yet.</p>
 			{/each}
 		</div>
-
 		{#if panel.s.memoryStatus}
 			<p class="status">{panel.s.memoryStatus}</p>
 		{/if}
-	</div>
+	</SettingsSection>
 {/if}
 
 <style>
@@ -182,13 +169,13 @@
 	.actions,
 	.search-row {
 		display: flex;
-		gap: 8px;
+		gap: var(--space-8);
 		flex-wrap: wrap;
 	}
 
 	.search-row {
-		margin-top: 6px;
-		padding-top: 16px;
+		margin-top: var(--space-6);
+		padding-top: var(--space-16);
 		border-top: 1px solid var(--border-soft);
 	}
 
@@ -196,7 +183,7 @@
 		display: flex;
 		flex: 0 0 auto;
 		align-items: baseline;
-		gap: 5px;
+		gap: var(--space-5);
 		color: var(--text-muted);
 	}
 
@@ -211,11 +198,11 @@
 
 	.compaction-feedback {
 		display: grid;
-		gap: 3px;
-		padding: 10px 12px;
+		gap: var(--space-3);
+		padding: var(--space-10) var(--space-12);
 		border: 1px solid var(--border-soft);
-		border-radius: 11px;
-		background: rgba(251, 251, 250, 0.72);
+		border-radius: var(--radius-11);
+		background: var(--canvas-alpha-72);
 		font-size: 12px;
 		color: var(--text-muted);
 	}
@@ -241,7 +228,7 @@
 
 	.add-row {
 		display: grid;
-		gap: 6px;
+		gap: var(--space-6);
 	}
 
 	.add-row-header {
@@ -263,7 +250,7 @@
 	.add-memory-controls {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
-		gap: 8px;
+		gap: var(--space-8);
 	}
 
 	.add-row-actions {
@@ -271,21 +258,21 @@
 		grid-column: -2 / -1;
 		align-self: start;
 		justify-content: flex-end;
-		padding-top: 24px;
+		padding-top: var(--space-24);
 	}
 
 	.memory-card-heading {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-6);
 		flex-wrap: wrap;
 		text-transform: capitalize;
 	}
 
 	.memory-badge {
-		padding: 2px 6px;
+		padding: var(--space-2) var(--space-6);
 		border: 1px solid var(--border-soft);
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: color-mix(in srgb, var(--accent) 5%, transparent);
 		color: var(--text-muted);
 		font-size: 9px;
@@ -296,7 +283,7 @@
 
 	.memory-list {
 		display: grid;
-		gap: 8px;
+		gap: var(--space-8);
 		max-height: 280px;
 		overflow: auto;
 	}
@@ -304,15 +291,15 @@
 	.memory-card {
 		display: flex;
 		justify-content: space-between;
-		gap: 12px;
-		padding: 12px;
+		gap: var(--space-12);
+		padding: var(--space-12);
 		border: 1px solid var(--border-soft);
-		border-radius: 14px;
-		background: rgba(251, 251, 250, 0.72);
+		border-radius: var(--radius-14);
+		background: var(--canvas-alpha-72);
 	}
 
 	.memory-card p {
-		margin: 6px 0;
+		margin: var(--space-6) 0;
 		font-size: 13px;
 		color: var(--text-main);
 	}
@@ -320,16 +307,6 @@
 	.memory-card small {
 		font-size: 11px;
 		color: var(--text-soft);
-	}
-
-	.icon {
-		border: none;
-		background: transparent;
-		color: var(--text-muted);
-	}
-
-	.icon.danger:hover {
-		color: var(--status-error);
 	}
 
 	@media (max-width: 780px) {

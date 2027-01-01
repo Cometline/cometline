@@ -176,7 +176,7 @@
 		right: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: var(--space-14);
 		overflow-anchor: none;
 		content-visibility: auto;
 		contain-intrinsic-block-size: auto 500px;
@@ -197,10 +197,10 @@
 		align-self: center;
 		display: inline-flex;
 		align-items: center;
-		gap: 7px;
-		padding: 6px 10px;
-		border-radius: 999px;
-		background: rgba(255, 255, 255, 0.74);
+		gap: var(--space-7);
+		padding: var(--space-6) var(--space-10);
+		border-radius: var(--radius-pill);
+		background: var(--surface-alpha-74);
 		border: 1px solid var(--border-soft);
 		font-size: 12px;
 		color: var(--text-muted);

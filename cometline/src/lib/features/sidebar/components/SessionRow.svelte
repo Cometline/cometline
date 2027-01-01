@@ -132,7 +132,7 @@
 
 <style>
 	.session-row-wrap {
-		border-radius: 8px;
+		border-radius: var(--radius-8);
 		padding-left: 0;
 		transition:
 			background-color var(--duration-fast) var(--ease-smooth),
@@ -167,8 +167,8 @@
 	.session-row {
 		width: 100%;
 		text-align: left;
-		padding: 6px 8px;
-		padding-right: 8px;
+		padding: var(--space-6) var(--space-8);
+		padding-right: var(--space-8);
 		border: none;
 		background: transparent;
 		color: var(--text-main);
@@ -199,7 +199,7 @@
 	.session-title-row {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-6);
 		min-width: 0;
 	}
 
@@ -224,7 +224,7 @@
 	.session-streaming {
 		width: 10px;
 		height: 10px;
-		border-radius: 50%;
+		border-radius: var(--radius-circle);
 		background: var(--text-soft);
 		opacity: 0.45;
 		display: inline-grid;
@@ -252,7 +252,7 @@
 		font-size: 8px;
 		font-weight: 700;
 		line-height: 1;
-		color: white;
+		color: var(--panel-bg);
 	}
 
 	@keyframes session-streaming-pulse {
@@ -269,7 +269,7 @@
 
 	.session-workspace {
 		display: block;
-		margin-top: 1px;
+		margin-top: var(--space-1);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;

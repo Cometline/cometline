@@ -57,11 +57,11 @@
 	.kanban-board {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(220px, 1fr));
-		gap: 12px;
+		gap: var(--space-12);
 		min-height: 0;
 		flex: 1;
 		overflow-x: auto;
-		padding-bottom: 4px;
+		padding-bottom: var(--space-4);
 	}
 
 	.kanban-board.single-column {

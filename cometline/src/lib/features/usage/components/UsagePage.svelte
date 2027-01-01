@@ -63,8 +63,8 @@
 		min-width: 0;
 		height: 100%;
 		min-height: 0;
-		gap: 16px;
-		padding: 20px 24px;
+		gap: var(--space-16);
+		padding: var(--space-20) var(--space-24);
 		overflow: auto;
 	}
 
@@ -78,7 +78,7 @@
 
 	.usage-error {
 		margin: 0;
-		padding-left: 14px;
+		padding-left: var(--space-14);
 		font-size: 12px;
 		line-height: 1.5;
 	}
@@ -91,7 +91,7 @@
 		display: flex;
 		flex-direction: column;
 		flex: 1;
-		gap: 16px;
+		gap: var(--space-16);
 		min-height: 0;
 	}
 
@@ -101,7 +101,7 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 10px;
+		gap: var(--space-10);
 		text-align: center;
 		color: var(--text-muted);
 	}
@@ -114,7 +114,7 @@
 
 	@container main-pane (max-width: 760px) {
 		.usage-page {
-			padding: 16px;
+			padding: var(--space-16);
 		}
 	}
 </style>

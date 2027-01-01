@@ -52,9 +52,9 @@
 
 <style>
 	.file-preview-save-error {
-		padding: 10px 14px;
-		border-bottom: 1px solid rgba(180, 35, 24, 0.15);
-		background: rgba(180, 35, 24, 0.05);
+		padding: var(--space-10) var(--space-14);
+		border-bottom: 1px solid var(--error-alpha-15);
+		background: var(--error-alpha-5);
 		color: var(--status-error);
 		font-size: 12px;
 	}
@@ -63,8 +63,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
-		padding: 8px 10px;
+		gap: var(--space-12);
+		padding: var(--space-8) var(--space-10);
 		border-bottom: 1px solid var(--border-soft);
 		background: color-mix(in srgb, var(--status-warning) 10%, var(--panel-bg));
 		color: var(--text-main);
@@ -73,13 +73,13 @@
 
 	.external-change-actions {
 		display: flex;
-		gap: 6px;
+		gap: var(--space-6);
 	}
 
 	.external-change-actions button {
 		border: 1px solid var(--border-soft);
-		border-radius: 5px;
-		padding: 3px 6px;
+		border-radius: var(--radius-5);
+		padding: var(--space-3) var(--space-6);
 		background: var(--panel-bg);
 		color: var(--text-main);
 		font: inherit;
@@ -101,8 +101,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
-		padding: 6px 8px;
+		gap: var(--space-12);
+		padding: var(--space-6) var(--space-8);
 		border-bottom: 1px solid var(--border-soft);
 		color: var(--text-main);
 		font-size: 12px;
@@ -118,7 +118,7 @@
 
 	.external-diff-body p {
 		margin: 0;
-		padding: 10px;
+		padding: var(--space-10);
 		color: var(--text-muted);
 		font-size: 12px;
 	}
@@ -135,7 +135,7 @@
 		width: max-content;
 		min-width: 100%;
 		box-sizing: border-box;
-		padding: 0 8px;
+		padding: 0 var(--space-8);
 		white-space: pre;
 	}
 

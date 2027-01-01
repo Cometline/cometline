@@ -1,19 +1,16 @@
 <script lang="ts">
+	import SettingsField from '../SettingsField.svelte';
+	import SettingsSection from '../SettingsSection.svelte';
 	import type { CometMindSettings } from '#lib/cometmind-settings.js';
 
 	let { cometmind = $bindable() }: { cometmind: CometMindSettings } = $props();
 </script>
 
-<div class="settings-section">
-	<div class="settings-section-heading">
-		<h3>Generation</h3>
-		<p>
-			Image and video tools use these xAI Imagine models. Other catalog models stay hidden
-			until an adapter exists. Sign in with Grok first.
-		</p>
-	</div>
-	<label>
-		<span>Image model</span>
+<SettingsSection inline title="Generation">
+	{#snippet description()}Image and video tools use these xAI Imagine models. Other catalog models
+		stay hidden until an adapter exists. Sign in with Grok first.{/snippet}
+
+	<SettingsField label="Image model">
 		<select
 			value={`${cometmind.generation.image.providerId}::${cometmind.generation.image.model}`}
 			onchange={(event) => {
@@ -35,9 +32,8 @@
 				xAI · grok-imagine-image-quality
 			</option>
 		</select>
-	</label>
-	<label>
-		<span>Video model</span>
+	</SettingsField>
+	<SettingsField label="Video model">
 		<select
 			value={`${cometmind.generation.video.providerId}::${cometmind.generation.video.model}`}
 			onchange={(event) => {
@@ -60,5 +56,5 @@
 			Sign in with Grok first. Other catalog image/video models stay hidden until an adapter
 			exists.
 		</p>
-	</label>
-</div>
+	</SettingsField>
+</SettingsSection>

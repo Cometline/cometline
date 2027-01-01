@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsSection from './SettingsSection.svelte';
 	import { onMount } from 'svelte';
 	import { featuredOllamaCatalog } from '#lib/ollama/catalog.js';
 	import { onOllamaPullProgress } from '#lib/ollama/client.js';
@@ -42,9 +43,9 @@
 	/>
 
 	{#if !panel.health?.ok}
-		<button class="link-button" type="button" onclick={() => (showGuide = !showGuide)}>
+		<SettingsButton variant="link" onclick={() => (showGuide = !showGuide)}>
 			{showGuide ? 'Hide' : 'Show'} setup guide
-		</button>
+		</SettingsButton>
 		{#if showGuide}
 			<ol class="guide settings-field-hint">
 				<li>
@@ -65,14 +66,11 @@
 	{/if}
 
 	{#if panel.health?.ok}
-		<section class="settings-section catalog-section">
-			<div class="settings-section-heading">
-				<div>
-					<h4>Recommended models</h4>
-					<p>Pull, then enable below and assign roles in Model Roles.</p>
-				</div>
-			</div>
-
+		<SettingsSection
+			subsection
+			title="Recommended models"
+			description="Pull, then enable below and assign roles in Model Roles."
+		>
 			<div class="catalog-list">
 				{#each featured as entry (entry.id)}
 					<OllamaCatalogItem
@@ -86,11 +84,11 @@
 					/>
 				{/each}
 			</div>
-		</section>
+		</SettingsSection>
 
-		<button class="link-button" type="button" onclick={() => (showAdvanced = !showAdvanced)}>
+		<SettingsButton variant="link" onclick={() => (showAdvanced = !showAdvanced)}>
 			{showAdvanced ? 'Hide' : 'Show'} advanced custom pull
-		</button>
+		</SettingsButton>
 		{#if showAdvanced}
 			<div class="advanced-row">
 				<input
@@ -134,49 +132,21 @@
 	.ollama-panel {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: var(--space-12);
 		min-width: 0;
-	}
-
-	.link-button {
-		appearance: none;
-		border: none;
-		background: transparent;
-		padding: 0;
-		margin: 0;
-		font: inherit;
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--accent);
-		cursor: pointer;
-		text-align: left;
-	}
-
-	.link-button:hover {
-		text-decoration: underline;
 	}
 
 	.guide {
 		margin: 0;
 		padding-left: 1.15rem;
 		display: grid;
-		gap: 4px;
-	}
-
-	.settings-field-hint.error {
-		color: var(--status-error);
-	}
-
-	.catalog-section {
-		margin-top: 4px;
-		padding-top: 16px;
-		border-top: 1px solid var(--border-soft);
+		gap: var(--space-4);
 	}
 
 	.catalog-list {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: var(--space-6);
 	}
 
 	.custom-progress {
@@ -186,7 +156,7 @@
 	.advanced-row {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-8);
 		align-items: center;
 	}
 

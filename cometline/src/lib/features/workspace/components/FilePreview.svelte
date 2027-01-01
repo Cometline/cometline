@@ -63,7 +63,7 @@
 					<div class="md-view-toggle" role="group" aria-label="Markdown view mode">
 						<button
 							type="button"
-							class="md-view-toggle-btn"
+							class="md-view-toggle-btn workspace-switch-option"
 							class:active={panel.effectiveViewMode === 'preview'}
 							onclick={() => panel.setViewMode('preview')}
 						>
@@ -71,7 +71,7 @@
 						</button>
 						<button
 							type="button"
-							class="md-view-toggle-btn"
+							class="md-view-toggle-btn workspace-switch-option"
 							class:active={panel.effectiveViewMode === 'source'}
 							onclick={() => panel.setViewMode('source')}
 						>
@@ -173,9 +173,9 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 8px;
+		gap: var(--space-8);
 		min-height: 120px;
-		padding: 24px;
+		padding: var(--space-24);
 		color: var(--text-muted);
 		font-size: 13px;
 	}
@@ -200,7 +200,7 @@
 		align-items: center;
 		justify-content: center;
 		min-height: 100%;
-		padding: 16px;
+		padding: var(--space-16);
 		box-sizing: border-box;
 	}
 
@@ -219,35 +219,22 @@
 
 	.md-view-toggle {
 		display: flex;
-		gap: 2px;
+		gap: var(--space-2);
 		flex: 0 0 auto;
-		padding: 8px 10px;
-		border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-		background: rgba(0, 0, 0, 0.02);
-	}
-
-	.md-view-toggle-btn {
-		border: none;
-		border-radius: 6px;
-		padding: 5px 10px;
-		background: transparent;
-		color: var(--text-muted);
-		font-size: 12px;
-		font-weight: 550;
-		cursor: pointer;
+		padding: var(--space-8) var(--space-10);
+		border-bottom: 1px solid var(--shadow-alpha-6);
+		background: var(--shadow-alpha-2);
 	}
 
 	.md-view-toggle-btn.active {
 		background: var(--panel-bg);
-		color: var(--text-primary, var(--color-111111));
-		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
 	}
 
 	.file-preview-markdown {
 		flex: 1;
 		min-height: 0;
 		overflow: auto;
-		padding: 16px 18px 24px;
+		padding: var(--space-16) var(--space-18) var(--space-24);
 		box-sizing: border-box;
 	}
 
@@ -269,9 +256,9 @@
 		min-height: 0;
 	}
 	.file-preview-save-error {
-		padding: 10px 14px;
-		border-bottom: 1px solid rgba(180, 35, 24, 0.15);
-		background: rgba(180, 35, 24, 0.05);
+		padding: var(--space-10) var(--space-14);
+		border-bottom: 1px solid var(--error-alpha-15);
+		background: var(--error-alpha-5);
 		color: var(--status-error);
 		font-size: 12px;
 	}

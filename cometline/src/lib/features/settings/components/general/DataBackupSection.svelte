@@ -1,4 +1,7 @@
 <script lang="ts">
+	import SettingsField from '../SettingsField.svelte';
+	import SettingsSection from '../SettingsSection.svelte';
+	import SettingsButton from '../SettingsButton.svelte';
 	import SettingsToggle from '../SettingsToggle.svelte';
 	import { runStorageBackup } from '#lib/client/cometmind.js';
 	import type { CometMindStorageSettings } from '#lib/features/settings/schema.js';
@@ -44,27 +47,20 @@
 	}
 </script>
 
-<div class="settings-section">
-	<div class="settings-section-heading">
-		<h3>Data backup</h3>
-		<p>
-			Zip the entire <code>~/.cometmind/</code> directory (wiki, database, settings, skills, OAuth
-			tokens) to a folder on your computer.
-		</p>
-	</div>
+<SettingsSection inline title="Data backup">
+	{#snippet description()}Zip the entire <code>~/.cometmind/</code> directory (wiki, database, settings,
+		skills, OAuth tokens) to a folder on your computer.{/snippet}
+
 	<p class="settings-field-hint backup-warning">
 		Backups contain API keys and OAuth tokens. Store them in a safe location.
 	</p>
-
 	<SettingsToggle
 		label="Enable automatic backup"
 		description="Periodically zip ~/.cometmind to the backup folder below."
 		checked={storage.backup.enabled}
 		onchange={(enabled) => patchBackup({ enabled })}
 	/>
-
-	<label class="field backup-folder-field">
-		<span>Backup folder</span>
+	<SettingsField label="Backup folder">
 		<div class="backup-folder-input-row">
 			<input
 				type="text"
@@ -76,14 +72,13 @@
 				disabled={!backupFolderPickerAvailable}
 				onclick={() => void chooseBackupFolder()}
 			/>
-			<button
-				class="secondary"
+			<SettingsButton
 				type="button"
 				disabled={!backupFolderPickerAvailable}
 				onclick={chooseBackupFolder}
 			>
 				Choose folder…
-			</button>
+			</SettingsButton>
 		</div>
 		<small>
 			{#if storage.backup.destinationDir}
@@ -92,10 +87,8 @@
 				Not set — choose a folder to enable backups.
 			{/if}
 		</small>
-	</label>
-
-	<label class="field">
-		<span>Backup interval (hours)</span>
+	</SettingsField>
+	<SettingsField label="Backup interval (hours)" compact>
 		<input
 			type="number"
 			min="1"
@@ -103,10 +96,8 @@
 			value={storage.backup.intervalHours}
 			oninput={(e) => patchBackup({ intervalHours: positiveIntFromInput(e) })}
 		/>
-	</label>
-
-	<label class="field">
-		<span>Keep backups</span>
+	</SettingsField>
+	<SettingsField label="Keep backups" compact>
 		<input
 			type="number"
 			min="0"
@@ -121,48 +112,25 @@
 				Retain the {storage.backup.maxBackups} most recent archives; delete older ones.
 			{/if}
 		</small>
-	</label>
-
+	</SettingsField>
 	<div class="settings-row-actions">
-		<button class="secondary" type="button" disabled={backupRunning} onclick={backupNow}>
+		<SettingsButton disabled={backupRunning} onclick={backupNow}>
 			{backupRunning ? 'Backing up…' : 'Backup now'}
-		</button>
+		</SettingsButton>
 	</div>
 	{#if backupMessage}
 		<p class="backup-message">{backupMessage}</p>
 	{/if}
-</div>
+</SettingsSection>
 
 <style>
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		font-size: 13px;
-		color: var(--text-main);
-	}
-
-	.field input {
-		max-width: 160px;
-	}
-
-	.field small {
-		font-size: 12px;
-		line-height: 1.45;
-		color: var(--text-muted);
-	}
-
 	.backup-warning {
 		color: var(--text-muted);
 	}
 
-	.backup-folder-field input {
-		max-width: none;
-	}
-
 	.backup-folder-input-row {
 		display: flex;
-		gap: 8px;
+		gap: var(--space-8);
 		align-items: center;
 	}
 

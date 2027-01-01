@@ -125,7 +125,7 @@
 		<div class="meta-actions">
 			<button
 				type="button"
-				class="icon-btn"
+				class="icon-btn git-toolbar-button"
 				aria-label="Push current branch"
 				title="Push branch to remote"
 				disabled={graph.loading ||
@@ -138,7 +138,7 @@
 			</button>
 			<button
 				type="button"
-				class="icon-btn"
+				class="icon-btn git-toolbar-button"
 				aria-label="Push all tags"
 				title="Push all tags to remote"
 				disabled={graph.loading || graph.mutating || !graph.workspaceAvailable}
@@ -148,7 +148,7 @@
 			</button>
 			<button
 				type="button"
-				class="icon-btn"
+				class="icon-btn git-toolbar-button"
 				aria-label="Refresh git graph"
 				title="Fetch remotes and refresh"
 				disabled={graph.loading || graph.mutating || !graph.workspaceAvailable}
@@ -299,15 +299,15 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
-		padding: 8px 12px;
-		border-bottom: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.08));
+		gap: var(--space-8);
+		padding: var(--space-8) var(--space-12);
+		border-bottom: 1px solid var(--border-subtle, var(--shadow-alpha-8));
 	}
 
 	.head {
 		display: inline-flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-6);
 		font-size: 12px;
 		font-weight: 650;
 		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -317,7 +317,7 @@
 	.here-dot {
 		width: 7px;
 		height: 7px;
-		border-radius: 50%;
+		border-radius: var(--radius-circle);
 		background: var(--accent);
 		box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 	}
@@ -325,25 +325,11 @@
 	.meta-actions {
 		display: inline-flex;
 		align-items: center;
-		gap: 6px;
-	}
-
-	.icon-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 28px;
-		height: 28px;
-		border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.1));
-		border-radius: 7px;
-		background: var(--surface-elevated, var(--panel-bg));
-		color: var(--text-muted);
-		cursor: pointer;
+		gap: var(--space-6);
 	}
 
 	.icon-btn:disabled {
 		opacity: 0.45;
-		cursor: not-allowed;
 	}
 
 	.rows {
@@ -369,11 +355,11 @@
 	.graph-pane {
 		width: min(168px, 100%);
 		max-width: max-content;
-		padding: 4px 0 12px 4px;
+		padding: var(--space-4) 0 var(--space-12) var(--space-4);
 	}
 
 	.info-pane {
-		padding: 4px 0 12px;
+		padding: var(--space-4) 0 var(--space-12);
 		overflow-x: hidden;
 	}
 
@@ -404,8 +390,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 8px;
-		padding: 24px;
+		gap: var(--space-8);
+		padding: var(--space-24);
 		color: var(--text-muted);
 		font-size: 13px;
 		text-align: center;
@@ -419,7 +405,7 @@
 
 	.action-error {
 		margin: 0;
-		padding: 8px 12px 12px;
+		padding: var(--space-8) var(--space-12) var(--space-12);
 	}
 
 	.uncommitted {
@@ -427,7 +413,7 @@
 		align-items: center;
 		width: 100%;
 		height: 28px;
-		padding: 0 10px 0 8px;
+		padding: 0 var(--space-10) 0 var(--space-8);
 		border: none;
 		background: transparent;
 		color: var(--text-main);

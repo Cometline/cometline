@@ -34,7 +34,7 @@
 <div class="pinned-entry">
 	<div class="pinned-group">
 		<button
-			class="pinned-header"
+			class="pinned-header section-trigger"
 			aria-expanded={!collapsed}
 			onclick={onToggle}
 			title="Pinned sessions"
@@ -75,28 +75,22 @@
 	.pinned-entry {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: var(--space-2);
 	}
 
 	.pinned-group {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		border-radius: 8px;
-		padding: 2px;
-		border: 1px solid
-			color-mix(
-				in srgb,
-				var(--pinned-group-color, var(--pinned-group-color)) 20%,
-				transparent
-			);
+		gap: var(--space-4);
+		border-radius: var(--radius-8);
+		padding: var(--space-2);
+		border: 1px solid color-mix(in srgb, var(--pinned-group-color) 20%, transparent);
 		background: linear-gradient(
 			135deg,
 			var(--pinned-group-bg, color-mix(in srgb, var(--pinned-group-color) 10%, transparent)),
-			color-mix(in srgb, var(--pinned-group-color, var(--pinned-group-color)) 4%, transparent)
+			color-mix(in srgb, var(--pinned-group-color) 4%, transparent)
 		);
-		box-shadow: 0 8px 22px
-			color-mix(in srgb, var(--pinned-group-color, var(--pinned-group-color)) 7%, transparent);
+		box-shadow: 0 8px 22px color-mix(in srgb, var(--pinned-group-color) 7%, transparent);
 		transition:
 			background var(--duration-fast) var(--ease-smooth),
 			border-color var(--duration-fast) var(--ease-smooth),
@@ -104,49 +98,33 @@
 	}
 
 	.pinned-group:hover {
-		border-color: color-mix(
-			in srgb,
-			var(--pinned-group-color, var(--pinned-group-color)) 30%,
-			transparent
-		);
+		border-color: color-mix(in srgb, var(--pinned-group-color) 30%, transparent);
 		background: linear-gradient(
 			135deg,
 			var(
 				--pinned-group-bg-hover,
 				color-mix(in srgb, var(--pinned-group-color) 16%, transparent)
 			),
-			color-mix(in srgb, var(--pinned-group-color, var(--pinned-group-color)) 7%, transparent)
+			color-mix(in srgb, var(--pinned-group-color) 7%, transparent)
 		);
 	}
 
 	.pinned-header {
-		display: flex;
-		align-items: center;
-		gap: 6px;
 		width: 100%;
-		padding: 6px 8px;
-		border: none;
-		border-radius: 7px;
-		background: transparent;
-		color: var(--pinned-group-color, var(--pinned-group-color));
-		font-size: 11px;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.02em;
-		cursor: pointer;
-		text-align: left;
+		padding: var(--space-6) var(--space-8);
+		color: var(--pinned-group-color);
 	}
 
 	.pinned-chevron {
 		display: grid;
 		place-items: center;
 		flex-shrink: 0;
-		color: var(--pinned-group-color, var(--pinned-group-color));
+		color: var(--pinned-group-color);
 	}
 
 	.pinned-header :global(.pinned-icon) {
 		flex-shrink: 0;
-		color: var(--pinned-group-color, var(--pinned-group-color));
+		color: var(--pinned-group-color);
 	}
 
 	.pinned-label {
@@ -163,15 +141,15 @@
 		font-size: 11px;
 		font-weight: 600;
 		color: var(--text-soft);
-		background: rgba(15, 23, 42, 0.06);
-		border-radius: 999px;
-		padding: 1px 6px;
+		background: var(--ink-alpha-6);
+		border-radius: var(--radius-pill);
+		padding: var(--space-1) var(--space-6);
 	}
 
 	.pinned-sessions {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: var(--space-2);
 		--session-group-color: var(--pinned-group-color);
 	}
 </style>

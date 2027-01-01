@@ -75,11 +75,11 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 7ch;
 		align-items: center;
-		gap: 10px;
+		gap: var(--space-10);
 		height: 28px;
 		width: 100%;
 		min-width: 0;
-		padding: 0 12px 0 8px;
+		padding: 0 var(--space-12) 0 var(--space-8);
 	}
 
 	.git-graph-row:hover,
@@ -94,7 +94,7 @@
 	.summary {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-6);
 		min-width: 0;
 		overflow: hidden;
 	}
@@ -103,7 +103,7 @@
 		display: flex;
 		flex: 0 1 auto;
 		flex-wrap: nowrap;
-		gap: 4px;
+		gap: var(--space-4);
 		min-width: 0;
 		overflow: hidden;
 	}
@@ -111,13 +111,13 @@
 	.ref {
 		display: inline-flex;
 		align-items: center;
-		gap: 4px;
+		gap: var(--space-4);
 		min-width: 0;
 		max-width: 12em;
 		flex: 0 1 auto;
 		border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border-soft));
-		border-radius: 6px;
-		padding: 0 6px;
+		border-radius: var(--radius-6);
+		padding: 0 var(--space-6);
 		background: color-mix(in srgb, var(--accent) 14%, var(--panel-bg));
 		color: var(--text-main);
 		font-size: 11px;

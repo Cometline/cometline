@@ -168,7 +168,7 @@
 	.usage-chart:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
-		border-radius: 10px;
+		border-radius: var(--radius-10);
 	}
 
 	svg {
@@ -210,11 +210,11 @@
 		right: 8px;
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px 10px;
+		gap: var(--space-6) var(--space-10);
 		align-items: center;
-		padding: 8px 10px;
+		padding: var(--space-8) var(--space-10);
 		border: 1px solid var(--border-soft);
-		border-radius: 10px;
+		border-radius: var(--radius-10);
 		background: var(--panel-bg);
 		color: var(--text-main);
 		font-size: 11px;
@@ -224,7 +224,7 @@
 	.swatch {
 		width: 8px;
 		height: 8px;
-		border-radius: 99px;
+		border-radius: var(--radius-99);
 	}
 
 	.sr-only {

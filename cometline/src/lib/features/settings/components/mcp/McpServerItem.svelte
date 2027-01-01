@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SettingsToggle from '../SettingsToggle.svelte';
+	import SettingsButton from '../SettingsButton.svelte';
 	import { ChevronDown, ChevronRight, KeyRound, Pencil, Trash2 } from '@lucide/svelte';
 	import McpServerEditor from './McpServerEditor.svelte';
 	import McpToolToggles from './McpToolToggles.svelte';
@@ -63,24 +65,19 @@
 			</span>
 		</button>
 		<div class="mcp-server-actions">
-			<button
-				type="button"
-				class="row-switch"
-				class:on={server.enabled}
-				role="switch"
-				aria-checked={server.enabled}
-				aria-label={server.enabled ? `Disable ${server.name}` : `Enable ${server.name}`}
+			<SettingsToggle
+				variant="compact"
+				label={server.enabled ? `Disable ${server.name}` : `Enable ${server.name}`}
+				checked={server.enabled}
 				title={server.enabled ? 'Server on' : 'Server off'}
 				onclick={(e) => {
 					e.stopPropagation();
 					controller.updateServer(server.id, { enabled: !server.enabled });
 				}}
-			>
-				<span></span>
-			</button>
+			/>
 			{#if showOAuth}
-				<button
-					type="button"
+				<SettingsButton
+					variant="icon"
 					class="row-oauth"
 					disabled={controller.isRowBusy(server.id)}
 					aria-label={signedIn
@@ -94,12 +91,12 @@
 				>
 					<KeyRound size={14} />
 					<span>{oauthBusy ? 'Connecting…' : signedIn ? 'Re-auth' : 'Connect'}</span>
-				</button>
+				</SettingsButton>
 			{/if}
-			<button
-				type="button"
+			<SettingsButton
+				variant="icon"
 				class="row-edit"
-				class:active={editing}
+				selected={editing}
 				aria-pressed={editing}
 				aria-label={editing ? `Close ${server.name} editor` : `Edit ${server.name}`}
 				title={editing ? 'Close editor' : 'Edit connection'}
@@ -109,9 +106,9 @@
 				}}
 			>
 				<Pencil size={14} />
-			</button>
-			<button
-				type="button"
+			</SettingsButton>
+			<SettingsButton
+				variant="icon"
 				class="row-remove"
 				aria-label={`Remove ${server.name}`}
 				title="Remove server"
@@ -121,7 +118,7 @@
 				}}
 			>
 				<Trash2 size={14} />
-			</button>
+			</SettingsButton>
 		</div>
 	</div>
 
@@ -138,7 +135,7 @@
 
 <style>
 	.mcp-server-item {
-		border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+		border-bottom: 1px solid var(--shadow-alpha-6);
 	}
 
 	.mcp-server-item:last-child {
@@ -149,119 +146,23 @@
 		display: grid;
 		grid-template-columns: 1fr auto;
 		align-items: center;
-		gap: 8px;
-		padding: 10px 11px;
+		gap: var(--space-8);
+		padding: var(--space-10) var(--space-11);
 	}
 
 	.mcp-server-actions {
 		display: inline-flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-6);
 		flex-shrink: 0;
-	}
-
-	.row-switch {
-		display: inline-flex;
-		align-items: center;
-		justify-content: flex-start;
-		flex-shrink: 0;
-		width: 36px;
-		height: 22px;
-		margin: 0;
-		padding: 2px;
-		border: 0;
-		border-radius: 999px;
-		background: rgba(203, 213, 225, 0.72);
-		cursor: pointer;
-	}
-
-	.row-switch span {
-		width: 18px;
-		height: 18px;
-		border-radius: 999px;
-		background: white;
-		box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16);
-	}
-
-	.row-switch.on {
-		justify-content: flex-end;
-		background: var(--color-7aa1aa);
-	}
-
-	.row-oauth,
-	.row-edit,
-	.row-remove {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		border: 1px solid transparent;
-		background: transparent;
-		color: var(--text-muted);
-		border-radius: 8px;
-		padding: 6px;
-		cursor: pointer;
-	}
-
-	.row-oauth {
-		gap: 4px;
-		padding: 4px 8px;
-		font: inherit;
-		font-size: 11px;
-		font-weight: 650;
-		color: var(--color-2f6f4f);
-		background: rgba(47, 111, 79, 0.08);
-		border-color: rgba(47, 111, 79, 0.16);
-	}
-
-	.row-oauth:hover:not(:disabled) {
-		color: var(--color-2f6f4f);
-		background: rgba(47, 111, 79, 0.14);
-		border-color: rgba(47, 111, 79, 0.28);
-	}
-
-	.row-oauth:disabled {
-		opacity: 0.55;
-		cursor: default;
-	}
-
-	.row-edit:hover,
-	.row-edit.active {
-		color: var(--text-main);
-		background: rgba(15, 23, 42, 0.06);
-		border-color: rgba(15, 23, 42, 0.1);
-	}
-
-	.row-remove:hover {
-		color: var(--status-error);
-		background: rgba(180, 35, 24, 0.08);
-		border-color: rgba(180, 35, 24, 0.18);
 	}
 
 	.mcp-server-row-wrap:hover {
-		background: rgba(15, 23, 42, 0.06);
+		background: var(--ink-alpha-6);
 	}
 
 	.mcp-server-item.expanded .mcp-server-row-wrap {
-		background: rgba(15, 23, 42, 0.04);
-	}
-
-	.mcp-server-row {
-		min-width: 0;
-		display: grid;
-		grid-template-columns: auto 1fr;
-		gap: 8px 10px;
-		align-items: center;
-		padding: 0;
-		border: none;
-		background: transparent;
-		text-align: left;
-		cursor: pointer;
-		font: inherit;
-		color: inherit;
-	}
-
-	.mcp-server-row:hover {
-		background: transparent;
+		background: var(--ink-alpha-4);
 	}
 
 	.row-chevron {
@@ -273,14 +174,14 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 3px;
+		gap: var(--space-3);
 	}
 
 	.row-title {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 	}
 
 	.row-title strong {
@@ -297,34 +198,34 @@
 
 	.row-error {
 		margin: 0;
-		padding: 0 11px 8px 37px;
+		padding: 0 var(--space-11) var(--space-8) var(--space-37);
 		font-size: 11px;
 		color: var(--status-error);
 	}
 
 	.status-badge {
 		display: inline-block;
-		padding: 1px 8px;
-		border-radius: 999px;
+		padding: var(--space-1) var(--space-8);
+		border-radius: var(--radius-pill);
 		font-size: 10px;
 		font-weight: 650;
 		text-transform: capitalize;
-		background: rgba(15, 23, 42, 0.06);
+		background: var(--ink-alpha-6);
 		color: var(--text-muted);
 	}
 
 	.status-badge.connected {
-		background: rgba(47, 111, 79, 0.12);
+		background: var(--forest-alpha-12);
 		color: var(--color-2f6f4f);
 	}
 
 	.status-badge.error {
-		background: rgba(180, 35, 24, 0.12);
+		background: var(--error-alpha-12);
 		color: var(--status-error);
 	}
 
 	.status-badge.pending {
-		background: rgba(180, 130, 24, 0.14);
+		background: var(--amber-alpha-14);
 		color: var(--color-8a5a10);
 	}
 </style>

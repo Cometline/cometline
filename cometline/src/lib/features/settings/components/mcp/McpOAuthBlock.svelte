@@ -45,7 +45,7 @@
 	.oauth-actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-8);
 		align-items: center;
 	}
 
@@ -59,7 +59,7 @@
 	.oauth-block {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: var(--space-10);
 	}
 
 	.oauth-status {

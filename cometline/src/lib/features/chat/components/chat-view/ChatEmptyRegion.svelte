@@ -24,12 +24,12 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		padding: 48px 48px 0;
+		padding: var(--space-48) var(--space-48) 0;
 		flex-direction: column;
 	}
 
 	.boot-error {
-		margin: 18px 0 0;
+		margin: var(--space-18) 0 0;
 		max-width: 520px;
 		font-size: 12px;
 		line-height: 1.5;
@@ -40,7 +40,7 @@
 	@media (max-width: 900px) {
 		.empty-region {
 			inset: 0 0 160px;
-			padding-inline: 28px;
+			padding-inline: var(--space-28);
 		}
 	}
 </style>

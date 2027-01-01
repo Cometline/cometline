@@ -31,20 +31,20 @@
 <style>
 	.provider-tabs {
 		display: flex;
-		gap: 6px;
-		margin-bottom: 16px;
+		gap: var(--space-6);
+		margin-bottom: var(--space-16);
 		overflow-x: auto;
 	}
 
 	.provider-tabs button {
 		display: flex;
 		align-items: center;
-		gap: 5px;
+		gap: var(--space-5);
 		flex-shrink: 0;
-		padding: 6px 9px;
+		padding: var(--space-6) var(--space-9);
 		border: 1px solid var(--border-soft);
-		border-radius: 8px;
-		background: var(--panel-bg, var(--panel-bg));
+		border-radius: var(--radius-8);
+		background: var(--panel-bg);
 		color: var(--text-muted);
 		font: inherit;
 		font-size: 11px;

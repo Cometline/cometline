@@ -94,10 +94,10 @@
 	.gallery-card {
 		display: grid;
 		container-type: inline-size;
-		gap: 10px;
-		padding: 10px;
+		gap: var(--space-10);
+		padding: var(--space-10);
 		border: 1px solid var(--border-soft);
-		border-radius: 14px;
+		border-radius: var(--radius-14);
 		background: var(--panel-bg);
 	}
 
@@ -108,7 +108,7 @@
 		aspect-ratio: 4 / 3;
 		border: 0;
 		padding: 0;
-		border-radius: 10px;
+		border-radius: var(--radius-10);
 		overflow: hidden;
 		background: var(--color-111111);
 		cursor: zoom-in;
@@ -123,7 +123,7 @@
 		justify-content: center;
 		width: 26px;
 		height: 26px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: color-mix(in srgb, var(--status-warning) 22%, var(--panel-bg));
 		color: var(--status-warning);
 	}
@@ -148,7 +148,7 @@
 
 	.gallery-meta {
 		display: grid;
-		gap: 2px;
+		gap: var(--space-2);
 	}
 
 	.gallery-meta strong {
@@ -158,28 +158,18 @@
 	.gallery-actions {
 		display: flex;
 		flex-wrap: nowrap;
-		gap: 6px;
+		gap: var(--space-6);
 	}
 
 	.gallery-actions button {
-		display: inline-flex;
-		align-items: center;
 		justify-content: center;
-		gap: 4px;
 		min-width: 0;
-		border: 1px solid var(--border-soft);
-		border-radius: 8px;
-		background: transparent;
-		color: var(--text-main);
-		font-size: 11px;
-		padding: 5px 8px;
-		cursor: pointer;
 	}
 
 	@container (max-width: 280px) {
 		.gallery-actions button {
 			flex: 1;
-			padding: 5px 0;
+			padding: var(--space-5) 0;
 			font-size: 0;
 			gap: 0;
 		}
@@ -196,8 +186,8 @@
 	.media-missing {
 		display: none;
 		margin: 0;
-		padding: 18px 14px;
-		border-radius: 10px;
+		padding: var(--space-18) var(--space-14);
+		border-radius: var(--radius-10);
 		background: color-mix(in srgb, var(--border-soft) 55%, transparent);
 		color: var(--text-muted);
 		font-size: 12px;

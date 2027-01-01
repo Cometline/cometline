@@ -35,7 +35,7 @@
 		<Tooltip label="Cstack mode. Press Tab to switch to Auto.">
 			<button
 				type="button"
-				class="mode-chip"
+				class="mode-chip composer-control"
 				onclick={() => void onSwitchToAuto()}
 				aria-label="Cstack mode. Click to switch to Auto."
 			>
@@ -52,14 +52,18 @@
 	{/if}
 	{#if streaming}
 		<Tooltip label="Stop response" action="stopResponse">
-			<button class="stop-button" onclick={() => onStop?.()} aria-label="Stop response">
+			<button
+				class="stop-button composer-control"
+				onclick={() => onStop?.()}
+				aria-label="Stop response"
+			>
 				<Square size={14} fill="currentColor" stroke-width={0} />
 			</button>
 		</Tooltip>
 	{/if}
 	<Tooltip label={sendLabel} action="sendMessage">
 		<button
-			class="send-button"
+			class="send-button composer-control"
 			onclick={onSubmit}
 			disabled={!canSubmit || disabled || !modelStore.selected}
 			aria-label={sendLabel}
@@ -73,41 +77,18 @@
 	.composer-actions {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 		min-width: 0;
 		flex: 0 0 auto;
 		margin-left: auto;
 	}
 
-	.composer-actions button {
-		border: none;
-		background: transparent;
-		color: var(--text-muted);
-		border-radius: 7px;
-		font-size: 13px;
-		cursor: pointer;
-	}
-
-	.composer-actions button:hover:not(:disabled) {
-		background: rgba(0, 0, 0, 0.04);
-		color: var(--text-main);
-	}
-
-	.composer-actions button:active:not(:disabled) {
-		background: rgba(0, 0, 0, 0.07);
-	}
-
-	.composer-actions button:disabled {
-		opacity: 0.4;
-		cursor: not-allowed;
-	}
-
 	.mode-chip {
 		display: inline-flex;
 		align-items: center;
-		padding: 5px 8px;
+		padding: var(--space-5) var(--space-8);
 		border: 1px solid var(--hero-composer-glow-ring);
-		border-radius: 7px;
+		border-radius: var(--radius-7);
 		background: var(--hero-composer-glow-soft);
 		color: var(--hero-composer-glow-color);
 		box-shadow: 0 0 10px var(--hero-composer-glow-ring);
@@ -128,48 +109,17 @@
 		box-shadow: 0 0 14px var(--hero-composer-glow-ring);
 	}
 
-	.send-button {
-		display: grid;
-		flex-shrink: 0;
-		place-items: center;
-		padding: 6px;
-		border-radius: 999px;
-		color: color-mix(
-			in srgb,
-			var(--hero-composer-glow-color, var(--color-72c0ff)) 58%,
-			var(--accent, var(--accent))
-		) !important;
-		transition:
-			color 160ms ease,
-			background 160ms ease,
-			box-shadow 160ms ease;
-	}
-
-	.send-button:hover:not(:disabled) {
-		color: var(--hero-composer-glow-color, var(--color-72c0ff)) !important;
-		background: var(--hero-composer-glow-soft, rgba(114, 192, 255, 0.24)) !important;
-		box-shadow: 0 0 14px var(--hero-composer-glow-ring, rgba(114, 192, 255, 0.14));
-	}
-
-	.send-button:active:not(:disabled) {
-		background: color-mix(
-			in srgb,
-			var(--hero-composer-glow-color, var(--color-72c0ff)) 22%,
-			transparent
-		) !important;
-		box-shadow: 0 0 8px var(--hero-composer-glow-ring, rgba(114, 192, 255, 0.14));
-	}
-
+	.send-button,
 	.stop-button {
 		display: grid;
 		flex-shrink: 0;
 		place-items: center;
-		padding: 6px;
-		border-radius: 999px;
+		padding: var(--space-6);
+		border-radius: var(--radius-pill);
 		color: color-mix(
 			in srgb,
 			var(--hero-composer-glow-color, var(--color-72c0ff)) 58%,
-			var(--accent, var(--accent))
+			var(--accent)
 		) !important;
 		transition:
 			color 160ms ease,
@@ -177,18 +127,20 @@
 			box-shadow 160ms ease;
 	}
 
+	.send-button:hover:not(:disabled),
 	.stop-button:hover:not(:disabled) {
 		color: var(--hero-composer-glow-color, var(--color-72c0ff)) !important;
-		background: var(--hero-composer-glow-soft, rgba(114, 192, 255, 0.24)) !important;
-		box-shadow: 0 0 14px var(--hero-composer-glow-ring, rgba(114, 192, 255, 0.14));
+		background: var(--hero-composer-glow-soft, var(--sky-alpha-24)) !important;
+		box-shadow: 0 0 14px var(--hero-composer-glow-ring, var(--sky-alpha-14));
 	}
 
+	.send-button:active:not(:disabled),
 	.stop-button:active:not(:disabled) {
 		background: color-mix(
 			in srgb,
 			var(--hero-composer-glow-color, var(--color-72c0ff)) 22%,
 			transparent
 		) !important;
-		box-shadow: 0 0 8px var(--hero-composer-glow-ring, rgba(114, 192, 255, 0.14));
+		box-shadow: 0 0 8px var(--hero-composer-glow-ring, var(--sky-alpha-14));
 	}
 </style>

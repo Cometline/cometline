@@ -186,7 +186,7 @@
 	.assistant-stack {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-8);
 		width: 100%;
 		min-width: 0;
 		flex: 0 1 auto;
@@ -273,52 +273,19 @@
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: 8px;
+		gap: var(--space-8);
 		opacity: 1;
 	}
 
 	.handoff-replies.alone {
 		width: 100%;
 		align-items: center;
-		margin-top: 8px;
+		margin-top: var(--space-8);
 	}
 
 	.message-actions :global(.message-action) {
 		grid-column: 1;
 		grid-row: 1;
-	}
-
-	.message-action {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		padding: 4px 8px;
-		border: 1px solid transparent;
-		border-radius: 7px;
-		background: transparent;
-		color: var(--text-soft);
-		font-size: 11px;
-		font-weight: 600;
-		line-height: 1;
-		cursor: pointer;
-		transition:
-			color var(--duration-fast) var(--ease-smooth),
-			background var(--duration-fast) var(--ease-smooth),
-			border-color var(--duration-fast) var(--ease-smooth);
-	}
-
-	.message-action:hover {
-		color: var(--text-main);
-		background: rgba(255, 255, 255, 0.92);
-		border-color: var(--border-soft);
-	}
-
-	.message-action.copied {
-		color: var(--status-success);
-	}
-
-	.message-action :global(svg) {
-		flex-shrink: 0;
 	}
 
 	@media (prefers-reduced-motion: reduce) {

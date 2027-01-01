@@ -23,7 +23,7 @@
 			<div class="image-attachment">
 				<button
 					type="button"
-					class="image-open"
+					class="image-open attachment-open"
 					aria-label={`View ${alt}`}
 					onclick={() => (lightbox = { src, alt })}
 				>
@@ -50,7 +50,7 @@
 	.image-attachments {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-8);
 		margin-top: -2px;
 	}
 
@@ -59,23 +59,17 @@
 		width: 58px;
 		height: 58px;
 		border: 1px solid var(--border-soft);
-		border-radius: 11px;
-		background: rgba(15, 23, 42, 0.04);
+		border-radius: var(--radius-11);
+		background: var(--ink-alpha-4);
 		overflow: hidden;
 	}
 
 	.image-open {
-		display: block;
-		width: 100%;
 		height: 100%;
-		padding: 0;
-		border: none;
-		background: transparent;
-		cursor: zoom-in;
 	}
 
 	.image-open:focus-visible {
-		outline: 2px solid color-mix(in srgb, var(--accent) 70%, white);
+		outline: 2px solid color-mix(in srgb, var(--accent) 70%, var(--panel-bg));
 		outline-offset: -2px;
 	}
 
@@ -96,13 +90,13 @@
 		height: 18px;
 		padding: 0;
 		border: none;
-		border-radius: 999px;
-		background: rgba(15, 23, 42, 0.72);
-		color: white;
+		border-radius: var(--radius-pill);
+		background: var(--ink-alpha-72);
+		color: var(--panel-bg);
 		cursor: pointer;
 	}
 
 	.image-remove:hover {
-		background: rgba(180, 35, 24, 0.9);
+		background: var(--error-alpha-90);
 	}
 </style>

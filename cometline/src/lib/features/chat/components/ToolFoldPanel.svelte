@@ -187,36 +187,18 @@
 </div>
 
 <style>
-	.fold-panel.nested {
-		align-self: flex-start;
-		width: fit-content;
-		max-width: 100%;
-		min-width: 0;
-	}
-
-	.fold-panel.nested .fold-toggle {
-		align-self: flex-start;
-		width: auto;
-		max-width: 100%;
-	}
-
-	.fold-panel.nested.expanded {
-		align-self: stretch;
-		width: 100%;
-	}
-
 	.fold-panel.nested .tool-output-body,
 	.fold-panel.content-only .tool-output-body {
 		margin-top: 0;
 	}
 
 	.tool-fold-panel.error .tool-fold-toggle {
-		border-color: rgba(239, 68, 68, 0.35);
+		border-color: var(--red-alpha-35);
 		color: var(--color-b91c1c);
 	}
 
 	.tool-input-text {
-		margin: 0 0 8px;
+		margin: 0 0 var(--space-8);
 		font-size: 11px;
 		color: var(--text-muted);
 		white-space: pre-wrap;
@@ -224,11 +206,11 @@
 	}
 
 	.tool-output-body {
-		margin-top: 8px;
+		margin-top: var(--space-8);
 		border: 1px solid var(--border-soft);
-		background: rgba(15, 23, 42, 0.03);
-		border-radius: 10px;
-		padding: 8px 10px;
+		background: var(--ink-alpha-3);
+		border-radius: var(--radius-10);
+		padding: var(--space-8) var(--space-10);
 		color: var(--text-muted);
 	}
 
@@ -255,8 +237,8 @@
 	}
 
 	.tool-output-body pre + pre {
-		margin-top: 8px;
-		padding-top: 8px;
+		margin-top: var(--space-8);
+		padding-top: var(--space-8);
 		border-top: 1px solid var(--border-soft);
 	}
 

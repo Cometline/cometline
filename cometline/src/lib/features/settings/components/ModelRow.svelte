@@ -42,25 +42,6 @@
 </button>
 
 <style>
-	.model-row {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
-		width: 100%;
-		padding: 9px 10px;
-		border: 1px solid var(--border-soft);
-		border-radius: 10px;
-		background: rgba(255, 255, 255, 0.55);
-		text-align: left;
-		cursor: pointer;
-	}
-
-	.model-row.enabled {
-		border-color: rgba(0, 102, 204, 0.28);
-		background: rgba(0, 102, 204, 0.05);
-	}
-
 	.model-row-copy {
 		min-width: 0;
 	}
@@ -68,7 +49,7 @@
 	.model-row-title {
 		display: flex;
 		align-items: center;
-		gap: 5px;
+		gap: var(--space-5);
 		min-width: 0;
 	}
 
@@ -83,7 +64,7 @@
 
 	.model-row small {
 		display: block;
-		margin-top: 2px;
+		margin-top: var(--space-2);
 		font-size: 10px;
 		color: var(--text-soft);
 	}

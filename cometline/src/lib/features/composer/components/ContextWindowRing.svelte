@@ -74,7 +74,7 @@
 		justify-content: center;
 		width: 24px;
 		height: 24px;
-		border-radius: 50%;
+		border-radius: var(--radius-circle);
 		cursor: default;
 	}
 
@@ -85,14 +85,18 @@
 	}
 
 	.track {
-		stroke: color-mix(in srgb, var(--hero-composer-glow-color, var(--color-72c0ff)) 42%, white);
+		stroke: color-mix(
+			in srgb,
+			var(--hero-composer-glow-color, var(--color-72c0ff)) 42%,
+			var(--panel-bg)
+		);
 	}
 
 	.progress {
 		stroke: color-mix(
 			in srgb,
 			var(--hero-composer-glow-color, var(--color-72c0ff)) 58%,
-			var(--accent, var(--accent))
+			var(--accent)
 		);
 		stroke-linecap: round;
 		transition: stroke-dashoffset 180ms ease;
@@ -102,12 +106,12 @@
 		stroke: color-mix(
 			in srgb,
 			var(--hero-composer-glow-color, var(--color-72c0ff)) 35%,
-			var(--accent, var(--accent))
+			var(--accent)
 		);
 	}
 
 	.context-ring-trigger.level-critical .progress {
-		stroke: var(--accent, var(--accent));
+		stroke: var(--accent);
 	}
 
 	.context-tooltip {
@@ -115,12 +119,12 @@
 		right: -4px;
 		bottom: calc(100% + 10px);
 		min-width: 220px;
-		padding: 8px 10px;
-		border-radius: 8px;
+		padding: var(--space-8) var(--space-10);
+		border-radius: var(--radius-8);
 		border: 1px solid var(--border-soft);
-		background: rgba(28, 28, 30, 0.96);
+		background: var(--graphite-alpha-96);
 		color: var(--color-f5f5f7);
-		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+		box-shadow: 0 8px 24px var(--shadow-alpha-28);
 		opacity: 0;
 		pointer-events: none;
 		transform: translateY(4px);
@@ -137,7 +141,7 @@
 		bottom: -5px;
 		width: 8px;
 		height: 8px;
-		background: rgba(28, 28, 30, 0.96);
+		background: var(--graphite-alpha-96);
 		border-right: 1px solid var(--border-soft);
 		border-bottom: 1px solid var(--border-soft);
 		transform: rotate(45deg);
@@ -157,9 +161,9 @@
 	}
 
 	.context-tooltip-note {
-		margin: 4px 0 0;
+		margin: var(--space-4) 0 0;
 		font-size: 11px;
 		line-height: 1.35;
-		color: rgba(245, 245, 247, 0.62);
+		color: var(--frost-alpha-62);
 	}
 </style>

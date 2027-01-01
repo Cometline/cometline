@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsSection from './SettingsSection.svelte';
 	import SettingsButton from './SettingsButton.svelte';
 	import SettingsMCPPanel from './SettingsMCPPanel.svelte';
 	import type { CometMindMCPSettings, MCPServerConfig } from '#lib/cometmind-settings.js';
@@ -202,10 +203,7 @@
 
 <section class="connector-panel settings-panel-frame">
 	<div class="settings-panel-body">
-		<div class="settings-section">
-			<div class="settings-section-heading">
-				<h3>Official Skill Plugin</h3>
-			</div>
+		<SettingsSection inline title="Official Skill Plugin">
 			<article class="connector-card cstack-card">
 				<img class="cstack-icon" src="/app_icon.png" alt="" width="28" height="28" />
 				<div class="connector-copy">
@@ -256,7 +254,6 @@
 					servers.
 				</p>
 			</div>
-
 			{#if catalogError}
 				<p class="catalog-error">{catalogError}</p>
 			{/if}
@@ -319,7 +316,7 @@
 					</article>
 				{/each}
 			</div>
-		</div>
+		</SettingsSection>
 
 		<SettingsMCPPanel bind:this={mcpPanel} bind:mcp {onPersistBeforeRuntimeAction} />
 	</div>
@@ -331,22 +328,22 @@
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		grid-auto-rows: var(--connector-row-height);
-		gap: 8px;
+		gap: var(--space-8);
 		max-height: calc(var(--connector-row-height) * 5 + 8px * 4);
 		overflow-y: auto;
-		padding-right: 2px;
+		padding-right: var(--space-2);
 	}
 
 	.connector-card {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 16px;
+		gap: var(--space-16);
 		min-height: 0;
-		padding: 12px;
+		padding: var(--space-12);
 		border: 1px solid var(--border-soft);
-		border-radius: 12px;
-		background: rgba(255, 255, 255, 0.58);
+		border-radius: var(--radius-12);
+		background: var(--surface-alpha-58);
 		overflow: hidden;
 	}
 
@@ -363,7 +360,7 @@
 		width: 28px;
 		height: 28px;
 		flex: 0 0 auto;
-		border-radius: 6px;
+		border-radius: var(--radius-6);
 	}
 
 	.connector-icon {
@@ -405,20 +402,20 @@
 	.connector-card h4 {
 		display: flex;
 		align-items: center;
-		gap: 7px;
+		gap: var(--space-7);
 		font-size: 14px;
 	}
 
 	.connector-live {
 		width: 8px;
 		height: 8px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: var(--status-success);
-		box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
+		box-shadow: 0 0 0 3px var(--grass-alpha-16);
 	}
 
 	.connector-card p {
-		margin-top: 3px;
+		margin-top: var(--space-3);
 		color: color-mix(in srgb, var(--text-main) 72%, transparent);
 		font-size: 12px;
 		line-height: 1.45;
@@ -435,7 +432,7 @@
 
 	.cstack-kept {
 		margin: 0;
-		padding-left: 16px;
+		padding-left: var(--space-16);
 	}
 
 	@media (max-width: 720px) {

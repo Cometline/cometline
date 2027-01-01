@@ -151,8 +151,8 @@
 		grid-template-columns: minmax(0, 1fr);
 		place-items: center;
 		align-content: center;
-		gap: clamp(1.5rem, 6cqi, 52px);
-		padding: clamp(1rem, 5cqi, 48px);
+		gap: clamp(var(--space-1_5rem), 6cqi, var(--space-52));
+		padding: clamp(var(--space-1rem), 5cqi, var(--space-48));
 		min-width: 0;
 		max-width: 100%;
 		box-sizing: border-box;
@@ -171,7 +171,7 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-12);
 		justify-content: center;
 	}
 
@@ -194,8 +194,8 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 10px;
-		margin-top: 18px;
+		gap: var(--space-10);
+		margin-top: var(--space-18);
 	}
 
 	.boot-error {
@@ -210,26 +210,26 @@
 	.set-workspace-button {
 		display: inline-flex;
 		align-items: center;
-		gap: 6px;
-		padding: 7px 11px;
+		gap: var(--space-6);
+		padding: var(--space-7) var(--space-11);
 		font: inherit;
 		font-size: 12px;
 		font-weight: 600;
 		color: var(--text-main);
-		background: rgba(15, 23, 42, 0.04);
+		background: var(--ink-alpha-4);
 		border: none;
-		border-radius: 10px;
+		border-radius: var(--radius-10);
 		cursor: pointer;
 	}
 
 	.set-workspace-button:hover {
-		background: rgba(15, 23, 42, 0.08);
+		background: var(--ink-alpha-8);
 	}
 
 	@media (max-width: 900px) {
 		.chat-home.hero-layout {
-			gap: 40px;
-			padding: 32px 28px;
+			gap: var(--space-40);
+			padding: var(--space-32) var(--space-28);
 		}
 	}
 </style>

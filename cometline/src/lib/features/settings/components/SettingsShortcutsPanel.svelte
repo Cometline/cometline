@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { RotateCcw, Search } from '@lucide/svelte';
+	import SettingsSection from './SettingsSection.svelte';
+	import SettingsButton from './SettingsButton.svelte';
+	import SettingsSearchField from './SettingsSearchField.svelte';
+	import { RotateCcw } from '@lucide/svelte';
 	import type { ShortcutAction, ShortcutBinding, KeyboardShortcuts } from '#lib/types.js';
 	import {
 		SHORTCUT_DEFINITIONS,
@@ -98,18 +101,11 @@
 <div class="shortcuts-panel settings-panel-frame">
 	<div class="settings-panel-body">
 		<div class="shortcuts-filter">
-			<label class="shortcuts-search">
-				<Search size={14} stroke-width={2} aria-hidden="true" class="search-icon" />
-				<input
-					class="shortcuts-search-input"
-					type="search"
-					bind:value={filterQuery}
-					placeholder="Filter shortcuts…"
-					spellcheck="false"
-					autocomplete="off"
-					aria-label="Filter shortcuts"
-				/>
-			</label>
+			<SettingsSearchField
+				label="Filter shortcuts"
+				placeholder="Filter shortcuts…"
+				bind:value={filterQuery}
+			/>
 			<span class="shortcuts-filter-count">
 				{#if matchCount === shortcutCount}
 					{shortcutCount}
@@ -124,14 +120,7 @@
 		{/if}
 
 		{#each filteredGroups as group (group.category.id)}
-			<section class="settings-section">
-				<div class="settings-section-heading">
-					<div>
-						<h3>{group.category.title}</h3>
-						<p>{group.category.description}</p>
-					</div>
-				</div>
-
+			<SettingsSection title={group.category.title} description={group.category.description}>
 				<div class="shortcuts-list">
 					{#each group.shortcuts as def (def.id)}
 						{@const binding = shortcuts[def.id]}
@@ -142,40 +131,31 @@
 							{#if isEditing}
 								<div class="shortcut-capture">
 									<span class="capture-hint">Press a key combination…</span>
-									<button
-										class="secondary"
-										onclick={() => (editingAction = null)}
-										type="button"
-									>
+									<SettingsButton onclick={() => (editingAction = null)}>
 										Cancel
-									</button>
+									</SettingsButton>
 								</div>
 							{:else}
 								<div class="shortcut-display">
 									<kbd>{formatShortcut(binding)}</kbd>
-									<button
-										class="secondary"
-										onclick={() => (editingAction = def.id)}
-										type="button"
-									>
+									<SettingsButton onclick={() => (editingAction = def.id)}>
 										Change
-									</button>
-									<button
-										class="secondary icon-only"
+									</SettingsButton>
+									<SettingsButton
+										class="icon-only"
 										onclick={() => reset(def.id)}
 										disabled={isDefaultBinding(def.id, binding)}
 										aria-label={`Reset ${def.label} shortcut`}
 										title="Reset to default"
-										type="button"
 									>
 										<RotateCcw size={14} />
-									</button>
+									</SettingsButton>
 								</div>
 							{/if}
 						</div>
 					{/each}
 				</div>
-			</section>
+			</SettingsSection>
 		{/each}
 	</div>
 </div>
@@ -184,69 +164,8 @@
 	.shortcuts-filter {
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		margin-bottom: 16px;
-	}
-
-	.shortcuts-panel .shortcuts-search {
-		display: flex !important;
-		flex: 1;
-		flex-direction: row !important;
-		align-items: center;
-		gap: 8px;
-		min-width: 0;
-		height: 38px;
-		margin: 0;
-		padding: 0 12px;
-		border: 1px solid var(--border-soft);
-		border-radius: 11px;
-		background: rgba(255, 255, 255, 0.76);
-		box-shadow: none;
-		color: var(--text-muted);
-	}
-
-	.shortcuts-panel .shortcuts-search :global(.search-icon) {
-		flex: 0 0 14px;
-		width: 14px;
-		height: 14px;
-	}
-
-	.shortcuts-panel .shortcuts-search:focus-within {
-		border-color: rgba(0, 102, 204, 0.35);
-		box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
-		color: var(--text-main);
-	}
-
-	.shortcuts-panel .shortcuts-search input.shortcuts-search-input {
-		flex: 1 1 auto;
-		width: auto !important;
-		min-width: 0;
-		height: 100%;
-		margin: 0;
-		padding: 0 !important;
-		border: 0 !important;
-		border-radius: 0 !important;
-		background: transparent !important;
-		box-shadow: none !important;
-		font-size: 13px;
-		line-height: 38px;
-		outline: none;
-	}
-
-	.shortcuts-panel .shortcuts-search input.shortcuts-search-input:focus {
-		border: 0 !important;
-		outline: none;
-		box-shadow: none !important;
-	}
-
-	.shortcuts-search input.shortcuts-search-input::-webkit-search-decoration,
-	.shortcuts-search input.shortcuts-search-input::-webkit-search-cancel-button,
-	.shortcuts-search input.shortcuts-search-input::-webkit-search-results-button {
-		display: none;
-	}
-
-	.shortcuts-search input.shortcuts-search-input::placeholder {
-		color: var(--text-muted);
+		gap: var(--space-10);
+		margin-bottom: var(--space-16);
 	}
 
 	.shortcuts-filter-count {
@@ -274,8 +193,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 16px;
-		padding: 10px 0;
+		gap: var(--space-16);
+		padding: var(--space-10) 0;
 		border: none;
 		border-radius: 0;
 		background: transparent;
@@ -286,8 +205,8 @@
 	}
 
 	.shortcut-row.editing {
-		background: rgba(0, 102, 204, 0.06);
-		border-color: rgba(0, 102, 204, 0.35);
+		background: var(--accent-alpha-6);
+		border-color: var(--accent-alpha-35);
 	}
 
 	.shortcut-label {
@@ -300,12 +219,12 @@
 	.shortcut-capture {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 		min-width: 0;
 	}
 
 	.shortcut-capture {
-		gap: 12px;
+		gap: var(--space-12);
 	}
 
 	kbd {
@@ -313,15 +232,15 @@
 		align-items: center;
 		min-width: 72px;
 		justify-content: center;
-		padding: 5px 10px;
+		padding: var(--space-5) var(--space-10);
 		border: 1px solid var(--border-soft);
-		border-radius: 8px;
-		background: rgba(255, 255, 255, 0.9);
+		border-radius: var(--radius-8);
+		background: var(--surface-alpha-90);
 		font-family: inherit;
 		font-size: 12px;
 		font-weight: 650;
 		color: var(--text-main);
-		box-shadow: 0 1px 0 rgba(15, 23, 42, 0.05);
+		box-shadow: 0 1px 0 var(--ink-alpha-5);
 	}
 
 	.capture-hint {
@@ -330,17 +249,11 @@
 		font-style: italic;
 	}
 
-	.icon-only {
-		padding: 8px;
-		display: inline-grid;
-		place-items: center;
-	}
-
 	@media (max-width: 780px) {
 		.shortcut-row {
 			flex-direction: column;
 			align-items: flex-start;
-			gap: 10px;
+			gap: var(--space-10);
 		}
 	}
 </style>

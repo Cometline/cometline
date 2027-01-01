@@ -8,7 +8,7 @@
 
 <style>
 	.step-intro {
-		margin: 0 0 16px;
+		margin: 0 0 var(--space-16);
 		font-size: 13px;
 		line-height: 1.5;
 		color: var(--text-muted);

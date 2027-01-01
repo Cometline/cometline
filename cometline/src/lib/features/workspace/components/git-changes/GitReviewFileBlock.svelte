@@ -47,7 +47,7 @@
 	<header class="review-file-header">
 		<button
 			type="button"
-			class="review-toggle"
+			class="review-toggle section-trigger"
 			onclick={review.toggle}
 			aria-expanded={review.open}
 		>
@@ -69,7 +69,7 @@
 		<div class="review-actions">
 			<button
 				type="button"
-				class="review-action"
+				class="review-action git-header-action"
 				title="Add diff to chat"
 				aria-label="Add diff to chat"
 				disabled={!review.hasDiff}
@@ -80,7 +80,7 @@
 			{#if file.section === 'staged'}
 				<button
 					type="button"
-					class="review-action"
+					class="review-action git-header-action"
 					title="Unstage"
 					disabled={review.mutating}
 					onclick={() => void review.unstage()}
@@ -90,7 +90,7 @@
 			{:else}
 				<button
 					type="button"
-					class="review-action"
+					class="review-action git-header-action"
 					title="Stage"
 					disabled={review.mutating}
 					onclick={() => void review.stage()}
@@ -99,7 +99,7 @@
 				</button>
 				<button
 					type="button"
-					class="review-action danger"
+					class="review-action git-header-action danger"
 					title="Discard"
 					disabled={review.mutating}
 					onclick={review.requestDiscard}
@@ -166,8 +166,8 @@
 	.review-file {
 		display: flex;
 		flex-direction: column;
-		border-radius: 8px;
-		border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.08));
+		border-radius: var(--radius-8);
+		border: 1px solid var(--border-subtle, var(--shadow-alpha-8));
 		background: var(--panel-bg);
 		overflow: hidden;
 	}
@@ -182,29 +182,21 @@
 		z-index: 1;
 		display: flex;
 		align-items: center;
-		gap: 2px;
-		padding: 0 2px 0 0;
+		gap: var(--space-2);
+		padding: 0 var(--space-2) 0 0;
 		background: var(--panel-bg);
-		border-radius: 7px 7px 0 0;
+		border-radius: var(--radius-7) var(--radius-7) 0 0;
 	}
 
 	.collapsed .review-file-header {
-		border-radius: 7px;
+		border-radius: var(--radius-7);
 	}
 
 	.review-toggle {
-		display: flex;
-		align-items: center;
-		gap: 6px;
 		flex: 1;
 		min-width: 0;
-		border: none;
-		border-radius: 7px;
-		background: transparent;
-		padding: 6px 8px;
-		cursor: pointer;
+		padding: var(--space-6) var(--space-8);
 		color: var(--text-primary, var(--color-111111));
-		text-align: left;
 	}
 
 	.review-chevron {
@@ -249,31 +241,9 @@
 
 	.review-actions {
 		display: flex;
-		gap: 1px;
+		gap: var(--space-1);
 		flex: 0 0 auto;
-		margin-right: 2px;
-	}
-
-	.review-action {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 26px;
-		height: 26px;
-		border: none;
-		border-radius: 6px;
-		background: transparent;
-		color: var(--text-muted);
-		cursor: pointer;
-	}
-
-	.review-action:hover:not(:disabled) {
-		background: color-mix(
-			in srgb,
-			var(--workspace-inactive-color, var(--workspace-group-color)) 18%,
-			transparent
-		);
-		color: var(--text-primary, var(--color-111111));
+		margin-right: var(--space-2);
 	}
 
 	.review-file-staged .review-action:hover:not(:disabled) {
@@ -281,29 +251,19 @@
 		color: var(--review-accent);
 	}
 
-	.review-action.danger:hover:not(:disabled) {
-		background: rgba(185, 28, 28, 0.1);
-		color: var(--color-b91c1c);
-	}
-
-	.review-action:disabled {
-		opacity: 0.4;
-		cursor: not-allowed;
-	}
-
 	.review-diff :global(.git-diff-body) {
 		flex: none;
 		overflow: visible;
 		max-height: none;
-		padding-bottom: 8px;
+		padding-bottom: var(--space-8);
 	}
 
 	.review-note {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-6);
 		margin: 0;
-		padding: 8px 14px 12px;
+		padding: var(--space-8) var(--space-14) var(--space-12);
 		font-size: 12px;
 		color: var(--text-muted);
 	}

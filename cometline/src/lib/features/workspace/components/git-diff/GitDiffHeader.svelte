@@ -94,31 +94,20 @@
 	.git-diff-header {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		padding: 10px 12px;
-		border-bottom: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.08));
+		gap: var(--space-8);
+		padding: var(--space-10) var(--space-12);
+		border-bottom: 1px solid var(--border-subtle, var(--shadow-alpha-8));
 	}
 
 	.git-diff-title-row {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 		min-width: 0;
 	}
 
 	.git-diff-back {
 		flex: 0 0 auto;
-		border: none;
-		background: transparent;
-		color: var(--text-muted);
-		font-size: 12px;
-		font-weight: 600;
-		cursor: pointer;
-		padding: 2px 0;
-	}
-
-	.git-diff-back:hover {
-		color: var(--text-primary, var(--color-111111));
 	}
 
 	.git-diff-path {
@@ -135,16 +124,16 @@
 	.git-diff-actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: var(--space-6);
 	}
 
 	.git-diff-action {
 		display: inline-flex;
 		align-items: center;
-		gap: 5px;
-		border: 1px solid var(--border-soft, rgba(0, 0, 0, 0.1));
-		border-radius: 7px;
-		padding: 4px 8px;
+		gap: var(--space-5);
+		border: 1px solid var(--border-soft, var(--shadow-alpha-10));
+		border-radius: var(--radius-7);
+		padding: var(--space-4) var(--space-8);
 		background: var(--surface-elevated, var(--panel-bg));
 		color: var(--text-primary, var(--color-111111));
 		font-size: 12px;
@@ -153,7 +142,7 @@
 	}
 
 	.git-diff-action:hover:not(:disabled) {
-		border-color: var(--text-soft, rgba(0, 0, 0, 0.2));
+		border-color: var(--text-soft, var(--shadow-alpha-20));
 	}
 
 	.git-diff-action:disabled {
@@ -162,7 +151,7 @@
 	}
 
 	.git-diff-action.danger:hover:not(:disabled) {
-		border-color: rgba(185, 28, 28, 0.35);
+		border-color: var(--crimson-alpha-35);
 		color: var(--color-b91c1c);
 	}
 

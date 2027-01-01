@@ -44,7 +44,7 @@
 		z-index: 9999;
 		display: flex;
 		flex-direction: column;
-		gap: 0.5rem;
+		gap: var(--space-0_5rem);
 		width: min(320px, calc(100vw - 2.5rem));
 		pointer-events: none;
 	}
@@ -52,9 +52,9 @@
 	.toast {
 		display: flex;
 		align-items: center;
-		gap: 0.625rem;
+		gap: var(--space-0_625rem);
 		min-width: 0;
-		padding: 0.625rem 0.75rem 0.625rem 0.875rem;
+		padding: var(--space-0_625rem) var(--space-0_75rem) var(--space-0_625rem) 0.875rem;
 		background: var(--panel-bg);
 		border: 1px solid var(--border-soft);
 		border-radius: var(--radius-card);
@@ -73,7 +73,7 @@
 		min-width: 0;
 		flex: 1;
 		flex-direction: column;
-		gap: 0.125rem;
+		gap: var(--space-0_125rem);
 	}
 
 	.toast-label,
@@ -102,7 +102,7 @@
 		height: 1.5rem;
 		padding: 0;
 		border: 0;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		color: var(--text-soft);
 		background: transparent;
 	}

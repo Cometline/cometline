@@ -7,7 +7,7 @@
 		margin: 0 0 0.6em;
 		padding: 0.45em 0.9em 0.45em 2.1em;
 		border: 1px solid color-mix(in srgb, var(--border-soft) 72%, transparent);
-		border-radius: 10px;
+		border-radius: var(--radius-10);
 		background: color-mix(in srgb, var(--border-soft) 22%, transparent);
 		color: var(--text-muted);
 	}
@@ -32,9 +32,9 @@
 	:global(.markdown code) {
 		font-family: 'SF Mono', ui-monospace, 'Menlo', monospace;
 		font-size: 0.88em;
-		background: rgba(15, 23, 42, 0.06);
+		background: var(--ink-alpha-6);
 		padding: 0.12em 0.36em;
-		border-radius: 5px;
+		border-radius: var(--radius-5);
 	}
 
 	:global(.markdown kbd) {
@@ -44,7 +44,7 @@
 		padding: 0.2em 0.45em;
 		border: 1px solid var(--border-soft);
 		border-bottom-width: 2px;
-		border-radius: 5px;
+		border-radius: var(--radius-5);
 		background: var(--color-fafafa);
 		color: var(--text-main);
 		white-space: nowrap;
@@ -54,7 +54,7 @@
 		background: var(--color-fff3a3);
 		color: inherit;
 		padding: 0.05em 0.2em;
-		border-radius: 3px;
+		border-radius: var(--radius-3);
 	}
 
 	:global(.markdown .katex-display) {
@@ -89,8 +89,8 @@
 		height: 1.75rem;
 		padding: 0;
 		border: 1px solid transparent;
-		border-radius: 7px;
-		background: rgba(255, 255, 255, 0.92);
+		border-radius: var(--radius-7);
+		background: var(--surface-alpha-92);
 		color: var(--text-soft);
 		cursor: pointer;
 		transition:
@@ -133,7 +133,7 @@
 		margin: 0 0 0.6em;
 		padding: 0.7em 0.85em;
 		border: 1px solid var(--border-soft);
-		border-radius: 10px;
+		border-radius: var(--radius-10);
 		overflow-x: auto;
 		background: var(--panel-bg);
 		font-size: 0.86em;
@@ -175,12 +175,12 @@
 	}
 
 	:global(.markdown th) {
-		background: rgba(15, 23, 42, 0.03);
+		background: var(--ink-alpha-3);
 		font-weight: 650;
 	}
 
 	:global(.markdown img) {
 		max-width: 100%;
-		border-radius: 8px;
+		border-radius: var(--radius-8);
 	}
 </style>

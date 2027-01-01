@@ -58,7 +58,7 @@
 		transform: translateY(-50%);
 		display: flex;
 		align-items: center;
-		gap: 2px;
+		gap: var(--space-2);
 	}
 
 	.pin-session,
@@ -66,7 +66,7 @@
 		width: 24px;
 		height: 24px;
 		border: none;
-		border-radius: 6px;
+		border-radius: var(--radius-6);
 		background: transparent;
 		color: var(--text-soft);
 		display: grid;
@@ -81,22 +81,16 @@
 	}
 
 	.pin-session.active {
-		color: var(--pinned-group-color, var(--pinned-group-color));
+		color: var(--pinned-group-color);
 	}
 
-	.pin-session:hover:not(:disabled),
-	.delete-session:hover:not(:disabled) {
-		background: rgba(0, 0, 0, 0.06);
+	.pin-session:hover:not(:disabled) {
+		background: var(--shadow-alpha-6);
 		color: var(--text-main);
 	}
 
 	.pin-session.active:hover:not(:disabled) {
-		color: var(--pinned-group-color, var(--pinned-group-color));
-	}
-
-	.delete-session:hover:not(:disabled) {
-		background: rgba(180, 35, 24, 0.08);
-		color: var(--status-error);
+		color: var(--pinned-group-color);
 	}
 
 	.pin-session:disabled,

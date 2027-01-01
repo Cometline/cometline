@@ -32,7 +32,7 @@
 <div class="discord-entry">
 	<div class="discord-group" class:active>
 		<button
-			class="discord-header"
+			class="discord-header section-trigger"
 			aria-expanded={!collapsed}
 			aria-current={active ? 'true' : undefined}
 			onclick={onToggle}
@@ -79,32 +79,23 @@
 	.discord-entry {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: var(--space-2);
 	}
 
 	.discord-group {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		border-radius: 8px;
-		padding: 2px;
-		border: 1px solid
-			color-mix(
-				in srgb,
-				var(--discord-group-color, var(--discord-group-color)) 16%,
-				transparent
-			);
+		gap: var(--space-4);
+		border-radius: var(--radius-8);
+		padding: var(--space-2);
+		border: 1px solid color-mix(in srgb, var(--discord-group-color) 16%, transparent);
 		background: linear-gradient(
 			135deg,
 			var(
 				--discord-group-bg,
 				color-mix(in srgb, var(--discord-group-color) 10%, transparent)
 			),
-			color-mix(
-				in srgb,
-				var(--discord-group-color, var(--discord-group-color)) 4%,
-				transparent
-			)
+			color-mix(in srgb, var(--discord-group-color) 4%, transparent)
 		);
 		transition:
 			background var(--duration-fast) var(--ease-smooth),
@@ -113,32 +104,19 @@
 	}
 
 	.discord-group:hover {
-		border-color: color-mix(
-			in srgb,
-			var(--discord-group-color, var(--discord-group-color)) 24%,
-			transparent
-		);
+		border-color: color-mix(in srgb, var(--discord-group-color) 24%, transparent);
 		background: linear-gradient(
 			135deg,
 			var(
 				--discord-group-bg-hover,
 				color-mix(in srgb, var(--discord-group-color) 16%, transparent)
 			),
-			color-mix(
-				in srgb,
-				var(--discord-group-color, var(--discord-group-color)) 7%,
-				transparent
-			)
+			color-mix(in srgb, var(--discord-group-color) 7%, transparent)
 		);
 	}
 
 	.discord-group.active {
-		box-shadow: 0 8px 22px
-			color-mix(
-				in srgb,
-				var(--discord-group-color, var(--discord-group-color)) 7%,
-				transparent
-			);
+		box-shadow: 0 8px 22px color-mix(in srgb, var(--discord-group-color) 7%, transparent);
 	}
 
 	.discord-group.active .discord-label {
@@ -147,25 +125,11 @@
 
 	.discord-group.active .discord-chevron,
 	.discord-group.active .discord-icon {
-		color: var(--discord-group-color, var(--discord-group-color));
+		color: var(--discord-group-color);
 	}
 
 	.discord-header {
-		display: flex;
-		align-items: center;
-		gap: 6px;
 		width: 100%;
-		padding: 6px 8px;
-		border: none;
-		border-radius: 7px;
-		background: transparent;
-		color: var(--workspace-inactive-color, var(--workspace-group-color));
-		font-size: 11px;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.02em;
-		cursor: pointer;
-		text-align: left;
 	}
 
 	.discord-group:hover .discord-header {
@@ -202,15 +166,15 @@
 		font-size: 11px;
 		font-weight: 600;
 		color: var(--text-soft);
-		background: rgba(15, 23, 42, 0.06);
-		border-radius: 999px;
-		padding: 1px 6px;
+		background: var(--ink-alpha-6);
+		border-radius: var(--radius-pill);
+		padding: var(--space-1) var(--space-6);
 	}
 
 	.discord-sessions {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: var(--space-2);
 		--session-group-color: var(--discord-group-color);
 	}
 </style>

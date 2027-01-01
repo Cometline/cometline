@@ -40,12 +40,12 @@
 		position: relative;
 		width: 82px;
 		height: 82px;
-		margin-bottom: 24px;
+		margin-bottom: var(--space-24);
 	}
 
 	.avatar:not(.face) {
 		background: var(--panel-bg);
-		border-radius: 50%;
+		border-radius: var(--radius-circle);
 		box-shadow: var(--shadow-card);
 		overflow: hidden;
 	}
@@ -59,7 +59,7 @@
 	}
 
 	.avatar:not(.face) :global(img) {
-		border-radius: 50%;
+		border-radius: var(--radius-circle);
 	}
 
 	.subtitle {

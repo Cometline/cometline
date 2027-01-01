@@ -83,17 +83,7 @@
 		min-width: 0;
 		box-sizing: border-box;
 		display: grid;
-		gap: 12px;
-	}
-
-	.table-head button,
-	.pager button {
-		border: 1px solid var(--border-soft);
-		background: var(--panel-bg);
-		color: var(--text-main);
-		border-radius: 8px;
-		padding: 6px 10px;
-		font-size: 12px;
+		gap: var(--space-12);
 	}
 
 	.table-head,
@@ -101,7 +91,7 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-12);
 		min-width: 0;
 	}
 
@@ -123,7 +113,7 @@
 	th,
 	td {
 		text-align: left;
-		padding: 8px 6px;
+		padding: var(--space-8) var(--space-6);
 		border-bottom: 1px solid var(--border-soft);
 	}
 

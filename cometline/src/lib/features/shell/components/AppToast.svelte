@@ -79,7 +79,7 @@
 					</span>
 				</button>
 				<button
-					class="toast-dismiss"
+					class="toast-dismiss app-dismiss"
 					type="button"
 					aria-label="Dismiss notification"
 					onclick={() => appToastStore.dismiss(toast.id)}
@@ -99,7 +99,7 @@
 		z-index: 9999;
 		display: flex;
 		flex-direction: column;
-		gap: 0.5rem;
+		gap: var(--space-0_5rem);
 		width: min(320px, calc(100vw - 2.5rem));
 		pointer-events: none;
 	}
@@ -109,7 +109,7 @@
 		align-items: center;
 		gap: 0.25rem;
 		min-width: 0;
-		padding: 0.375rem 0.375rem 0.375rem 0.25rem;
+		padding: var(--space-0_375rem) var(--space-0_375rem) var(--space-0_375rem) 0.25rem;
 		background: var(--panel-bg);
 		border: 1px solid var(--border-soft);
 		border-radius: var(--radius-card);
@@ -123,10 +123,10 @@
 		min-width: 0;
 		flex: 1;
 		align-items: center;
-		gap: 0.625rem;
-		padding: 0.25rem 0.375rem 0.25rem 0.625rem;
+		gap: var(--space-0_625rem);
+		padding: 0.25rem var(--space-0_375rem) 0.25rem var(--space-0_625rem);
 		border: 0;
-		border-radius: 8px;
+		border-radius: var(--radius-8);
 		background: transparent;
 		text-align: left;
 		color: inherit;
@@ -139,7 +139,7 @@
 
 	.toast.actionable .toast-open:hover,
 	.toast.expandable .toast-open:hover {
-		background: rgba(15, 23, 42, 0.04);
+		background: var(--ink-alpha-4);
 	}
 
 	.toast:has(.toast-detail),
@@ -159,7 +159,7 @@
 
 	.toast:has(.toast-detail) .toast-dismiss,
 	.toast.expanded .toast-dismiss {
-		margin-top: 0.125rem;
+		margin-top: var(--space-0_125rem);
 	}
 
 	.toast-open:disabled {
@@ -168,7 +168,7 @@
 
 	.toast-icon {
 		flex: 0 0 auto;
-		color: var(--status-success, var(--status-success));
+		color: var(--status-success);
 	}
 
 	.toast[data-tone='warning'] .toast-icon {
@@ -184,7 +184,7 @@
 		min-width: 0;
 		flex: 1;
 		flex-direction: column;
-		gap: 0.125rem;
+		gap: var(--space-0_125rem);
 	}
 
 	.toast-label,
@@ -222,20 +222,8 @@
 	.toast-dismiss {
 		display: inline-grid;
 		flex: 0 0 auto;
-		place-items: center;
 		width: 1.5rem;
 		height: 1.5rem;
-		padding: 0;
-		border: none;
-		border-radius: 6px;
-		background: transparent;
-		color: var(--text-muted);
-		cursor: pointer;
-	}
-
-	.toast-dismiss:hover {
-		background: rgba(15, 23, 42, 0.06);
-		color: var(--text-main);
 	}
 
 	@keyframes toast-in {

@@ -37,17 +37,17 @@
 	.section-header {
 		display: flex;
 		justify-content: space-between;
-		gap: 12px;
+		gap: var(--space-12);
 		align-items: flex-start;
-		margin-bottom: 12px;
+		margin-bottom: var(--space-12);
 	}
 
 	.section-header span {
 		font-size: 11px;
 		font-weight: 700;
-		padding: 3px 7px;
-		border-radius: 999px;
-		background: rgba(15, 23, 42, 0.06);
+		padding: var(--space-3) var(--space-7);
+		border-radius: var(--radius-pill);
+		background: var(--ink-alpha-6);
 		color: var(--text-muted);
 	}
 
@@ -64,7 +64,7 @@
 		min-height: 0;
 		overflow: auto;
 		border: 1px solid var(--border-soft);
-		border-radius: 12px;
-		background: rgba(255, 255, 255, 0.58);
+		border-radius: var(--radius-12);
+		background: var(--surface-alpha-58);
 	}
 </style>
