@@ -168,6 +168,7 @@ export type ChatItem =
 	| {
 			id: string;
 			type: 'assistant';
+			handoff?: import('./features/chat/parse-handoff-reply').HandoffReply;
 			text: string;
 			images?: MediaAttachment[];
 			pending?: boolean;

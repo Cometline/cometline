@@ -34,12 +34,24 @@ describe('handoff reply card', () => {
 	it('shows the avatar and Messaged name without the reply', () => {
 		const { container } = render(Card, { handoff });
 		expect(screen.getByRole('button', { name: 'Open conversation with Kitty' })).toBeTruthy();
+		expect(screen.getByText('Messaged')).toBeTruthy();
 		const mark = container.querySelector('img, svg, .glyph');
 		expect(mark).toBeTruthy();
 		expect(mark?.getAttribute('src') ?? 'face').not.toBe('');
 		expect(screen.queryByText('merged the PR')).toBeNull();
 		expect(switchSpace).not.toHaveBeenCalled();
 	});
+
+	it.each(['completed', 'failed', 'cancelled'] as const)(
+		'opens the originating conversation for a %s handoff',
+		async (status) => {
+			render(Card, { handoff: { ...handoff, status } });
+			expect(screen.queryByText('Messaged')).toBeNull();
+			if (status !== 'completed') expect(screen.getByText(`(${status})`)).toBeTruthy();
+			await fireEvent.click(screen.getByText('Message from'));
+			expect(switchSpace).toHaveBeenCalledWith('kitty', 'kitty-chat');
+		}
+	);
 
 	it('opens that conversation on click', async () => {
 		render(Card, { handoff });

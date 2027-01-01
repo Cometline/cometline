@@ -1,3 +1,4 @@
+import { incomingHandoff } from '../features/chat/parse-handoff-reply';
 import type { ChatItem, MediaAttachment, StreamEvent, SubagentProgressEntry } from '#lib/types.js';
 import type { ContextBudgetSnapshot } from '#lib/context-window.js';
 import { isSubagentStepLimit } from '../features/chat/subagent-display';
@@ -493,6 +494,7 @@ function applyEvent(
 			pending: true,
 			pendingStartedAt: Date.now()
 		};
+		if (event.source === 'handoff') next.handoff = incomingHandoff(event.handoff);
 		items.push(next);
 		assistant.current = next;
 		return;

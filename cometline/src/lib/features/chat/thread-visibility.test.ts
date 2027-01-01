@@ -60,6 +60,12 @@ describe('showAssistantRow', () => {
 		const reply: Extract<ChatItem, { type: 'assistant' }> = {
 			id: 'reply',
 			type: 'assistant',
+			handoff: {
+				id: 'received:a',
+				personaId: 'poteto',
+				sessionId: 'chat',
+				status: 'completed'
+			},
 			text: ''
 		};
 		const items = [sent, tool, reply];
