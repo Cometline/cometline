@@ -90,7 +90,7 @@ describe('pending-settings', () => {
 		});
 
 		expect(sectionPendingDirty('connector', draft, base)).toBe(true);
-		expect(sectionPendingDirty('agent', draft, base)).toBe(false);
+		expect(sectionPendingDirty('app', draft, base)).toBe(false);
 	});
 
 	it('produces stable snapshots', () => {

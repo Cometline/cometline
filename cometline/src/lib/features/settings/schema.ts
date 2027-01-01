@@ -1348,24 +1348,23 @@ const heroSchema = z.object({
 		.optional()
 });
 const modelSchema = z.object({ providerId: z.string().min(1), modelId: z.string().min(1) });
+const personaDiscordSchema = z.object({
+	enabled: z.boolean(),
+	botToken: z.string(),
+	botTokenEnv: z.string(),
+	providerId: z.string(),
+	modelId: z.string(),
+	allowedUsers: z.array(z.string()),
+	allowedChannels: z.array(z.string()),
+	requireMention: z.boolean(),
+	workspacePath: z.string()
+});
 const personaPreferencesSchema = z.record(
 	z.string().min(1),
 	z.object({
 		defaultModel: modelSchema.optional(),
 		heroComposer: heroSchema.optional(),
-		discord: z
-			.object({
-				enabled: z.boolean(),
-				botToken: z.string(),
-				botTokenEnv: z.string(),
-				providerId: z.string(),
-				modelId: z.string(),
-				allowedUsers: z.array(z.string()),
-				allowedChannels: z.array(z.string()),
-				requireMention: z.boolean(),
-				workspacePath: z.string()
-			})
-			.optional(),
+		discord: personaDiscordSchema.optional(),
 		legacyModelId: z.string().min(1).optional(),
 		modelImported: z.boolean().optional()
 	})
@@ -1373,7 +1372,8 @@ const personaPreferencesSchema = z.record(
 const preferenceChanges = z
 	.object({
 		defaultModel: modelSchema.nullable().optional(),
-		heroComposer: heroSchema.nullable().optional()
+		heroComposer: heroSchema.nullable().optional(),
+		discord: personaDiscordSchema.nullable().optional()
 	})
 	.strict();
 export const personaPreferencePatchSchema = z

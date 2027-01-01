@@ -76,36 +76,33 @@
 							aria-label={`Edit ${row.name}`}
 							onclick={() => editor.openPersonaEditorForEdit(row)}>Edit</button
 						>
-							<button
-								type="button"
-								class="persona-action-delete"
-								aria-label={`Delete ${row.name}`}
-								onclick={() => {
-									if (
-										window.confirm(
-											`Delete ${row.name}, preferences and all chats?`
-										)
-									)
-										void editor.removeCustomPersona(row.id);
-								}}>Delete</button
-							>
-						{:else}
-							<button
-								type="button"
-								class="persona-action-edit"
-								aria-label={`Edit ${row.name}`}
-								onclick={() =>
-									editor.openBuiltinPersonaEditor('orb', row.name, orb)}
-								>Edit</button
-							>
-							<button
-								type="button"
-								class="persona-action-delete"
-								aria-label={`Reset ${row.name}`}
-								onclick={() => editor.resetBuiltinPersona('orb')}>Reset</button
-							>
-						{/if}
-					</div>
+						<button
+							type="button"
+							class="persona-action-delete"
+							aria-label={`Delete ${row.name}`}
+							onclick={() => {
+								if (
+									window.confirm(`Delete ${row.name}, preferences and all chats?`)
+								)
+									void editor.removeCustomPersona(row.id);
+							}}>Delete</button
+						>
+					{:else}
+						<button
+							type="button"
+							class="persona-action-edit"
+							aria-label={`Edit ${row.name}`}
+							onclick={() => editor.openBuiltinPersonaEditor('orb', row.name, orb)}
+							>Edit</button
+						>
+						<button
+							type="button"
+							class="persona-action-delete"
+							aria-label={`Reset ${row.name}`}
+							onclick={() => editor.resetBuiltinPersona('orb')}>Reset</button
+						>
+					{/if}
+				</div>
 			{/each}
 		</div>
 		{#if editor.personaEditorError}
@@ -174,109 +171,6 @@
 		margin: 8px 0 0;
 		color: var(--danger, #b42318);
 		font-size: 13px;
-	}
-
-	.icon-variant-chip {
-		display: flex;
-		width: 100%;
-		align-items: center;
-		gap: 10px;
-		border: 1px solid var(--border-soft);
-		border-radius: 14px;
-		background: rgba(255, 255, 255, 0.76);
-		padding: 8px 12px 8px 8px;
-		font: inherit;
-		font-size: 13px;
-		font-weight: 650;
-		color: var(--text-main);
-	}
-
-	.icon-variant-chip.selected {
-		border-color: var(--pane-focus-border);
-		box-shadow: 0 0 0 3px var(--pane-focus-glow);
-	}
-
-	.icon-variant-chip:not(.custom-persona-chip):hover {
-		background: rgba(15, 23, 42, 0.08);
-	}
-
-	.custom-persona-chip {
-		box-sizing: border-box;
-		width: 100%;
-		min-height: 44px;
-		flex-direction: row;
-		align-items: center;
-		justify-content: flex-start;
-		gap: 8px;
-		padding: 12px;
-	}
-
-	.custom-persona-copy {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 2px;
-		min-width: 0;
-		overflow: hidden;
-	}
-
-	.custom-persona-copy span {
-		max-width: 100%;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		overflow-wrap: anywhere;
-	}
-
-	.custom-persona-job {
-		font-size: 11px;
-		font-weight: 500;
-		color: color-mix(in srgb, var(--text-main) 62%, transparent);
-	}
-
-	.orb-soul-proposal-badge {
-		margin-left: 6px;
-		padding: 1px 6px;
-		border-radius: 999px;
-		font-size: 10px;
-		font-weight: 700;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		background: color-mix(in srgb, var(--pane-focus-border) 22%, transparent);
-		color: var(--pane-focus-border);
-	}
-
-	.custom-persona-select {
-		display: flex;
-		align-items: center;
-		width: 100%;
-		min-width: 0;
-		gap: 10px;
-		border: none;
-		background: none;
-		padding: 0;
-		font: inherit;
-		font-size: 13px;
-		font-weight: 650;
-		color: var(--text-main);
-
-		border-radius: 10px;
-	}
-
-	.custom-persona-select :global(img),
-	.custom-persona-select :global(.face),
-	.custom-persona-select :global(.glyph) {
-		width: 40px;
-		height: 40px;
-		object-fit: cover;
-	}
-
-	.custom-persona-select :global(img) {
-		border-radius: 999px;
-	}
-
-	.custom-persona-chip.selected {
-		border-color: var(--pane-focus-border);
-		box-shadow: 0 0 0 3px var(--pane-focus-glow);
 	}
 
 	.custom-persona-actions {
