@@ -1,14 +1,14 @@
 import { z } from 'zod';
 import {
 	DEFAULT_HERO_COMPOSER_APPEARANCE,
-	cloneHeroComposerAppearance,
-	defaultHeroComposerForPersona,
+	heroComposerForPersona,
 	normalizeHeroComposerAppearance
 } from '#lib/hero-composer-appearance.js';
 import { defaultKeyboardShortcuts, normalizeKeyboardShortcuts } from '#lib/keyboard-shortcuts.js';
 import type {
 	AppSettings,
 	CustomPersona,
+	PersonaPreferences,
 	AppearanceSettings,
 	CaretTrailSettings,
 	ProviderConfig,
@@ -17,7 +17,6 @@ import type {
 	ResponseCompleteSoundSettings
 } from '#lib/types.js';
 import {
-	BUILTIN_PERSONAS,
 	DEFAULT_PERSONA_ID,
 	normalizeCustomPersonas as normalizeCustomPersonaList,
 	normalizePersonaId as resolveNormalizedPersonaId
@@ -991,45 +990,36 @@ export function normalizeResponseCompleteSoundSettings(
 	};
 }
 
-function defaultHeroComposerByPersona(
-	personaIds: string[] = BUILTIN_PERSONAS.map(({ id }) => id)
-): Record<string, ReturnType<typeof defaultHeroComposerForPersona>> {
-	return Object.fromEntries(personaIds.map((id) => [id, defaultHeroComposerForPersona(id)]));
-}
-
 function defaultAppearance(): AppearanceSettings {
 	return {
 		heroComposer: { ...DEFAULT_HERO_COMPOSER_APPEARANCE },
-		heroComposerByPersona: defaultHeroComposerByPersona(),
 		caretTrail: defaultCaretTrailSettings(),
 		terminal: { ...DEFAULT_TERMINAL_APPEARANCE },
 		responseCompleteSound: defaultResponseCompleteSoundSettings()
 	};
 }
 
-function normalizeHeroComposerByPersona(
-	raw: unknown,
-	legacy: Partial<AppearanceSettings['heroComposer']> | undefined,
-	personaIds: string[]
-): AppearanceSettings['heroComposerByPersona'] {
-	const incoming =
-		raw && typeof raw === 'object' && !Array.isArray(raw)
-			? (raw as Record<string, unknown>)
-			: null;
-	const map: AppearanceSettings['heroComposerByPersona'] = {};
-	for (const id of personaIds) {
-		const stored = incoming?.[id];
-		if (stored && typeof stored === 'object') {
-			map[id] = normalizeHeroComposerAppearance(
-				stored as Partial<AppearanceSettings['heroComposer']>
-			);
-		} else if (!incoming && id === DEFAULT_PERSONA_ID) {
-			map[id] = normalizeHeroComposerAppearance(legacy);
-		} else {
-			map[id] = defaultHeroComposerForPersona(id);
+function normalizePreferences(
+	next: SettingsNormalizeInput,
+	activeId: string
+): Record<string, PersonaPreferences> {
+	const stored = next.app?.personas?.preferences;
+	const legacy = next.appearance?.heroComposerByPersona;
+	const preferences = new Map(Object.entries(personaPreferencesSchema.parse(stored ?? {})));
+	if (stored === undefined || legacy !== undefined) {
+		const glows = new Map(Object.entries(legacy ?? {}));
+		if (!glows.has(activeId) && next.appearance?.heroComposer)
+			glows.set(activeId, next.appearance.heroComposer);
+		for (const [id, glow] of glows) {
+			const current = preferences.get(id);
+			if (!current?.heroComposer)
+				preferences.set(id, {
+					...current,
+					heroComposer: normalizeHeroComposerAppearance(glow)
+				});
 		}
 	}
-	return map;
+	return Object.fromEntries(preferences);
 }
 
 function defaultAppSettings(): AppSettings {
@@ -1183,7 +1173,11 @@ export function newProvider(id: string): ProviderConfig {
 	};
 }
 
-export type SettingsNormalizeInput = Partial<ProviderSettings>;
+export type SettingsNormalizeInput = Partial<ProviderSettings> & {
+	appearance?: AppearanceSettings & {
+		heroComposerByPersona?: Record<string, AppearanceSettings['heroComposer']>;
+	};
+};
 
 export function defaultSettings(): ProviderSettings {
 	const providers = DEFAULT_PROVIDERS.map(cloneProvider);
@@ -1223,23 +1217,13 @@ export function normalizeSettings(
 	}
 	const customPersonas = normalizeCustomPersonaList(next.app?.personas?.custom);
 	const personaId = normalizeAppPersonaId(next.app, customPersonas);
-	const personaIds = Array.from(
-		new Set([...BUILTIN_PERSONAS.map(({ id }) => id), ...customPersonas.map(({ id }) => id)])
-	);
-	const heroComposerByPersona = normalizeHeroComposerByPersona(
-		next.appearance?.heroComposerByPersona,
-		next.appearance?.heroComposer,
-		personaIds
-	);
+	const preferences = normalizePreferences(next, personaId);
 	return {
 		providers,
 		defaultModelId,
 		defaultProviderId,
 		appearance: {
-			heroComposer: cloneHeroComposerAppearance(
-				heroComposerByPersona[personaId] ?? defaultHeroComposerForPersona(personaId)
-			),
-			heroComposerByPersona,
+			heroComposer: heroComposerForPersona(personaId, preferences),
 			caretTrail: normalizeCaretTrailSettings(next.appearance?.caretTrail),
 			terminal: normalizeTerminalAppearance(next.appearance?.terminal),
 			responseCompleteSound: normalizeResponseCompleteSoundSettings(
@@ -1265,7 +1249,7 @@ export function normalizeSettings(
 					? next.app.hasDismissedSetupWizard
 					: defaultAppSettings().hasDismissedSetupWizard,
 			personaId,
-			personas: { custom: customPersonas },
+			personas: { custom: customPersonas, preferences },
 			miniWindowSessionId: String(next.app?.miniWindowSessionId ?? '').trim(),
 			miniWindowLastActiveAt: normalizeMiniWindowLastActiveAt(
 				next.app?.miniWindowLastActiveAt
@@ -1352,36 +1336,48 @@ const providerConfigSchema = z.object({
 	manualModels: z.array(z.string()).optional()
 });
 
+const heroSchema = z.object({
+	presetId: z.enum(['clay', 'blue', 'rose', 'custom']),
+	glowColor: z.string(),
+	ringColor: z.string(),
+	customPreset: z
+		.object({
+			glowColor: z.string(),
+			ringColor: z.string()
+		})
+		.optional()
+});
+const modelSchema = z.object({ providerId: z.string().min(1), modelId: z.string().min(1) });
+const personaPreferencesSchema = z.record(
+	z.string().min(1),
+	z.object({
+		defaultModel: modelSchema.optional(),
+		heroComposer: heroSchema.optional(),
+		legacyModelId: z.string().min(1).optional(),
+		modelImported: z.boolean().optional()
+	})
+);
+const preferenceChanges = z
+	.object({
+		defaultModel: modelSchema.nullable().optional(),
+		heroComposer: heroSchema.nullable().optional()
+	})
+	.strict();
+export const personaPreferencePatchSchema = z
+	.object({
+		id: z.string().min(1),
+		changes: preferenceChanges,
+		expected: preferenceChanges.optional(),
+		importKey: z.string().min(1).optional()
+	})
+	.strict();
+
 const providerSettingsSchema = z.object({
 	providers: z.array(providerConfigSchema).min(1),
 	defaultModelId: z.string(),
 	defaultProviderId: z.string(),
 	appearance: z.object({
-		heroComposer: z.object({
-			presetId: z.enum(['clay', 'blue', 'rose', 'custom']),
-			glowColor: z.string(),
-			ringColor: z.string(),
-			customPreset: z
-				.object({
-					glowColor: z.string(),
-					ringColor: z.string()
-				})
-				.optional()
-		}),
-		heroComposerByPersona: z.record(
-			z.string(),
-			z.object({
-				presetId: z.enum(['clay', 'blue', 'rose', 'custom']),
-				glowColor: z.string(),
-				ringColor: z.string(),
-				customPreset: z
-					.object({
-						glowColor: z.string(),
-						ringColor: z.string()
-					})
-					.optional()
-			})
-		),
+		heroComposer: heroSchema,
 		caretTrail: z.object({
 			enabled: z.boolean(),
 			intensity: z.number().min(0).max(1),
@@ -1404,11 +1400,13 @@ const providerSettingsSchema = z.object({
 		hasDismissedSetupWizard: z.boolean(),
 		personaId: z.string().min(1),
 		personas: z.object({
+			preferences: personaPreferencesSchema.optional(),
 			custom: z.array(
 				z.object({
 					id: z.string().min(1),
 					name: z.string().min(1),
 					avatarPath: z.string(),
+					job: z.string().optional(),
 					avatarToken: z.string().optional().default(''),
 					soulPath: z.string().min(1),
 					createdAt: z.number()

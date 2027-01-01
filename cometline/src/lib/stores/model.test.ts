@@ -59,3 +59,31 @@ describe('modelStore.applyLimits', () => {
 		expect(modelStore.selected?.inputModalities).toEqual(['text', 'image']);
 	});
 });
+
+it('resolves inactive personas by exact pair and never changes the restored selection', () => {
+	const provider = {
+		id: 'p',
+		name: 'Test',
+		method: 'openai' as const,
+		enabled: true,
+		baseURL: '',
+		apiKey: '',
+		models: ['first', 'global', 'x:y'],
+		enabledModels: ['first', 'global', 'x:y'],
+		selectedModel: 'global'
+	};
+	const other = { ...provider, id: 'p:x', models: ['y'], enabledModels: ['y'] };
+	const preferences = { souma: { defaultModel: { providerId: 'p:x', modelId: 'y' } } };
+	modelStore.setProviders([provider, other], 'p', 'global', preferences);
+	expect(modelStore.resolveDefault('souma')?.providerId).toBe('p:x');
+	expect(modelStore.resolveDefault('orb')?.modelId).toBe('global');
+	modelStore.selectByProviderModel('p:x', 'y');
+	modelStore.setProviders([provider], 'p', 'global', preferences);
+	expect(modelStore.resolveDefault('souma')?.modelId).toBe('global');
+	expect(modelStore.selected?.providerId).toBe('p:x');
+	modelStore.selectDefault();
+	modelStore.setProviders([provider], 'missing', 'missing', preferences);
+	expect(modelStore.resolveDefault('souma')?.modelId).toBe('first');
+	modelStore.setProviders([]);
+	expect(modelStore.resolveDefault('souma')).toBeNull();
+});

@@ -97,7 +97,6 @@ export interface ResponseCompleteSoundSettings {
 
 export interface AppearanceSettings {
 	heroComposer: HeroComposerAppearance;
-	heroComposerByPersona: Record<string, HeroComposerAppearance>;
 	caretTrail: CaretTrailSettings;
 	terminal: TerminalAppearanceSettings;
 	responseCompleteSound: ResponseCompleteSoundSettings;
@@ -122,13 +121,24 @@ export interface CustomPersona {
 	createdAt: number;
 }
 
+export interface PersonaPreferences {
+	defaultModel?: { providerId: string; modelId: string };
+	heroComposer?: HeroComposerAppearance;
+	legacyModelId?: string;
+	modelImported?: boolean;
+}
+
+export type PersonaPreferenceChanges = {
+	[Key in 'defaultModel' | 'heroComposer']?: NonNullable<PersonaPreferences[Key]> | null;
+};
+
 export interface AppSettings {
 	openAtLogin: boolean;
 	hasSeenIntro: boolean;
 	hasCompletedSetup: boolean;
 	hasDismissedSetupWizard: boolean;
 	personaId: string;
-	personas: { custom: CustomPersona[] };
+	personas: { custom: CustomPersona[]; preferences?: Record<string, PersonaPreferences> };
 	miniWindowSessionId: string;
 	miniWindowLastActiveAt: number;
 	miniWindowInactivityTimeoutMinutes: number;

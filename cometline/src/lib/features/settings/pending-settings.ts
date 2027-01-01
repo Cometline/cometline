@@ -6,6 +6,7 @@ export type SettingsSection =
 	| 'memory'
 	| 'agent'
 	| 'connector'
+	| 'personas'
 	| 'appearance'
 	| 'shortcuts'
 	| 'app';
@@ -27,15 +28,11 @@ export function pendingSettingsSnapshot(settings: ProviderSettings): string {
 		defaultModelId: settings.defaultModelId ?? '',
 		defaultProviderId: settings.defaultProviderId ?? '',
 		appearance: {
-			heroComposer: { ...settings.appearance.heroComposer },
-			heroComposerByPersona: settings.appearance.heroComposerByPersona,
 			caretTrail: { ...settings.appearance.caretTrail },
 			terminal: { ...settings.appearance.terminal },
 			responseCompleteSound: { ...settings.appearance.responseCompleteSound }
 		},
 		app: {
-			personaId: settings.app?.personaId ?? 'minako',
-			personas: settings.app?.personas?.custom ?? [],
 			miniWindowInactivityTimeoutMinutes:
 				settings.app?.miniWindowInactivityTimeoutMinutes ?? 30
 		},
@@ -86,14 +83,10 @@ function connectorSectionSnapshot(settings: ProviderSettings): string {
 function appearanceSectionSnapshot(settings: ProviderSettings): string {
 	return JSON.stringify({
 		appearance: {
-			heroComposer: { ...settings.appearance.heroComposer },
-			heroComposerByPersona: settings.appearance.heroComposerByPersona,
 			caretTrail: { ...settings.appearance.caretTrail },
 			terminal: { ...settings.appearance.terminal },
 			responseCompleteSound: { ...settings.appearance.responseCompleteSound }
-		},
-		personaId: settings.app?.personaId ?? 'minako',
-		personas: settings.app?.personas?.custom ?? []
+		}
 	});
 }
 
@@ -153,8 +146,9 @@ export const SECTION_PERSISTENCE_HINTS: Record<
 		action: 'Connect, test, and refresh MCP servers'
 	},
 	appearance: {
-		pending: 'Hero composer, terminal, caret trail, response sound, and persona'
+		pending: 'Terminal, caret trail, and response sound'
 	},
+	personas: { instant: 'Save each persona in its editor' },
 	shortcuts: {
 		instant: 'Every shortcut binding'
 	},

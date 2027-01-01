@@ -1,4 +1,5 @@
-import type { ProviderConfig, ProviderMethod, Session } from '#lib/types.js';
+import { foreground } from './foreground.svelte.js';
+import type { PersonaPreferences, ProviderConfig, ProviderMethod, Session } from '#lib/types.js';
 import { isEmbeddingModelName } from '#lib/embedding-models.js';
 import type { InputModality } from '#lib/model-modalities.js';
 
@@ -76,29 +77,32 @@ function optionsFromProvider(
 function createModelStore() {
 	let options = $state<ModelOption[]>([]);
 	let selected = $state<ModelOption | null>(null);
-	let defaultProviderId = '';
-	let defaultModelId = '';
+	let defaultProviderId = $state('');
+	let defaultModelId = $state('');
 	let limitsByKey = $state(new Map<string, ModelLimitEntry>());
+	let preferences = $state<Record<string, PersonaPreferences>>({});
+
+	function findModel(pair: PersonaPreferences['defaultModel']) {
+		return (
+			pair &&
+			options.find((o) => o.providerId === pair.providerId && o.modelId === pair.modelId)
+		);
+	}
+
+	function resolveDefault(id: string): ModelOption | null {
+		return (
+			findModel(preferences[id]?.defaultModel) ??
+			findModel({ providerId: defaultProviderId, modelId: defaultModelId }) ??
+			options[0] ??
+			null
+		);
+	}
+
+	const personaDefault = $derived(findModel(preferences[foreground.id]?.defaultModel) ?? null);
+	const defaultOption = $derived(resolveDefault(foreground.id));
 
 	function syncSelected() {
-		if (selected) {
-			const match = options.find((option) => option.id === selected?.id);
-			if (match) {
-				selected = match;
-				return;
-			}
-		}
-		if (defaultProviderId && defaultModelId) {
-			const defaultOption = options.find(
-				(option) =>
-					option.providerId === defaultProviderId && option.modelId === defaultModelId
-			);
-			if (defaultOption) {
-				selected = defaultOption;
-				return;
-			}
-		}
-		selected = options[0] ?? null;
+		if (selected) selected = findModel(selected) ?? selected;
 	}
 
 	function select(option: ModelOption) {
@@ -106,16 +110,7 @@ function createModelStore() {
 	}
 
 	function selectDefault() {
-		if (defaultProviderId && defaultModelId) {
-			const match = options.find(
-				(o) => o.providerId === defaultProviderId && o.modelId === defaultModelId
-			);
-			if (match) {
-				selected = match;
-				return;
-			}
-		}
-		selected = options[0] ?? null;
+		selected = null;
 	}
 
 	function selectByProviderModel(providerId: string, modelId: string) {
@@ -145,8 +140,10 @@ function createModelStore() {
 	function setProviders(
 		providers: ProviderConfig[],
 		nextDefaultProviderId?: string,
-		nextDefaultModelId?: string
+		nextDefaultModelId?: string,
+		nextPreferences: Record<string, PersonaPreferences> = {}
 	) {
+		preferences = nextPreferences;
 		defaultProviderId = nextDefaultProviderId ?? '';
 		defaultModelId = nextDefaultModelId ?? '';
 		options = providers.flatMap((provider) => optionsFromProvider(provider, limitsByKey));
@@ -191,8 +188,12 @@ function createModelStore() {
 			return options;
 		},
 		get selected() {
-			return selected;
+			return selected ?? defaultOption;
 		},
+		get personaDefault() {
+			return personaDefault;
+		},
+		resolveDefault,
 		select,
 		selectDefault,
 		selectByProviderModel,

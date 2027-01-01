@@ -12,12 +12,12 @@ afterEach(() => {
 
 describe('spaceTint', () => {
 	it('follows the live hero composer glow for the active space', () => {
-		expect(spaceTint('orb', settingsStore.settings.appearance)).toBe(
+		expect(spaceTint('orb', settingsStore.settings.app.personas)).toBe(
 			'var(--hero-composer-glow-color)'
 		);
 	});
 
 	it('uses the stored glow color for a space that is not in front', () => {
-		expect(spaceTint('souma', settingsStore.settings.appearance)).toBe('#64b6f4');
+		expect(spaceTint('souma', settingsStore.settings.app.personas)).toBe('#64b6f4');
 	});
 });

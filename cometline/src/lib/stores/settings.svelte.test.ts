@@ -171,3 +171,148 @@ describe('settingsStore.fetchModelsFor', () => {
 		).not.toBeNull();
 	});
 });
+
+describe('persona preferences', () => {
+	const patch = vi.fn();
+	const keys = new Map<string, string>();
+	const orb = 'cometline:default-model:orb';
+	const souma = 'cometline:default-model:souma';
+	const pair = { providerId: 'test:p', modelId: 'model:v2' };
+	const legacy = 'test:p:model:v2';
+	function profile() {
+		const next = defaultSettings();
+		next.app.personas.custom = [
+			{
+				id: 'souma',
+				name: 'Souma',
+				avatarPath: '',
+				avatarToken: '',
+				soulPath: 'souma.md',
+				createdAt: 1,
+				job: 'synthetic'
+			}
+		];
+		next.providers = [
+			{
+				id: pair.providerId,
+				name: 'Test',
+				method: 'openai',
+				enabled: true,
+				baseURL: '',
+				apiKey: '',
+				models: ['first', pair.modelId],
+				enabledModels: ['first', pair.modelId],
+				selectedModel: 'first'
+			}
+		];
+		next.defaultProviderId = pair.providerId;
+		next.defaultModelId = 'first';
+		return next;
+	}
+	beforeEach(() => {
+		patch.mockReset();
+		keys.clear();
+		vi.stubGlobal('window', { electronAPI: { patchPersonaPreferences: patch } });
+		vi.stubGlobal('localStorage', {
+			getItem: (key: string) => keys.get(key) ?? null,
+			removeItem: (key: string) => keys.delete(key)
+		});
+		settingsStore.apply(profile());
+	});
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('imports every installed ID serially, retaining unresolved keys until a later match', async () => {
+		keys.set(orb, 'missing:model');
+		keys.set(souma, legacy);
+		keys.set('cometline:default-model:uninstalled', legacy);
+		const unresolved = profile();
+		unresolved.app.personas.preferences = {
+			orb: { modelImported: true, legacyModelId: 'missing:model' }
+		};
+		const saved = profile();
+		saved.app.personas.preferences = {
+			...unresolved.app.personas.preferences,
+			souma: { defaultModel: pair, modelImported: true }
+		};
+		patch.mockResolvedValueOnce(unresolved).mockResolvedValueOnce(saved);
+		settingsStore.apply(profile());
+		expect(keys.has(souma)).toBe(true);
+		await vi.waitFor(() => expect(keys.has(souma)).toBe(false));
+		expect(patch.mock.calls).toEqual([
+			[{ id: 'orb', importKey: 'missing:model', changes: { defaultModel: null } }],
+			[{ id: 'souma', importKey: legacy, changes: { defaultModel: pair } }]
+		]);
+		expect(keys.has(orb)).toBe(true);
+		expect(modelStore.resolveDefault('souma')?.modelId).toBe(pair.modelId);
+		expect(modelStore.resolveDefault('orb')?.modelId).toBe('first');
+		settingsStore.apply(saved);
+		expect(patch).toHaveBeenCalledTimes(2);
+		saved.providers.push({
+			...saved.providers[0],
+			id: 'missing',
+			models: ['model'],
+			enabledModels: ['model']
+		});
+		const retry = structuredClone(saved);
+		retry.app.personas.preferences = {
+			...saved.app.personas.preferences,
+			orb: { defaultModel: { providerId: 'missing', modelId: 'model' }, modelImported: true }
+		};
+		patch.mockResolvedValueOnce(retry);
+		settingsStore.apply(saved);
+		await vi.waitFor(() => expect(keys.has(orb)).toBe(false));
+		expect(modelStore.resolveDefault('orb')?.modelId).toBe('model');
+	});
+
+	it('ignores a stale import response after another window cleared the default', async () => {
+		keys.set(orb, legacy);
+		const old = profile();
+		old.app.personas.preferences = { orb: { defaultModel: pair, modelImported: true } };
+		patch.mockResolvedValueOnce(old);
+		settingsStore.apply(profile());
+		const cleared = profile();
+		cleared.app.personas.preferences = { orb: { modelImported: true } };
+		settingsStore.apply(cleared);
+		await Promise.resolve();
+		expect(patch).toHaveBeenCalledTimes(1);
+		expect(modelStore.resolveDefault('orb')?.modelId).toBe('first');
+		expect(keys.get(orb)).toBe(legacy);
+	});
+
+	it('keeps failed, unconfirmed and replaced sources and respects new-format defaults', async () => {
+		keys.set(orb, legacy);
+		patch.mockRejectedValueOnce(new Error('write failed')).mockResolvedValueOnce(profile());
+		settingsStore.apply(profile());
+		await vi.waitFor(() => expect(settingsStore.error).toBe('write failed'));
+		expect(keys.get(orb)).toBe(legacy);
+		settingsStore.apply(profile());
+		await Promise.resolve();
+		expect(keys.get(orb)).toBe(legacy);
+		const saved = profile();
+		saved.app.personas.preferences = { orb: { defaultModel: pair, modelImported: true } };
+		patch.mockResolvedValueOnce(saved);
+		settingsStore.apply(profile());
+		keys.set(orb, 'changed');
+		await Promise.resolve();
+		expect(keys.get(orb)).toBe('changed');
+		settingsStore.apply(saved);
+		expect(patch).toHaveBeenCalledTimes(3);
+	});
+
+	it('passes field expectations to Electron and propagates conflicts without optimistic changes', async () => {
+		patch.mockRejectedValueOnce(new Error('conflict'));
+		await expect(
+			settingsStore.patchPersonaPreferences(
+				'souma',
+				{ defaultModel: pair, heroComposer: null },
+				{ defaultModel: null }
+			)
+		).rejects.toThrow('conflict');
+		expect(patch).toHaveBeenCalledWith({
+			id: 'souma',
+			changes: { defaultModel: pair, heroComposer: null },
+			expected: { defaultModel: null }
+		});
+		expect(modelStore.resolveDefault('souma')?.modelId).toBe('first');
+	});
+});

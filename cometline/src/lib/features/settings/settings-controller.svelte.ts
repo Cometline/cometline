@@ -3,17 +3,10 @@ import { settingsStore } from '#lib/stores/settings.svelte.js';
 import {
 	sectionPendingDirty,
 	settingsPendingDirty,
-	type SettingsSection as PendingSettingsSection
+	type SettingsSection
 } from '#lib/features/settings/pending-settings.js';
 
-export type SettingsSection =
-	| 'models'
-	| 'memory'
-	| 'agent'
-	| 'connector'
-	| 'appearance'
-	| 'shortcuts'
-	| 'app';
+export type { SettingsSection };
 
 export function createSettingsController(deps: {
 	getDraft: () => ProviderSettings;
@@ -36,7 +29,7 @@ export function createSettingsController(deps: {
 			(activeSection === 'memory' && deps.getMemoryPanelBusy())
 	);
 
-	function navSectionDirty(section: PendingSettingsSection): boolean {
+	function navSectionDirty(section: SettingsSection): boolean {
 		if (section === 'memory') return memoryPendingDirty;
 		return sectionPendingDirty(section, deps.getDraft(), settingsStore.settings);
 	}

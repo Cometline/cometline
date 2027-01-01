@@ -529,12 +529,14 @@ describe('provider manual models', () => {
 	it('gives each space its own hero composer glow and defaults Souma to blue', () => {
 		const settings = defaultSettings();
 		expect(settings.appearance.heroComposer.presetId).toBe('clay');
-		expect(settings.appearance.heroComposerByPersona.minako.presetId).toBe('clay');
-		expect(settings.appearance.heroComposerByPersona.souma.presetId).toBe('blue');
-		expect(settings.appearance.heroComposerByPersona.souma.glowColor).toBe('#64b6f4');
+		expect(settings.appearance).not.toHaveProperty('heroComposerByPersona');
+		const other = normalizeSettings({
+			...settings,
+			app: { ...settings.app, personaId: 'souma', personas: { custom: [], preferences: {} } }
+		});
+		expect(other.appearance.heroComposer.glowColor).toBe('#64b6f4');
 	});
-
-	it('migrates a legacy global glow onto Orb and keeps Souma on blue', () => {
+	it('migrates a legacy global glow onto the previously active persona', () => {
 		const settings = normalizeSettings({
 			...defaultSettings(),
 			appearance: {
@@ -549,12 +551,35 @@ describe('provider manual models', () => {
 			app: { ...defaultSettings().app, personaId: 'souma' }
 		});
 
-		expect(settings.appearance.heroComposerByPersona.orb.presetId).toBe('rose');
-		expect(settings.appearance.heroComposerByPersona.souma.presetId).toBe('blue');
-		expect(settings.appearance.heroComposer.presetId).toBe('blue');
+		expect(settings.app.personas.preferences?.souma?.heroComposer?.presetId).toBe('rose');
+		expect(settings.app.personas.preferences?.orb).toBeUndefined();
+		expect(settings.appearance.heroComposer.presetId).toBe('rose');
 		expect(() => validateSettings(settings)).not.toThrow();
 	});
 
+	it('keeps stored preferences above legacy defaults and never recreates a cleared glow', () => {
+		const base = defaultSettings();
+		const defaultModel = { providerId: 'p', modelId: 'a:b' };
+		const prefs = {
+			orb: {
+				defaultModel,
+				heroComposer: { ...base.appearance.heroComposer, presetId: 'blue' as const }
+			}
+		};
+		const first = normalizeSettings({
+			...base,
+			app: { ...base.app, personas: { custom: [], preferences: prefs } },
+			appearance: {
+				...base.appearance,
+				heroComposerByPersona: { orb: base.appearance.heroComposer }
+			}
+		});
+		expect(first.appearance.heroComposer.presetId).toBe('blue');
+		delete first.app.personas.preferences!.orb!.heroComposer;
+		const next = parseAndNormalizeSettings(first);
+		expect(next.app.personas.preferences).toEqual({ orb: { defaultModel } });
+		expect(next.appearance.heroComposer.presetId).toBe('clay');
+	});
 	it('applies the active space glow after a persona switch', () => {
 		const base = defaultSettings();
 		const settings = normalizeSettings({
@@ -578,6 +603,6 @@ describe('provider manual models', () => {
 		});
 
 		expect(settings.appearance.heroComposer.glowColor).toBe('#64b6f4');
-		expect(settings.appearance.heroComposerByPersona.minako.glowColor).toBe('#f43f5e');
+		expect(settings.app.personas.preferences?.minako?.heroComposer?.glowColor).toBe('#f43f5e');
 	});
 });
