@@ -35,19 +35,23 @@ func hashBytes(raw []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func orbProposalDir() (string, error) {
+func personaProposalDir(personaID string) (string, error) {
 	data, err := paths.DataDir()
 	if err != nil {
 		return "", err
 	}
-	dir := filepath.Join(data, "personas", orbPersonaID)
+	id := strings.TrimSpace(personaID)
+	if id == "" {
+		return "", errors.New("persona is required")
+	}
+	dir := filepath.Join(data, "personas", id)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
 	return dir, nil
 }
 
-func liveSoulPath() (string, error) {
+func liveSoulPathFor(personaID string) (string, error) {
 	if override := strings.TrimSpace(os.Getenv("COMETMIND_SYSTEM_PROMPT_PATH")); override != "" {
 		return override, nil
 	}
@@ -73,19 +77,19 @@ func liveSoulPath() (string, error) {
 	if len(raw) > 0 {
 		_ = json.Unmarshal(raw, &desktop)
 	}
-	if prompt := strings.TrimSpace(desktop.Paths[orbPersonaID]); prompt != "" {
+	if prompt := strings.TrimSpace(desktop.Paths[personaID]); prompt != "" {
 		return prompt, nil
 	}
 	for _, row := range desktop.App.Personas.Custom {
-		if strings.TrimSpace(row.ID) == orbPersonaID && strings.TrimSpace(row.SoulPath) != "" {
+		if strings.TrimSpace(row.ID) == personaID && strings.TrimSpace(row.SoulPath) != "" {
 			return strings.TrimSpace(row.SoulPath), nil
 		}
 	}
 	return "", errors.New("live SOUL could not be read")
 }
 
-func liveSoulHash() (string, error) {
-	soulPath, err := liveSoulPath()
+func liveSoulHashFor(personaID string) (string, error) {
+	soulPath, err := liveSoulPathFor(personaID)
 	if err != nil {
 		return "", err
 	}
@@ -97,7 +101,7 @@ func liveSoulHash() (string, error) {
 }
 
 // writeOrbSoulProposal stores a pending SOUL edit for Settings review.
-func writeOrbSoulProposal(proposedSoul, reason string) (proposalMeta, error) {
+func writePersonaSoulProposal(personaID, proposedSoul, reason string) (proposalMeta, error) {
 	trimmed := strings.TrimSpace(proposedSoul)
 	if trimmed == "" {
 		return proposalMeta{}, errors.New("soul_markdown is required")
@@ -112,11 +116,11 @@ func writeOrbSoulProposal(proposedSoul, reason string) (proposalMeta, error) {
 	if utf8.RuneCountInString(reason) > maxProposalReasonRunes {
 		return proposalMeta{}, errors.New("reason is too long")
 	}
-	baseHash, err := liveSoulHash()
+	baseHash, err := liveSoulHashFor(personaID)
 	if err != nil {
 		return proposalMeta{}, err
 	}
-	dir, err := orbProposalDir()
+	dir, err := personaProposalDir(personaID)
 	if err != nil {
 		return proposalMeta{}, err
 	}

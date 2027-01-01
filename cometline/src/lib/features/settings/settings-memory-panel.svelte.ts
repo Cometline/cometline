@@ -34,6 +34,7 @@ export function createSettingsMemoryPanel(deps: {
 	getProviders: () => ProviderConfig[];
 	getSavedEmbedding: () => SavedEmbeddingRef | undefined;
 	onEmbeddingSaved?: (embedding: MemorySettings['embedding']) => void | Promise<void>;
+	getPersonaId?: () => string | null | undefined;
 }) {
 	const s = $state({
 		settings: null as MemorySettings | null,
@@ -167,7 +168,11 @@ export function createSettingsMemoryPanel(deps: {
 		s.loadError = '';
 		s.memoryStatus = '';
 		try {
-			const [loaded, list] = await Promise.all([getMemorySettings(), listMemories()]);
+			const personaId = deps.getPersonaId?.()?.trim();
+			const [loaded, list] = await Promise.all([
+				getMemorySettings(),
+				personaId ? listMemories(personaId) : Promise.resolve({ memories: [] })
+			]);
 			const mergedEmbedding = mergeEmbeddingFields(
 				loaded.embedding,
 				deps.getSavedEmbedding()
@@ -349,7 +354,9 @@ export function createSettingsMemoryPanel(deps: {
 		}
 		s.searching = true;
 		try {
-			const res = await searchMemories(query, 20);
+			const personaId = deps.getPersonaId?.()?.trim();
+			if (!personaId) return;
+			const res = await searchMemories(query, 20, personaId);
 			if (s.searchQuery.trim() !== query) return;
 			s.memories = res.memories;
 		} catch (error) {
@@ -379,13 +386,18 @@ export function createSettingsMemoryPanel(deps: {
 	async function addMemory() {
 		if (!s.newContent.trim()) return;
 		try {
-			const rec = await createMemory({
-				content: s.newContent.trim(),
-				kind: s.newKind,
-				application_policy:
-					s.newKind === 'preference' ? s.newApplicationPolicy : 'relevant',
-				retention_policy: s.newRetentionPolicy
-			});
+			const personaId = deps.getPersonaId?.()?.trim();
+			if (!personaId) return;
+			const rec = await createMemory(
+				{
+					content: s.newContent.trim(),
+					kind: s.newKind,
+					application_policy:
+						s.newKind === 'preference' ? s.newApplicationPolicy : 'relevant',
+					retention_policy: s.newRetentionPolicy
+				},
+				personaId
+			);
 			s.fullMemories = [rec, ...s.fullMemories];
 			if (!s.searchQuery.trim()) {
 				s.memories = s.fullMemories;
@@ -413,7 +425,9 @@ export function createSettingsMemoryPanel(deps: {
 
 	async function removeMemory(id: string) {
 		try {
-			await deleteMemory(id);
+			const personaId = deps.getPersonaId?.()?.trim();
+			if (!personaId) return;
+			await deleteMemory(id, personaId);
 			s.fullMemories = s.fullMemories.filter((m) => m.id !== id);
 			s.memories = s.memories.filter((m) => m.id !== id);
 		} catch (error) {

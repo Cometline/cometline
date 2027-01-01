@@ -67,13 +67,14 @@ var wirePayloads = map[Kind]func(Event) any{
 
 func queuePoppedPayload(e Event) any {
 	return struct {
-		Type        string `json:"type"`
-		ID          string `json:"id,omitempty"`
-		Source      string `json:"source"`
-		SessionID   string `json:"session_id,omitempty"`
-		Text        string `json:"text,omitempty"`
-		DisplayText string `json:"display_text,omitempty"`
-	}{string(e.Kind), e.ID, e.SteerSource, e.SessionID, e.Text, e.DisplayText}
+		Type        string        `json:"type"`
+		ID          string        `json:"id,omitempty"`
+		Source      string        `json:"source"`
+		SessionID   string        `json:"session_id,omitempty"`
+		Text        string        `json:"text,omitempty"`
+		DisplayText string        `json:"display_text,omitempty"`
+		Handoff     *HandoffReply `json:"handoff,omitempty"`
+	}{string(e.Kind), e.ID, e.SteerSource, e.SessionID, e.Text, e.DisplayText, e.Handoff}
 }
 
 func toolCallPayload(e Event) any {
@@ -269,6 +270,9 @@ func errorPayload(e Event) any {
 // Kinds share a JSON name (e.g. "id", "message"), so decoding fans each shared
 // field out to every Event field that marshals from it.
 type eventWire struct {
+	Handoff          *HandoffReply       `json:"handoff"`
+	SteerSource      string              `json:"source"`
+	DisplayText      string              `json:"display_text"`
 	Type             string              `json:"type"`
 	Delta            string              `json:"delta"`
 	Text             string              `json:"text"`
@@ -362,6 +366,9 @@ func (w eventWire) event() Event {
 		InboxOpenCount:      w.OpenCount,
 		InboxArchiveReason:  w.ArchiveReason,
 		SessionID:           w.SessionID,
+		Handoff:             w.Handoff,
+		SteerSource:         w.SteerSource,
+		DisplayText:         w.DisplayText,
 		Phase:               w.Phase,
 		StatusMessage:       w.Message,
 		TextChars:           w.TextChars,

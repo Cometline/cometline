@@ -24,7 +24,7 @@
 	import { createSettingsController } from '../settings-controller.svelte';
 	import { createSettingsPanelController } from '../settings-panel-controller.svelte';
 	import { createSettingsPanelPersonaEditor } from '../settings-panel-persona-editor.svelte';
-	import { previewDraftHeroComposer } from '../settings-panel-hero-preview.svelte';
+
 	import type { SettingsPanelMode } from '../settings-panel-types';
 	import {
 		countEnabledModels,
@@ -77,21 +77,22 @@
 	});
 
 	const personaEditor = createSettingsPanelPersonaEditor({
+		getApp: () => settingsStore.settings.app,
+		patchPersonaPreferences: (id, changes, expected) =>
+			settingsStore.patchPersonaPreferences(id, changes, expected),
 		saveCustomPersona: panelController.saveCustomPersona,
 		deleteCustomPersona: panelController.deleteCustomPersona
 	});
 
 	onMount(() => {
-		void personaEditor.refreshCustomPersonas();
 		void refreshOrbSoulProposalPending();
 		const detachProposal = window.electronAPI?.onOrbSoulProposalChanged?.(() => {
 			void refreshOrbSoulProposalPending();
 			void personaEditor.checkPersonaEditorSoulStale();
 		});
-		const detachSettings = window.electronAPI?.onProviderSettingsChanged?.(() => {
-			void personaEditor.refreshCustomPersonas();
+		const detachSettings = window.electronAPI?.onProviderSettingsChanged?.((settings) => {
 			void refreshOrbSoulProposalPending();
-			void personaEditor.checkPersonaEditorSoulStale();
+			void personaEditor.refreshOpenProfile(settings.app);
 		});
 		return () => {
 			detachProposal?.();
@@ -117,7 +118,11 @@
 		)
 	);
 
-	previewDraftHeroComposer(() => draft.appearance.heroComposer);
+	$effect(() => {
+		const { personas, personaId } = settingsStore.settings.app;
+		draft.app.personas = $state.snapshot(personas);
+		draft.app.personaId = personaId;
+	});
 
 	onMount(() => panelController.initElectron());
 </script>
@@ -190,7 +195,6 @@
 							bind:defaultModelId={draft.defaultModelId}
 							bind:defaultProviderId={draft.defaultProviderId}
 							providers={draft.providers}
-							memoryPanel={memoryPanel?.controller()}
 						/>
 					</div>
 					{#key panelController.memoryPanelKey}
@@ -217,18 +221,6 @@
 							</div>
 						{/key}
 					</div>
-				{:else if settingsController.activeSection === 'agent'}
-					<div class="settings-panel-stack">
-						<SettingsTabPersistence section="agent" />
-						{#key panelController.cometmindPanelKey}
-							<SettingsCometMindPanel
-								bind:this={cometmindPanel}
-								bind:cometmind={draft.cometmind}
-								providers={draft.providers}
-								onPickWorkspace={panelController.pickGatewayWorkspace}
-							/>
-						{/key}
-					</div>
 				{:else if settingsController.activeSection === 'connector'}
 					<div class="settings-panel-stack">
 						<SettingsTabPersistence section="connector" />
@@ -240,24 +232,24 @@
 							/>
 						{/key}
 					</div>
-				{:else if settingsController.activeSection === 'appearance'}
-					<div class="settings-panel-stack">
-						<SettingsTabPersistence section="appearance" />
-						<SettingsAppearancePanel
-							personaId={draft.app.personaId}
-							bind:appearance={draft.appearance.heroComposer}
-							bind:caretTrail={draft.appearance.caretTrail}
-							bind:terminal={draft.appearance.terminal}
-							bind:responseCompleteSound={draft.appearance.responseCompleteSound}
-						/>
-						<SettingsPanelPersonaSection
-							app={draft.app}
-							editor={personaEditor}
-							onSelectPersona={panelController.setPersonaId}
-						/>
+				{:else if settingsController.activeSection === 'personas'}
+					<div class="persona-page">
+						<SettingsTabPersistence section="personas" />
+						<div class="persona-shell">
+							<aside class="persona-sidebar">
+								<SettingsPanelPersonaSection
+									app={settingsStore.settings.app}
+									editor={personaEditor}
+								/>
+							</aside>
+							<section class="persona-detail scrollbar-none">
+								<SettingsPanelPersonaDialogs
+									editor={personaEditor}
+									showSave={false}
+								/>
+							</section>
+						</div>
 					</div>
-
-					<SettingsPanelPersonaDialogs editor={personaEditor} />
 				{:else if settingsController.activeSection === 'shortcuts'}
 					<div class="settings-panel-stack">
 						<SettingsTabPersistence section="shortcuts" />
@@ -269,6 +261,17 @@
 				{:else}
 					<div class="settings-panel-stack">
 						<SettingsTabPersistence section="app" />
+						<SettingsCometMindPanel
+							bind:this={cometmindPanel}
+							bind:cometmind={draft.cometmind}
+							providers={draft.providers}
+							onPickWorkspace={panelController.pickGatewayWorkspace}
+						/>
+						<SettingsAppearancePanel
+							bind:caretTrail={draft.appearance.caretTrail}
+							bind:terminal={draft.appearance.terminal}
+							bind:responseCompleteSound={draft.appearance.responseCompleteSound}
+						/>
 						<SettingsGeneralPanel
 							bind:openAtLogin={draft.app.openAtLogin}
 							bind:screenCapturePreferred={draft.app.screenCapturePreferred}
@@ -302,6 +305,13 @@
 			saveDisabled={settingsController.saveDisabled}
 			onDiscard={panelController.discardSettings}
 			onSave={panelController.save}
+			personaSave={settingsController.activeSection === 'personas' &&
+			personaEditor.personaEditorOpen
+				? {
+						busy: personaEditor.personaEditorBusy,
+						save: () => void personaEditor.submitPersonaEditor()
+					}
+				: undefined}
 		/>
 	</div>
 </div>
@@ -389,6 +399,51 @@
 
 	.memory-panel-host[hidden] {
 		display: none;
+	}
+
+	.persona-page {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		min-width: 0;
+	}
+
+	.persona-shell {
+		display: grid;
+		grid-template-columns: 220px minmax(0, 1fr);
+		gap: 14px;
+		min-height: 480px;
+		align-items: start;
+	}
+
+	.persona-sidebar {
+		min-width: 0;
+		padding-right: 12px;
+		border-right: 1px solid var(--border-soft);
+	}
+
+	.persona-detail {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		min-width: 0;
+		max-height: min(640px, calc(100vh - 220px));
+		overflow: hidden;
+		padding: 4px 4px 16px;
+	}
+
+	.persona-detail :global(.persona-filters) {
+		position: sticky;
+		top: 0;
+		z-index: 2;
+		flex: 0 0 auto;
+	}
+
+	.persona-detail :global(.persona-editor-panel),
+	.persona-detail :global([aria-label='Persona memories']),
+	.persona-detail :global([aria-label='Persona Discord gateway']) {
+		min-height: 0;
+		overflow: auto;
 	}
 
 	@media (max-width: 780px) {

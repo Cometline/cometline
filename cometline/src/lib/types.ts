@@ -97,7 +97,6 @@ export interface ResponseCompleteSoundSettings {
 
 export interface AppearanceSettings {
 	heroComposer: HeroComposerAppearance;
-	heroComposerByPersona: Record<string, HeroComposerAppearance>;
 	caretTrail: CaretTrailSettings;
 	terminal: TerminalAppearanceSettings;
 	responseCompleteSound: ResponseCompleteSoundSettings;
@@ -122,13 +121,39 @@ export interface CustomPersona {
 	createdAt: number;
 }
 
+export interface PersonaDiscordGateway {
+	enabled: boolean;
+	botToken: string;
+	botTokenEnv: string;
+	providerId: string;
+	modelId: string;
+	allowedUsers: string[];
+	allowedChannels: string[];
+	requireMention: boolean;
+	workspacePath: string;
+}
+
+export interface PersonaPreferences {
+	defaultModel?: { providerId: string; modelId: string };
+	heroComposer?: HeroComposerAppearance;
+	discord?: PersonaDiscordGateway;
+	legacyModelId?: string;
+	modelImported?: boolean;
+}
+
+export type PersonaPreferenceChanges = {
+	[Key in 'defaultModel' | 'heroComposer' | 'discord']?: NonNullable<
+		PersonaPreferences[Key]
+	> | null;
+};
+
 export interface AppSettings {
 	openAtLogin: boolean;
 	hasSeenIntro: boolean;
 	hasCompletedSetup: boolean;
 	hasDismissedSetupWizard: boolean;
 	personaId: string;
-	personas: { custom: CustomPersona[] };
+	personas: { custom: CustomPersona[]; preferences?: Record<string, PersonaPreferences> };
 	miniWindowSessionId: string;
 	miniWindowLastActiveAt: number;
 	miniWindowInactivityTimeoutMinutes: number;
@@ -168,6 +193,7 @@ export type ChatItem =
 	| {
 			id: string;
 			type: 'assistant';
+			handoff?: import('./features/chat/parse-handoff-reply').HandoffReply;
 			text: string;
 			images?: MediaAttachment[];
 			pending?: boolean;

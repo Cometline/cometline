@@ -12,6 +12,7 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/event"
+	"github.com/Cometline/cometline/cometmind/internal/id"
 	"github.com/Cometline/cometline/cometmind/internal/logging"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
@@ -48,6 +49,8 @@ type dialogue struct {
 }
 
 type handoffResult struct {
+	HandoffID string `json:"handoff_id"`
+	PersonaID string `json:"persona_id"`
 	SessionID string `json:"session_id"`
 	Status    string `json:"status"`
 	Reply     string `json:"reply,omitempty"`
@@ -56,7 +59,8 @@ type handoffResult struct {
 
 type pendingHandoff struct {
 	callerID   string
-	targetID   string
+	card       spaces.Card
+	personaID  string
 	dialogue   *dialogue
 	questionID string
 	done       chan struct{}
@@ -162,40 +166,38 @@ func (a *App) acceptHandoff(ctx context.Context, from, target session.Session, r
 			return spaces.Card{}, errHandoffFile
 		}
 	}
+	card := spaces.Card{HandoffID: id.New(), SessionID: target.ID, Status: handoffPending}
 	if a.runs.Running(target.ID) {
 		notice := make(chan steerPopNotice, 1)
-		if !a.enqueueHandoffQuestion(target.ID, from, req, d, notice) {
-			return spaces.Card{SessionID: target.ID, Status: handoffPending}, nil
-		}
-		item := a.trackHandoff(from.ID, target.ID, d, "")
+		item := a.trackHandoff(from.ID, card, req.ToPersonaID, d, "")
+		a.enqueueHandoffQuestion(target.ID, from, req, d, notice)
 		a.noteSteerEnqueued(target.ID)
 		go a.waitSteeredHandoff(from, target, item, notice)
-		return spaces.Card{SessionID: target.ID, Status: handoffPending}, nil
+		return card, nil
 	}
 	msg, err := a.appendHandoffQuestion(context.WithoutCancel(ctx), from, target.ID, req)
 	if err != nil {
 		return spaces.Card{}, err
 	}
-	item := a.trackHandoff(from.ID, target.ID, d, msg.ID)
+	item := a.trackHandoff(from.ID, card, req.ToPersonaID, d, msg.ID)
 	go a.deliverHandoff(from, target, d, item)
-	return spaces.Card{SessionID: target.ID, Status: handoffPending}, nil
+	return card, nil
 }
 
-func (a *App) enqueueHandoffQuestion(targetID string, from session.Session, req spaces.HandoffRequest, d *dialogue, notice chan steerPopNotice) bool {
+func (a *App) enqueueHandoffQuestion(targetID string, from session.Session, req spaces.HandoffRequest, d *dialogue, notice chan steerPopNotice) {
 	name := config.PersonName(spaces.Persona(from))
 	text := name + " asks: " + req.Text
 	display := name + ": " + req.Text
 	if len(req.FileIDs) > 0 {
 		text += "\n\nAttached file IDs: " + strings.Join(req.FileIDs, ", ")
 	}
-	_, accepted := a.enqueueUserSteer(targetID, steerItem{
+	a.enqueueUserSteer(targetID, steerItem{
 		Text:        text,
 		DisplayText: display,
 		Blocks:      []session.ContentBlock{{Type: "text", Text: text}},
 		dialogue:    d,
 		notice:      notice,
 	})
-	return accepted
 }
 
 func (a *App) waitSteeredHandoff(from, target session.Session, item *pendingHandoff, notice chan steerPopNotice) {
@@ -235,10 +237,11 @@ func (a *App) waitSteeredHandoff(from, target session.Session, item *pendingHand
 	result = handoffResult{SessionID: target.ID, Status: handoffCompleted, Reply: reply}
 }
 
-func (a *App) trackHandoff(callerID, targetID string, d *dialogue, questionID string) *pendingHandoff {
+func (a *App) trackHandoff(callerID string, card spaces.Card, personaID string, d *dialogue, questionID string) *pendingHandoff {
 	item := &pendingHandoff{
 		callerID:   callerID,
-		targetID:   targetID,
+		card:       card,
+		personaID:  personaID,
 		dialogue:   d,
 		questionID: questionID,
 		done:       make(chan struct{}),
@@ -619,6 +622,8 @@ func (a *App) finishHandoff(callerID string, done *pendingHandoff, result handof
 		a.handoffRuns[callerID] = kept
 	}
 	a.handoffs.Unlock()
+	result.HandoffID = done.card.HandoffID
+	result.PersonaID = done.personaID
 	a.enqueueHandoffSteer(callerID, result)
 	a.wakeCaller(callerID, done.dialogue)
 }

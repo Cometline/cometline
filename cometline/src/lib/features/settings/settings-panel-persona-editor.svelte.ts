@@ -1,5 +1,11 @@
+import type { AppSettings, CustomPersona } from '#lib/types.js';
+import { createPreferenceDraft, type PatchPreferences } from './persona-preference-draft.svelte';
 import { deleteSession, listAllSessions } from '#lib/client/cometmind.js';
-import type { DeleteCustomPersonaResult, SaveCustomPersonaResult } from '#lib/electron-api.js';
+import type {
+	DeleteCustomPersonaResult,
+	SaveCustomPersonaResult,
+	ElectronAPI
+} from '#lib/electron-api.js';
 import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 import {
 	DEFAULT_PERSONA_ID,
@@ -21,36 +27,52 @@ import {
 
 export type PersonaAvatarMode = 'face' | 'image';
 
-export interface CustomPersonaLike {
-	id: string;
-	name: string;
-	job?: string;
-	avatarPath: string;
-	avatarToken: string;
-	soulPath: string;
-	createdAt: number;
-}
-
+export type PersonaSavePayload = Parameters<ElectronAPI['saveCustomPersona']>[0];
 export function createSettingsPanelPersonaEditor(deps: {
-	saveCustomPersona: (payload: {
-		id?: string;
-		name: string;
-		soulMarkdown: string;
-		avatarDataUrl?: string;
-		avatarToken?: string;
-		job?: string;
-	}) => Promise<SaveCustomPersonaResult>;
+	getApp?: () => AppSettings;
+	patchPersonaPreferences?: PatchPreferences;
+	saveCustomPersona: (payload: PersonaSavePayload) => Promise<SaveCustomPersonaResult>;
 	deleteCustomPersona: (id: string) => Promise<DeleteCustomPersonaResult>;
 }) {
-	let customPersonas = $state<CustomPersonaLike[]>([]);
 	let soulPreviewOpen = $state(false);
 	let soulPreviewText = $state('');
 	let soulPreviewLabel = $state('');
 	let soulPreviewCopied = $state(false);
 	let personaEditorOpen = $state(false);
+	let personaFilter = $state<'identity' | 'memory' | 'agent'>('identity');
 	let personaEditorId = $state<string | undefined>(undefined);
-	let personaEditorName = $state('');
-	let personaEditorJob = $state('');
+	let original = $state<CustomPersona>();
+	let nameDraft = $state<string>();
+	let jobDraft = $state<string>();
+	let expectedJob = '';
+	let nameBaseline = '';
+	let originalLabel = $state('');
+	const row = $derived(
+		deps.getApp
+			? deps.getApp().personas.custom.find((item) => item.id === personaEditorId)
+			: original
+	);
+	const savedName = $derived(row?.name ?? originalLabel);
+	const savedJob = $derived(row ? (row.job ?? '') : personaEditorId === 'orb' ? ORB_JOB : '');
+	const preferences = createPreferenceDraft(
+		() =>
+			personaEditorId ? (deps.getApp?.().personas.preferences?.[personaEditorId] ?? {}) : {},
+		() => personaEditorId
+	);
+	let savedImage = $state<string>();
+	let editGeneration = 0;
+	function beginEdit(persona?: CustomPersona, label = '') {
+		editGeneration++;
+		original = persona;
+		originalLabel = label;
+		nameDraft = undefined;
+		jobDraft = undefined;
+		savedImage = undefined;
+		personaEditorSoulBaseline = '';
+		personaEditorSoulStale = false;
+		preferences.reset();
+	}
+
 	let personaEditorSoul = $state('');
 	let personaEditorAvatarDataUrl = $state<string | undefined>(undefined);
 	let personaEditorAvatarToken = $state('');
@@ -62,36 +84,31 @@ export function createSettingsPanelPersonaEditor(deps: {
 	let personaEditorBuiltin = $state(false);
 	let personaEditorSoulBaseline = $state('');
 	let personaEditorSoulStale = $state(false);
-	let personaOverrides = $state<CustomPersonaLike[]>([]);
+
 	let uploadGeneration = 0;
 
-	async function capturePersonaEditorSoulBaseline(personaId: string | undefined) {
-		if (!window.electronAPI?.readBuiltinSoul || !personaId) {
-			personaEditorSoulBaseline = personaEditorSoul;
-			personaEditorSoulStale = false;
-			return;
-		}
-		const soul = await window.electronAPI.readBuiltinSoul(personaId);
-		personaEditorSoulBaseline = soul.ok ? soul.content : personaEditorSoul;
-		personaEditorSoulStale = false;
-	}
-
-	async function checkPersonaEditorSoulStale() {
+	async function checkPersonaEditorSoulStale(refreshClean = false) {
 		if (!personaEditorOpen || !personaEditorId || !window.electronAPI?.readBuiltinSoul) {
 			personaEditorSoulStale = false;
 			return;
 		}
+		const generation = editGeneration;
 		const soul = await window.electronAPI.readBuiltinSoul(personaEditorId);
-		if (!soul.ok) return;
+		if (!soul.ok || generation !== editGeneration) return;
+		if (refreshClean && personaEditorSoul === personaEditorSoulBaseline) {
+			personaEditorSoulBaseline = personaEditorSoul = soul.content;
+		}
 		personaEditorSoulStale = soul.content !== personaEditorSoulBaseline;
 	}
 
 	async function reloadPersonaEditorSoul() {
 		if (!personaEditorId || !window.electronAPI?.readBuiltinSoul) return;
+		const generation = editGeneration;
 		const soul = await window.electronAPI.readBuiltinSoul(personaEditorId);
-		if (!soul.ok) return;
+		if (!soul.ok || generation !== editGeneration) return;
 		personaEditorSoul = soul.content;
-		await capturePersonaEditorSoulBaseline(personaEditorId);
+		personaEditorSoulBaseline = soul.content;
+		personaEditorSoulStale = false;
 	}
 
 	function faceFromToken(token: string, seed: string): string {
@@ -113,13 +130,6 @@ export function createSettingsPanelPersonaEditor(deps: {
 
 	function pick<T>(items: readonly T[]): T {
 		return items[Math.floor(Math.random() * items.length)]!;
-	}
-
-	async function refreshCustomPersonas() {
-		if (!window.electronAPI?.listCustomPersonas) return;
-		const listed = await window.electronAPI.listCustomPersonas();
-		personaOverrides = listed.filter((persona) => persona.id === 'orb');
-		customPersonas = listed.filter((persona) => persona.id !== 'orb');
 	}
 
 	async function openBuiltinSoulPreview(personaId: string, label: string) {
@@ -150,62 +160,100 @@ export function createSettingsPanelPersonaEditor(deps: {
 		soulPreviewOpen = false;
 	}
 
-	function personaLabel(id: string, fallback: string) {
-		return personaOverrides.find((persona) => persona.id === id)?.name || fallback;
+	function openBuiltinPersonaEditor(
+		id: BuiltinPersonaId,
+		label: string,
+		override = deps.getApp?.().personas.custom.find((item) => item.id === id)
+	) {
+		return openExisting(id, label, override, true);
 	}
-
-	async function openBuiltinPersonaEditor(id: BuiltinPersonaId, label: string) {
-		personaEditorBuiltin = true;
+	function openPersonaEditorForEdit(persona: CustomPersona) {
+		return openExisting(persona.id, persona.name, persona, false);
+	}
+	async function openExisting(
+		id: string,
+		label: string,
+		persona: CustomPersona | undefined,
+		builtin: boolean
+	) {
+		beginEdit(persona, label);
+		const generation = editGeneration;
+		personaEditorBuiltin = builtin;
 		personaEditorId = id;
-		personaEditorName = personaLabel(id, label);
-		personaEditorJob =
-			personaOverrides.find((persona) => persona.id === id)?.job ??
-			(id === 'orb' ? ORB_JOB : '');
-		personaEditorAvatarDataUrl = undefined;
-		personaEditorAvatarToken = personaAvatarToken(
-			resolvePersona(id, [...personaOverrides, ...customPersonas])
-		);
-		if (personaEditorAvatarToken) {
-			personaEditorAvatarToken = faceFromToken(personaEditorAvatarToken, id);
-		}
-		rememberAvatar(personaEditorAvatarToken);
 		personaEditorError = '';
 		personaEditorSoul = '';
 		personaEditorOpen = true;
-		uploadGeneration += 1;
-		if (!personaEditorAvatarToken && window.electronAPI?.readPersonaAvatar) {
+		await loadAvatar(id, persona);
+		if (generation !== editGeneration) return;
+		if (window.electronAPI?.readBuiltinSoul) {
+			const soul = await window.electronAPI.readBuiltinSoul(id);
+			if (generation !== editGeneration || !soul.ok) return;
+			personaEditorSoulBaseline = soul.content;
+			if (!personaEditorSoul) personaEditorSoul = soul.content;
+		}
+	}
+
+	async function loadAvatar(id: string, persona?: CustomPersona) {
+		savedImage = undefined;
+		personaEditorAvatarDataUrl = undefined;
+		const token = personaAvatarToken(resolvePersona(id, persona ? [persona] : []));
+		personaEditorAvatarToken = token ? faceFromToken(token, id) : '';
+		rememberAvatar(personaEditorAvatarToken);
+
+		const upload = ++uploadGeneration;
+		if (!token && window.electronAPI?.readPersonaAvatar) {
 			const avatar = await window.electronAPI.readPersonaAvatar(id);
-			if (avatar.ok) {
-				personaEditorAvatarDataUrl = avatar.dataUrl;
+
+			if (avatar.ok && upload === uploadGeneration) {
+				savedImage = personaEditorAvatarDataUrl = avatar.dataUrl;
 				personaEditorAvatarMode = 'image';
 			}
 		}
-		if (window.electronAPI?.readBuiltinSoul) {
-			const soul = await window.electronAPI.readBuiltinSoul(id);
-			if (soul.ok) personaEditorSoul = soul.content;
-		}
-		await capturePersonaEditorSoulBaseline(id);
 	}
-
+	const avatarChanged = $derived(
+		personaEditorSavedToken !== personaEditorAvatarToken ||
+			savedImage !== personaEditorAvatarDataUrl
+	);
+	function differentAvatar(persona?: CustomPersona) {
+		return (
+			original?.avatarToken !== persona?.avatarToken ||
+			original?.avatarPath !== persona?.avatarPath
+		);
+	}
+	async function refreshOpenProfile(app: AppSettings) {
+		if (!personaEditorOpen || !personaEditorId || personaEditorBusy) return;
+		const latest = app.personas.custom.find((item) => item.id === personaEditorId);
+		if (!latest && original) return;
+		if (!avatarChanged && differentAvatar(latest)) {
+			original = latest;
+			await loadAvatar(personaEditorId, latest);
+		}
+		await checkPersonaEditorSoulStale(true);
+	}
 	async function resetBuiltinPersona(id: string) {
-		if (!window.electronAPI?.resetBuiltinPersona) return;
+		if (
+			!window.electronAPI?.resetBuiltinPersona ||
+			!window.confirm('Reset the profile, including job, avatar and SOUL?')
+		)
+			return false;
 		const result = await window.electronAPI.resetBuiltinPersona(id);
-		if (!result.ok) return;
-		personaOverrides = personaOverrides.filter((persona) => persona.id !== id);
+		if (!result.ok) {
+			personaEditorError = result.error;
+			return;
+		}
 		personaAvatarCache.invalidate(id);
+		return true;
 	}
 
 	async function resetOpenBuiltinPersona() {
 		if (!personaEditorId) return;
-		await resetBuiltinPersona(personaEditorId);
-		personaEditorOpen = false;
+		if (await resetBuiltinPersona(personaEditorId)) closePersonaEditor();
 	}
 
 	function openPersonaEditorForCreate() {
 		personaEditorBuiltin = false;
 		personaEditorId = undefined;
-		personaEditorName = '';
-		personaEditorJob = '';
+		beginEdit();
 		personaEditorSoul = '';
 		personaEditorAvatarDataUrl = undefined;
 		personaEditorAvatarToken = faceToken('circle', DEFAULT_FACE_EXPRESSION);
@@ -215,36 +263,10 @@ export function createSettingsPanelPersonaEditor(deps: {
 		uploadGeneration += 1;
 	}
 
-	async function openPersonaEditorForEdit(persona: CustomPersonaLike) {
-		personaEditorBuiltin = false;
-		personaEditorId = persona.id;
-		personaEditorName = persona.name;
-		personaEditorJob = persona.job ?? '';
-		personaEditorAvatarDataUrl = undefined;
-		personaEditorAvatarToken = personaAvatarToken(resolvePersona(persona.id, [persona]));
-		if (personaEditorAvatarToken) {
-			personaEditorAvatarToken = faceFromToken(personaEditorAvatarToken, persona.id);
-		}
-		rememberAvatar(personaEditorAvatarToken);
-		personaEditorError = '';
-		personaEditorSoul = '';
-		uploadGeneration += 1;
-		if (!personaEditorAvatarToken && window.electronAPI?.readPersonaAvatar) {
-			const avatar = await window.electronAPI.readPersonaAvatar(persona.id);
-			if (avatar.ok) {
-				personaEditorAvatarDataUrl = avatar.dataUrl;
-				personaEditorAvatarMode = 'image';
-			}
-		}
-		personaEditorOpen = true;
-		if (window.electronAPI?.readBuiltinSoul) {
-			const soul = await window.electronAPI.readBuiltinSoul(persona.id);
-			if (soul.ok) personaEditorSoul = soul.content;
-		}
-		await capturePersonaEditorSoulBaseline(persona.id);
-	}
-
 	function closePersonaEditor() {
+		if (personaEditorBusy) return;
+		editGeneration++;
+		preferences.reset();
 		personaEditorOpen = false;
 		uploadGeneration += 1;
 	}
@@ -255,7 +277,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		if (mode === 'face') {
 			personaEditorAvatarToken = faceFromToken(
 				personaEditorAvatarToken,
-				personaEditorId ?? personaEditorName
+				personaEditorId ?? nameDraft ?? savedName
 			);
 			personaEditorAvatarDataUrl = undefined;
 			return;
@@ -306,55 +328,90 @@ export function createSettingsPanelPersonaEditor(deps: {
 		reader.readAsDataURL(file);
 	}
 
+	async function saveProfile() {
+		const name = (nameDraft ?? savedName).trim();
+		if (!name) throw new Error('Give your persona a name.');
+		if (!personaEditorSoul.trim()) throw new Error('SOUL content cannot be empty.');
+		if (personaEditorAvatarMode === 'image' && !personaEditorAvatarDataUrl)
+			throw new Error('Choose an image for this persona.');
+		if (
+			nameDraft !== undefined &&
+			savedName !== nameBaseline &&
+			!window.confirm('Name changed elsewhere. Replace it?')
+		)
+			return false;
+		if (
+			avatarChanged &&
+			differentAvatar(row) &&
+			!window.confirm('Avatar changed elsewhere. Replace it?')
+		)
+			return false;
+		const payload: PersonaSavePayload = {
+			id: personaEditorId,
+			name,
+			soulMarkdown: personaEditorSoul,
+			...(row ? { requireExisting: true } : {}),
+			...(jobDraft !== undefined ? { job: jobDraft.trim(), expectedJob } : {}),
+			...(avatarChanged || !row
+				? {
+						avatarToken: personaEditorAvatarToken,
+						avatarDataUrl: personaEditorAvatarToken
+							? undefined
+							: personaEditorAvatarDataUrl
+					}
+				: {})
+		};
+		let result = await deps.saveCustomPersona(payload);
+		if (
+			!result.ok &&
+			result.error === 'Persona job changed.' &&
+			payload.job !== undefined &&
+			window.confirm('Persona job changed elsewhere. Replace it with your edit?')
+		) {
+			delete payload.expectedJob;
+			result = await deps.saveCustomPersona(payload);
+		}
+		if (!result.ok) throw new Error(result.error);
+		original = result.persona;
+		personaEditorId = result.persona.id;
+		nameDraft = undefined;
+		jobDraft = undefined;
+		personaEditorSoulBaseline = personaEditorSoul;
+		personaEditorSavedToken = personaEditorAvatarToken;
+		savedImage = personaEditorAvatarDataUrl;
+		personaAvatarCache.invalidate(result.persona.id);
+
+		return true;
+	}
 	async function submitPersonaEditor() {
+		if (personaEditorBusy) return;
 		personaEditorError = '';
-		await checkPersonaEditorSoulStale();
-		if (personaEditorSoulStale) {
-			personaEditorError =
-				'The SOUL changed underneath this editor. Reload the latest version before saving.';
-			return;
-		}
-		if (!personaEditorName.trim()) {
-			personaEditorError = 'Give your persona a name.';
-			return;
-		}
-		if (!personaEditorSoul.trim()) {
-			personaEditorError = 'SOUL content cannot be empty.';
-			return;
-		}
-		if (personaEditorAvatarMode === 'image' && !personaEditorAvatarDataUrl) {
-			personaEditorError = 'Choose an image for this persona.';
-			return;
-		}
-		if (personaEditorAvatarMode === 'face') {
-			personaEditorAvatarToken = faceFromToken(
-				personaEditorAvatarToken,
-				personaEditorId ?? personaEditorName
-			);
-		}
 		personaEditorBusy = true;
 		try {
-			const result = await deps.saveCustomPersona({
-				id: personaEditorId,
-				name: personaEditorName.trim(),
-				job: personaEditorJob.trim(),
-				soulMarkdown: personaEditorSoul,
-				avatarDataUrl: personaEditorAvatarToken ? undefined : personaEditorAvatarDataUrl,
-				avatarToken: personaEditorAvatarToken
-			});
-			if (!result.ok) {
-				personaEditorError = result.error;
-				return;
+			if (original && (!row || row.createdAt !== original.createdAt))
+				throw new Error('This persona was removed.');
+			const profileChanged =
+				!personaEditorId ||
+				nameDraft !== undefined ||
+				jobDraft !== undefined ||
+				avatarChanged ||
+				personaEditorSoul !== personaEditorSoulBaseline;
+			if (profileChanged || !preferences.dirty) {
+				await checkPersonaEditorSoulStale();
+				if (personaEditorSoulStale)
+					throw new Error(
+						'The SOUL changed underneath this editor. Reload the latest version before saving.'
+					);
+			}
+			if (profileChanged && !(await saveProfile())) return;
+			if (preferences.dirty) {
+				if (!personaEditorId || !deps.patchPersonaPreferences)
+					throw new Error('Persona preferences unavailable.');
+				await preferences.save(personaEditorId, deps.patchPersonaPreferences);
 			}
 			personaEditorOpen = false;
-			if (personaEditorBuiltin) {
-				personaOverrides = [
-					...personaOverrides.filter((persona) => persona.id !== result.persona.id),
-					result.persona
-				];
-			}
-			await refreshCustomPersonas();
-			personaAvatarCache.invalidate(result.persona.id);
+		} catch (error) {
+			personaEditorError = error instanceof Error ? error.message : String(error);
 		} finally {
 			personaEditorBusy = false;
 		}
@@ -366,7 +423,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		soulMarkdown: string
 	) {
 		personaEditorError = '';
-		if (customPersonas.some((persona) => persona.id === id)) return;
+		if (deps.getApp?.().personas.custom.some((persona) => persona.id === id)) return;
 		if (!soulMarkdown.trim()) {
 			personaEditorError = 'SOUL content cannot be empty.';
 			return;
@@ -374,7 +431,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		const result = await deps.saveCustomPersona({
 			id,
 			name,
-			job: '',
+			installOnly: true,
 			soulMarkdown,
 			avatarToken: builtinFaceToken(id)
 		});
@@ -382,25 +439,20 @@ export function createSettingsPanelPersonaEditor(deps: {
 			personaEditorError = result.error;
 			return;
 		}
-		await refreshCustomPersonas();
 	}
 
 	async function removeCustomPersona(id: string) {
 		if (id === DEFAULT_PERSONA_ID) return;
 		const result = await deps.deleteCustomPersona(id);
-		if (!result.ok) return;
+		if (!result.ok) {
+			personaEditorError = result.error;
+			return;
+		}
 		const listed = await listAllSessions(id).catch(() => null);
 		await Promise.all((listed?.sessions ?? []).map((session) => deleteSession(session.id)));
-		await refreshCustomPersonas();
 	}
 
 	return {
-		get customPersonas() {
-			return customPersonas;
-		},
-		get personaOverrides() {
-			return personaOverrides;
-		},
 		get soulPreviewOpen() {
 			return soulPreviewOpen;
 		},
@@ -416,20 +468,29 @@ export function createSettingsPanelPersonaEditor(deps: {
 		get personaEditorOpen() {
 			return personaEditorOpen;
 		},
+		get personaFilter() {
+			return personaFilter;
+		},
+		setPersonaFilter(next: 'identity' | 'memory' | 'agent') {
+			personaFilter = next;
+		},
 		get personaEditorId() {
 			return personaEditorId;
 		},
 		get personaEditorName() {
-			return personaEditorName;
+			return nameDraft ?? savedName;
 		},
 		set personaEditorName(value: string) {
-			personaEditorName = value;
+			if (nameDraft === undefined) nameBaseline = savedName;
+			nameDraft = value === savedName ? undefined : value;
 		},
 		get personaEditorJob() {
-			return personaEditorJob;
+			return jobDraft ?? savedJob;
 		},
 		set personaEditorJob(value: string) {
-			personaEditorJob = value;
+			if (typeof value !== 'string') return;
+			if (jobDraft === undefined) expectedJob = row?.job ?? '';
+			jobDraft = value === savedJob ? undefined : value;
 		},
 		get personaEditorSoul() {
 			return personaEditorSoul;
@@ -468,11 +529,11 @@ export function createSettingsPanelPersonaEditor(deps: {
 		get personaEditorSoulStale() {
 			return personaEditorSoulStale;
 		},
-		personaLabel,
+		preferences,
 		openBuiltinPersonaEditor,
 		resetBuiltinPersona,
 		resetOpenBuiltinPersona,
-		refreshCustomPersonas,
+
 		openBuiltinSoulPreview,
 		copySoulPreview,
 		closeSoulPreview,
@@ -484,6 +545,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		undoPersonaAvatar,
 		onPersonaAvatarFileChange,
 		submitPersonaEditor,
+		refreshOpenProfile,
 		checkPersonaEditorSoulStale,
 		reloadPersonaEditorSoul,
 		installCatalogPersona,

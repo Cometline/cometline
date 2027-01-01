@@ -1,6 +1,12 @@
 import type { App, IpcMainEvent, IpcMainInvokeEvent, Shell } from 'electron';
 
-import type { ProviderConfig, ProviderSettings } from '../../../src/lib/types.js';
+import { isDeepStrictEqual } from 'node:util';
+import { personaPreferencePatchSchema } from '../../../src/lib/features/settings/schema.js';
+import type {
+	PersonaPreferences,
+	ProviderConfig,
+	ProviderSettings
+} from '../../../src/lib/types.js';
 import { isBuiltinPersonaId } from '../../../src/lib/personas/builtins.js';
 import type { RuntimeReloadOutcome, SettingsFileResult } from '../shared/api.js';
 import { EVENT_CHANNELS } from '../shared/ipc-channels.js';
@@ -192,6 +198,68 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			dependencies.terminals.requireInput(event, sessionId);
 			return dependencies.terminals.terminate(sessionId as string, true);
 		},
+		patchPersonaPreferences: (_event: IpcMainInvokeEvent, payload: unknown) => {
+			const { id, changes, expected, importKey } =
+				personaPreferencePatchSchema.parse(payload);
+			const { app } = dependencies.settings.readSavedProviderSettings();
+			if (id !== 'orb' && !app.personas.custom.some((persona) => persona.id === id))
+				throw new Error('Space no longer exists.');
+			const preferences = { ...app.personas.preferences };
+			const current: PersonaPreferences = Object.hasOwn(preferences, id)
+				? preferences[id]
+				: {};
+			const next = { ...current };
+			if (importKey) {
+				if (
+					current.defaultModel ||
+					(current.modelImported &&
+						(current.legacyModelId !== importKey || !changes.defaultModel))
+				)
+					return dependencies.settings.readProviderSettings();
+				if (changes.heroComposer !== undefined || changes.defaultModel === undefined)
+					throw new Error('Invalid model import.');
+				if (
+					changes.defaultModel &&
+					`${changes.defaultModel.providerId}:${changes.defaultModel.modelId}` !==
+						importKey
+				)
+					throw new Error('Mismatched legacy model.');
+			}
+			for (const key of ['defaultModel', 'heroComposer', 'discord'] as const) {
+				if (changes[key] === undefined) continue;
+				if (
+					expected?.[key] !== undefined &&
+					!isDeepStrictEqual(current[key] ?? null, expected[key])
+				)
+					throw new Error('Persona preferences changed.');
+			}
+			if (changes.defaultModel !== undefined) {
+				next.modelImported = true;
+				delete next.legacyModelId;
+				if (changes.defaultModel) next.defaultModel = changes.defaultModel;
+				else {
+					delete next.defaultModel;
+					if (importKey) next.legacyModelId = importKey;
+				}
+			}
+			if (changes.heroComposer !== undefined) {
+				if (changes.heroComposer) next.heroComposer = changes.heroComposer;
+				else delete next.heroComposer;
+			}
+			if (changes.discord !== undefined) {
+				if (changes.discord) next.discord = changes.discord;
+				else delete next.discord;
+			}
+			dependencies.settings.writeProviderSettings({
+				app: {
+					...app,
+					personas: { ...app.personas, preferences: { ...preferences, [id]: next } }
+				}
+			});
+			const saved = dependencies.settings.readProviderSettings();
+			dependencies.broadcastProviderSettingsChanged(saved);
+			return saved;
+		},
 		selectSpace: (_event: IpcMainInvokeEvent, id: unknown) => {
 			const current = dependencies.settings.readSavedProviderSettings();
 			if (
@@ -253,9 +321,17 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			options: unknown = {}
 		) => {
 			const previous = dependencies.settings.readProviderSettings();
-			const saved = dependencies.settings.writeProviderSettings(
-				record(settings) as Partial<ProviderSettings>
-			);
+			const draft = record(settings) as Partial<ProviderSettings>;
+			// A global settings draft never owns the current space or the roster.
+			const saved = dependencies.settings.writeProviderSettings({
+				...draft,
+				app: {
+					...previous.app,
+					...draft.app,
+					personaId: previous.app.personaId,
+					personas: previous.app.personas
+				}
+			});
 			let action = runtimeAction(options);
 			if (
 				action === 'none' &&
@@ -284,8 +360,9 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			}
 			await dependencies.cometMind.syncDiscordGateway(saved);
 			dependencies.windows.applyOpenAtLoginSetting(saved.app?.openAtLogin);
-			dependencies.broadcastProviderSettingsChanged(saved);
-			return { settings: saved, reload };
+			const latest = dependencies.settings.readProviderSettings();
+			dependencies.broadcastProviderSettingsChanged(latest);
+			return { settings: latest, reload };
 		},
 		openSettingsWindow: async () => {
 			await dependencies.windows.showSettingsWindow();

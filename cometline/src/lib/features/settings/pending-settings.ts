@@ -1,14 +1,7 @@
 import { cloneCometMindSettings, normalizeCometMindSettings } from '#lib/cometmind-settings.js';
 import type { ProviderConfig, ProviderSettings } from '#lib/types.js';
 
-export type SettingsSection =
-	| 'models'
-	| 'memory'
-	| 'agent'
-	| 'connector'
-	| 'appearance'
-	| 'shortcuts'
-	| 'app';
+export type SettingsSection = 'models' | 'memory' | 'connector' | 'personas' | 'shortcuts' | 'app';
 
 function cloneProvider(provider: ProviderConfig): ProviderConfig {
 	return {
@@ -27,15 +20,11 @@ export function pendingSettingsSnapshot(settings: ProviderSettings): string {
 		defaultModelId: settings.defaultModelId ?? '',
 		defaultProviderId: settings.defaultProviderId ?? '',
 		appearance: {
-			heroComposer: { ...settings.appearance.heroComposer },
-			heroComposerByPersona: settings.appearance.heroComposerByPersona,
 			caretTrail: { ...settings.appearance.caretTrail },
 			terminal: { ...settings.appearance.terminal },
 			responseCompleteSound: { ...settings.appearance.responseCompleteSound }
 		},
 		app: {
-			personaId: settings.app?.personaId ?? 'minako',
-			personas: settings.app?.personas?.custom ?? [],
 			miniWindowInactivityTimeoutMinutes:
 				settings.app?.miniWindowInactivityTimeoutMinutes ?? 30
 		},
@@ -86,14 +75,10 @@ function connectorSectionSnapshot(settings: ProviderSettings): string {
 function appearanceSectionSnapshot(settings: ProviderSettings): string {
 	return JSON.stringify({
 		appearance: {
-			heroComposer: { ...settings.appearance.heroComposer },
-			heroComposerByPersona: settings.appearance.heroComposerByPersona,
 			caretTrail: { ...settings.appearance.caretTrail },
 			terminal: { ...settings.appearance.terminal },
 			responseCompleteSound: { ...settings.appearance.responseCompleteSound }
-		},
-		personaId: settings.app?.personaId ?? 'minako',
-		personas: settings.app?.personas?.custom ?? []
+		}
 	});
 }
 
@@ -113,14 +98,14 @@ export function sectionPendingDirty(
 	switch (section) {
 		case 'models':
 			return modelsSectionSnapshot(draft) !== modelsSectionSnapshot(persisted);
-		case 'agent':
-			return agentSectionSnapshot(draft) !== agentSectionSnapshot(persisted);
 		case 'connector':
 			return connectorSectionSnapshot(draft) !== connectorSectionSnapshot(persisted);
-		case 'appearance':
-			return appearanceSectionSnapshot(draft) !== appearanceSectionSnapshot(persisted);
 		case 'app':
-			return appSectionSnapshot(draft) !== appSectionSnapshot(persisted);
+			return (
+				appSectionSnapshot(draft) !== appSectionSnapshot(persisted) ||
+				agentSectionSnapshot(draft) !== agentSectionSnapshot(persisted) ||
+				appearanceSectionSnapshot(draft) !== appearanceSectionSnapshot(persisted)
+			);
 		case 'shortcuts':
 			return false;
 		case 'memory':
@@ -143,23 +128,16 @@ export const SECTION_PERSISTENCE_HINTS: Record<
 		instant: 'Adding or deleting individual memories',
 		action: 'Compaction preview and run'
 	},
-	agent: {
-		pending: 'Runtime, skills, and Discord fields',
-		instant: 'Discord gateway Run toggle',
-		action: 'Discord gateway actions'
-	},
 	connector: {
 		pending: 'Default and custom MCP connectors',
 		action: 'Connect, test, and refresh MCP servers'
 	},
-	appearance: {
-		pending: 'Hero composer, terminal, caret trail, response sound, and persona'
-	},
+	personas: { instant: 'Save each persona in its editor' },
 	shortcuts: {
 		instant: 'Every shortcut binding'
 	},
 	app: {
-		pending: 'Session storage, retention, and mini window timeout',
+		pending: 'Runtime, skills, appearance, session storage, and mini window timeout',
 		instant: 'Open at login, screen capture preference',
 		action: 'Export, import, workspace, and updates'
 	}

@@ -57,10 +57,11 @@ function createTestDomain(
 	showOpenDialog: () => Promise<{ canceled: boolean; filePaths: string[] }> = async () => ({
 		canceled: true,
 		filePaths: []
-	})
+	}),
+	fileSystem: typeof fs = fs
 ) {
 	return createSettingsDomain({
-		fs,
+		fs: fileSystem,
 		path,
 		homedir: () => homeDirectory,
 		environment,
@@ -299,4 +300,220 @@ describe('settings domain factory', () => {
 			0o600
 		);
 	});
+});
+
+describe('desktop settings startup on disk', () => {
+	function profile() {
+		const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cometline-startup-'));
+		temporaryDirectories.push(home);
+		const dir = path.join(home, '.cometmind');
+		fs.mkdirSync(dir);
+		const desktop = path.join(dir, 'cometline-desktop.json');
+		const runtime = path.join(dir, 'cometline-settings.json');
+		const custom = ['orb', 'minako', 'souma', 'nova'].map((id, i) => ({
+			id,
+			name: id,
+			avatarPath: `/avatars/${id}`,
+			soulPath: `/souls/${id}.md`,
+			createdAt: 1,
+			job: `fixture-${i}`
+		}));
+		const hero = { presetId: 'custom', glowColor: '#112233', ringColor: '#445566' };
+		const original = JSON.stringify({
+			app: { personaId: 'souma', personas: { custom } },
+			appearance: { heroComposer: hero, heroComposerByPersona: { nova: hero } }
+		});
+		fs.writeFileSync(desktop, original);
+		fs.writeFileSync(runtime, '{}');
+		const launch = (io = fs) =>
+			createTestDomain(home, { COMETMIND_API_KEY: 'test-override' }, undefined, io);
+		return {
+			desktop,
+			runtime,
+			original,
+			custom,
+			hero,
+			launch,
+			backup: `${desktop}.pre-persona-preferences.bak`
+		};
+	}
+
+	it('migrates once, preserves all jobs through startup, read and quit, and never saves env overrides', () => {
+		const { desktop, runtime, original, custom, hero, launch, backup } = profile();
+		const check = () => {
+			const disk = JSON.parse(fs.readFileSync(desktop, 'utf8'));
+			expect(disk.app.personaId).toBe('souma');
+			expect(disk.app.personas.custom.length).toBe(custom.length);
+			for (const [i, row] of custom.entries()) {
+				const stored = disk.app.personas.custom[i];
+				expect(stored.id).toBe(row.id);
+				expect(stored.job === row.job).toBe(true);
+				expect(
+					stored.soulPath === row.soulPath && stored.avatarPath === row.avatarPath
+				).toBe(true);
+			}
+			expect(disk.appearance).not.toHaveProperty('heroComposerByPersona');
+			for (const id of ['nova', 'souma'])
+				expect(disk.app.personas.preferences[id].heroComposer).toMatchObject(hero);
+		};
+		let inode: number | undefined;
+		for (let i = 0; i < 2; i++) {
+			const domain = launch();
+			domain.initializeProviderSettings();
+			check();
+			inode ??= fs.statSync(desktop).ino;
+			expect(fs.statSync(desktop).ino).toBe(inode);
+			domain.readProviderSettings();
+			check();
+			domain.flushMiniWindowActivity();
+			check();
+		}
+		expect(fs.readFileSync(runtime, 'utf8') === '{}').toBe(true);
+		expect(fs.readFileSync(backup, 'utf8') === original).toBe(true);
+		expect(fs.statSync(backup).mode & 0o777).toBe(0o600);
+	});
+
+	it.each([
+		'{',
+		'null',
+		'[]',
+		'{"app":false}',
+		'{"app":{"personas":{"preferences":{"nova":{"defaultModel":false}}}}}',
+		'{"appearance":{"heroComposerByPersona":{"nova":{"glowColor":123}}}}',
+		'{"app":{"personas":{"custom":{}}}}',
+		'{"app":{"personas":{"custom":[{"id":"nova","job":42}]}}}'
+	])('blocks startup and saves for invalid desktop %#', (raw) => {
+		const { desktop, runtime, launch } = profile();
+		fs.writeFileSync(desktop, raw);
+		expect(() => launch().initializeProviderSettings()).toThrow();
+		expect(() => launch().writeProviderSettings({})).toThrow();
+		expect(fs.readFileSync(desktop, 'utf8') === raw).toBe(true);
+		expect(fs.readFileSync(runtime, 'utf8') === '{}').toBe(true);
+	});
+
+	it('creates missing files without inventing an Orb override and leaves a clean restart alone', () => {
+		const { desktop, runtime, launch } = profile();
+		fs.unlinkSync(desktop);
+		fs.unlinkSync(runtime);
+		const startup = launch().initializeProviderSettings();
+		expect(startup.app.personas.custom).toHaveLength(0);
+		expect(startup.app.personas.preferences).toEqual({});
+		expect(fs.readFileSync(runtime, 'utf8').includes('test-override')).toBe(false);
+		const noWrites = launch({
+			...fs,
+			renameSync() {
+				throw new Error('unexpected write');
+			}
+		});
+		expect(() => noWrites.initializeProviderSettings()).not.toThrow();
+	});
+
+	it('retains model import markers, empty jobs and a deliberate clear across two startups', () => {
+		const { launch, desktop, runtime, original } = profile();
+		const seed = JSON.parse(original);
+		seed.app.personas.custom[1].job = '';
+		const model = { providerId: 'a:b', modelId: 'c:d' };
+		seed.app.personas.preferences = {
+			nova: { defaultModel: model, modelImported: true },
+			orb: { legacyModelId: 'unresolved' }
+		};
+		fs.writeFileSync(desktop, JSON.stringify(seed));
+		const first = launch();
+		first.initializeProviderSettings();
+		const saved = first.readSavedProviderSettings();
+		const prefs = saved.app.personas.preferences!;
+		expect(prefs.nova.defaultModel).toEqual(model);
+		delete prefs.nova.defaultModel;
+		delete prefs.nova.heroComposer;
+		delete saved.app.personas.custom[0].job;
+		first.writeProviderSettings({ app: saved.app });
+		first.touchMiniWindowActivity();
+		first.flushMiniWindowActivity();
+		const second = launch().initializeProviderSettings();
+		expect(second.app.personas.preferences?.nova).toEqual({ modelImported: true });
+		expect(second.app.personas.preferences?.orb).toEqual({ legacyModelId: 'unresolved' });
+		expect(second.app.personas.custom[0].job === seed.app.personas.custom[0].job).toBe(true);
+		expect(second.app.personas.custom[1].job === '').toBe(true);
+		expect(fs.readFileSync(runtime, 'utf8').includes('test-override')).toBe(false);
+		expect(
+			'heroComposerByPersona' in JSON.parse(fs.readFileSync(desktop, 'utf8')).appearance
+		).toBe(false);
+	});
+
+	it.each(['{', '{"providers":false}', '{"providers":[{"id":"test","apiKey":false}]}'])(
+		'does not touch either document for invalid provider settings %#',
+		(raw) => {
+			const { launch, desktop, runtime, original } = profile();
+			fs.writeFileSync(runtime, raw);
+			expect(() => launch().initializeProviderSettings()).toThrow();
+			expect(() => launch().writeProviderSettings({})).toThrow();
+			expect(fs.readFileSync(desktop, 'utf8') === original).toBe(true);
+			expect(fs.readFileSync(runtime, 'utf8') === raw).toBe(true);
+		}
+	);
+
+	it('stops before writing either document when a private backup cannot be created', () => {
+		const { launch, desktop, runtime, original, backup } = profile();
+		const domain = launch({
+			...fs,
+			linkSync() {
+				throw new Error('backup denied');
+			}
+		});
+		expect(() => domain.writeProviderSettings({})).toThrow('backup denied');
+		expect(fs.readFileSync(desktop, 'utf8') === original).toBe(true);
+		expect(fs.readFileSync(runtime, 'utf8') === '{}').toBe(true);
+		expect(fs.existsSync(backup)).toBe(false);
+		launch().initializeProviderSettings();
+		expect(fs.readFileSync(backup, 'utf8') === original).toBe(true);
+	});
+
+	it('does not replace a newer desktop edit between the initial read and publish', () => {
+		const { launch, desktop, runtime, original } = profile();
+		const updated = JSON.parse(original);
+		updated.app.personas.custom[2].job = 'updated-fixture';
+		const latest = JSON.stringify(updated);
+		const domain = launch({
+			...fs,
+			linkSync(from, to) {
+				fs.linkSync(from, to);
+				fs.writeFileSync(desktop, latest);
+			}
+		});
+		expect(() => domain.writeProviderSettings({})).toThrow('changed during save');
+		expect(fs.readFileSync(desktop, 'utf8') === latest).toBe(true);
+		expect(fs.readFileSync(runtime, 'utf8') === '{}').toBe(true);
+		const retried = launch().initializeProviderSettings();
+		expect(retried.app.personas.custom[2].job === updated.app.personas.custom[2].job).toBe(
+			true
+		);
+	});
+
+	it.each(['rename', 'job mismatch'])(
+		'rolls both documents back on %s and can retry',
+		(failure) => {
+			const { desktop, runtime, original, launch, backup } = profile();
+			let fail = true;
+			const domain = launch({
+				...fs,
+				renameSync(from, to) {
+					if (to === desktop && fail) {
+						fail = false;
+						if (failure === 'rename') throw new Error('simulated failure');
+						fs.renameSync(from, to);
+						const disk = JSON.parse(fs.readFileSync(desktop, 'utf8'));
+						disk.app.personas.custom[2].job = '';
+						fs.writeFileSync(desktop, JSON.stringify(disk));
+						return;
+					}
+					fs.renameSync(from, to);
+				}
+			});
+			expect(() => domain.writeProviderSettings({})).toThrow();
+			expect(fs.readFileSync(desktop, 'utf8') === original).toBe(true);
+			expect(fs.readFileSync(runtime, 'utf8') === '{}').toBe(true);
+			domain.writeProviderSettings({});
+			expect(fs.readFileSync(backup, 'utf8') === original).toBe(true);
+		}
+	);
 });

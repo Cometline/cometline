@@ -5,12 +5,10 @@ import {
 	HERO_COMPOSER_PRESET_BLUE,
 	HERO_COMPOSER_PRESET_CLAY,
 	HERO_COMPOSER_PRESET_ROSE,
-	appearanceAfterPersonaChange,
+	heroComposerForPersona,
 	defaultHeroComposerForPersona,
-	normalizeHeroComposerAppearance,
-	saveHeroComposerForPersona
+	normalizeHeroComposerAppearance
 } from './hero-composer-appearance';
-import { defaultSettings } from '#lib/features/settings/schema.js';
 
 describe('hero composer presets', () => {
 	it('defaults to the clay glow and gray border', () => {
@@ -30,23 +28,10 @@ describe('hero composer presets', () => {
 		expect(defaultHeroComposerForPersona('nova')).toEqual(HERO_COMPOSER_PRESET_CLAY);
 	});
 
-	it('saves the edited glow onto the current space only', () => {
-		const appearance = defaultSettings().appearance;
-		const saved = saveHeroComposerForPersona(
-			{ ...appearance, heroComposer: { ...HERO_COMPOSER_PRESET_ROSE } },
-			'minako'
-		);
-		expect(saved.heroComposerByPersona.minako.presetId).toBe('rose');
-		expect(saved.heroComposerByPersona.souma.presetId).toBe('blue');
-	});
-
-	it('loads the next space glow when the settings persona changes', () => {
-		const appearance = saveHeroComposerForPersona(
-			{ ...defaultSettings().appearance, heroComposer: { ...HERO_COMPOSER_PRESET_ROSE } },
-			'minako'
-		);
-		const next = appearanceAfterPersonaChange(appearance, 'minako', 'souma');
-		expect(next.heroComposer.presetId).toBe('blue');
-		expect(next.heroComposerByPersona.minako.presetId).toBe('rose');
+	it('resolves just the requested persona without mutating other preferences', () => {
+		const prefs = { minako: { heroComposer: HERO_COMPOSER_PRESET_ROSE } };
+		expect(heroComposerForPersona('minako', prefs)).toEqual(HERO_COMPOSER_PRESET_ROSE);
+		expect(heroComposerForPersona('souma', prefs)).toEqual(HERO_COMPOSER_PRESET_BLUE);
+		expect(Object.keys(prefs)).toEqual(['minako']);
 	});
 });

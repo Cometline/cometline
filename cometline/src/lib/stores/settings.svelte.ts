@@ -7,7 +7,14 @@ import {
 import type { RuntimeApplyAction } from '#lib/features/settings/settings-save.js';
 import type { MemorySettings } from '#lib/client/cometmind.js';
 import { lookupModelCatalog } from '#lib/client/cometmind.js';
-import type { FetchProviderModelsResult, ProviderConfig, ProviderSettings } from '#lib/types.js';
+import { DEFAULT_PERSONA_ID } from '#lib/personas/builtins.js';
+import type {
+	PersonaPreferences,
+	PersonaPreferenceChanges,
+	FetchProviderModelsResult,
+	ProviderConfig,
+	ProviderSettings
+} from '#lib/types.js';
 import type { InputModality } from '#lib/model-modalities.js';
 import { modelStore, type ModelLimitEntry } from './model.svelte';
 import { persistSettings } from '#lib/features/settings/persist.js';
@@ -120,6 +127,19 @@ interface ModelFetchRecord {
 	failure: { message: string; attempts: number; endpoint: string } | null;
 }
 
+function legacyModel(providers: ProviderConfig[], key: string) {
+	// Both halves can contain colons. An ambiguous key is not safe to migrate.
+	let match: PersonaPreferences['defaultModel'] | null = null;
+	for (const provider of providers) {
+		for (const modelId of new Set(provider.models)) {
+			if (`${provider.id}:${modelId}` !== key) continue;
+			if (match) return null;
+			match = { providerId: provider.id, modelId };
+		}
+	}
+	return match;
+}
+
 function createSettingsStore() {
 	let settings = $state<ProviderSettings>(defaultSettings());
 	let isLoading = $state(false);
@@ -127,14 +147,99 @@ function createSettingsStore() {
 	let modelFetches = $state<Record<string, ModelFetchRecord>>({});
 	let error = $state('');
 
-	function apply(next: ProviderSettings) {
+	function install(next: ProviderSettings) {
 		settings = normalizeSettings(next);
 		modelStore.setProviders(
 			settings.providers,
 			settings.defaultProviderId,
-			settings.defaultModelId
+			settings.defaultModelId,
+			settings.app.personas.preferences
 		);
 		void refreshModelLimits(settings.providers);
+	}
+
+	async function patchPersonaPreferences(
+		id: string,
+		changes: PersonaPreferenceChanges,
+		expected?: PersonaPreferenceChanges
+	): Promise<void> {
+		const before = settings;
+		if (!window.electronAPI?.patchPersonaPreferences) {
+			throw new Error('Persona preferences unavailable');
+		}
+		const saved = await window.electronAPI.patchPersonaPreferences(
+			$state.snapshot({ id, changes, ...(expected ? { expected } : {}) })
+		);
+		// A settings broadcast may already have installed this save or a newer one.
+		if (settings === before) apply(saved);
+	}
+
+	// A broadcast during an import invalidates both the reply and the remaining roster.
+	// Restart from current settings rather than racing two whole-document replies.
+	let importing = false;
+	let rescan = false;
+
+	async function importLegacyModels() {
+		const api = window.electronAPI;
+		if (!api?.patchPersonaPreferences || typeof localStorage === 'undefined') return;
+		if (importing) {
+			rescan = true;
+			return;
+		}
+		importing = true;
+		try {
+			do {
+				rescan = false;
+				const ids = new Set([
+					DEFAULT_PERSONA_ID,
+					...settings.app.personas.custom.map((row) => row.id)
+				]);
+				for (const id of ids) {
+					const key = 'cometline:default-model:' + id;
+					const importKey = localStorage.getItem(key);
+					if (!importKey) continue;
+					const before = settings;
+					const pref = before.app.personas.preferences?.[id];
+					if (pref?.defaultModel) continue;
+					const defaultModel = legacyModel(before.providers, importKey);
+					if (
+						pref?.modelImported &&
+						(!defaultModel || pref.legacyModelId !== importKey)
+					) {
+						continue;
+					}
+
+					const saved = await api.patchPersonaPreferences({
+						id,
+						changes: { defaultModel },
+						importKey
+					});
+					if (settings === before) install(saved);
+					const confirmed = settings.app.personas.preferences?.[id];
+					if (
+						defaultModel &&
+						confirmed?.modelImported &&
+						confirmed.defaultModel?.providerId === defaultModel.providerId &&
+						confirmed.defaultModel.modelId === defaultModel.modelId &&
+						localStorage.getItem(key) === importKey
+					) {
+						localStorage.removeItem(key);
+					}
+					if (rescan) break;
+				}
+			} while (rescan);
+		} catch (err) {
+			error = err instanceof Error ? err.message : 'Failed to import persona model';
+		} finally {
+			importing = false;
+		}
+	}
+
+	function apply(next: ProviderSettings) {
+		install(next);
+		if (typeof window !== 'undefined') {
+			void importLegacyModels();
+		}
 	}
 
 	async function load() {
@@ -423,6 +528,7 @@ function createSettingsStore() {
 			return error;
 		},
 		apply,
+		patchPersonaPreferences,
 		load,
 		refreshModelLimits: () => refreshModelLimits(settings.providers),
 		fetchModelsFor,

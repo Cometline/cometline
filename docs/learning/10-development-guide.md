@@ -330,6 +330,5 @@ An invariant is a rule that must stay true. Streaming means the reply arrives in
 
 - [../../AGENTS.md](../../AGENTS.md): rules for agents and for development automation
 - [../../ARCHITECTURE_GUIDE.md](../../ARCHITECTURE_GUIDE.md): a contributor map that points at specific lines
-- [../MODULE_GUIDE.md](../MODULE_GUIDE.md): ownership checklists
 - [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md): the settings split and reload rules
 - [cometmind/openapi.yaml](../../cometmind/openapi.yaml): the API spec

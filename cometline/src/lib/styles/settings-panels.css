@@ -406,7 +406,7 @@
 .settings-ui .skills-filter-chip:not(:disabled):active,
 .settings-ui .row-remove:not(:disabled):active,
 .settings-ui .advanced-toggle:not(:disabled):active,
-.settings-ui .icon-variant-chip:not(:disabled):active {
+.settings-ui .icon-variant-chip:not(:disabled):not(.custom-persona-chip):active {
 	transform: scale(0.97);
 }
 

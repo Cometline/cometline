@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { CustomPersona } from '../../../src/lib/types.js';
+import { ORB_JOB } from '../../../src/lib/personas/builtins.js';
+import type { CustomPersona, ProviderSettings } from '../../../src/lib/types.js';
 
 import {
 	createPersonas,
@@ -72,6 +73,11 @@ function memoryPersonaFs(files: Map<string, string>, shipped: Map<string, string
 		},
 		statSync: () => ({ isFile: () => true, size: 1 }),
 		writeFileSync: () => undefined,
+		rmSync: (file: string) => files.delete(file),
+		renameSync: (from: string, to: string) => {
+			files.set(to, files.get(from)!);
+			files.delete(from);
+		},
 		promises: {
 			mkdir: async () => undefined,
 			stat: async (candidate: string) => {
@@ -118,7 +124,7 @@ describe('TestEditingBuiltinPersonaDoesNotChangeAnotherSpace', () => {
 			getSettings: () => settings as never,
 			writeSettings: (next) => {
 				settings = next as typeof settings;
-				return next;
+				return next as ProviderSettings;
 			},
 			broadcastProviderSettingsChanged: () => undefined,
 			broadcastPersonaAvatarChanged: () => undefined,
@@ -171,7 +177,7 @@ describe('TestResetBuiltinPersonaRestoresShippedSoul', () => {
 			getSettings: () => settings as never,
 			writeSettings: (next) => {
 				settings = next as typeof settings;
-				return next;
+				return next as ProviderSettings;
 			},
 			broadcastProviderSettingsChanged: () => undefined,
 			broadcastPersonaAvatarChanged: () => undefined,
@@ -233,7 +239,7 @@ describe('TestPersonaSaveDoesNotChangeProductIcon', () => {
 			getSettings: () => settings as never,
 			writeSettings: (next) => {
 				settings = next as typeof settings;
-				return next;
+				return next as ProviderSettings;
 			},
 			broadcastProviderSettingsChanged: () => undefined,
 			broadcastPersonaAvatarChanged: () => undefined,
@@ -289,7 +295,7 @@ describe('deleteCustomPersona', () => {
 			getSettings: () => settings as never,
 			writeSettings: (next) => {
 				settings = next as typeof settings;
-				return next;
+				return next as ProviderSettings;
 			},
 			broadcastProviderSettingsChanged: () => undefined,
 			broadcastPersonaAvatarChanged: () => undefined,
@@ -334,7 +340,7 @@ describe('deleteCustomPersona', () => {
 			getSettings: () => settings as never,
 			writeSettings: (next) => {
 				settings = next as typeof settings;
-				return next;
+				return next as ProviderSettings;
 			},
 			broadcastProviderSettingsChanged: () => undefined,
 			broadcastPersonaAvatarChanged: () => undefined,
@@ -378,7 +384,7 @@ describe('deleteCustomPersona', () => {
 			getSettings: () => settings as never,
 			writeSettings: (next) => {
 				settings = next as typeof settings;
-				return next;
+				return next as ProviderSettings;
 			},
 			broadcastProviderSettingsChanged: () => undefined,
 			broadcastPersonaAvatarChanged: () => undefined,
@@ -392,14 +398,23 @@ describe('deleteCustomPersona', () => {
 	});
 });
 
-describe('custom persona avatar token', () => {
+describe('persona saves', () => {
 	function setup() {
 		const files = new Map<string, string>();
 		const settings = {
-			app: { personaId: 'minako', personas: { custom: [] as CustomPersona[] } }
+			app: {
+				personaId: 'minako',
+				personas: { custom: [] as CustomPersona[], preferences: { orb: {}, souma: {} } }
+			}
 		};
 		const stat = vi.fn();
 		const fs = memoryPersonaFs(files);
+		const onWrite = vi.fn();
+		const writeFile = fs.promises.writeFile;
+		fs.promises.writeFile = async (...args) => {
+			await writeFile(...args);
+			onWrite();
+		};
 		const broadcast = vi.fn();
 		const personas = createPersonas({
 			fs: { ...fs, promises: { ...fs.promises, stat } } as never,
@@ -419,13 +434,136 @@ describe('custom persona avatar token', () => {
 			getMiniWindow: () => null,
 			getTray: () => null,
 			getSettings: () => settings as never,
-			writeSettings: (next) => Object.assign(settings, next),
+			writeSettings: (next) => {
+				Object.assign(settings, next);
+				return next as ProviderSettings;
+			},
 			broadcastProviderSettingsChanged: broadcast,
 			broadcastPersonaAvatarChanged: vi.fn()
 		});
 
-		return { personas, settings, files, stat, broadcast };
+		return { personas, settings, files, stat, broadcast, onWrite };
 	}
+
+	const draft = { id: 'souma', name: 'Souma', soulMarkdown: 'original' };
+
+	it('preserves other jobs and distinguishes a missing Orb override from a clear', async () => {
+		const { personas, settings } = setup();
+		const orb = { ...draft, id: 'orb', name: 'Orb' };
+		await personas.saveCustomPersona(orb);
+		const job = (id: string) =>
+			personas.customPersonasFromSettings(settings).find((row) => row.id === id)?.job;
+		expect(job('orb') === ORB_JOB).toBe(true);
+		await personas.saveCustomPersona({ ...draft, job: 'one' });
+		await personas.saveCustomPersona({ ...orb, job: '', expectedJob: ORB_JOB });
+		await personas.saveCustomPersona({ ...orb, soulMarkdown: 'edited' });
+		await personas.saveCustomPersona({ ...draft, job: null });
+		expect(job('orb')).toBe('');
+		expect(job('souma') === 'one').toBe(true);
+		expect(settings.app.personas.preferences).toEqual({ orb: {}, souma: {} });
+	});
+
+	it('keeps the latest job, active space and preferences when saving an unrelated edit', async () => {
+		const { personas, settings, onWrite } = setup();
+		await personas.saveCustomPersona({ ...draft, job: 'one' });
+		onWrite.mockImplementationOnce(() => {
+			settings.app.personas.custom[0].job = 'two';
+			settings.app.personaId = 'orb';
+			settings.app.personas.preferences.orb = { heroComposer: {} };
+		});
+		const result = await personas.saveCustomPersona({
+			...draft,
+			name: 'Edited',
+			requireExisting: true
+		});
+		expect(result.ok && result.persona.job === 'two').toBe(true);
+		expect(settings.app.personaId).toBe('orb');
+		expect(settings.app.personas.preferences.orb).toEqual({ heroComposer: {} });
+	});
+
+	it('rejects job conflicts before and during writes without publishing files until confirmed', async () => {
+		const { personas, settings, files, onWrite, broadcast } = setup();
+		await personas.saveCustomPersona({ ...draft, job: 'one' });
+		const before = new Map(files);
+		const edit = {
+			...draft,
+			job: '',
+			soulMarkdown: 'changed',
+			avatarDataUrl: 'data:image/png;base64,YQ=='
+		};
+		const conflict = { ok: false, error: 'Persona job changed.' };
+		expect(await personas.saveCustomPersona({ ...edit, expectedJob: '' })).toEqual(conflict);
+		expect(onWrite).toHaveBeenCalledTimes(1);
+		onWrite.mockImplementationOnce(() => {
+			settings.app.personas.custom[0].job = 'two';
+		});
+		expect(await personas.saveCustomPersona({ ...edit, expectedJob: 'one' })).toEqual(conflict);
+		expect(files).toEqual(before);
+		expect(broadcast).toHaveBeenCalledTimes(1);
+		expect(settings.app.personas.custom[0].job === 'two').toBe(true);
+		expect((await personas.saveCustomPersona(edit)).ok).toBe(true);
+		expect(settings.app.personas.custom[0].job).toBe('');
+	});
+
+	it('rejects a deleted draft both before and during a save', async () => {
+		const { personas, settings, files, onWrite } = setup();
+		const edit = { ...draft, requireExisting: true };
+		expect((await personas.saveCustomPersona(edit)).ok).toBe(false);
+		expect(files.size).toBe(0);
+		await personas.saveCustomPersona(draft);
+		onWrite.mockImplementationOnce(() => {
+			settings.app.personas.custom = [];
+		});
+		expect((await personas.saveCustomPersona(edit)).ok).toBe(false);
+		expect(settings.app.personas.custom).toEqual([]);
+	});
+
+	it('does not replace a catalog install and removes only the deleted preference', async () => {
+		const { personas, settings, files, broadcast } = setup();
+		const install = { ...draft, installOnly: true };
+		expect((await personas.deleteCustomPersona('souma')).ok).toBe(false);
+		expect(settings.app.personas.preferences.souma).toBeDefined();
+		await personas.saveCustomPersona(install);
+		expect(settings.app.personas.custom[0].job).toBe('');
+		await personas.saveCustomPersona({ ...draft, job: 'one', soulMarkdown: 'edited' });
+		const before = new Map(files);
+		await personas.saveCustomPersona(install);
+		expect(files).toEqual(before);
+		expect(broadcast).toHaveBeenCalledTimes(2);
+		expect(settings.app.personas.custom[0].job === 'one').toBe(true);
+		await personas.deleteCustomPersona('souma');
+		expect(settings.app.personas.preferences).toEqual({ orb: {} });
+		expect(settings.app.personaId).toBe('minako');
+	});
+
+	it('publishes only the first of two overlapping catalog installs', async () => {
+		const { personas, settings, files, broadcast } = setup();
+		const install = { ...draft, installOnly: true };
+		const results = await Promise.all([
+			personas.saveCustomPersona(install),
+			personas.saveCustomPersona({ ...install, soulMarkdown: 'other' })
+		]);
+		expect(results.filter((result) => result.ok)).toHaveLength(1);
+		expect(settings.app.personas.custom).toHaveLength(1);
+		expect([...files.values()]).toEqual(['original']);
+		expect(broadcast).toHaveBeenCalledTimes(1);
+	});
+
+	it('keeps preferences and other jobs on a built-in reset', async () => {
+		const { personas, settings } = setup();
+		await personas.saveCustomPersona({ ...draft, job: 'one' });
+		await personas.saveCustomPersona({
+			...draft,
+			id: 'orb',
+			name: 'Orb',
+			job: '',
+			expectedJob: ''
+		});
+		expect(settings.app.personas.custom.find((row) => row.id === 'orb')?.job).toBe('');
+		await personas.resetBuiltinPersona('orb');
+		expect(settings.app.personas.custom[0].job === 'one').toBe(true);
+		expect(settings.app.personas.preferences).toEqual({ orb: {}, souma: {} });
+	});
 
 	it('rejects invalid avatars before writing SOUL or settings', async () => {
 		const { personas, files, settings } = setup();

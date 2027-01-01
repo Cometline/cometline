@@ -11,7 +11,7 @@ import {
 	runtimeActionForSettingsSave,
 	saveStatusMessage
 } from '#lib/features/settings/settings-save.js';
-import { appearanceAfterPersonaChange } from '#lib/hero-composer-appearance.js';
+import type { PersonaSavePayload } from './settings-panel-persona-editor.svelte';
 import type { ProviderSettings } from '#lib/types.js';
 import type { SettingsSection } from './settings-controller.svelte';
 import type { SettingsPanelControllerDeps } from './settings-panel-types';
@@ -116,37 +116,19 @@ export function createSettingsPanelPersistence(
 		await settingsStore.save(providerPayloadFromDraft(draft), { restartCometMind: false });
 	}
 
-	function setPersonaId(personaId: string) {
-		const draft = deps.getDraft();
-		deps.setDraft({
-			...draft,
-			appearance: appearanceAfterPersonaChange(
-				draft.appearance,
-				draft.app.personaId,
-				personaId
-			),
-			app: { ...draft.app, personaId }
-		});
+	async function refreshAfterPersonaChange() {
+		const before = settingsStore.settings;
+		const settings = await window.electronAPI?.getProviderSettings?.();
+		if (settings && settingsStore.settings === before) settingsStore.apply(settings);
 	}
-
-	async function saveCustomPersona(payload: {
-		id?: string;
-		name: string;
-		soulMarkdown: string;
-		avatarDataUrl?: string;
-		avatarToken?: string;
-	}): Promise<SaveCustomPersonaResult> {
+	async function saveCustomPersona(
+		payload: PersonaSavePayload
+	): Promise<SaveCustomPersonaResult> {
 		if (!window.electronAPI?.saveCustomPersona) {
 			return { ok: false, error: 'Custom personas are only available in the desktop app.' };
 		}
 		const result = await window.electronAPI.saveCustomPersona(payload);
-		if (result.ok) {
-			const settings = await window.electronAPI.getProviderSettings?.();
-			if (settings) {
-				settingsStore.apply(settings);
-				deps.setDraft(cloneSettings(settings));
-			}
-		}
+		if (result.ok) await refreshAfterPersonaChange();
 		return result;
 	}
 
@@ -155,13 +137,7 @@ export function createSettingsPanelPersistence(
 			return { ok: false, error: 'Custom personas are only available in the desktop app.' };
 		}
 		const result = await window.electronAPI.deleteCustomPersona(id);
-		if (result.ok) {
-			const settings = await window.electronAPI.getProviderSettings?.();
-			if (settings) {
-				settingsStore.apply(settings);
-				deps.setDraft(cloneSettings(settings));
-			}
-		}
+		if (result.ok) await refreshAfterPersonaChange();
 		return result;
 	}
 
@@ -197,7 +173,6 @@ export function createSettingsPanelPersistence(
 		save,
 		persistDraftForRuntime,
 		persistMemoryEmbedding,
-		setPersonaId,
 		saveCustomPersona,
 		deleteCustomPersona,
 		discardSettings,

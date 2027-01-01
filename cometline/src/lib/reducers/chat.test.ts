@@ -665,6 +665,48 @@ describe('reduceChatState', () => {
 		expect(state.assistant?.id).toBe(state.items[2].id);
 	});
 
+	it('preserves the sender on each streamed response across a user steer', () => {
+		let state = reduceChatState(initChatState(), { type: 'text_delta', delta: 'sent' });
+		state = reduceChatState(state, {
+			type: 'queue_popped',
+			source: 'user',
+			id: 'u',
+			text: 'more'
+		});
+		for (const persona of ['souma', 'minako']) {
+			state = reduceChatState(state, {
+				type: 'queue_popped',
+				source: 'handoff',
+				id: `queue-${persona}`,
+				handoff: {
+					handoff_id: `ask-${persona}`,
+					persona_id: persona,
+					session_id: `chat-${persona}`,
+					status: 'completed'
+				}
+			});
+			state = reduceChatState(state, { type: 'text_delta', delta: 'answer' });
+		}
+		expect(
+			state.items.filter((item) => item.type === 'assistant').map((item) => item.handoff)
+		).toEqual([
+			undefined,
+			undefined,
+			{
+				id: 'received:ask-souma',
+				personaId: 'souma',
+				sessionId: 'chat-souma',
+				status: 'completed'
+			},
+			{
+				id: 'received:ask-minako',
+				personaId: 'minako',
+				sessionId: 'chat-minako',
+				status: 'completed'
+			}
+		]);
+	});
+
 	it('opens a response bubble for a handoff pop without printing the reply', () => {
 		let state = reduceChatState(initChatState(), { type: 'text_delta', delta: 'old answer' });
 		state = reduceChatState(state, { type: 'queue_popped', source: 'handoff', id: 'q-2' });

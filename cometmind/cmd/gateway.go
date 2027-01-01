@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/cstack"
 	"github.com/Cometline/cometline/cometmind/internal/gateway"
 	discordgw "github.com/Cometline/cometline/cometmind/internal/gateway/discord"
@@ -24,6 +25,7 @@ import (
 
 var (
 	gatewayPlatform    string
+	gatewayPersona     string
 	gatewayWatchParent bool
 	gatewayServeURL    string
 )
@@ -41,6 +43,7 @@ var gatewayRunCmd = &cobra.Command{
 
 func init() {
 	gatewayRunCmd.Flags().StringVar(&gatewayPlatform, "platform", "discord", "Platform adapter to start")
+	gatewayRunCmd.Flags().StringVar(&gatewayPersona, "persona", "", "Persona whose Discord config this process serves")
 	gatewayRunCmd.Flags().BoolVar(&gatewayWatchParent, "watch-parent", false, "Shut down automatically when the launching parent process exits (for Electron sidecar use)")
 	gatewayRunCmd.Flags().StringVar(&gatewayServeURL, "serve-url", gateway.DefaultServeURL, "CometMind serve base URL for event forwarding")
 	gatewayCmd.AddCommand(gatewayRunCmd)
@@ -63,11 +66,15 @@ func runGateway(_ *cobra.Command, _ []string) error {
 
 	// Claim the Discord gateway slot before opening SQLite so a previous
 	// orphaned/recycled gateway releases the DB and Websocket first.
+	gatewayMode := processctl.ModeGatewayDiscord
+	if gatewayPlatform == "discord" && strings.TrimSpace(gatewayPersona) != "" {
+		gatewayMode = processctl.ModeGatewayDiscord + "-" + strings.TrimSpace(gatewayPersona)
+	}
 	if gatewayPlatform == "discord" {
-		if err := processctl.ClaimExclusive(processctl.ModeGatewayDiscord, 6*time.Second); err != nil {
+		if err := processctl.ClaimExclusive(gatewayMode, 6*time.Second); err != nil {
 			return err
 		}
-		defer processctl.RemoveMetadata(processctl.ModeGatewayDiscord)
+		defer processctl.RemoveMetadata(gatewayMode)
 	}
 
 	rt, err := runtime.New(ctx)
@@ -120,7 +127,15 @@ func newGatewayRouter(rt *runtime.Runtime, turns *gateway.TurnRunTracker) *gatew
 }
 
 func runDiscordGateway(ctx context.Context, rt *runtime.Runtime, router *gateway.Router) error {
-	adapter, err := discordgw.New(rt.Config.Gateway.Discord)
+	cfg := rt.Config.Gateway.Discord
+	if id := strings.TrimSpace(gatewayPersona); id != "" {
+		personaCfg, err := config.DiscordConfigForPersona(id)
+		if err != nil {
+			return err
+		}
+		cfg = personaCfg
+	}
+	adapter, err := discordgw.New(cfg)
 	if err != nil {
 		return err
 	}

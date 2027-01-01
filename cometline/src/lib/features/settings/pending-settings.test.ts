@@ -56,7 +56,7 @@ describe('pending-settings', () => {
 		});
 
 		expect(settingsPendingDirty(draft, base)).toBe(true);
-		expect(sectionPendingDirty('appearance', draft, base)).toBe(true);
+		expect(sectionPendingDirty('app', draft, base)).toBe(true);
 	});
 
 	it('detects pending response complete sound edits in the Appearance section', () => {
@@ -73,7 +73,7 @@ describe('pending-settings', () => {
 		});
 
 		expect(settingsPendingDirty(draft, base)).toBe(true);
-		expect(sectionPendingDirty('appearance', draft, base)).toBe(true);
+		expect(sectionPendingDirty('app', draft, base)).toBe(true);
 	});
 
 	it('tracks MCP edits in Connector instead of Agent', () => {
@@ -90,7 +90,7 @@ describe('pending-settings', () => {
 		});
 
 		expect(sectionPendingDirty('connector', draft, base)).toBe(true);
-		expect(sectionPendingDirty('agent', draft, base)).toBe(false);
+		expect(sectionPendingDirty('app', draft, base)).toBe(false);
 	});
 
 	it('produces stable snapshots', () => {

@@ -100,7 +100,7 @@ describe('space requests', () => {
 		expect(queryOf(requests[0])).toEqual({ persona_id: 'minako' });
 		expect(await requests[1].json()).toEqual({ query: 'spec', limit: 3, persona_id: 'minako' });
 		expect(await requests[2].json()).toEqual({ content: 'work note', persona_id: 'minako' });
-		expect(await requests[3].json()).toEqual({ content: 'other note', persona_id: 'souma' });
+		expect(await requests[3].json()).toEqual({ content: 'other note', persona_id: 'minako' });
 	});
 
 	it('keeps gallery content URLs in the space requested for the list', async () => {

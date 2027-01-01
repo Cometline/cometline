@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModelPicker from '#lib/features/composer/components/ModelPicker.svelte';
 	import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import { resolveAvatarToken, type FaceExpressionId } from '#lib/personas/face-token.js';
@@ -41,6 +42,7 @@
 			animated={!flightHidden && face}
 			follow={!flightHidden && face}
 		/>
+		<ModelPicker avatar />
 	</div>
 {:else}
 	<div class="avatar-gutter" aria-hidden="true"></div>
@@ -55,6 +57,7 @@
 	}
 
 	.avatar-mini {
+		position: relative;
 		aspect-ratio: 1;
 	}
 

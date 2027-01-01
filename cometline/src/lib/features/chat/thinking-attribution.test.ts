@@ -476,13 +476,13 @@ describe('handoff reply placement', () => {
 	const sent = { id: 'sent', type: 'assistant' as const, text: 'sent' };
 	const reply = { id: 'reply', type: 'assistant' as const, text: 'pong' };
 
-	it('keeps the card on the sent bubble until a reply bubble exists', () => {
+	it('keeps the card on the sent bubble while waiting', () => {
 		expect(handoffRepliesForAssistant([sent, tool], 'sent')).toEqual([
 			{ id: 'tool', personaId: 'poteto', sessionId: 'chat' }
 		]);
 	});
 
-	it('moves the card to the first reply bubble and does not cross a user turn', () => {
+	it('keeps the send on its own empty bubble even after a reply', () => {
 		const items: ChatItem[] = [
 			sent,
 			{ id: 'gap', type: 'assistant', text: '' },
@@ -492,8 +492,8 @@ describe('handoff reply placement', () => {
 			{ id: 'later', type: 'assistant', text: 'later' }
 		];
 		expect(handoffRepliesForAssistant(items, 'sent')).toEqual([]);
-		expect(handoffRepliesForAssistant(items, 'gap')).toEqual([]);
-		expect(handoffRepliesForAssistant(items, 'reply')).toEqual([
+		expect(handoffRepliesForAssistant(items, 'reply')).toEqual([]);
+		expect(handoffRepliesForAssistant(items, 'gap')).toEqual([
 			{ id: 'tool', personaId: 'poteto', sessionId: 'chat' }
 		]);
 		expect(handoffRepliesForAssistant(items, 'later')).toEqual([]);

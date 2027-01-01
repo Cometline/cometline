@@ -60,6 +60,7 @@ const electronAPI: ElectronAPI = {
 	onTerminalData: (callback) => subscribe('onTerminalData', callback),
 	onTerminalExit: (callback) => subscribe('onTerminalExit', callback),
 	listCustomPersonas: () => invoke('listCustomPersonas'),
+	patchPersonaPreferences: (payload) => invoke('patchPersonaPreferences', payload),
 	selectSpace: (id) => invoke('selectSpace', id),
 	saveCustomPersona: (payload) => invoke('saveCustomPersona', payload),
 	deleteCustomPersona: (id) => invoke('deleteCustomPersona', id),

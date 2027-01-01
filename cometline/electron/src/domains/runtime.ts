@@ -471,10 +471,19 @@ export function initializeRuntime() {
 		if (process.platform === 'darwin' || process.platform === 'linux') {
 			applicationMenuTray.ensureTray();
 		}
-		settingsDomain.writeProviderSettings(settingsDomain.readProviderSettings());
+		let startupSettings: ProviderSettings;
+		try {
+			startupSettings = settingsDomain.initializeProviderSettings();
+		} catch {
+			dialog.showErrorBox(
+				'Cannot load settings',
+				'Check cometline-settings.json and cometline-desktop.json in ~/.cometmind before restarting.'
+			);
+			app.exit(1);
+			return;
+		}
 		watchDesktopSettings();
 		cometMind.installCliShim();
-		const startupSettings = settingsDomain.readProviderSettings();
 		personas.applyProductIcon();
 		windows.applyOpenAtLoginSetting(startupSettings.app?.openAtLogin);
 		applicationMenuTray.configureApplicationMenu();
@@ -535,7 +544,11 @@ export function initializeRuntime() {
 		}
 		event.preventDefault();
 		stoppingForQuit = true;
-		settingsDomain.flushMiniWindowActivity();
+		try {
+			settingsDomain.flushMiniWindowActivity();
+		} catch {
+			console.error('Could not save mini window activity; check settings.');
+		}
 		if (miniWindowPrewarmTimer) {
 			clearTimeout(miniWindowPrewarmTimer);
 			miniWindowPrewarmTimer = null;
@@ -569,7 +582,11 @@ export function watchSettingsFile(
 ) {
 	try {
 		fileSystem.watch(filePath, () => {
-			broadcast(read());
+			try {
+				broadcast(read());
+			} catch {
+				console.error('Could not reload desktop settings; check settings.');
+			}
 		});
 	} catch {
 		/* a missing file waits for the next launch */

@@ -3550,8 +3550,10 @@ components:
     HandoffCard:
       type: object
       additionalProperties: false
-      required: [session_id, status]
+      required: [handoff_id, session_id, status]
       properties:
+        handoff_id:
+          type: string
         session_id:
           type: string
         status:
@@ -5197,6 +5199,21 @@ components:
           type: string
           const: done
 
+    HandoffReply:
+      type: object
+      additionalProperties: false
+      required: [handoff_id, persona_id, session_id, status]
+      properties:
+        handoff_id:
+          type: string
+        persona_id:
+          type: string
+        session_id:
+          type: string
+        status:
+          type: string
+          enum: [completed, failed, cancelled]
+
     QueuePoppedEvent:
       type: object
       additionalProperties: false
@@ -5210,6 +5227,8 @@ components:
         source:
           type: string
           enum: [user, handoff]
+        handoff:
+          $ref: '#/components/schemas/HandoffReply'
         session_id:
           type: string
         text:

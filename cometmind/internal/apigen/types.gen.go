@@ -184,6 +184,27 @@ func (e CreateScheduledJobRequestSourcePlatform) Valid() bool {
 	}
 }
 
+// Defines values for HandoffReplyStatus.
+const (
+	HandoffReplyStatusCancelled HandoffReplyStatus = "cancelled"
+	HandoffReplyStatusCompleted HandoffReplyStatus = "completed"
+	HandoffReplyStatusFailed    HandoffReplyStatus = "failed"
+)
+
+// Valid indicates whether the value is a known member of the HandoffReplyStatus enum.
+func (e HandoffReplyStatus) Valid() bool {
+	switch e {
+	case HandoffReplyStatusCancelled:
+		return true
+	case HandoffReplyStatusCompleted:
+		return true
+	case HandoffReplyStatusFailed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ImageAttachmentMediaType.
 const (
 	ImageAttachmentMediaTypeImagegif  ImageAttachmentMediaType = "image/gif"
@@ -714,25 +735,25 @@ func (e ScheduledJobResourceSourcePlatform) Valid() bool {
 
 // Defines values for SessionDelegationStatus.
 const (
-	Cancelled SessionDelegationStatus = "cancelled"
-	Completed SessionDelegationStatus = "completed"
-	Failed    SessionDelegationStatus = "failed"
-	Pending   SessionDelegationStatus = "pending"
-	Running   SessionDelegationStatus = "running"
+	SessionDelegationStatusCancelled SessionDelegationStatus = "cancelled"
+	SessionDelegationStatusCompleted SessionDelegationStatus = "completed"
+	SessionDelegationStatusFailed    SessionDelegationStatus = "failed"
+	SessionDelegationStatusPending   SessionDelegationStatus = "pending"
+	SessionDelegationStatusRunning   SessionDelegationStatus = "running"
 )
 
 // Valid indicates whether the value is a known member of the SessionDelegationStatus enum.
 func (e SessionDelegationStatus) Valid() bool {
 	switch e {
-	case Cancelled:
+	case SessionDelegationStatusCancelled:
 		return true
-	case Completed:
+	case SessionDelegationStatusCompleted:
 		return true
-	case Failed:
+	case SessionDelegationStatusFailed:
 		return true
-	case Pending:
+	case SessionDelegationStatusPending:
 		return true
-	case Running:
+	case SessionDelegationStatusRunning:
 		return true
 	default:
 		return false
@@ -1419,11 +1440,23 @@ type ForkSessionRequest struct {
 
 // HandoffCard defines model for HandoffCard.
 type HandoffCard struct {
+	HandoffId string `json:"handoff_id"`
 	SessionId string `json:"session_id"`
 
 	// Status pending means the other persona has the question.
 	Status string `json:"status"`
 }
+
+// HandoffReply defines model for HandoffReply.
+type HandoffReply struct {
+	HandoffId string             `json:"handoff_id"`
+	PersonaId string             `json:"persona_id"`
+	SessionId string             `json:"session_id"`
+	Status    HandoffReplyStatus `json:"status"`
+}
+
+// HandoffReplyStatus defines model for HandoffReply.Status.
+type HandoffReplyStatus string
 
 // HealthResponse defines model for HealthResponse.
 type HealthResponse struct {
@@ -2032,6 +2065,7 @@ type PurgeArchivedMemoryResponse struct {
 // QueuePoppedEvent defines model for QueuePoppedEvent.
 type QueuePoppedEvent struct {
 	DisplayText *string                `json:"display_text,omitempty"`
+	Handoff     *HandoffReply          `json:"handoff,omitempty"`
 	Id          *string                `json:"id,omitempty"`
 	SessionId   *string                `json:"session_id,omitempty"`
 	Source      QueuePoppedEventSource `json:"source"`

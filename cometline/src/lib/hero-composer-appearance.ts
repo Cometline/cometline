@@ -1,4 +1,4 @@
-import type { AppearanceSettings, HeroComposerAppearance } from '#lib/types.js';
+import type { PersonaPreferences, HeroComposerAppearance } from '#lib/types.js';
 
 export interface HeroComposerPreset {
 	id: HeroComposerPresetId;
@@ -52,49 +52,12 @@ export function defaultHeroComposerForPersona(id: string): HeroComposerAppearanc
 	);
 }
 
-export function cloneHeroComposerByPersona(
-	map: Record<string, HeroComposerAppearance> | undefined
-): Record<string, HeroComposerAppearance> {
-	const next: Record<string, HeroComposerAppearance> = {};
-	for (const [id, appearance] of Object.entries(map ?? {})) {
-		next[id] = cloneHeroComposerAppearance(appearance);
-	}
-	return next;
-}
-
 export function heroComposerForPersona(
 	id: string,
-	appearance: Pick<AppearanceSettings, 'heroComposerByPersona'>
+	preferences?: Record<string, PersonaPreferences>
 ): HeroComposerAppearance {
-	const stored = appearance.heroComposerByPersona?.[id];
+	const stored = preferences?.[id]?.heroComposer;
 	return stored ? normalizeHeroComposerAppearance(stored) : defaultHeroComposerForPersona(id);
-}
-
-export function saveHeroComposerForPersona(
-	appearance: AppearanceSettings,
-	personaId: string
-): AppearanceSettings {
-	const heroComposer = normalizeHeroComposerAppearance(appearance.heroComposer);
-	return {
-		...appearance,
-		heroComposer,
-		heroComposerByPersona: {
-			...cloneHeroComposerByPersona(appearance.heroComposerByPersona),
-			[personaId]: cloneHeroComposerAppearance(heroComposer)
-		}
-	};
-}
-
-export function appearanceAfterPersonaChange(
-	appearance: AppearanceSettings,
-	fromId: string,
-	toId: string
-): AppearanceSettings {
-	const saved = saveHeroComposerForPersona(appearance, fromId);
-	return {
-		...saved,
-		heroComposer: cloneHeroComposerAppearance(heroComposerForPersona(toId, saved))
-	};
 }
 
 const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;

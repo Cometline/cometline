@@ -17,7 +17,7 @@ type ProposeSoulUpdate struct {
 func (ProposeSoulUpdate) Spec() toolkit.ToolSpec {
 	return toolkit.ToolSpec{
 		Name: "propose_soul_update",
-		Description: "Propose a new SOUL for Orb itself. Only main-session Orb may call this. " +
+		Description: "Propose a new SOUL for the calling persona. Any installed persona may call this from its own main chat. " +
 			"The user reviews the proposal in Settings; this tool never changes the live SOUL.",
 		Parameters: json.RawMessage(`{"type":"object","properties":{
 			"soul_markdown":{"type":"string","minLength":1},
@@ -41,10 +41,10 @@ func (t ProposeSoulUpdate) Execute(ctx context.Context, input json.RawMessage) (
 	if err != nil {
 		return toolkit.Result{Output: err.Error()}, nil
 	}
-	if Persona(caller) != "orb" || !IsChat(caller) {
-		return toolkit.Result{Output: "only main-session orb can propose a SOUL update"}, nil
+	if Persona(caller) == "" || !IsChat(caller) {
+		return toolkit.Result{Output: "only an installed persona main chat can propose a SOUL update"}, nil
 	}
-	meta, err := writeOrbSoulProposal(args.SoulMarkdown, args.Reason)
+	meta, err := writePersonaSoulProposal(Persona(caller), args.SoulMarkdown, args.Reason)
 	if err != nil {
 		if errors.Is(err, errProposalTooLarge) {
 			return toolkit.Result{Output: "proposed SOUL exceeds size limit"}, nil

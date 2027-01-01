@@ -698,7 +698,10 @@ describe('chatStore session switching', () => {
 					tool_output: '{"session_id":"chat","status":"pending"}'
 				},
 				{ type: 'assistant', text: 'sent' },
-				{ type: 'system', text: 'cometmind:handoff-reply:v1' }
+				{
+					type: 'system',
+					text: 'cometmind:handoff-reply:v1 {"handoff_id":"h1","persona_id":"poteto","session_id":"chat","status":"completed"}'
+				}
 			]
 		});
 		vi.mocked(streamSessionEvents).mockImplementation(async function* () {
@@ -718,7 +721,15 @@ describe('chatStore session switching', () => {
 		const assistants = chatStore.items.filter((item) => item.type === 'assistant');
 		expect(assistants).toHaveLength(2);
 		expect(assistants[0]).toMatchObject({ text: 'sent' });
-		expect(assistants[1]).toMatchObject({ text: 'pong' });
+		expect(assistants[1]).toMatchObject({
+			text: 'pong',
+			handoff: {
+				id: 'received:h1',
+				personaId: 'poteto',
+				sessionId: 'chat',
+				status: 'completed'
+			}
+		});
 	});
 
 	it('switches a conflicting send to the current run stream', async () => {

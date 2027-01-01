@@ -20,11 +20,16 @@ describe('installed persona card', () => {
 					saveCustomPersona,
 					deleteCustomPersona: vi.fn()
 				});
-				render(SettingsPanelPersonaSection, {
-					props: { app: defaultSettings().app, editor, onSelectPersona: () => {} }
+				const { rerender } = render(SettingsPanelPersonaSection, {
+					props: { app: defaultSettings().app, editor }
 				});
 				await fireEvent.click(screen.getByRole('button', { name: `Add ${name}` }));
-				const card = await screen.findByRole('radio', { name });
+				const app = defaultSettings().app;
+				app.personas.custom = listCustomPersonas();
+				await rerender({ app, editor });
+				const card = await screen.findByRole('button', { name });
+				expect(screen.queryByRole('radio')).toBeNull();
+				expect(screen.queryByText('No job set')).toBeNull();
 				expect(readBuiltinSoul).toHaveBeenCalledWith(id);
 				expect(saveCustomPersona).toHaveBeenCalledWith(
 					expect.objectContaining({
@@ -57,11 +62,11 @@ describe('installed persona card', () => {
 			saveCustomPersona: vi.fn(),
 			deleteCustomPersona: vi.fn()
 		});
-		const { container } = render(SettingsPanelPersonaSection, {
-			props: { app, editor, onSelectPersona: () => {} }
+		render(SettingsPanelPersonaSection, {
+			props: { app, editor }
 		});
-		expect(screen.getByText('Cometline repo work')).toBeTruthy();
-		expect(container.textContent).toContain('hands work out only when another job matches');
+		expect(screen.getByRole('button', { name: 'Minako' })).toBeTruthy();
+		expect(screen.queryByText('Cometline repo work')).toBeNull();
 	});
 
 	it('shows one Orb card when an orb override is stored in custom personas', () => {
@@ -82,10 +87,9 @@ describe('installed persona card', () => {
 			deleteCustomPersona: vi.fn()
 		});
 		render(SettingsPanelPersonaSection, {
-			props: { app, editor, onSelectPersona: () => {} }
+			props: { app, editor }
 		});
-		expect(screen.getAllByRole('radio')).toHaveLength(1);
-		expect(screen.getByRole('button', { name: 'Reset Orb' })).toBeTruthy();
-		expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+		expect(screen.getAllByRole('button', { name: 'Orb' })).toHaveLength(1);
+		expect(screen.queryByRole('button', { name: 'Delete Orb' })).toBeNull();
 	});
 });

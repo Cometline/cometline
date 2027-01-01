@@ -45,10 +45,18 @@ func QueuePoppedUser(id, text, display string) Event {
 	return Event{Kind: KindQueuePopped, ID: id, SteerSource: "user", Text: text, DisplayText: display}
 }
 
+// HandoffReply is shared by the live event and transcript marker. Never include model content.
+type HandoffReply struct {
+	HandoffID string `json:"handoff_id"`
+	PersonaID string `json:"persona_id"`
+	SessionID string `json:"session_id"`
+	Status    string `json:"status"`
+}
+
 // QueuePoppedHandoff tells the client another agent's reply was taken.
 // The reply body is not on the event.
-func QueuePoppedHandoff(id string) Event {
-	return Event{Kind: KindQueuePopped, ID: id, SteerSource: "handoff"}
+func QueuePoppedHandoff(id string, reply HandoffReply) Event {
+	return Event{Kind: KindQueuePopped, ID: id, SteerSource: "handoff", Handoff: &reply}
 }
 
 // SubagentStarted builds a subagent_started event.

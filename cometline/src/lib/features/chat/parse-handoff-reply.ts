@@ -1,61 +1,46 @@
 import type { ChatItem } from '#lib/types.js';
 
 export interface HandoffReply {
-	// Tool row id. A continued handoff repeats persona and session, so the card
-	// key cannot be that pair.
 	id: string;
 	personaId: string;
 	sessionId: string;
+	status?: 'completed' | 'failed' | 'cancelled';
 }
 
-// Transcript-only split written before a handoff follow-up run. The desktop
-// starts a reply bubble here. It is not model history and not a user message.
-// Must match cometmind handoffReplyBoundary.
 export const handoffReplyBoundary = 'cometmind:handoff-reply:v1';
 
-export function isHandoffReplyBoundary(item: { type: string; text?: string }): boolean {
-	return item.type === 'system' && item.text?.trim() === handoffReplyBoundary;
-}
-
-function turnBounds(items: readonly ChatItem[], index: number): { start: number; end: number } {
-	let start = index;
-	while (start > 0 && items[start - 1].type !== 'user') start--;
-	let end = index + 1;
-	while (end < items.length && items[end].type !== 'user') end++;
-	return { start, end };
-}
-
-function handoffOwnerIndex(
-	items: readonly ChatItem[],
-	toolIndex: number,
-	start: number,
-	end: number
-): number {
-	for (let i = toolIndex + 1; i < end; i++) {
-		if (items[i].type === 'assistant') return i;
-	}
-	for (let i = toolIndex - 1; i >= start; i--) {
-		if (items[i].type === 'assistant') return i;
-	}
-	return -1;
+export function incomingHandoff(value: unknown): HandoffReply | undefined {
+	if (!value || typeof value !== 'object') return;
+	const { handoff_id, persona_id, session_id, status } = value as Record<string, unknown>;
+	if (
+		typeof handoff_id !== 'string' ||
+		!handoff_id.trim() ||
+		typeof persona_id !== 'string' ||
+		!persona_id.trim() ||
+		typeof session_id !== 'string' ||
+		!session_id.trim() ||
+		(status !== 'completed' && status !== 'failed' && status !== 'cancelled')
+	)
+		return;
+	return { id: `received:${handoff_id}`, personaId: persona_id, sessionId: session_id, status };
 }
 
 export function handoffRepliesForAssistant(
 	items: readonly ChatItem[],
 	assistantId: string
 ): HandoffReply[] {
-	const assistantIndex = items.findIndex((entry) => entry.id === assistantId);
-	if (assistantIndex < 0) return [];
-	const { start, end } = turnBounds(items, assistantIndex);
-	const replies: HandoffReply[] = [];
-	for (let i = start; i < end; i++) {
+	const index = items.findIndex((entry) => entry.id === assistantId);
+	const host = items[index];
+	if (host?.type !== 'assistant') return [];
+	const cards = host.handoff ? [host.handoff] : [];
+	for (let i = index + 1; i < items.length; i++) {
 		const entry = items[i];
+		if (entry.type === 'assistant' || entry.type === 'user') break;
 		if (entry.type !== 'tool') continue;
-		const reply = parseHandoffReply(entry);
-		if (!reply) continue;
-		if (handoffOwnerIndex(items, i, start, end) === assistantIndex) replies.push(reply);
+		const sent = parseHandoffReply(entry);
+		if (sent) cards.push(sent);
 	}
-	return replies;
+	return cards;
 }
 
 export function parseHandoffReply(item: Extract<ChatItem, { type: 'tool' }>): HandoffReply | null {
@@ -74,7 +59,11 @@ export function parseHandoffReply(item: Extract<ChatItem, { type: 'tool' }>): Ha
 		const pending = status === 'pending';
 		const stored = status === undefined && typeof reply === 'string';
 		if (!pending && !stored) return null;
-		return { id: item.id, personaId, sessionId };
+		const id =
+			'handoff_id' in result &&
+			typeof result.handoff_id === 'string' &&
+			result.handoff_id.trim();
+		return { id: id ? `sent:${id}` : item.id, personaId, sessionId };
 	} catch {
 		return null;
 	}

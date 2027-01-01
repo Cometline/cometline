@@ -90,14 +90,10 @@ export function saveStatusMessage(
 	switch (section) {
 		case 'models':
 			return runtimeAction === 'none' ? 'Changes saved.' : `Changes saved.${runtimeNote}`;
-		case 'agent':
-			return `Changes saved.${runtimeNote}`;
-		case 'appearance':
-			return personaIdChanged || runtimeAction !== 'none'
-				? `Changes saved.${runtimeNote}`
-				: 'Changes saved.';
 		case 'app':
-			return 'Changes saved.';
+			return runtimeAction === 'none' && !personaIdChanged
+				? 'Changes saved.'
+				: `Changes saved.${runtimeNote}`;
 		case 'memory':
 			return `Changes saved.${runtimeNote}`;
 		default:

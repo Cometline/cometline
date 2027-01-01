@@ -99,16 +99,6 @@ function readPidFile(pidPath: string): number | null {
 	}
 }
 
-function pidAlive(pid: number): boolean {
-	try {
-		globalThis.process.kill(pid, 0);
-		return true;
-	} catch (error) {
-		const code = (error as NodeJS.ErrnoException).code;
-		return code === 'EPERM';
-	}
-}
-
 function signalPid(pid: number, signal: NodeJS.Signals) {
 	try {
 		globalThis.process.kill(pid, signal);
@@ -119,17 +109,9 @@ function signalPid(pid: number, signal: NodeJS.Signals) {
 	}
 }
 
-async function waitForPidExit(pid: number, timeoutMs: number) {
-	const deadline = Date.now() + timeoutMs;
-	while (Date.now() < deadline) {
-		if (!pidAlive(pid)) return;
-		await new Promise((resolve) => setTimeout(resolve, 100));
-	}
-}
-
 export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMindLifecycle {
 	let process: ChildProcess | null = null;
-	let gatewayProcess: ChildProcess | null = null;
+	const gatewayProcesses = new Map<string, ChildProcess>();
 	let respawnTimer: NodeJS.Timeout | null = null;
 	let respawnAttempts = 0;
 	let syncGatewayChain: Promise<void> = Promise.resolve();
@@ -307,17 +289,6 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 		});
 	}
 
-	async function stopRecordedGatewayPid(trackedPid?: number | null) {
-		const pid = readPidFile(gatewayPidPath());
-		if (pid == null || pid === trackedPid) return;
-		if (!pidAlive(pid)) return;
-		signalPid(pid, 'SIGTERM');
-		await waitForPidExit(pid, PROCESS_STOP_GRACE_MS);
-		if (!pidAlive(pid)) return;
-		signalPid(pid, 'SIGKILL');
-		await waitForPidExit(pid, PROCESS_STOP_FORCE_WAIT_MS);
-	}
-
 	function stop() {
 		if (respawnTimer) clearTimeout(respawnTimer);
 		respawnTimer = null;
@@ -327,11 +298,8 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 		return stopProcess(current, () => undefined);
 	}
 
-	function startGateway(settings: unknown) {
-		if (gatewayProcess) return;
-		const discord =
-			(settings as { cometmind?: { gateway?: { discord?: { botToken?: unknown } } } })
-				?.cometmind?.gateway?.discord ?? {};
+	function startGateway(personaId: string, discord: { botToken?: unknown }) {
+		if (gatewayProcesses.has(personaId)) return;
 		if (!String(discord.botToken ?? '').trim() && !globalThis.process.env.DISCORD_BOT_TOKEN) {
 			console.error('Discord gateway: bot token is not configured');
 			return;
@@ -349,6 +317,8 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 				'run',
 				'--platform',
 				'discord',
+				'--persona',
+				personaId,
 				'--serve-url',
 				`http://127.0.0.1:${COMETMIND_PORT}`,
 				'--watch-parent'
@@ -358,7 +328,7 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 				env: environment()
 			}
 		);
-		gatewayProcess = child;
+		gatewayProcesses.set(personaId, child);
 		child.stdout?.on('data', (data: Buffer) => logStream.write(data));
 		child.stderr?.on('data', (data: Buffer) => logStream.write(data));
 		child.on('exit', (code) => {
@@ -366,21 +336,22 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 			logStream.end();
 			// Only clear if this exit belongs to the currently tracked child.
 			// A delayed exit from a previous gateway must not wipe a newer spawn.
-			if (gatewayProcess === child) gatewayProcess = null;
+			if (gatewayProcesses.get(personaId) === child) gatewayProcesses.delete(personaId);
 		});
 		child.on('error', (error) => {
 			console.error('Discord gateway spawn error:', error);
 			logStream.end();
-			if (gatewayProcess === child) gatewayProcess = null;
+			if (gatewayProcesses.get(personaId) === child) gatewayProcesses.delete(personaId);
 		});
 	}
 
-	async function stopGateway() {
-		const current = gatewayProcess;
-		const trackedPid = current?.pid ?? null;
-		gatewayProcess = null;
-		await stopProcess(current, () => undefined);
-		await stopRecordedGatewayPid(trackedPid);
+	async function stopGateway(personaId?: string) {
+		const ids = personaId ? [personaId] : [...gatewayProcesses.keys()];
+		for (const id of ids) {
+			const current = gatewayProcesses.get(id) ?? null;
+			gatewayProcesses.delete(id);
+			await stopProcess(current, () => undefined);
+		}
 	}
 
 	async function waitForHealth() {
@@ -451,12 +422,27 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 		waitForHealth,
 		async syncDiscordGateway(settings) {
 			const run = async () => {
-				const enabled = Boolean(
-					(settings as { cometmind?: { gateway?: { discord?: { enabled?: unknown } } } })
-						?.cometmind?.gateway?.discord?.enabled
-				);
-				await stopGateway();
-				if (enabled) startGateway(settings);
+				const preferences =
+					(
+						settings as {
+							app?: {
+								personas?: {
+									preferences?: Record<
+										string,
+										{ discord?: { enabled?: boolean; botToken?: string } }
+									>;
+								};
+							};
+						}
+					)?.app?.personas?.preferences ?? {};
+				for (const [personaId, preference] of Object.entries(preferences)) {
+					const discord = preference.discord;
+					if (!discord?.enabled) {
+						if (gatewayProcesses.has(personaId)) await stopGateway(personaId);
+						continue;
+					}
+					if (!gatewayProcesses.has(personaId)) startGateway(personaId, discord);
+				}
 			};
 			const next = syncGatewayChain.then(run, run);
 			syncGatewayChain = next.then(
@@ -465,9 +451,9 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 			);
 			return next;
 		},
-		isGatewayRunning: () => Boolean(gatewayProcess),
+		isGatewayRunning: () => gatewayProcesses.size > 0,
 		terminateForExit() {
-			for (const child of [gatewayProcess, process]) {
+			for (const child of [...gatewayProcesses.values(), process]) {
 				try {
 					child?.kill('SIGTERM');
 				} catch {
@@ -475,8 +461,9 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 				}
 				/* ignore */
 			}
+			gatewayProcesses.clear();
 			const pid = readPidFile(gatewayPidPath());
-			if (pid != null && pid !== gatewayProcess?.pid) signalPid(pid, 'SIGTERM');
+			if (pid != null) signalPid(pid, 'SIGTERM');
 		}
 	};
 }

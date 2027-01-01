@@ -34,15 +34,20 @@
 	<button
 		type="button"
 		class="fold"
-		aria-label="Open conversation with {personaName}"
+		aria-label={handoff.status
+			? `Message from ${personaName} (${handoff.status}). Open conversation`
+			: `Open conversation with ${personaName}`}
 		disabled={opening}
 		onclick={openConversation}
 	>
-		<span>Messaged</span>
+		<span>{handoff.status ? 'Message from' : 'Messaged'}</span>
 		<span class="chip">
 			<PersonaMark {avatarSrc} {avatarToken} seed={handoff.personaId} />
 			<span>{personaName}</span>
 		</span>
+		{#if handoff.status === 'failed' || handoff.status === 'cancelled'}
+			<span>({handoff.status})</span>
+		{/if}
 	</button>
 </div>
 

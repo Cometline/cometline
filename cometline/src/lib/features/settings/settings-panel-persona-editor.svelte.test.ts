@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import { createSettingsPanelPersonaEditor } from './settings-panel-persona-editor.svelte';
 import Dialogs from './components/settings-panel/SettingsPanelPersonaDialogs.svelte';
 import { resolveAvatarToken } from '#lib/personas/face-token.js';
-import { personaAvatarToken } from '#lib/personas/index.js';
+
 import * as cometmind from '#lib/client/cometmind.js';
 
 const ren = {
@@ -42,12 +42,6 @@ describe('persona avatar editor', () => {
 			expression: 'curious',
 			color: 'cobalt'
 		});
-		expect(
-			personaAvatarToken(
-				{ kind: 'builtin', id: 'orb', label: 'Orb' },
-				editor.personaOverrides
-			)
-		).toBe('f:circle:cobalt');
 	});
 
 	it('paints a saved Orb shape instead of the shipped circle', async () => {
@@ -55,26 +49,21 @@ describe('persona avatar editor', () => {
 			saveCustomPersona: vi.fn(),
 			deleteCustomPersona: vi.fn()
 		});
-		vi.stubGlobal('electronAPI', {
-			listCustomPersonas: async () => [
-				{ ...ren, id: 'orb', name: 'Orb', avatarToken: 'f:pebble:curious:cobalt' }
-			]
+		await editor.openBuiltinPersonaEditor('orb', 'Orb', {
+			...ren,
+			id: 'orb',
+			name: 'Orb',
+			avatarToken: 'f:pebble:curious:cobalt'
 		});
-		await editor.refreshCustomPersonas();
-		expect(
-			resolveAvatarToken(
-				personaAvatarToken(
-					{ kind: 'builtin', id: 'orb', label: 'Orb' },
-					editor.personaOverrides
-				),
-				'orb'
-			)
-		).toMatchObject({ shape: 'pebble', color: 'cobalt' });
+		expect(resolveAvatarToken(editor.personaEditorAvatarToken, 'orb')).toMatchObject({
+			shape: 'pebble',
+			color: 'cobalt'
+		});
 	});
 
 	it('previews a built-in override, edits shape and color, and undoes shuffle before saving', async () => {
 		const { editor, saveCustomPersona } = setup();
-		await editor.refreshCustomPersonas();
+
 		await editor.openBuiltinPersonaEditor('souma', 'Souma');
 		const { container } = render(Dialogs, { props: { editor } });
 		expect(screen.getByLabelText('Name')).toHaveValue('Souma');
@@ -138,7 +127,7 @@ describe('persona avatar editor', () => {
 			expect(saveCustomPersona).toHaveBeenCalledWith({
 				id,
 				name: id,
-				job: '',
+				installOnly: true,
 				soulMarkdown: 'SOUL',
 				avatarToken: `f:${id}:cobalt`
 			});

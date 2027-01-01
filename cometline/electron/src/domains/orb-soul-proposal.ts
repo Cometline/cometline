@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { ORB_FACE_TOKEN, ORB_JOB } from '../../../src/lib/personas/builtins.js';
+import { ORB_FACE_TOKEN } from '../../../src/lib/personas/builtins.js';
 import type {
 	DeleteCustomPersonaResult,
 	ReadPersonaSoulResult,
@@ -53,7 +53,6 @@ type OrbSoulProposalDeps = {
 		soulMarkdown?: unknown;
 		avatarDataUrl?: unknown;
 		avatarToken?: unknown;
-		job?: unknown;
 	}) => Promise<SaveCustomPersonaResult>;
 	getSettings: PersonaDependencies['getSettings'];
 	broadcastOrbSoulProposalChanged?: () => void;
@@ -194,7 +193,6 @@ export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 		const result = await deps.saveCustomPersona({
 			id: 'orb',
 			name: override?.name?.trim() || 'Orb',
-			job: override?.job?.trim() || ORB_JOB,
 			soulMarkdown: state.proposedContent,
 			avatarToken: override?.avatarToken || ORB_FACE_TOKEN
 		});
@@ -228,7 +226,6 @@ export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 		return deps.saveCustomPersona({
 			id: 'orb',
 			name: override?.name?.trim() || 'Orb',
-			job: override?.job?.trim() || ORB_JOB,
 			soulMarkdown,
 			avatarToken: override?.avatarToken || ORB_FACE_TOKEN
 		});

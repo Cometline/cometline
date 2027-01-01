@@ -1,6 +1,7 @@
 import type { CommandEnterSignal, ShortcutAction } from '#lib/keyboard-shortcuts.js';
 import type {
 	CustomPersona,
+	PersonaPreferenceChanges,
 	FetchProviderModelsResult,
 	ProviderConfig,
 	ProviderSettings,
@@ -110,7 +111,17 @@ export interface ElectronAPI {
 	appendComposerHistory(entry: ComposerHistoryEntry): Promise<ComposerHistoryResult>;
 	listCustomPersonas(): Promise<CustomPersona[]>;
 	selectSpace(id: string): Promise<ProviderSettings>;
+	patchPersonaPreferences(payload: {
+		id: string;
+		changes: PersonaPreferenceChanges;
+		expected?: PersonaPreferenceChanges;
+		importKey?: string;
+	}): Promise<ProviderSettings>;
 	saveCustomPersona(payload: {
+		job?: string;
+		expectedJob?: string;
+		installOnly?: boolean;
+		requireExisting?: boolean;
 		id?: string;
 		name: string;
 		soulMarkdown: string;

@@ -161,5 +161,6 @@ type Event struct {
 	Code    string
 	// queue_popped
 	SteerSource string
+	Handoff     *HandoffReply
 	DisplayText string
 }

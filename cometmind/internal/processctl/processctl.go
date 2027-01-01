@@ -124,7 +124,7 @@ func WriteMetadata(mode string) error {
 // process's metadata. Used by gateway so a recycled or orphaned Discord bot
 // cannot keep a second Websocket open and double-handle MESSAGE_CREATE.
 func ClaimExclusive(mode string, timeout time.Duration) error {
-	if !isKnownMode(mode) {
+	if !isKnownMode(mode) && !strings.HasPrefix(mode, ModeGatewayDiscord+"-") {
 		return fmt.Errorf("unknown process mode %q", mode)
 	}
 	if timeout <= 0 {

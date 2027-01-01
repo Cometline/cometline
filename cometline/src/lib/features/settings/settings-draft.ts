@@ -2,11 +2,7 @@ import { cloneCometMindSettings, normalizeCometMindSettings } from '#lib/cometmi
 import type { MemorySettings } from '#lib/client/cometmind.js';
 import { findProviderForSaved } from '#lib/embedding-models.js';
 import { resolveDefaultModelPair } from '#lib/features/settings/schema.js';
-import {
-	cloneHeroComposerAppearance,
-	cloneHeroComposerByPersona,
-	saveHeroComposerForPersona
-} from '#lib/hero-composer-appearance.js';
+import { cloneHeroComposerAppearance } from '#lib/hero-composer-appearance.js';
 import type { ProviderConfig, ProviderSettings } from '#lib/types.js';
 
 export function cloneProvider(provider: ProviderConfig): ProviderConfig {
@@ -33,9 +29,6 @@ export function cloneSettings(settings: ProviderSettings): ProviderSettings {
 		defaultProviderId: settings.defaultProviderId ?? '',
 		appearance: {
 			heroComposer: cloneHeroComposerAppearance(settings.appearance.heroComposer),
-			heroComposerByPersona: cloneHeroComposerByPersona(
-				settings.appearance.heroComposerByPersona
-			),
 			caretTrail: { ...settings.appearance.caretTrail },
 			terminal: { ...settings.appearance.terminal },
 			responseCompleteSound: { ...settings.appearance.responseCompleteSound }
@@ -47,8 +40,11 @@ export function cloneSettings(settings: ProviderSettings): ProviderSettings {
 			hasCompletedSetup: settings.app?.hasCompletedSetup ?? false,
 			hasDismissedSetupWizard: settings.app?.hasDismissedSetupWizard ?? false,
 			screenCapturePreferred: settings.app?.screenCapturePreferred ?? false,
-			personaId: settings.app?.personaId ?? 'minako',
-			personas: { custom: settings.app?.personas?.custom ?? [] },
+			personaId: settings.app?.personaId ?? 'orb',
+			personas: {
+				...settings.app.personas,
+				custom: settings.app.personas.custom.map((row) => ({ ...row }))
+			},
 			miniWindowSessionId: settings.app?.miniWindowSessionId ?? '',
 			miniWindowLastActiveAt: settings.app?.miniWindowLastActiveAt ?? 0,
 			miniWindowInactivityTimeoutMinutes:
@@ -78,18 +74,12 @@ export function providerPayloadFromDraft(draft: ProviderSettings): ProviderSetti
 		providers: draft.providers.map(cloneProvider),
 		defaultModelId,
 		defaultProviderId,
-		appearance: saveHeroComposerForPersona(
-			{
-				heroComposer: cloneHeroComposerAppearance(draft.appearance.heroComposer),
-				heroComposerByPersona: cloneHeroComposerByPersona(
-					draft.appearance.heroComposerByPersona
-				),
-				caretTrail: { ...draft.appearance.caretTrail },
-				terminal: { ...draft.appearance.terminal },
-				responseCompleteSound: { ...draft.appearance.responseCompleteSound }
-			},
-			draft.app.personaId
-		),
+		appearance: {
+			heroComposer: cloneHeroComposerAppearance(draft.appearance.heroComposer),
+			caretTrail: { ...draft.appearance.caretTrail },
+			terminal: { ...draft.appearance.terminal },
+			responseCompleteSound: { ...draft.appearance.responseCompleteSound }
+		},
 		shortcuts: cloneShortcuts(draft),
 		app: { ...draft.app },
 		cometmind: cloneCometMindSettings(draft.cometmind)

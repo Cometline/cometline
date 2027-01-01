@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Brain, Cable, Keyboard, Palette, Power, Settings, Workflow } from '@lucide/svelte';
+	import { Brain, Cable, Keyboard, Users, Power, Settings } from '@lucide/svelte';
 	import type { SettingsSection } from '../../settings-controller.svelte';
 
 	let {
@@ -15,9 +15,8 @@
 	const items = [
 		{ section: 'models', label: 'Models', icon: Settings, tracksPending: true },
 		{ section: 'memory', label: 'Memory', icon: Brain, tracksPending: true },
-		{ section: 'agent', label: 'Agent', icon: Workflow, tracksPending: true },
 		{ section: 'connector', label: 'Connector', icon: Cable, tracksPending: true },
-		{ section: 'appearance', label: 'Appearance', icon: Palette, tracksPending: true },
+		{ section: 'personas', label: 'Personas', icon: Users, tracksPending: false },
 		{ section: 'shortcuts', label: 'Shortcuts', icon: Keyboard, tracksPending: false },
 		{ section: 'app', label: 'App', icon: Power, tracksPending: true }
 	] as const;
@@ -115,7 +114,7 @@
 		box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.08);
 	}
 
-	@media (max-width: 780px) {
+	@media (max-width: 940px) {
 		:global(.modal.window-mode) .settings-nav {
 			justify-content: flex-start;
 			gap: 8px;

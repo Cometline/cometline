@@ -1,3 +1,4 @@
+import { publishSettingsFile } from './settings-files.js';
 import type { ProviderConfig, ProviderSettings } from '../../../src/lib/types.js';
 import type { MiniWindowState } from '../shared/api.js';
 
@@ -17,7 +18,7 @@ export interface WorkspaceStore {
 	recentPaths: string[];
 }
 
-type JsonFileSystem = Pick<typeof import('node:fs'), 'writeFileSync' | 'chmodSync' | 'renameSync'>;
+type JsonFileSystem = Parameters<typeof publishSettingsFile>[0];
 
 function cloneJson<T>(value: T | null | undefined): T | null {
 	return JSON.parse(JSON.stringify(value ?? null)) as T | null;
@@ -136,14 +137,7 @@ export function writeJsonFileAtomic(
 	mode: number,
 	processId: number
 ) {
-	const tmpPath = `${targetPath}.${processId}.tmp`;
-	fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), { mode });
-	try {
-		fs.chmodSync(tmpPath, mode);
-	} catch {
-		/* ignore */
-	}
-	fs.renameSync(tmpPath, targetPath);
+	publishSettingsFile(fs, targetPath, JSON.stringify(data, null, 2), mode, processId);
 }
 
 export function miniWindowStateFromSettings(settings: {

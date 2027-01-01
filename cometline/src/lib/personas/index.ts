@@ -63,7 +63,7 @@ export function normalizeCustomPersona(value: unknown): CustomPersona | null {
 	const name = typeof raw.name === 'string' ? raw.name.trim() : '';
 	const avatarPath = typeof raw.avatarPath === 'string' ? raw.avatarPath : '';
 	const avatarToken = sanitizeAvatarToken(raw.avatarToken);
-	const job = typeof raw.job === 'string' ? raw.job.trim() : '';
+	const job = typeof raw.job === 'string' ? raw.job : '';
 	const soulPath = typeof raw.soulPath === 'string' ? raw.soulPath : '';
 	const createdAt = typeof raw.createdAt === 'number' ? raw.createdAt : Date.now();
 	if (!id || !name || !soulPath) return null;

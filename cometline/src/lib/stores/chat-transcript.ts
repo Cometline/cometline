@@ -8,7 +8,7 @@ import {
 } from '#lib/features/chat/subagent-display.js';
 import { agentLabelForSessionKind } from '#lib/tools/diff-artifact.js';
 import { stripInlinedFileBlocks } from '#lib/messages/strip-inlined-files.js';
-import { isHandoffReplyBoundary } from '#lib/features/chat/parse-handoff-reply.js';
+import { handoffReplyBoundary, incomingHandoff } from '#lib/features/chat/parse-handoff-reply.js';
 
 let nextLocalID = 0;
 
@@ -272,13 +272,20 @@ export function itemsFromTranscript(
 		if (item.type === 'system' && item.text?.startsWith('cometmind:handoff-chat:v1')) {
 			continue;
 		}
-		if (item.type === 'system' && isHandoffReplyBoundary(item)) {
-			// The follow-up has its own bubble. Create it now so a reload before
-			// the first token still has a place for the Messaged card, and so a
-			// live resume continues that bubble instead of the sent one.
-			currentAssistant = null;
-			pushAssistant(i, '');
-			continue;
+		if (item.type === 'system') {
+			const marker = item.text?.trim();
+			if (marker === handoffReplyBoundary || marker?.startsWith(`${handoffReplyBoundary} `)) {
+				const host = pushAssistant(i);
+				const metadata = marker.slice(handoffReplyBoundary.length).trim();
+				if (metadata) {
+					try {
+						host.handoff = incomingHandoff(JSON.parse(metadata));
+					} catch {
+						// A damaged marker still starts a bubble, but cannot identify its sender.
+					}
+				}
+				continue;
+			}
 		}
 		if (item.type === 'user' || item.type === 'system') {
 			currentAssistant = null;

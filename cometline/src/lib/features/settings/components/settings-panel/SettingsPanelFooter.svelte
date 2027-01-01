@@ -9,7 +9,8 @@
 		modelsSectionWarning,
 		saveDisabled,
 		onDiscard,
-		onSave
+		onSave,
+		personaSave
 	}: {
 		status: string;
 		hasPendingChanges: boolean;
@@ -17,6 +18,7 @@
 		saveDisabled: boolean;
 		onDiscard: () => void;
 		onSave: () => void;
+		personaSave?: { busy: boolean; save: () => void };
 	} = $props();
 </script>
 
@@ -30,6 +32,8 @@
 	<p class="settings-footer-copy">
 		{#if settingsStore.isSaving}
 			Saving changes…
+		{:else if personaSave}
+			Saves this persona and returns to the list.
 		{:else}
 			{#if hasPendingChanges}<strong>Unsaved changes ·</strong>{/if}
 			Save applies all tabs. Close without saving discards pending edits.
@@ -37,10 +41,18 @@
 		{#if modelsSectionWarning}<span class="settings-footer-warning">{modelsSectionWarning}</span
 			>{/if}
 	</p>
-	<SettingsButton variant="secondary" onclick={onDiscard}>Discard</SettingsButton>
-	<SettingsButton variant="primary" onclick={onSave} disabled={saveDisabled}>
-		{#if settingsStore.isSaving}<span class="spin"><LoaderCircle size={14} /></span>{/if}
-		Save changes
+	{#if !personaSave}
+		<SettingsButton variant="secondary" onclick={onDiscard}>Discard</SettingsButton>
+	{/if}
+	<SettingsButton
+		variant="primary"
+		onclick={personaSave ? personaSave.save : onSave}
+		disabled={personaSave ? personaSave.busy : saveDisabled}
+	>
+		{#if personaSave ? personaSave.busy : settingsStore.isSaving}<span class="spin"
+				><LoaderCircle size={14} /></span
+			>{/if}
+		{personaSave ? (personaSave.busy ? 'Saving…' : 'Save persona') : 'Save changes'}
 	</SettingsButton>
 </footer>
 
