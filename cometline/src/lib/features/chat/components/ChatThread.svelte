@@ -328,7 +328,7 @@
 		overflow-y: auto;
 		overflow-x: hidden;
 		overflow-anchor: none;
-		padding: 32px var(--chat-gutter) var(--thread-padding-bottom);
+		padding: var(--space-32) var(--chat-gutter) var(--thread-padding-bottom);
 	}
 
 	.thread-inner {
@@ -339,13 +339,13 @@
 		margin: 0 auto;
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: var(--space-14);
 	}
 
 	.thread-messages {
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: var(--space-14);
 		width: 100%;
 		transition: opacity var(--duration-session-switch) var(--ease-smooth);
 	}
@@ -362,21 +362,21 @@
 
 	@media (min-width: 768px) {
 		.thread {
-			padding: 40px var(--chat-gutter) var(--thread-padding-bottom);
+			padding: var(--space-40) var(--chat-gutter) var(--thread-padding-bottom);
 		}
 
 		.thread-inner {
-			gap: 16px;
+			gap: var(--space-16);
 		}
 	}
 
 	@media (min-width: 1024px) {
 		.thread {
-			padding: 48px var(--chat-gutter) var(--thread-padding-bottom);
+			padding: var(--space-48) var(--chat-gutter) var(--thread-padding-bottom);
 		}
 
 		.thread-inner {
-			gap: 18px;
+			gap: var(--space-18);
 		}
 	}
 

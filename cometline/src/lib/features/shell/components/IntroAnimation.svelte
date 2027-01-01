@@ -180,7 +180,7 @@
 				var(--hero-composer-glow-color, var(--color-72c0ff)) 38%,
 				transparent
 			);
-		border-radius: 4px;
+		border-radius: var(--radius-4);
 		pointer-events: none;
 		opacity: 0;
 		animation: frame-in 1.2s var(--ease-intro, ease) 0.5s forwards;
@@ -221,7 +221,7 @@
 		color: color-mix(
 			in srgb,
 			var(--hero-composer-glow-color, var(--color-72c0ff)) 35%,
-			var(--intro-ink, var(--intro-ink))
+			var(--intro-ink)
 		);
 		font-size: 11px;
 		letter-spacing: 0.16em;
@@ -248,10 +248,10 @@
 	}
 
 	.fly-icon:not(.face) {
-		border-radius: 50%;
+		border-radius: var(--radius-circle);
 		overflow: hidden;
 		background: linear-gradient(145deg, var(--panel-bg), var(--color-eef2f6));
-		box-shadow: 0 5px 14px rgba(15, 23, 42, 0.06);
+		box-shadow: 0 5px 14px var(--ink-alpha-6);
 	}
 
 	.fly-icon :global(img),
@@ -263,7 +263,7 @@
 	}
 
 	.fly-icon:not(.face) :global(img) {
-		border-radius: 50%;
+		border-radius: var(--radius-circle);
 	}
 
 	@keyframes intro-icon-flight {

@@ -194,10 +194,10 @@
 		position: absolute;
 		left: 12px;
 		bottom: 12px;
-		border-radius: 8px;
-		padding: 7px 10px;
-		background: rgba(15, 23, 42, 0.82);
-		color: white;
+		border-radius: var(--radius-8);
+		padding: var(--space-7) var(--space-10);
+		background: var(--ink-alpha-82);
+		color: var(--panel-bg);
 		font-size: 12px;
 	}
 </style>

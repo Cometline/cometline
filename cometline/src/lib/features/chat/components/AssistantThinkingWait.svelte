@@ -28,14 +28,14 @@
 	.assistant-thinking-wait {
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		padding: 8px 2px 2px;
+		gap: var(--space-10);
+		padding: var(--space-8) var(--space-2) var(--space-2);
 	}
 
 	.assistant-thinking-copy {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: var(--space-2);
 		min-width: 0;
 	}
 
@@ -43,14 +43,14 @@
 		margin: 0;
 		font-size: 12px;
 		line-height: 1.45;
-		color: var(--text-soft, rgba(0, 0, 0, 0.55));
+		color: var(--text-soft, var(--shadow-alpha-55));
 		background-image: linear-gradient(
 			90deg,
-			var(--text-soft, rgba(0, 0, 0, 0.45)) 0%,
-			var(--text-soft, rgba(0, 0, 0, 0.45)) 40%,
-			color-mix(in srgb, var(--text-main, var(--color-111111)) 78%, white) 50%,
-			var(--text-soft, rgba(0, 0, 0, 0.45)) 60%,
-			var(--text-soft, rgba(0, 0, 0, 0.45)) 100%
+			var(--text-soft, var(--shadow-alpha-45)) 0%,
+			var(--text-soft, var(--shadow-alpha-45)) 40%,
+			color-mix(in srgb, var(--text-main, var(--color-111111)) 78%, var(--panel-bg)) 50%,
+			var(--text-soft, var(--shadow-alpha-45)) 60%,
+			var(--text-soft, var(--shadow-alpha-45)) 100%
 		);
 		background-size: 220% 100%;
 		background-clip: text;
@@ -73,7 +73,7 @@
 		.assistant-thinking-detail {
 			animation: none;
 			background: none;
-			color: var(--text-soft, rgba(0, 0, 0, 0.55));
+			color: var(--text-soft, var(--shadow-alpha-55));
 			-webkit-text-fill-color: unset;
 		}
 	}

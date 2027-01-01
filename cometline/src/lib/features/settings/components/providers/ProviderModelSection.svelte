@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsSection from '../SettingsSection.svelte';
 	import { LoaderCircle, X } from '@lucide/svelte';
 	import type { ProviderConfig } from '#lib/types.js';
 	import { modelFetchLabel } from '#lib/features/settings/model-fetch-retry.js';
@@ -54,41 +55,32 @@
 </script>
 
 {#if provider.method === 'ollama'}
-	<div class="settings-section model-section">
-		<div class="settings-section-heading model-heading">
-			<div>
-				<h3>Ollama Local</h3>
-				<p>No API key. Health checks and model pulls stay on loopback only.</p>
-			</div>
-		</div>
+	<SettingsSection
+		class="model-section"
+		title="Ollama Local"
+		description="No API key. Health checks and model pulls stay on loopback only."
+	>
 		<OllamaProviderPanel {provider} {onUpdate} />
-	</div>
+	</SettingsSection>
 {:else}
-	<div class="settings-section model-section">
-		<div class="settings-section-heading model-heading">
-			<div>
-				<h3>Models</h3>
-				{#if provider.method === 'codex'}
-					<p>Use Fetch models to refresh models from your ChatGPT browser session.</p>
-				{:else if provider.method === 'xai'}
-					<p>Use Fetch models to refresh the available Grok models from xAI.</p>
-				{:else if provider.method === 'opencode-go'}
-					<p>
-						Use Fetch models to refresh the latest list from <code>/models</code> at OpenCode
-						Go.
-					</p>
-				{:else}
-					<p>
-						Use Fetch models to refresh the latest list from <code>/models</code>.
-					</p>
-				{/if}
-			</div>
-			<button class="secondary" onclick={onFetchModels} disabled={!canFetchModels(provider)}>
+	<SettingsSection class="model-section" title="Models">
+		{#snippet description()}
+			{#if provider.method === 'codex'}
+				Use Fetch models to refresh models from your ChatGPT browser session.
+			{:else if provider.method === 'xai'}
+				Use Fetch models to refresh the available Grok models from xAI.
+			{:else if provider.method === 'opencode-go'}
+				Use Fetch models to refresh the latest list from <code>/models</code> at OpenCode Go.
+			{:else}
+				Use Fetch models to refresh the latest list from <code>/models</code>.
+			{/if}
+		{/snippet}
+		{#snippet actions()}
+			<SettingsButton onclick={onFetchModels} disabled={!canFetchModels(provider)}>
 				{#if fetchStatus.fetching}<span class="spin"><LoaderCircle size={14} /></span>{/if}
 				{modelFetchLabel(fetchStatus.attempt)}
-			</button>
-		</div>
-
+			</SettingsButton>
+		{/snippet}
 		{#if fetchStatus.failure}
 			<p class="settings-field-hint error" role="alert">
 				Could not fetch models: {fetchStatus.failure.message}
@@ -131,14 +123,15 @@
 						onclick={() => onToggleModel(model)}
 					/>
 					{#if provider.manualModels?.includes(model)}
-						<button
+						<SettingsButton
+							variant="icon"
 							class="model-remove"
 							aria-label="Remove {model}"
 							title="Remove this model you added"
 							onclick={() => onRemoveModel(model)}
 						>
 							<X size={13} />
-						</button>
+						</SettingsButton>
 					{/if}
 				</div>
 			{:else}
@@ -149,44 +142,14 @@
 				</p>
 			{/each}
 		</div>
-	</div>
+	</SettingsSection>
 {/if}
 
 <style>
-	.model-section {
-		margin-top: 4px;
-		padding-top: 20px;
-		border-top: 1px solid var(--border-soft);
-	}
-
-	.model-heading {
-		margin-bottom: 0;
-	}
-
-	.model-heading h3 {
-		margin: 0;
-		font-size: 14px;
-	}
-
-	.model-heading p {
-		margin: 4px 0 0;
-		font-size: 12px;
-		line-height: 1.45;
-		color: var(--text-muted);
-	}
-
-	.model-heading code {
-		font-size: 11px;
-	}
-
-	.settings-field-hint.error {
-		color: var(--status-error);
-	}
-
 	.manual-row {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-8);
 		align-items: center;
 	}
 
@@ -197,39 +160,23 @@
 
 	.model-search {
 		width: 100%;
-		margin-bottom: 10px;
+		margin-bottom: var(--space-10);
 	}
 
 	.model-list {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: var(--space-6);
 	}
 
 	.model-entry {
 		display: flex;
-		gap: 6px;
+		gap: var(--space-6);
 		align-items: stretch;
 	}
 
-	.model-remove {
-		display: grid;
-		place-items: center;
-		flex: none;
-		width: 34px;
-		border: 1px solid var(--border-soft);
-		border-radius: 10px;
-		background: transparent;
-		color: var(--text-muted);
-		cursor: pointer;
-	}
-
-	.model-remove:hover {
-		color: var(--status-error);
-	}
-
 	.empty-models {
-		padding: 12px;
+		padding: var(--space-12);
 		font-size: 12px;
 		color: var(--text-muted);
 	}

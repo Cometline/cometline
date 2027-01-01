@@ -85,10 +85,10 @@
 	.inbox-detail {
 		min-height: 0;
 		overflow-y: auto;
-		padding: 16px 18px 18px;
+		padding: var(--space-16) var(--space-18) var(--space-18);
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: var(--space-10);
 	}
 
 	.inbox-detail-empty {
@@ -157,12 +157,12 @@
 		resize: vertical;
 		min-height: 88px;
 		border: 1px solid var(--border-soft);
-		border-radius: 10px;
-		padding: 10px 12px;
+		border-radius: var(--radius-10);
+		padding: var(--space-10) var(--space-12);
 		font: inherit;
 		font-size: 13px;
 		line-height: 1.4;
-		background: color-mix(in srgb, var(--app-bg, var(--app-bg)) 88%, var(--panel-bg));
+		background: color-mix(in srgb, var(--app-bg) 88%, var(--panel-bg));
 		color: var(--text-main);
 		box-sizing: border-box;
 	}
@@ -175,14 +175,14 @@
 	.detail-actions {
 		display: flex;
 		justify-content: flex-end;
-		gap: 8px;
+		gap: var(--space-8);
 		margin-top: auto;
 	}
 
 	.detail-actions button {
-		border-radius: 9px;
+		border-radius: var(--radius-9);
 		border: 1px solid var(--border-soft);
-		padding: 8px 12px;
+		padding: var(--space-8) var(--space-12);
 		font-size: 13px;
 		cursor: pointer;
 	}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsSection from './SettingsSection.svelte';
 	import type { CometMindSettings } from '#lib/cometmind-settings.js';
 	import type { ProviderConfig } from '#lib/types.js';
 	import {
@@ -49,19 +50,13 @@
 
 <section class="model-roles-panel settings-panel-frame">
 	<div class="settings-panel-body">
-		<div class="settings-section">
-			<div class="settings-section-heading">
-				<div>
-					<h3>Default model</h3>
-					<p>
-						Choose which model new chats use by default, and what unpinned roles
-						(titles, extraction, jobs, synthesis) fall back to. You can still switch
-						models per session.
-					</p>
-				</div>
-			</div>
+		<SettingsSection title="Default model">
+			{#snippet description()}Choose which model new chats use by default, and what unpinned
+				roles (titles, extraction, jobs, synthesis) fall back to. You can still switch
+				models per session.{/snippet}
+
 			<DefaultModelPicker bind:defaultModelId bind:defaultProviderId {providers} />
-		</div>
+		</SettingsSection>
 
 		<GenerationModelSection bind:cometmind />
 

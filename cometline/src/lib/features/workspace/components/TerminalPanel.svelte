@@ -86,7 +86,7 @@
 	.terminal-empty {
 		display: grid;
 		place-content: center;
-		gap: 12px;
+		gap: var(--space-12);
 		width: 100%;
 		color: var(--color-d4d4d8);
 		font-size: 13px;
@@ -99,10 +99,10 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		gap: 6px;
+		gap: var(--space-6);
 		border: none;
-		border-radius: 8px;
-		padding: 8px 12px;
+		border-radius: var(--radius-8);
+		padding: var(--space-8) var(--space-12);
 		background: var(--color-f4f4f5);
 		color: var(--color-18181b);
 		font: inherit;

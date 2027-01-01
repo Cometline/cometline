@@ -1,4 +1,7 @@
 <script lang="ts">
+	import SettingsButton from '../SettingsButton.svelte';
+	import SettingsField from '../SettingsField.svelte';
+	import SettingsSection from '../SettingsSection.svelte';
 	import { FolderOpen } from '@lucide/svelte';
 	import SettingsToggle from '../SettingsToggle.svelte';
 	import type { CometMindSettings } from '#lib/cometmind-settings.js';
@@ -37,11 +40,11 @@
 	} = $props();
 </script>
 
-<div class="settings-section">
-	<div class="settings-section-heading">
-		<h3>Jobs</h3>
-		<p>Global work queue notifications and lease timing.</p>
-	</div>
+<SettingsSection
+	inline
+	title="Jobs"
+	description="Global work queue notifications and lease timing."
+>
 	<SettingsToggle
 		label="Job notifications"
 		description="Show desktop alerts when jobs are claimed or completed."
@@ -71,76 +74,62 @@
 		bind:checked={cometmind.jobs.notifications.onBlocked}
 		disabled={!cometmind.jobs.notifications.enabled}
 	/>
-	<label>
-		<span>Lease duration (minutes)</span>
+	<SettingsField label="Lease duration (minutes)">
 		<input type="number" min="1" step="1" bind:value={cometmind.jobs.leaseMinutes} />
-	</label>
-	<label>
-		<span>Reconcile interval (seconds)</span>
+	</SettingsField>
+	<SettingsField label="Reconcile interval (seconds)">
 		<input
 			type="number"
 			min="30"
 			step="1"
 			bind:value={cometmind.jobs.reconcileIntervalSeconds}
 		/>
-	</label>
-	<label>
-		<span>Deleted job purge (days)</span>
+	</SettingsField>
+	<SettingsField label="Deleted job purge (days)">
 		<input type="number" min="0" step="1" bind:value={cometmind.jobs.deletedPurgeDays} />
 		<p class="settings-field-hint">Set to 0 to keep soft-deleted jobs.</p>
-	</label>
-	<label>
-		<span>Auto-archive completed jobs (days)</span>
+	</SettingsField>
+	<SettingsField label="Auto-archive completed jobs (days)">
 		<input type="number" min="0" step="1" bind:value={cometmind.jobs.doneArchiveDays} />
 		<p class="settings-field-hint">
 			Moves completed jobs out of the active Done column after this many days. Set to 0 to
 			keep completed jobs visible.
 		</p>
-	</label>
-	<label>
-		<span>Archived job purge (days)</span>
+	</SettingsField>
+	<SettingsField label="Archived job purge (days)">
 		<input type="number" min="0" step="1" bind:value={cometmind.jobs.archivedPurgeDays} />
 		<p class="settings-field-hint">
 			Hard-deletes archived jobs older than this many days. Set to 0 to keep archived jobs
 			indefinitely.
 		</p>
-	</label>
-	<label>
-		<span>Stale ongoing review (minutes)</span>
+	</SettingsField>
+	<SettingsField label="Stale ongoing review (minutes)">
 		<input type="number" min="1" step="1" bind:value={cometmind.jobs.staleReviewMinutes} />
 		<p class="settings-field-hint">
 			Jobs stuck in ongoing longer than this are logged as stale during maintenance.
 		</p>
-	</label>
-	<label>
-		<span>Max consecutive failures</span>
+	</SettingsField>
+	<SettingsField label="Max consecutive failures">
 		<input type="number" min="1" step="1" bind:value={cometmind.jobs.maxConsecutiveFailures} />
-	</label>
-	<label>
-		<span>Retry cooldown (minutes)</span>
+	</SettingsField>
+	<SettingsField label="Retry cooldown (minutes)">
 		<input type="number" min="1" step="1" bind:value={cometmind.jobs.retryCooldownMinutes} />
-	</label>
-	<label>
-		<span>Max retry cooldown (minutes)</span>
+	</SettingsField>
+	<SettingsField label="Max retry cooldown (minutes)">
 		<input type="number" min="1" step="1" bind:value={cometmind.jobs.maxRetryCooldownMinutes} />
-	</label>
-</div>
+	</SettingsField>
+</SettingsSection>
 
-<div class="settings-section">
-	<div class="settings-section-heading">
-		<h3>Autonomous jobs</h3>
-		<p>
-			Let CometMind claim and run ready jobs on its own, without a human opening a chat
-			session first. Off by default.
-		</p>
-	</div>
+<SettingsSection inline title="Autonomous jobs">
+	{#snippet description()}Let CometMind claim and run ready jobs on its own, without a human
+		opening a chat session first. Off by default.{/snippet}
+
 	<SettingsToggle
 		label="Enable autonomous job pickup"
 		description="A background worker polls the job queue and executes ready jobs automatically."
 		bind:checked={cometmind.autonomy.enabled}
 	/>
-	<label>
-		<span>Max concurrent jobs</span>
+	<SettingsField label="Max concurrent jobs">
 		<input
 			type="number"
 			min="1"
@@ -148,9 +137,8 @@
 			bind:value={cometmind.autonomy.maxConcurrent}
 			disabled={!cometmind.autonomy.enabled}
 		/>
-	</label>
-	<label>
-		<span>Poll interval (seconds)</span>
+	</SettingsField>
+	<SettingsField label="Poll interval (seconds)">
 		<input
 			type="number"
 			min="5"
@@ -158,21 +146,20 @@
 			bind:value={cometmind.autonomy.pollIntervalSeconds}
 			disabled={!cometmind.autonomy.enabled}
 		/>
-	</label>
-</div>
+	</SettingsField>
+</SettingsSection>
 
-<div class="settings-section">
-	<div class="settings-section-heading">
-		<h3>Scheduler</h3>
-		<p>Materialize deferred and recurring scheduled jobs into the job queue. Off by default.</p>
-	</div>
+<SettingsSection
+	inline
+	title="Scheduler"
+	description="Materialize deferred and recurring scheduled jobs into the job queue. Off by default."
+>
 	<SettingsToggle
 		label="Enable scheduler"
 		description="A background ticker polls for due scheduled jobs and creates normal job entries."
 		bind:checked={cometmind.scheduler.enabled}
 	/>
-	<label>
-		<span>Poll interval (seconds)</span>
+	<SettingsField label="Poll interval (seconds)">
 		<input
 			type="number"
 			min="10"
@@ -180,18 +167,15 @@
 			bind:value={cometmind.scheduler.pollIntervalSeconds}
 			disabled={!cometmind.scheduler.enabled}
 		/>
-	</label>
-</div>
+	</SettingsField>
+</SettingsSection>
 
 <!-- Discord gateway fields moved to the persona Agent filter. -->
-<div class="settings-section" hidden>
-	<div class="settings-section-heading">
-		<h3>Discord gateway</h3>
-		<p>
-			Runs <code>cometmind gateway run --platform discord</code> while Cometline is open.
-			Settings are saved to <code>~/.cometmind/cometline-settings.json</code>.
-		</p>
-	</div>
+<SettingsSection inline title="Discord gateway" hidden>
+	{#snippet description()}Runs <code>cometmind gateway run --platform discord</code> while
+		Cometline is open. Settings are saved to
+		<code>~/.cometmind/cometline-settings.json</code>.{/snippet}
+
 	<div class="gateway-runtime">
 		<SettingsToggle
 			label="Run Discord gateway"
@@ -204,8 +188,7 @@
 			Status: {gatewayRunning ? 'Running' : 'Stopped'}
 		</p>
 	</div>
-	<label>
-		<span>Bot Token</span>
+	<SettingsField label="Bot Token">
 		<input
 			type="password"
 			bind:value={cometmind.gateway.discord.botToken}
@@ -213,9 +196,8 @@
 			spellcheck="false"
 			autocomplete="off"
 		/>
-	</label>
-	<label>
-		<span>Default provider</span>
+	</SettingsField>
+	<SettingsField label="Default provider">
 		<select
 			value={cometmind.gateway.discord.providerId || discordProvider?.id || ''}
 			onchange={(e) => setDiscordProvider(e.currentTarget.value)}
@@ -224,9 +206,8 @@
 				<option value={provider.id}>{provider.name}</option>
 			{/each}
 		</select>
-	</label>
-	<label>
-		<span>Default model</span>
+	</SettingsField>
+	<SettingsField label="Default model">
 		<select
 			value={cometmind.gateway.discord.modelId || discordModels[0] || ''}
 			onchange={(e) => setDiscordModel(e.currentTarget.value)}
@@ -239,9 +220,8 @@
 			Used for new Discord / thread sessions. Falls back to the global CometMind model when
 			empty.
 		</p>
-	</label>
-	<label>
-		<span>Workspace path (repo for the gateway)</span>
+	</SettingsField>
+	<SettingsField label="Workspace path (repo for the gateway)">
 		<div class="path-row">
 			<input
 				type="text"
@@ -249,23 +229,22 @@
 				placeholder="/path/to/cometline-release"
 				spellcheck="false"
 			/>
-			<button class="secondary" type="button" onclick={useCurrentWorkspace}
-				>Current workspace</button
+			<SettingsButton type="button" onclick={useCurrentWorkspace}
+				>Current workspace</SettingsButton
 			>
 			{#if onPickWorkspace}
-				<button
-					class="secondary icon"
+				<SettingsButton
+					class="icon-only"
 					type="button"
 					aria-label="Choose folder"
 					onclick={onPickWorkspace}
 				>
 					<FolderOpen size={14} />
-				</button>
+				</SettingsButton>
 			{/if}
 		</div>
-	</label>
-	<label>
-		<span>Allowed user IDs (one per line)</span>
+	</SettingsField>
+	<SettingsField label="Allowed user IDs (one per line)">
 		<textarea
 			bind:value={allowedUsersText}
 			oninput={syncListsFromText}
@@ -275,9 +254,10 @@
 			placeholder="123456789012345678"
 			spellcheck="false"
 		></textarea>
-	</label>
-	<label>
-		<span>Allowed channel IDs (one per line; leave empty for no channel restriction)</span>
+	</SettingsField>
+	<SettingsField
+		label="Allowed channel IDs (one per line; leave empty for no channel restriction)"
+	>
 		<textarea
 			bind:value={allowedChannelsText}
 			oninput={syncListsFromText}
@@ -287,18 +267,18 @@
 			placeholder="987654321098765432"
 			spellcheck="false"
 		></textarea>
-	</label>
-	<label class="checkbox-row">
-		<input type="checkbox" bind:checked={cometmind.gateway.discord.requireMention} />
-		<span>Require @mention in server channels</span>
-	</label>
-</div>
+	</SettingsField>
+	<SettingsToggle
+		label="Require @mention in server channels"
+		bind:checked={cometmind.gateway.discord.requireMention}
+	/>
+</SettingsSection>
 
 <style>
 	.gateway-runtime {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-8);
 	}
 
 	.gateway-status {
@@ -319,15 +299,9 @@
 		font-size: 12px;
 	}
 
-	.checkbox-row {
-		flex-direction: row;
-		align-items: center;
-		gap: 8px;
-	}
-
 	.path-row {
 		display: flex;
-		gap: 8px;
+		gap: var(--space-8);
 		align-items: center;
 	}
 

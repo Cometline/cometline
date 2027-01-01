@@ -204,7 +204,7 @@
 		flex: 1;
 		min-height: 0;
 		overflow: auto;
-		padding: 6px 8px 12px;
+		padding: var(--space-6) var(--space-8) var(--space-12);
 	}
 
 	.file-tree-list {
@@ -220,24 +220,24 @@
 
 	.file-tree-children {
 		margin: 0;
-		padding: 0 0 0 6px;
+		padding: 0 0 0 var(--space-6);
 		border-left: 1px solid
 			color-mix(
 				in srgb,
 				var(--workspace-inactive-color, var(--workspace-group-color)) 42%,
 				transparent
 			);
-		margin-left: 8px; /* align under chevron/folder column */
+		margin-left: var(--space-8); /* align under chevron/folder column */
 	}
 
 	.file-tree-row {
 		display: flex;
 		align-items: center;
-		gap: 4px;
+		gap: var(--space-4);
 		width: 100%;
 		border: none;
-		border-radius: 6px;
-		padding: 3px 6px;
+		border-radius: var(--radius-6);
+		padding: var(--space-3) var(--space-6);
 		background: transparent;
 		color: var(--text-primary, var(--color-111111));
 		font-size: 13px;
@@ -305,7 +305,7 @@
 	.file-search-labels {
 		display: flex;
 		align-items: baseline;
-		gap: 8px;
+		gap: var(--space-8);
 		min-width: 0;
 		flex: 1 1 auto;
 	}
@@ -334,9 +334,9 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 8px;
+		gap: var(--space-8);
 		min-height: 120px;
-		padding: 24px;
+		padding: var(--space-24);
 		color: var(--text-muted);
 		font-size: 13px;
 		text-align: center;

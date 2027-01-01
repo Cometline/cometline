@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsButton from '../SettingsButton.svelte';
 	import { Settings } from '@lucide/svelte';
 	import type { SettingsSection } from '../../settings-controller.svelte';
 	import type { SettingsPanelMode } from '../../settings-panel-types';
@@ -32,7 +33,14 @@
 		</p>
 	</div>
 	{#if mode === 'modal'}
-		<button class="icon-button" aria-label="Close settings" onclick={onClose}> Close </button>
+		<SettingsButton
+			variant="icon"
+			class="icon-button"
+			aria-label="Close settings"
+			onclick={onClose}
+		>
+			Close
+		</SettingsButton>
 	{/if}
 </header>
 
@@ -42,7 +50,7 @@
 		z-index: 4;
 		min-height: 30px;
 		justify-content: center;
-		padding: 7px 0 0;
+		padding: var(--space-7) 0 0;
 		border-bottom: none;
 		text-align: center;
 		-webkit-app-region: drag;
@@ -77,17 +85,17 @@
 		top: 0;
 		z-index: 2;
 		flex-shrink: 0;
-		gap: 12px;
-		padding-bottom: 16px;
+		gap: var(--space-12);
+		padding-bottom: var(--space-16);
 		border-bottom: 1px solid var(--border-soft);
-		background: rgba(255, 255, 255, 0.96);
+		background: var(--surface-alpha-96);
 	}
 
 	.title-mark {
 		width: 32px;
 		height: 32px;
-		border-radius: 11px;
-		background: rgba(0, 102, 204, 0.09);
+		border-radius: var(--radius-11);
+		background: var(--accent-alpha-9);
 		color: var(--accent);
 		display: grid;
 		place-items: center;
@@ -111,19 +119,6 @@
 
 	header p {
 		min-height: calc(1.45em * 2);
-	}
-
-	.icon-button {
-		margin-left: auto;
-		width: 30px;
-		height: 30px;
-		border: none;
-		border-radius: 9px;
-		background: transparent;
-		color: var(--text-muted);
-		display: grid;
-		place-items: center;
-		cursor: pointer;
 	}
 
 	@media (max-width: 780px) {

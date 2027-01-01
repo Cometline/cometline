@@ -58,7 +58,7 @@
 		{#if hasWorkspace}
 			<button
 				type="button"
-				class="workspace-indicator"
+				class="workspace-indicator composer-control"
 				title={shellStore.workspacePath}
 				aria-label="Change workspace"
 				aria-expanded={workspaceMenuOpen}
@@ -78,7 +78,7 @@
 		>
 			<button
 				type="button"
-				class="effort-button"
+				class="effort-button composer-control"
 				class:active={Boolean(reasoningEffort)}
 				disabled={!effortSupported}
 				onclick={onCycleReasoningEffort}
@@ -111,46 +111,23 @@
 		container-type: inline-size;
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 		min-width: 0;
 	}
 
 	.composer-tools {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 		min-width: 0;
 		flex: 1 1 auto;
-	}
-
-	.composer-footer button {
-		border: none;
-		background: transparent;
-		color: var(--text-muted);
-		border-radius: 7px;
-		font-size: 13px;
-		cursor: pointer;
-	}
-
-	.composer-footer button:hover:not(:disabled) {
-		background: rgba(0, 0, 0, 0.04);
-		color: var(--text-main);
-	}
-
-	.composer-footer button:active:not(:disabled) {
-		background: rgba(0, 0, 0, 0.07);
-	}
-
-	.composer-footer button:disabled {
-		opacity: 0.4;
-		cursor: not-allowed;
 	}
 
 	.effort-button {
 		display: inline-flex;
 		align-items: center;
-		gap: 4px;
-		padding: 5px 6px;
+		gap: var(--space-4);
+		padding: var(--space-5) var(--space-6);
 		line-height: 1.25;
 	}
 
@@ -162,7 +139,7 @@
 		color: color-mix(
 			in srgb,
 			var(--hero-composer-glow-color, var(--color-72c0ff)) 58%,
-			var(--accent, var(--accent))
+			var(--accent)
 		);
 		transition:
 			color 160ms ease,
@@ -171,7 +148,7 @@
 
 	.effort-button.active :global(svg) {
 		color: var(--hero-composer-glow-color, var(--color-72c0ff));
-		filter: drop-shadow(0 0 5px var(--hero-composer-glow-ring, rgba(114, 192, 255, 0.2)));
+		filter: drop-shadow(0 0 5px var(--hero-composer-glow-ring, var(--sky-alpha-20)));
 	}
 
 	.effort-label {
@@ -185,33 +162,12 @@
 	}
 
 	.workspace-indicator {
-		display: inline-flex;
 		flex: 0 1 auto;
-		align-items: center;
-		gap: 5px;
-		min-width: 0;
 		max-width: min(10rem, 42%);
-		padding: 5px 8px;
-		font-size: 13px;
-		font-weight: 500;
-		line-height: 1;
-		color: var(--text-muted);
-		white-space: nowrap;
-		border: none;
-		background: transparent;
-		border-radius: 7px;
-		cursor: pointer;
 	}
 
 	.workspace-indicator span {
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
 		white-space: nowrap;
 		text-transform: uppercase;
-	}
-
-	.workspace-indicator :global(svg) {
-		flex-shrink: 0;
 	}
 </style>

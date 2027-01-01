@@ -59,7 +59,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 8px;
+		gap: var(--space-8);
 		padding: 0 96px;
 		border-bottom: 1px solid color-mix(in srgb, var(--border-soft) 72%, transparent);
 		background: color-mix(in srgb, var(--panel-bg) 82%, transparent);
@@ -84,7 +84,7 @@
 		place-items: center;
 		padding: 0;
 		border: 1px solid color-mix(in srgb, var(--border-soft) 80%, transparent);
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: color-mix(in srgb, var(--panel-bg) 88%, var(--text-main) 6%);
 		color: var(--text-main);
 		cursor: pointer;
@@ -121,7 +121,7 @@
 	.mini-titlebar :global(.todo-toggle) {
 		width: auto;
 		height: 24px;
-		padding: 0 6px;
+		padding: 0 var(--space-6);
 		font-size: 11px;
 		letter-spacing: 0;
 		text-transform: none;
@@ -142,7 +142,7 @@
 		place-items: center;
 		padding: 0;
 		border: 1px solid color-mix(in srgb, var(--border-soft) 80%, transparent);
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: color-mix(in srgb, var(--panel-bg) 88%, var(--text-main) 6%);
 		color: var(--text-main);
 		cursor: pointer;

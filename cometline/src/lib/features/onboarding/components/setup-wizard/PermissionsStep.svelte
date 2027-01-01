@@ -57,21 +57,21 @@
 <style>
 	.permission-toggle {
 		display: flex;
-		gap: 12px;
+		gap: var(--space-12);
 		align-items: flex-start;
-		padding: 12px 14px;
+		padding: var(--space-12) var(--space-14);
 		border: 1px solid var(--border-soft);
-		border-radius: 11px;
+		border-radius: var(--radius-11);
 		font-size: 13px;
 	}
 
 	.permission-toggle input {
-		margin-top: 3px;
+		margin-top: var(--space-3);
 	}
 
 	.permission-toggle span {
 		display: grid;
-		gap: 4px;
+		gap: var(--space-4);
 	}
 
 	.permission-toggle small {
@@ -81,18 +81,18 @@
 	}
 
 	.wizard-error {
-		margin: 12px 0 0;
+		margin: var(--space-12) 0 0;
 		font-size: 12px;
 		color: var(--status-error);
 	}
 
 	.inline-actions {
 		display: flex;
-		gap: 10px;
+		gap: var(--space-10);
 		flex-wrap: wrap;
 	}
 
 	.permission-actions {
-		margin-top: 12px;
+		margin-top: var(--space-12);
 	}
 </style>

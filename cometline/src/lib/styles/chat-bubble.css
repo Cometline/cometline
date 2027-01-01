@@ -1,7 +1,7 @@
 .bubble {
 	max-width: 100%;
-	border-radius: 18px;
-	padding: 11px 14px;
+	border-radius: var(--radius-18);
+	padding: var(--space-11) var(--space-14);
 	font-size: 14px;
 	line-height: 1.55;
 	white-space: pre-wrap;
@@ -14,8 +14,8 @@
 	max-width: 100%;
 	word-break: normal;
 	background: var(--user-bubble-bg);
-	color: white;
-	border-bottom-right-radius: 6px;
+	color: var(--panel-bg);
+	border-bottom-right-radius: var(--radius-6);
 	box-shadow: 0 8px 20px var(--user-bubble-shadow);
 	white-space: normal;
 }
@@ -23,20 +23,20 @@
 .user-images {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-	gap: 8px;
+	gap: var(--space-8);
 	max-width: min(360px, 72vw);
 }
 
 .user-images.text-following {
-	margin-bottom: 8px;
+	margin-bottom: var(--space-8);
 }
 
 .user-images img {
 	width: 100%;
 	max-height: 220px;
 	object-fit: cover;
-	border-radius: 12px;
-	border: 1px solid rgba(255, 255, 255, 0.35);
+	border-radius: var(--radius-12);
+	border: 1px solid var(--surface-alpha-35);
 	display: block;
 	cursor: zoom-in;
 }
@@ -44,9 +44,9 @@
 .assistant-bubble {
 	width: fit-content;
 	max-width: 80%;
-	background: rgba(255, 255, 255, 0.82);
+	background: var(--surface-alpha-82);
 	border: 1px solid var(--border-soft);
-	border-bottom-left-radius: 6px;
+	border-bottom-left-radius: var(--radius-6);
 	color: var(--text-main);
 }
 
@@ -59,6 +59,50 @@
 @media (min-width: 1024px) {
 	.bubble {
 		font-size: 15px;
-		padding: 12px 16px;
+		padding: var(--space-12) var(--space-16);
 	}
+}
+
+.message-actions .message-action {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-5);
+	padding: var(--space-4) var(--space-8);
+	border: 1px solid transparent;
+	border-radius: var(--radius-7);
+	background: transparent;
+	color: var(--text-soft);
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1;
+	cursor: pointer;
+	transition:
+		color var(--duration-fast) var(--ease-smooth),
+		background var(--duration-fast) var(--ease-smooth),
+		border-color var(--duration-fast) var(--ease-smooth);
+}
+
+.message-actions .message-action:hover {
+	color: var(--text-main);
+	background: var(--surface-alpha-92);
+	border-color: var(--border-soft);
+}
+
+.message-actions .message-action.copied {
+	color: var(--status-success);
+}
+
+.message-actions .message-action svg {
+	flex-shrink: 0;
+}
+
+.handoff-reply .fold,
+.message-context-chip-open {
+	display: inline-flex;
+	align-items: center;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
 }

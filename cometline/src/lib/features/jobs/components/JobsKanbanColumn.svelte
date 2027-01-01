@@ -61,22 +61,22 @@
 		min-width: 0;
 		min-height: 0;
 		height: 100%;
-		padding: 12px;
-		gap: 10px;
+		padding: var(--space-12);
+		gap: var(--space-10);
 	}
 
 	.kanban-column-header {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
+		gap: var(--space-8);
 		flex-shrink: 0;
 	}
 
 	.kanban-column-heading {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 		min-width: 0;
 	}
 
@@ -90,9 +90,9 @@
 	.kanban-count {
 		font-size: 11px;
 		font-weight: 600;
-		padding: 2px 7px;
-		border-radius: 999px;
-		background: rgba(15, 23, 42, 0.06);
+		padding: var(--space-2) var(--space-7);
+		border-radius: var(--radius-pill);
+		background: var(--ink-alpha-6);
 		color: var(--text-muted);
 	}
 
@@ -100,8 +100,8 @@
 		width: 28px;
 		height: 28px;
 		border: 1px solid var(--border-soft);
-		border-radius: 8px;
-		background: rgba(255, 255, 255, 0.82);
+		border-radius: var(--radius-8);
+		background: var(--surface-alpha-82);
 		color: var(--text-muted);
 		display: grid;
 		place-items: center;
@@ -111,24 +111,19 @@
 			color 140ms ease;
 	}
 
-	.kanban-add:hover {
-		background: rgba(15, 23, 42, 0.06);
-		color: var(--text-main);
-	}
-
 	.kanban-column-body {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-8);
 		min-height: 0;
 		overflow-y: auto;
 		flex: 1;
-		padding-right: 2px;
+		padding-right: var(--space-2);
 	}
 
 	.kanban-empty {
 		margin: 0;
-		padding: 12px 4px;
+		padding: var(--space-12) var(--space-4);
 		font-size: 12px;
 		color: var(--text-muted);
 	}

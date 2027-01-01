@@ -172,17 +172,17 @@
 
 	.content-only-header {
 		justify-content: flex-end;
-		margin-bottom: 6px;
+		margin-bottom: var(--space-6);
 	}
 
 	.subagent-panel.pending .subagent-toggle {
-		border-color: rgba(59, 130, 246, 0.22);
+		border-color: var(--azure-alpha-22);
 	}
 
 	.subagent-header {
 		display: flex;
 		align-items: stretch;
-		gap: 8px;
+		gap: var(--space-8);
 		min-width: 0;
 	}
 
@@ -203,8 +203,8 @@
 	.subagent-cancel {
 		flex: 0 0 auto;
 		border: 1px solid var(--border-soft);
-		border-radius: 999px;
-		padding: 0 12px;
+		border-radius: var(--radius-pill);
+		padding: 0 var(--space-12);
 		font-size: 12px;
 		font-weight: 600;
 		cursor: pointer;
@@ -220,7 +220,7 @@
 	.subagent-body {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: var(--space-10);
 		align-self: stretch;
 		box-sizing: border-box;
 		width: 100%;
@@ -237,7 +237,7 @@
 	.subagent-progress {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-8);
 		width: 100%;
 		min-width: 0;
 	}
@@ -245,7 +245,7 @@
 	.subagent-status-row {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px;
+		gap: var(--space-4);
 		min-width: 0;
 	}
 
@@ -253,10 +253,10 @@
 		display: inline-flex;
 		align-items: center;
 		max-width: 100%;
-		padding: 2px 8px;
-		border-radius: 999px;
+		padding: var(--space-2) var(--space-8);
+		border-radius: var(--radius-pill);
 		border: 1px solid var(--border-soft);
-		background: rgba(255, 255, 255, 0.72);
+		background: var(--surface-alpha-72);
 		font-size: 10px;
 		font-weight: 600;
 		line-height: 1.4;
@@ -290,19 +290,19 @@
 
 	.subagent-tool {
 		border: 1px solid var(--border-soft);
-		border-radius: 10px;
-		background: rgba(255, 255, 255, 0.55);
-		padding: 8px 10px;
+		border-radius: var(--radius-10);
+		background: var(--surface-alpha-55);
+		padding: var(--space-8) var(--space-10);
 	}
 
 	.subagent-tool.pending {
-		border-color: rgba(59, 130, 246, 0.18);
+		border-color: var(--azure-alpha-18);
 	}
 
 	.subagent-tool-header {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-6);
 		font-size: 11px;
 		color: var(--text-main);
 	}
@@ -333,7 +333,7 @@
 		width: 100%;
 		min-width: 0;
 		max-width: 100%;
-		padding-top: 8px;
+		padding-top: var(--space-8);
 		border-top: 1px solid var(--border-soft);
 	}
 

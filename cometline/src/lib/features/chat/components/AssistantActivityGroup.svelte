@@ -206,7 +206,7 @@
 	.activity-group-body {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-8);
 		align-self: stretch;
 		align-items: stretch;
 		min-width: 0;
@@ -237,7 +237,7 @@
 		font-size: 11px;
 		color: var(--text-muted);
 		text-align: center;
-		padding: 2px 0;
+		padding: var(--space-2) 0;
 		opacity: 0.7;
 	}
 </style>

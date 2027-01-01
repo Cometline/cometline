@@ -22,10 +22,10 @@
 </script>
 
 <header class="page-header">
-	<div class="view-toggle" role="group" aria-label="Switch view">
+	<div class="view-toggle segment-group" role="group" aria-label="Switch view">
 		<button
 			type="button"
-			class="view-btn"
+			class="view-btn segment-option"
 			class:active={tab === 'drafts'}
 			aria-pressed={tab === 'drafts'}
 			onclick={() => onSelectTab('drafts')}
@@ -37,7 +37,7 @@
 		</button>
 		<button
 			type="button"
-			class="view-btn"
+			class="view-btn segment-option"
 			class:active={tab === 'skills'}
 			aria-pressed={tab === 'skills'}
 			onclick={() => onSelectTab('skills')}
@@ -46,7 +46,7 @@
 		</button>
 		<button
 			type="button"
-			class="view-btn"
+			class="view-btn segment-option"
 			class:active={tab === 'archived'}
 			aria-pressed={tab === 'archived'}
 			onclick={() => onSelectTab('archived')}
@@ -91,14 +91,14 @@
 		display: flex;
 		flex-wrap: nowrap;
 		justify-content: space-between;
-		gap: 12px 16px;
+		gap: var(--space-12) var(--space-16);
 		align-items: flex-start;
 	}
 
 	.page-header p {
 		min-width: 0;
 		margin: 0;
-		padding-left: 14px;
+		padding-left: var(--space-14);
 		font-size: 12px;
 		line-height: 1.5;
 		color: var(--text-muted);
@@ -107,7 +107,7 @@
 	.page-header-actions {
 		display: flex;
 		flex: 0 0 auto;
-		gap: 8px;
+		gap: var(--space-8);
 		align-items: center;
 		margin-left: auto;
 	}
@@ -117,53 +117,25 @@
 	}
 
 	.view-toggle {
-		display: inline-flex;
 		position: sticky;
 		top: 12px;
 		z-index: 2;
 		flex: 0 0 auto;
-		align-items: center;
-		gap: 4px;
-		padding: 3px;
-		border-radius: 999px;
-		background: rgba(15, 23, 42, 0.05);
-	}
-
-	.view-btn {
-		border: none;
-		background: transparent;
-		color: var(--text-muted);
-		font: inherit;
-		font-size: 11px;
-		font-weight: 600;
-		padding: 5px 10px;
-		border-radius: 999px;
-		cursor: pointer;
-	}
-
-	.view-btn.active {
-		background: var(--panel-bg);
-		color: var(--text-main);
-		box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-	}
-
-	.view-btn:hover:not(.active) {
-		color: var(--text-main);
 	}
 
 	.view-btn span {
-		margin-left: 4px;
+		margin-left: var(--space-4);
 		font-size: 10px;
 		font-weight: 700;
-		padding: 1px 6px;
-		border-radius: 999px;
-		background: rgba(15, 23, 42, 0.08);
+		padding: var(--space-1) var(--space-6);
+		border-radius: var(--radius-pill);
+		background: var(--ink-alpha-8);
 	}
 
 	.page-status {
 		flex: 1;
 		margin: 0;
-		padding-left: 14px;
+		padding-left: var(--space-14);
 	}
 
 	@media (max-width: 980px) {

@@ -47,7 +47,7 @@
 	.file-type-icon-fallback {
 		display: block;
 		flex: 0 0 auto;
-		border-radius: 3px;
+		border-radius: var(--radius-3);
 		background: color-mix(in srgb, var(--text-muted) 18%, transparent);
 	}
 </style>

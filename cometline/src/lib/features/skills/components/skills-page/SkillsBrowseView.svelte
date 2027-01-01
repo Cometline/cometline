@@ -141,7 +141,7 @@
 
 <style>
 	.page-muted {
-		margin: 6px 0 0;
+		margin: var(--space-6) 0 0;
 		font-size: 12px;
 		line-height: 1.5;
 		color: var(--text-muted);
@@ -153,15 +153,15 @@
 		flex: 0 0 auto;
 		flex-wrap: wrap;
 		align-content: flex-start;
-		gap: 6px;
+		gap: var(--space-6);
 		min-height: var(--chip-row);
 		max-height: calc(3 * var(--chip-row) + 12px);
-		margin: -2px 0 8px;
-		padding-right: 2px;
+		margin: -2px 0 var(--space-8);
+		padding-right: var(--space-2);
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		scrollbar-width: thin;
-		scrollbar-color: rgba(15, 23, 42, 0.28) transparent;
+		scrollbar-color: var(--ink-alpha-28) transparent;
 	}
 
 	.tag-filters::-webkit-scrollbar {
@@ -169,35 +169,35 @@
 	}
 
 	.tag-filters::-webkit-scrollbar-thumb {
-		border-radius: 999px;
-		background: rgba(15, 23, 42, 0.28);
+		border-radius: var(--radius-pill);
+		background: var(--ink-alpha-28);
 	}
 
 	.tag-filter {
 		border: 1px solid var(--border-soft);
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: transparent;
 		color: var(--text-muted);
 		font: inherit;
 		font-size: 11px;
 		line-height: 1.2;
 		font-weight: 700;
-		padding: 3px 8px;
+		padding: var(--space-3) var(--space-8);
 		cursor: pointer;
 	}
 
 	.tag-filter.active {
-		background: rgba(0, 102, 204, 0.1);
-		border-color: rgba(0, 102, 204, 0.28);
+		background: var(--accent-alpha-10);
+		border-color: var(--accent-alpha-28);
 		color: var(--text-main);
 	}
 
 	.skill-search {
 		flex: 0 0 auto;
-		margin-bottom: 8px;
-		padding: 8px 10px;
+		margin-bottom: var(--space-8);
+		padding: var(--space-8) var(--space-10);
 		border: 1px solid var(--border-soft);
-		border-radius: 10px;
+		border-radius: var(--radius-10);
 		background: var(--app-bg);
 		color: var(--text-main);
 		font: inherit;
@@ -206,11 +206,11 @@
 
 	.skill-empty,
 	.skill-errors {
-		padding: 10px 12px;
+		padding: var(--space-10) var(--space-12);
 	}
 
 	.skill-errors p {
-		margin: 0 0 6px;
+		margin: 0 0 var(--space-6);
 		font-size: 11px;
 		color: var(--text-muted);
 	}

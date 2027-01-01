@@ -38,7 +38,7 @@
 	{#each items as item (item.id)}
 		<button
 			type="button"
-			class="menu-item"
+			class="menu-item context-menu-option"
 			class:danger={item.id === 'delete'}
 			role="menuitem"
 			onclick={() => onChoose(item.id)}
@@ -53,25 +53,11 @@
 		position: fixed;
 		z-index: 100;
 		min-width: 168px;
-		padding: 4px;
-		border-radius: 8px;
+		padding: var(--space-4);
+		border-radius: var(--radius-8);
 		border: 1px solid var(--border-soft);
 		background: var(--surface-elevated, var(--panel-bg));
 		box-shadow: var(--shadow-card);
-	}
-
-	.menu-item {
-		display: block;
-		width: 100%;
-		padding: 7px 10px;
-		border: none;
-		border-radius: 6px;
-		background: transparent;
-		color: var(--text-main);
-		font-size: 13px;
-		line-height: 1.35;
-		text-align: left;
-		cursor: pointer;
 	}
 
 	.menu-item:hover {

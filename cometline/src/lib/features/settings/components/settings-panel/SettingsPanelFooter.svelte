@@ -67,13 +67,6 @@
 		margin: 0;
 	}
 
-	.settings-footer-warning {
-		display: block;
-		margin-top: 4px;
-		color: var(--status-error);
-		font-size: 12px;
-	}
-
 	footer p {
 		font-size: 12px;
 		line-height: 1.45;
@@ -82,7 +75,7 @@
 
 	.message {
 		flex-shrink: 0;
-		padding: 0 2px 12px;
+		padding: 0 var(--space-2) var(--space-12);
 		font-size: 12px;
 	}
 
@@ -100,10 +93,10 @@
 		z-index: 2;
 		flex-shrink: 0;
 		justify-content: flex-end;
-		gap: 8px;
-		padding-top: 16px;
+		gap: var(--space-8);
+		padding-top: var(--space-16);
 		border-top: 1px solid var(--border-soft);
-		background: rgba(255, 255, 255, 0.96);
+		background: var(--surface-alpha-96);
 	}
 
 	footer p {

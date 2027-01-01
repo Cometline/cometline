@@ -75,41 +75,27 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
-		padding: 8px 12px;
-		border-bottom: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.08));
-	}
-
-	.git-review-back {
-		border: none;
-		background: transparent;
-		color: var(--text-muted);
-		font-size: 12px;
-		font-weight: 600;
-		cursor: pointer;
-		padding: 2px 0;
-	}
-
-	.git-review-back:hover {
-		color: var(--text-primary, var(--color-111111));
+		gap: var(--space-8);
+		padding: var(--space-8) var(--space-12);
+		border-bottom: 1px solid var(--border-subtle, var(--shadow-alpha-8));
 	}
 
 	.git-review-count {
 		font-size: 10px;
 		font-weight: 600;
 		color: var(--text-soft);
-		background: rgba(15, 23, 42, 0.06);
-		border-radius: 999px;
-		padding: 1px 6px;
+		background: var(--ink-alpha-6);
+		border-radius: var(--radius-pill);
+		padding: var(--space-1) var(--space-6);
 	}
 
 	.git-review-scroll {
 		flex: 1;
 		min-height: 0;
 		overflow: auto;
-		padding: 6px 8px 12px;
+		padding: var(--space-6) var(--space-8) var(--space-12);
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: var(--space-6);
 	}
 </style>

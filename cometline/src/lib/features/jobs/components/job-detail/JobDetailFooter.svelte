@@ -68,8 +68,8 @@
 <style>
 	.drawer-footer {
 		display: flex;
-		gap: 8px;
-		padding: 12px 16px 16px;
+		gap: var(--space-8);
+		padding: var(--space-12) var(--space-16) var(--space-16);
 		border-top: 1px solid var(--border-soft);
 		background: var(--panel-bg);
 	}

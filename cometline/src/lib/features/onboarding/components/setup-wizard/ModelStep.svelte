@@ -89,27 +89,27 @@
 		place-items: center;
 		min-width: 16px;
 		height: 16px;
-		padding: 0 4px;
-		border-radius: 999px;
-		background: rgba(0, 102, 204, 0.1);
+		padding: 0 var(--space-4);
+		border-radius: var(--radius-pill);
+		background: var(--accent-alpha-10);
 		font-size: 9px;
 	}
 
 	.fetch-row {
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		margin-bottom: 14px;
+		gap: var(--space-12);
+		margin-bottom: var(--space-14);
 	}
 
 	.fetch-btn {
 		display: flex;
 		align-items: center;
-		gap: 6px;
-		padding: 8px 14px;
+		gap: var(--space-6);
+		padding: var(--space-8) var(--space-14);
 		border: 1px solid var(--border-soft);
-		border-radius: 8px;
-		background: var(--panel-bg, var(--panel-bg));
+		border-radius: var(--radius-8);
+		background: var(--panel-bg);
 		color: var(--text-main);
 		font: inherit;
 		font-size: 13px;
@@ -140,17 +140,17 @@
 	.model-search {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		margin-bottom: 10px;
-		padding: 8px 10px;
+		gap: var(--space-8);
+		margin-bottom: var(--space-10);
+		padding: var(--space-8) var(--space-10);
 		border: 1px solid var(--border-soft);
-		border-radius: 8px;
+		border-radius: var(--radius-8);
 		color: var(--text-muted);
 	}
 
 	.model-search:focus-within {
 		border-color: var(--accent);
-		box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.12);
+		box-shadow: 0 0 0 2px var(--accent-alpha-12);
 	}
 
 	.model-search input {
@@ -178,8 +178,8 @@
 
 	.model-list {
 		display: grid;
-		gap: 6px;
-		margin-bottom: 16px;
+		gap: var(--space-6);
+		margin-bottom: var(--space-16);
 		max-height: 220px;
 		overflow-y: auto;
 	}
@@ -188,11 +188,11 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 10px;
-		padding: 9px 12px;
+		gap: var(--space-10);
+		padding: var(--space-9) var(--space-12);
 		border: 1px solid var(--border-soft);
-		border-radius: 8px;
-		background: var(--panel-bg, var(--panel-bg));
+		border-radius: var(--radius-8);
+		background: var(--panel-bg);
 		cursor: pointer;
 		font: inherit;
 		font-size: 12px;
@@ -201,16 +201,16 @@
 	}
 
 	.model-option:hover {
-		border-color: rgba(0, 102, 204, 0.3);
+		border-color: var(--accent-alpha-30);
 	}
 
 	.model-option.selected {
 		border-color: var(--accent);
-		box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.12);
+		box-shadow: 0 0 0 2px var(--accent-alpha-12);
 	}
 
 	.empty-models {
-		margin: 10px 0;
+		margin: var(--space-10) 0;
 		color: var(--text-muted);
 		font-size: 12px;
 		text-align: center;

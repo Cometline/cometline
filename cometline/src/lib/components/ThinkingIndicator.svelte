@@ -80,7 +80,7 @@
 	.thinking-core {
 		width: 3px;
 		height: 3px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: currentColor;
 		transform: translate(-50%, -50%);
 		opacity: 0.3;
@@ -111,7 +111,7 @@
 		position: absolute;
 		width: 4px;
 		height: 4px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: currentColor;
 		box-shadow: 0 0 6px 1px currentColor;
 		transform: translate(-50%, -50%);
@@ -125,7 +125,7 @@
 		height: 2.5px;
 		transform: translateY(-50%);
 		background: linear-gradient(to right, currentColor 30%, transparent 100%);
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		filter: blur(0.4px);
 		opacity: 0.65;
 	}
@@ -145,7 +145,7 @@
 	.thinking-spark {
 		width: 2px;
 		height: 2px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: currentColor;
 		box-shadow: 0 0 4px currentColor;
 		opacity: 0;
@@ -169,7 +169,7 @@
 	.thinking-eclipse-glow {
 		width: 14px;
 		height: 14px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		transform: translate(-50%, -50%);
 		background: radial-gradient(
 			circle,
@@ -182,7 +182,7 @@
 	.thinking-eclipse-disk {
 		width: 8px;
 		height: 8px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		transform: translate(-50%, -50%);
 		background: color-mix(in srgb, var(--panel-bg, var(--color-0b1020)) 82%, currentColor 8%);
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 20%, transparent);
@@ -192,7 +192,7 @@
 	.thinking-eclipse-limb {
 		width: 9px;
 		height: 9px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		transform: translate(-50%, -50%);
 		box-shadow: 1.5px 0 4px 0 currentColor;
 		animation: thinking-eclipse-limb 2.2s ease-in-out infinite;

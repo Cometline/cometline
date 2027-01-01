@@ -64,11 +64,11 @@
 	.file-search-row {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 		width: 100%;
 		border: none;
-		border-radius: 8px;
-		padding: 8px 10px;
+		border-radius: var(--radius-8);
+		padding: var(--space-8) var(--space-10);
 		background: transparent;
 		color: var(--text-primary, var(--color-111111));
 		font-size: 13px;
@@ -97,7 +97,7 @@
 	.file-search-labels {
 		display: flex;
 		align-items: baseline;
-		gap: 8px;
+		gap: var(--space-8);
 		min-width: 0;
 		flex: 1 1 auto;
 	}

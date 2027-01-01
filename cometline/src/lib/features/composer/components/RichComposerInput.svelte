@@ -253,7 +253,7 @@
 		left: 0;
 		width: 2px;
 		height: 1.5em;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: var(--rce-caret-color);
 		box-shadow: 0 0 9px var(--rce-caret-color);
 		will-change: transform;
@@ -268,7 +268,7 @@
 		content: '';
 		position: absolute;
 		inset: -5px -4px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: var(--rce-caret-color);
 		opacity: 0.14;
 		filter: blur(5px);
@@ -281,10 +281,10 @@
 		max-width: 16rem;
 		vertical-align: middle;
 		padding: 0.1em 0.45em;
-		margin: 0 2px;
+		margin: 0 var(--space-2);
 		border: 1px solid var(--border-soft);
-		border-radius: 6px;
-		background: rgba(15, 23, 42, 0.04);
+		border-radius: var(--radius-6);
+		background: var(--ink-alpha-4);
 		font-size: 0.92em;
 		line-height: 1.3;
 		color: var(--text-muted);
@@ -294,29 +294,29 @@
 	}
 
 	.rce-editor :global(.rce-skill-chip) {
-		border-color: rgba(37, 99, 235, 0.18);
-		background: rgba(37, 99, 235, 0.06);
+		border-color: var(--blue-alpha-18);
+		background: var(--blue-alpha-6);
 		color: var(--color-31517a);
 		font-weight: 650;
 	}
 
 	.rce-editor :global(.rce-file-chip) {
-		border-color: rgba(16, 185, 129, 0.22);
-		background: rgba(16, 185, 129, 0.07);
+		border-color: var(--emerald-alpha-22);
+		background: var(--emerald-alpha-7);
 		color: var(--color-1d5c42);
 		font-weight: 650;
 	}
 
 	.rce-editor :global(.rce-dir-chip) {
-		border-color: rgba(59, 130, 246, 0.22);
-		background: rgba(59, 130, 246, 0.07);
+		border-color: var(--azure-alpha-22);
+		background: var(--azure-alpha-7);
 		color: var(--color-1e3a5f);
 		font-weight: 650;
 	}
 
 	.rce-editor :global(.rce-paste-chip) {
-		border-color: rgba(100, 116, 139, 0.28);
-		background: rgba(100, 116, 139, 0.1);
+		border-color: var(--slate-alpha-28);
+		background: var(--slate-alpha-10);
 		color: var(--text-muted);
 		font-weight: 650;
 		cursor: default;
@@ -326,9 +326,9 @@
 		gap: 0.28em;
 		padding: 0.08em 0.5em 0.08em 0.12em;
 		border-color: transparent;
-		border-radius: 999px;
-		background: rgba(180, 132, 72, 0.16);
-		color: #8a5a28;
+		border-radius: var(--radius-pill);
+		background: var(--bronze-alpha-16);
+		color: var(--composer-ochre);
 		font-weight: 650;
 		cursor: default;
 	}
@@ -338,7 +338,7 @@
 		width: 1.15em;
 		height: 1.15em;
 		overflow: hidden;
-		border-radius: 4px;
+		border-radius: var(--radius-4);
 	}
 
 	.rce-editor :global(.rce-chip-icon) {
@@ -346,7 +346,7 @@
 		width: 1em;
 		height: 1em;
 		object-fit: contain;
-		border-radius: 3px;
+		border-radius: var(--radius-3);
 	}
 
 	.rce-editor :global(.rce-chip-label) {

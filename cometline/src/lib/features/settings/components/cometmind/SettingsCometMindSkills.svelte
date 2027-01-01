@@ -1,19 +1,17 @@
 <script lang="ts">
+	import SettingsSection from '../SettingsSection.svelte';
 	import SettingsToggle from '../SettingsToggle.svelte';
 	import type { CometMindSettings } from '#lib/cometmind-settings.js';
 
 	let { cometmind = $bindable() }: { cometmind: CometMindSettings } = $props();
 </script>
 
-<div class="settings-section">
-	<div class="settings-section-heading">
-		<h3>Skills</h3>
-		<p>
-			CometMind reads Agent Skills from <code>~/.cometmind/skills</code>, workspace
-			<code>.agents/skills</code>/<code>.claude/skills</code>, OpenCode, and Claude Code skill
-			folders.
-		</p>
-	</div>
+<SettingsSection inline title="Skills">
+	{#snippet description()}CometMind reads Agent Skills from <code>~/.cometmind/skills</code>,
+		workspace
+		<code>.agents/skills</code>/<code>.claude/skills</code>, OpenCode, and Claude Code skill
+		folders.{/snippet}
+
 	<SettingsToggle
 		label="Enable skills"
 		description="Expose a compact skill index to CometMind and allow read-only loading via load_skill."
@@ -26,4 +24,4 @@
 		disabled={!cometmind.skills.enabled}
 	/>
 	<p class="settings-field-hint">Browse, refresh, and sync skills from the Skills page.</p>
-</div>
+</SettingsSection>

@@ -317,30 +317,6 @@
 </div>
 
 <style>
-	.settings-layer {
-		position: fixed;
-		inset: 0;
-		z-index: 80;
-		display: grid;
-		place-items: center;
-		padding: 30px;
-	}
-
-	.settings-layer.window-mode {
-		position: relative;
-		min-height: 100vh;
-		padding: 0;
-		background: rgba(255, 255, 255, 0.96);
-	}
-
-	.scrim {
-		position: absolute;
-		inset: 0;
-		border: none;
-		background: rgba(17, 24, 39, 0.18);
-		backdrop-filter: blur(12px);
-	}
-
 	.modal {
 		position: relative;
 		display: flex;
@@ -349,52 +325,23 @@
 		height: min(760px, calc(100vh - 60px));
 		max-height: min(760px, calc(100vh - 60px));
 		overflow: hidden;
-		background: rgba(255, 255, 255, 0.96);
-		border: 1px solid rgba(229, 231, 235, 0.95);
+		background: var(--surface-alpha-96);
+		border: 1px solid var(--divider-alpha-95);
 		border-radius: 22px;
-		box-shadow: 0 22px 70px rgba(15, 23, 42, 0.18);
-		padding: 18px;
+		box-shadow: 0 22px 70px var(--ink-alpha-18);
+		padding: var(--space-18);
 	}
 
 	.modal.window-mode {
 		width: 100%;
 		height: 100vh;
 		max-height: none;
-		background: rgba(255, 255, 255, 0.96);
+		background: var(--surface-alpha-96);
 		border: none;
 		border-radius: 0;
 		box-shadow: none;
-		padding: 0 28px 16px;
+		padding: 0 var(--space-28) var(--space-16);
 		-webkit-app-region: no-drag;
-	}
-
-	.modal.window-mode .settings-body {
-		display: flex;
-		flex-direction: column;
-		gap: 0;
-		padding: 6px 0 18px;
-	}
-
-	.modal.window-mode .settings-pane {
-		width: min(100%, 1160px);
-		margin: 0 auto;
-		padding: 18px 2px 0;
-	}
-
-	.settings-body {
-		display: grid;
-		grid-template-columns: 168px 1fr;
-		gap: 16px;
-		flex: 1;
-		min-height: 0;
-		overflow: hidden;
-		padding: 16px 0;
-	}
-
-	.settings-pane {
-		min-width: 0;
-		min-height: 0;
-		overflow-y: auto;
 	}
 
 	.memory-panel-host[hidden] {
@@ -404,32 +351,32 @@
 	.persona-page {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: var(--space-12);
 		min-width: 0;
 	}
 
 	.persona-shell {
 		display: grid;
 		grid-template-columns: 220px minmax(0, 1fr);
-		gap: 14px;
+		gap: var(--space-14);
 		min-height: 480px;
 		align-items: start;
 	}
 
 	.persona-sidebar {
 		min-width: 0;
-		padding-right: 12px;
+		padding-right: var(--space-12);
 		border-right: 1px solid var(--border-soft);
 	}
 
 	.persona-detail {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: var(--space-12);
 		min-width: 0;
 		max-height: min(640px, calc(100vh - 220px));
 		overflow: hidden;
-		padding: 4px 4px 16px;
+		padding: var(--space-4) var(--space-4) var(--space-16);
 	}
 
 	.persona-detail :global(.persona-filters) {
@@ -447,10 +394,6 @@
 	}
 
 	@media (max-width: 780px) {
-		.settings-body {
-			grid-template-columns: 1fr;
-		}
-
 		.modal {
 			height: calc(100vh - 40px);
 			max-height: calc(100vh - 40px);
@@ -459,11 +402,7 @@
 		.modal.window-mode {
 			height: 100vh;
 			max-height: none;
-			padding: 0 18px 18px;
-		}
-
-		.modal.window-mode .settings-body {
-			display: flex;
+			padding: 0 var(--space-18) var(--space-18);
 		}
 	}
 </style>

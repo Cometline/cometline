@@ -93,9 +93,9 @@
 		inset: 0;
 		z-index: 2;
 		pointer-events: none;
-		border-radius: 24px;
+		border-radius: var(--radius-24);
 		border: 1px solid var(--hero-composer-ring);
-		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.42) inset;
+		box-shadow: 0 0 0 1px var(--surface-alpha-42) inset;
 		clip-path: inset(100% 0 0 0 round 24px);
 		opacity: 0;
 	}
@@ -110,7 +110,7 @@
 		inset: -16px -12px -10px;
 		z-index: 0;
 		pointer-events: none;
-		border-radius: 24px;
+		border-radius: var(--radius-24);
 		background:
 			radial-gradient(
 				ellipse 118% 92% at 50% 100%,

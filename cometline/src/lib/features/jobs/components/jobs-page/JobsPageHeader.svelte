@@ -26,10 +26,10 @@
 
 <header class="jobs-header">
 	<div class="jobs-header-actions">
-		<div class="view-toggle" role="group" aria-label="Switch view">
+		<div class="view-toggle segment-group" role="group" aria-label="Switch view">
 			<button
 				type="button"
-				class="view-btn"
+				class="view-btn segment-option"
 				class:active={view === 'active'}
 				aria-pressed={view === 'active'}
 				onclick={() => (view = 'active')}
@@ -38,7 +38,7 @@
 			</button>
 			<button
 				type="button"
-				class="view-btn"
+				class="view-btn segment-option"
 				class:active={view === 'archived'}
 				aria-pressed={view === 'archived'}
 				onclick={() => (view = 'archived')}
@@ -47,7 +47,7 @@
 			</button>
 			<button
 				type="button"
-				class="view-btn"
+				class="view-btn segment-option"
 				class:active={view === 'scheduled'}
 				aria-pressed={view === 'scheduled'}
 				onclick={() => (view = 'scheduled')}
@@ -56,11 +56,11 @@
 			</button>
 		</div>
 		{#if view === 'active'}
-			<div class="status-filters" role="group" aria-label="Filter by status">
+			<div class="status-filters segment-group" role="group" aria-label="Filter by status">
 				{#each STATUS_FILTERS as filter (filter.id)}
 					<button
 						type="button"
-						class="status-filter"
+						class="status-filter segment-option"
 						class:active={statusFilter === filter.id}
 						aria-pressed={statusFilter === filter.id}
 						onclick={() => (statusFilter = filter.id)}
@@ -89,82 +89,20 @@
 		flex-wrap: wrap;
 		align-items: flex-start;
 		justify-content: space-between;
-		gap: 12px 16px;
+		gap: var(--space-12) var(--space-16);
 		width: 100%;
 		min-width: 0;
 		flex-shrink: 0;
-		margin-bottom: 16px;
+		margin-bottom: var(--space-16);
 	}
 
 	.jobs-header-actions {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 		flex-shrink: 0;
 		flex-wrap: wrap;
 		justify-content: flex-end;
-	}
-
-	.status-filters {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		padding: 3px;
-		border-radius: 999px;
-		background: rgba(15, 23, 42, 0.05);
-	}
-
-	.status-filter {
-		border: none;
-		background: transparent;
-		color: var(--text-muted);
-		font: inherit;
-		font-size: 11px;
-		font-weight: 600;
-		padding: 5px 10px;
-		border-radius: 999px;
-		cursor: pointer;
-	}
-
-	.status-filter.active {
-		background: var(--panel-bg);
-		color: var(--text-main);
-		box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-	}
-
-	.status-filter:hover:not(.active) {
-		color: var(--text-main);
-	}
-
-	.view-toggle {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		padding: 3px;
-		border-radius: 999px;
-		background: rgba(15, 23, 42, 0.05);
-	}
-
-	.view-btn {
-		border: none;
-		background: transparent;
-		color: var(--text-muted);
-		font: inherit;
-		font-size: 11px;
-		font-weight: 600;
-		padding: 5px 10px;
-		border-radius: 999px;
-		cursor: pointer;
-	}
-
-	.view-btn.active {
-		background: var(--panel-bg);
-		color: var(--text-main);
-		box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-	}
-
-	.view-btn:hover:not(.active) {
-		color: var(--text-main);
 	}
 
 	@media (max-width: 900px) {

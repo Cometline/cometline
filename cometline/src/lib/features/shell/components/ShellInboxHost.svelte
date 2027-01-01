@@ -65,14 +65,14 @@
 		z-index: 75;
 		display: grid;
 		place-items: center;
-		padding: 24px;
+		padding: var(--space-24);
 	}
 
 	.inbox-loading-scrim {
 		position: fixed;
 		inset: 0;
 		border: 0;
-		background: rgba(17, 24, 39, 0.28);
+		background: var(--charcoal-alpha-28);
 		backdrop-filter: blur(10px);
 	}
 
@@ -80,13 +80,13 @@
 		position: relative;
 		display: grid;
 		min-width: 260px;
-		gap: 16px;
+		gap: var(--space-16);
 		place-items: center;
-		padding: 28px;
+		padding: var(--space-28);
 		border: 1px solid var(--border-soft);
-		border-radius: 18px;
+		border-radius: var(--radius-18);
 		background: var(--panel-bg);
-		box-shadow: 0 22px 70px rgba(15, 23, 42, 0.18);
+		box-shadow: 0 22px 70px var(--ink-alpha-18);
 		color: var(--text-muted);
 	}
 
@@ -96,13 +96,13 @@
 
 	.inbox-loading-actions {
 		display: flex;
-		gap: 8px;
+		gap: var(--space-8);
 	}
 
 	.inbox-loading-actions button {
-		padding: 7px 12px;
+		padding: var(--space-7) var(--space-12);
 		border: 1px solid var(--border-soft);
-		border-radius: 8px;
+		border-radius: var(--radius-8);
 		background: var(--panel-bg);
 		color: var(--text-main);
 		font: inherit;

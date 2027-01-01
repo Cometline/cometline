@@ -57,7 +57,7 @@
 		display: block;
 		width: 120px;
 		height: 120px;
-		margin: 0 auto 22px;
+		margin: 0 auto var(--space-22);
 		opacity: 0;
 		transform: scale(0.92);
 		transition:
@@ -67,7 +67,7 @@
 
 	.project-icon:not(.face) {
 		overflow: hidden;
-		border-radius: 50%;
+		border-radius: var(--radius-circle);
 		box-shadow: var(--shadow-card);
 	}
 
@@ -88,7 +88,7 @@
 		font-weight: 600;
 		letter-spacing: 0.12em;
 		font-size: clamp(38px, 6.4vw, 76px);
-		color: var(--intro-ink, var(--intro-ink));
+		color: var(--intro-ink);
 		opacity: 0;
 		filter: blur(8px);
 		transform: translateY(10px);
@@ -96,7 +96,7 @@
 			opacity 0.9s var(--ease-intro, ease),
 			filter 0.9s var(--ease-intro, ease),
 			transform 0.9s var(--ease-intro, ease);
-		text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+		text-shadow: 0 1px 0 var(--surface-alpha-60);
 	}
 
 	.wordmark.in {
@@ -106,7 +106,7 @@
 	}
 
 	.wordmark .lead {
-		color: var(--intro-ink, var(--intro-ink));
+		color: var(--intro-ink);
 	}
 
 	.wordmark .trail {
@@ -114,7 +114,7 @@
 	}
 
 	.tagline {
-		margin: 18px 0 0;
+		margin: var(--space-18) 0 0;
 		font-family: 'Hoefler Text', 'Iowan Old Style', Georgia, serif;
 		font-style: italic;
 		font-size: clamp(13px, 1.7vw, 17px);
@@ -122,7 +122,7 @@
 		color: color-mix(
 			in srgb,
 			var(--hero-composer-glow-color, var(--color-72c0ff)) 42%,
-			var(--intro-ink, var(--intro-ink))
+			var(--intro-ink)
 		);
 		opacity: 0;
 		transform: translateY(8px);

@@ -51,22 +51,22 @@
 		width: 100%;
 		text-align: left;
 		border: 1px solid var(--border-soft);
-		border-radius: 12px;
-		background: rgba(255, 255, 255, 0.82);
-		padding: 10px 12px;
+		border-radius: var(--radius-12);
+		background: var(--surface-alpha-82);
+		padding: var(--space-10) var(--space-12);
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-8);
 		cursor: pointer;
 		transition:
 			background var(--duration-fast) var(--ease-smooth),
 			border-color var(--duration-fast) var(--ease-smooth),
 			box-shadow var(--duration-fast) var(--ease-smooth);
-		box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+		box-shadow: 0 4px 14px var(--ink-alpha-4);
 	}
 
 	.job-card:hover {
-		background: rgba(255, 255, 255, 0.96);
+		background: var(--surface-alpha-96);
 		border-color: color-mix(in srgb, var(--accent) 24%, var(--border-soft));
 	}
 
@@ -79,7 +79,7 @@
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
-		gap: 8px;
+		gap: var(--space-8);
 	}
 
 	.job-card-title {
@@ -98,15 +98,15 @@
 	.job-card-chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px;
+		gap: var(--space-4);
 	}
 
 	.job-chip {
 		font-size: 10px;
 		line-height: 1.3;
-		padding: 3px 7px;
-		border-radius: 999px;
-		background: rgba(15, 23, 42, 0.06);
+		padding: var(--space-3) var(--space-7);
+		border-radius: var(--radius-pill);
+		background: var(--ink-alpha-6);
 		color: var(--text-muted);
 		max-width: 100%;
 		overflow: hidden;

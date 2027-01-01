@@ -52,11 +52,11 @@
 <style>
 	.field-note {
 		display: grid;
-		gap: 6px;
+		gap: var(--space-6);
 		border: 1px solid var(--border-soft);
-		border-radius: 11px;
-		background: rgba(255, 255, 255, 0.55);
-		padding: 10px 11px;
+		border-radius: var(--radius-11);
+		background: var(--surface-alpha-55);
+		padding: var(--space-10) var(--space-11);
 		font-size: 12px;
 		color: var(--text-muted);
 	}
@@ -86,7 +86,7 @@
 	.inline-actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
-		padding-top: 2px;
+		gap: var(--space-8);
+		padding-top: var(--space-2);
 	}
 </style>

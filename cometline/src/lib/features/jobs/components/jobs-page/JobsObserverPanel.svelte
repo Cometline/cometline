@@ -80,23 +80,22 @@
 	.autonomy-observer {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
-		padding: 14px;
+		gap: var(--space-12);
+		padding: var(--space-14);
 		flex-shrink: 0;
 		background:
-			linear-gradient(135deg, rgba(96, 165, 250, 0.1), rgba(168, 85, 247, 0.08)),
-			var(--panel-bg);
+			linear-gradient(135deg, var(--ice-alpha-10), var(--violet-alpha-8)), var(--panel-bg);
 	}
 
 	.observer-header {
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
-		gap: 12px;
+		gap: var(--space-12);
 	}
 
 	.observer-eyebrow {
-		margin: 0 0 3px;
+		margin: 0 0 var(--space-3);
 		font-size: 10px;
 		font-weight: 700;
 		letter-spacing: 0.08em;
@@ -116,7 +115,7 @@
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: var(--space-6);
 	}
 
 	.observer-status span,
@@ -124,9 +123,9 @@
 		font-size: 10px;
 		font-weight: 600;
 		line-height: 1.3;
-		padding: 3px 7px;
-		border-radius: 999px;
-		background: rgba(15, 23, 42, 0.06);
+		padding: var(--space-3) var(--space-7);
+		border-radius: var(--radius-pill);
+		background: var(--ink-alpha-6);
 		color: var(--text-muted);
 	}
 
@@ -146,20 +145,20 @@
 	.observer-list {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-		gap: 10px;
+		gap: var(--space-10);
 	}
 
 	.observer-job {
 		width: 100%;
 		border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border-soft));
-		border-radius: 12px;
-		background: rgba(255, 255, 255, 0.78);
-		padding: 10px 12px;
+		border-radius: var(--radius-12);
+		background: var(--surface-alpha-78);
+		padding: var(--space-10) var(--space-12);
 		text-align: left;
 		cursor: pointer;
 		display: flex;
 		flex-direction: column;
-		gap: 9px;
+		gap: var(--space-9);
 		transition:
 			background var(--duration-fast) var(--ease-smooth),
 			border-color var(--duration-fast) var(--ease-smooth),
@@ -168,23 +167,23 @@
 
 	.observer-job:hover,
 	.observer-job.selected {
-		background: rgba(255, 255, 255, 0.96);
+		background: var(--surface-alpha-96);
 		border-color: var(--pane-focus-border);
-		box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+		box-shadow: 0 8px 24px var(--ink-alpha-8);
 	}
 
 	.observer-job-main {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr);
-		gap: 8px;
+		gap: var(--space-8);
 		align-items: flex-start;
 	}
 
 	.observer-dot {
 		width: 8px;
 		height: 8px;
-		margin-top: 5px;
-		border-radius: 999px;
+		margin-top: var(--space-5);
+		border-radius: var(--radius-pill);
 		background: var(--accent);
 		box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 14%, transparent);
 	}
@@ -202,7 +201,7 @@
 	}
 
 	.observer-job p {
-		margin: 3px 0 0;
+		margin: var(--space-3) 0 0;
 		font-size: 11px;
 		line-height: 1.4;
 		color: var(--text-muted);

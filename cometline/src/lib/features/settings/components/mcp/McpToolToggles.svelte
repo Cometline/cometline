@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Search } from '@lucide/svelte';
+	import SettingsToggle from '../SettingsToggle.svelte';
+	import SettingsSearchField from '../SettingsSearchField.svelte';
 	import type { MCPServerConfig } from '#lib/cometmind-settings.js';
 	import type { McpPanelController } from '#lib/features/settings/mcp-panel-controller.svelte.js';
 	import {
@@ -30,59 +31,31 @@
 	</div>
 	{#if tools.length > 0}
 		<div class="tool-toolbar">
-			<div class="tool-search">
-				<Search size={14} stroke-width={2} aria-hidden="true" class="search-icon" />
-				<input
-					class="tool-search-input"
-					type="search"
-					bind:value={query}
-					placeholder="Filter tools…"
-					spellcheck="false"
-					autocomplete="off"
-					aria-label={`Filter tools for ${server.name}`}
-				/>
-			</div>
-			<button
-				type="button"
-				class="tool-all-toggle"
-				role="switch"
-				aria-checked={allOpen}
-				aria-label={allOpen ? 'Turn all tools off' : 'Turn all tools on'}
+			<SettingsSearchField
+				compact
+				label={`Filter tools for ${server.name}`}
+				placeholder="Filter tools…"
+				bind:value={query}
+			/>
+			<SettingsToggle
+				variant="inline-checkbox"
+				label={allOpen ? 'All on' : 'All off'}
+				accessibleLabel={allOpen ? 'Turn all tools off' : 'Turn all tools on'}
+				checked={allOpen}
 				onclick={() => controller.setAllTools(server.id, !allOpen)}
-			>
-				<input
-					type="checkbox"
-					tabindex="-1"
-					checked={allOpen}
-					onclick={(e) => e.preventDefault()}
-				/>
-				<span>{allOpen ? 'All on' : 'All off'}</span>
-			</button>
+			/>
 		</div>
 	{/if}
 
 	<div class="tool-toggles">
 		{#each visible as tool (tool.name)}
-			<button
-				type="button"
-				class="tool-toggle"
-				role="switch"
-				aria-checked={isToolAllowed(server, tool.name)}
+			<SettingsToggle
+				variant="checkbox"
+				label={tool.name}
+				description={tool.description}
+				checked={isToolAllowed(server, tool.name)}
 				onclick={() => controller.toggleTool(server.id, tool.name)}
-			>
-				<input
-					type="checkbox"
-					tabindex="-1"
-					checked={isToolAllowed(server, tool.name)}
-					onclick={(e) => e.preventDefault()}
-				/>
-				<span class="tool-toggle-text">
-					<strong>{tool.name}</strong>
-					{#if tool.description}
-						<span class="tool-toggle-desc">{tool.description}</span>
-					{/if}
-				</span>
-			</button>
+			/>
 		{:else}
 			<p class="settings-field-hint">
 				{#if tools.length === 0}
@@ -99,7 +72,7 @@
 <style>
 	.tool-heading {
 		display: grid;
-		gap: 4px;
+		gap: var(--space-4);
 	}
 
 	.tool-heading span {
@@ -118,109 +91,18 @@
 	.tool-panel {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
-		margin: 2px 14px 14px;
-		padding: 12px;
-		border: 1px solid rgba(0, 0, 0, 0.06);
-		border-radius: 12px;
-		background: rgba(255, 255, 255, 0.45);
+		gap: var(--space-10);
+		margin: var(--space-2) var(--space-14) var(--space-14);
+		padding: var(--space-12);
+		border: 1px solid var(--shadow-alpha-6);
+		border-radius: var(--radius-12);
+		background: var(--surface-alpha-45);
 	}
 
 	.tool-toolbar {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-	}
-
-	.tool-search {
-		display: flex;
-		flex: 1;
-		flex-direction: row;
-		align-items: center;
-		gap: 8px;
-		min-width: 0;
-		height: 34px;
-		margin: 0;
-		padding: 0 10px;
-		border: 1px solid var(--border-soft);
-		border-radius: 10px;
-		background: rgba(255, 255, 255, 0.76);
-		color: var(--text-muted);
-		font-size: 12px;
-	}
-
-	.tool-search:focus-within {
-		border-color: rgba(0, 102, 204, 0.35);
-		box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
-		color: var(--text-main);
-	}
-
-	.tool-search :global(.search-icon) {
-		flex: 0 0 14px;
-		width: 14px;
-		height: 14px;
-	}
-
-	.tool-search input.tool-search-input {
-		flex: 1 1 auto;
-		width: auto;
-		min-width: 0;
-		height: 32px;
-		margin: 0;
-		padding: 0;
-		border: 0;
-		border-radius: 0;
-		background: transparent;
-		box-shadow: none;
-		font: inherit;
-		font-size: 12px;
-		line-height: 32px;
-		color: inherit;
-		outline: none;
-	}
-
-	.tool-search input.tool-search-input:focus {
-		border: 0;
-		outline: none;
-		box-shadow: none;
-	}
-
-	.tool-search-input::-webkit-search-decoration,
-	.tool-search-input::-webkit-search-cancel-button,
-	.tool-search-input::-webkit-search-results-button {
-		display: none;
-	}
-
-	.tool-search-input::placeholder {
-		color: var(--text-muted);
-	}
-
-	.tool-all-toggle {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		flex: 0 0 auto;
-		height: 34px;
-		margin: 0;
-		padding: 0 10px;
-		border: 1px solid var(--border-soft);
-		border-radius: 10px;
-		background: rgba(255, 255, 255, 0.76);
-		font: inherit;
-		font-size: 12px;
-		color: inherit;
-		cursor: pointer;
-	}
-
-	.tool-all-toggle:hover {
-		background: rgba(0, 0, 0, 0.03);
-	}
-
-	.tool-all-toggle input {
-		width: 14px;
-		height: 14px;
-		margin: 0;
-		pointer-events: none;
+		gap: var(--space-8);
 	}
 
 	.tool-toggles {
@@ -228,67 +110,10 @@
 		flex-direction: column;
 		gap: 0;
 		height: 280px;
-		border: 1px solid rgba(0, 0, 0, 0.08);
-		border-radius: 10px;
-		background: rgba(255, 255, 255, 0.8);
+		border: 1px solid var(--shadow-alpha-8);
+		border-radius: var(--radius-10);
+		background: var(--surface-alpha-80);
 		overflow-x: hidden;
 		overflow-y: auto;
-	}
-
-	.tool-toggle {
-		display: flex;
-		align-items: flex-start;
-		gap: 10px;
-		width: 100%;
-		margin: 0;
-		padding: 12px 14px;
-		border: 0;
-		border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-		background: transparent;
-		text-align: left;
-		font: inherit;
-		color: inherit;
-		cursor: pointer;
-	}
-
-	.tool-toggle:last-child {
-		border-bottom: 0;
-	}
-
-	.tool-toggle:hover {
-		background: rgba(0, 0, 0, 0.03);
-	}
-
-	.tool-toggle input {
-		flex: 0 0 auto;
-		width: 14px;
-		height: 14px;
-		margin: 2px 0 0;
-		pointer-events: none;
-	}
-
-	.tool-toggle-text {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		min-width: 0;
-	}
-
-	.tool-toggle-text strong {
-		font-size: 12px;
-	}
-
-	.tool-toggle-desc {
-		font-size: 11px;
-		line-height: 1.45;
-		color: var(--text-muted);
-	}
-
-	.settings-field-hint {
-		margin: 0;
-		padding: 8px 10px;
-		font-size: 11px;
-		line-height: 1.45;
-		color: var(--text-soft);
 	}
 </style>

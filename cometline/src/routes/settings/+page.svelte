@@ -39,25 +39,3 @@
 {:else}
 	<div class="settings-loading" role="status">Loading settings...</div>
 {/if}
-
-<style>
-	.settings-loading,
-	.settings-load-error {
-		display: grid;
-		place-content: center;
-		min-height: 100vh;
-		padding: 24px;
-		background: var(--app-bg);
-		color: var(--text-main);
-	}
-
-	.settings-load-error {
-		gap: 8px;
-		text-align: center;
-	}
-
-	.settings-load-error h1,
-	.settings-load-error p {
-		margin: 0;
-	}
-</style>

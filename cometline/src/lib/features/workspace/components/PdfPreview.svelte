@@ -114,9 +114,9 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 8px;
+		gap: var(--space-8);
 		height: 100%;
-		padding: 24px;
+		padding: var(--space-24);
 		color: var(--color-737373);
 		font-size: 13px;
 		text-align: center;

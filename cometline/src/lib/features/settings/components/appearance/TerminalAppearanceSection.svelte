@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SettingsField from '../SettingsField.svelte';
+	import SettingsSection from '../SettingsSection.svelte';
 	import type { TerminalAppearanceSettings } from '#lib/types.js';
 	import {
 		normalizeTerminalFontSize,
@@ -17,19 +19,14 @@
 	}
 </script>
 
-<div class="settings-section">
-	<div class="settings-section-heading">
-		<div>
-			<h3>Terminal</h3>
-			<p>Choose the text size and color scheme for the built-in terminal.</p>
-		</div>
-	</div>
-
+<SettingsSection
+	title="Terminal"
+	description="Choose the text size and color scheme for the built-in terminal."
+>
 	<div class="terminal-settings-grid">
 		<div class="terminal-fields">
 			<div class="terminal-inline-fields">
-				<label>
-					<span>Text size</span>
+				<SettingsField label="Text size">
 					<input
 						type="number"
 						min="8"
@@ -41,10 +38,9 @@
 								normalizeTerminalFontSize(event.currentTarget.valueAsNumber)
 							)}
 					/>
-				</label>
+				</SettingsField>
 
-				<label>
-					<span>Color scheme</span>
+				<SettingsField label="Color scheme">
 					<select
 						value={terminal.theme}
 						onchange={(event) =>
@@ -57,7 +53,7 @@
 							<option value={id}>{preset.label}</option>
 						{/each}
 					</select>
-				</label>
+				</SettingsField>
 			</div>
 		</div>
 
@@ -75,20 +71,20 @@
 			<p role="status">Preview reflects the selected text size and color scheme.</p>
 		</div>
 	</div>
-</div>
+</SettingsSection>
 
 <style>
 	.terminal-settings-grid {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(220px, 0.8fr);
-		gap: 16px;
+		gap: var(--space-16);
 		align-items: start;
 	}
 
 	.terminal-fields,
 	.terminal-inline-fields {
 		display: grid;
-		gap: 12px;
+		gap: var(--space-12);
 		align-content: start;
 	}
 
@@ -100,13 +96,13 @@
 	.terminal-preview {
 		display: grid;
 		align-content: center;
-		gap: 8px;
+		gap: var(--space-8);
 		min-height: 130px;
-		padding: 18px;
+		padding: var(--space-18);
 		border: 1px solid var(--border-soft);
-		border-radius: 14px;
+		border-radius: var(--radius-14);
 		overflow: hidden;
-		box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+		box-shadow: inset 0 0 0 1px var(--surface-alpha-4);
 	}
 
 	.terminal-preview-title {
@@ -125,32 +121,9 @@
 		line-height: 1.35;
 	}
 
-	label {
-		display: grid;
-		gap: 6px;
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--text-muted);
-	}
-
 	input[type='number'],
 	select {
-		width: 100%;
 		height: 42px;
-		border: 1px solid var(--border-soft);
-		border-radius: 11px;
-		background: rgba(255, 255, 255, 0.76);
-		padding: 10px 11px;
-		font: inherit;
-		font-size: 13px;
-		color: var(--text-main);
-		outline: none;
-	}
-
-	input[type='number']:focus,
-	select:focus {
-		border-color: rgba(0, 102, 204, 0.35);
-		box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
 	}
 
 	@media (max-width: 780px) {

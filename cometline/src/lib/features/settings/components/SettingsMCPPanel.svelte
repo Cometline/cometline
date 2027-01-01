@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsSection from './SettingsSection.svelte';
 	import SettingsToggle from './SettingsToggle.svelte';
 	import SettingsButton from './SettingsButton.svelte';
 	import McpServerItem from './mcp/McpServerItem.svelte';
@@ -56,14 +57,9 @@
 	}
 </script>
 
-<div class="settings-section">
-	<div class="settings-section-heading">
-		<h3>Custom connectors</h3>
-		<p>
-			Add your own MCP servers, import a Cursor <code>mcp.json</code>, or edit a connector
-			after you enable it. These settings stay separate from Agent settings.
-		</p>
-	</div>
+<SettingsSection inline title="Custom connectors">
+	{#snippet description()}Add your own MCP servers, import a Cursor <code>mcp.json</code>, or edit
+		a connector after you enable it. These settings stay separate from Agent settings.{/snippet}
 
 	<SettingsToggle
 		label="Use MCP tools in chat"
@@ -71,13 +67,11 @@
 		checked={mcp.enabled}
 		onchange={(enabled) => controller.updateMcp({ enabled })}
 	/>
-
 	{#if controller.mcpStatus}
 		<p class="settings-field-hint" class:error={isMcpStatusError(controller.mcpStatus)}>
 			{controller.mcpStatus}
 		</p>
 	{/if}
-
 	<div class="mcp-toolbar">
 		<SettingsButton variant="secondary" onclick={controller.addServer}>
 			<Plus size={14} strokeWidth={2} />
@@ -100,7 +94,6 @@
 			{controller.mcpBusy ? 'Refreshing…' : 'Refresh status'}
 		</SettingsButton>
 	</div>
-
 	<div class="mcp-server-list">
 		<div class="mcp-server-list-header">
 			<span>Custom and enabled connectors</span>
@@ -122,52 +115,47 @@
 			{/each}
 		{/if}
 	</div>
-
 	{#if (controller.toolPreview ?? []).length > 0}
 		<p class="settings-field-hint mcp-footnote">
 			{(controller.toolPreview ?? []).length} tool(s) registered across all servers. Save settings
 			to apply changes.
 		</p>
 	{/if}
-</div>
+</SettingsSection>
 
 <style>
 	.mcp-list-empty {
 		margin: 0;
-		padding: 12px 11px;
+		padding: var(--space-12) var(--space-11);
 	}
 
 	.mcp-toolbar {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-8);
 		align-items: center;
 	}
 
 	.mcp-server-list {
 		border: 1px solid var(--border-soft);
-		border-radius: 12px;
-		background: rgba(255, 255, 255, 0.58);
+		border-radius: var(--radius-12);
+		background: var(--surface-alpha-58);
 		overflow: hidden;
 	}
 
 	.mcp-server-list-header {
 		display: flex;
 		justify-content: space-between;
-		padding: 9px 11px;
+		padding: var(--space-9) var(--space-11);
 		border-bottom: 1px solid var(--border-soft);
-		background: rgba(250, 248, 244, 0.94);
+		background: var(--parchment-alpha-94);
 		font-size: 12px;
 		font-weight: 650;
 		color: var(--text-main);
 	}
 
-	.settings-field-hint.error {
-		color: var(--status-error);
-	}
-
 	.mcp-footnote {
-		margin-top: 4px;
+		margin-top: var(--space-4);
 	}
 
 	:global(.spin) {

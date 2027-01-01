@@ -1,40 +1,31 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-
 	let {
 		label,
 		note,
+		group = false,
+		compact = false,
+		locked = false,
 		children
 	}: {
 		label: string;
 		note?: string;
+		group?: boolean;
+		compact?: boolean;
+		locked?: boolean;
 		children: Snippet;
 	} = $props();
 </script>
 
-<label class="field">
-	<span class="field-label">{label}</span>
-	{@render children()}
-	{#if note}
-		<span class="field-hint">{note}</span>
-	{/if}
-</label>
-
-<style>
-	.field {
-		display: grid;
-		gap: 6px;
-	}
-
-	.field-label {
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--text-muted);
-	}
-
-	.field-hint {
-		font-size: 11px;
-		line-height: 1.45;
-		color: var(--text-soft);
-	}
-</style>
+{#if group}
+	<div class="settings-field" role="group" aria-label={label}>
+		<span>{label}</span>
+		{@render children()}
+	</div>
+{:else}
+	<label class="settings-field" class:compact class:locked>
+		<span>{label}</span>
+		{@render children()}
+		{#if note}<span class="settings-field-hint">{note}</span>{/if}
+	</label>
+{/if}

@@ -49,14 +49,14 @@
 		min-width: 0;
 		height: 1.75rem;
 		border: 1px solid var(--border-soft);
-		border-radius: 0.5rem;
-		background: rgba(255, 255, 255, 0.7);
+		border-radius: var(--radius-0_5rem);
+		background: var(--surface-alpha-70);
 		color: var(--text-soft);
 	}
 
 	.search-composite:focus-within {
-		border-color: rgba(15, 23, 42, 0.15);
-		background: rgba(255, 255, 255, 0.95);
+		border-color: var(--ink-alpha-15);
+		background: var(--surface-alpha-95);
 		color: var(--text-muted);
 	}
 
@@ -65,8 +65,8 @@
 		min-width: 0;
 		flex: 1;
 		align-items: center;
-		gap: 0.375rem;
-		padding: 0 0.375rem 0 0.625rem;
+		gap: var(--space-0_375rem);
+		padding: 0 var(--space-0_375rem) 0 var(--space-0_625rem);
 	}
 
 	.search-field :global(.search-icon) {
@@ -79,7 +79,7 @@
 		width: 100%;
 		border: 0;
 		background: transparent;
-		padding: 0 1px 0 0;
+		padding: 0 var(--space-1) 0 0;
 		font-size: 0.75rem;
 		color: var(--text-main);
 		outline: none;

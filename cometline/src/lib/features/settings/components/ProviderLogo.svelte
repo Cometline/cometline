@@ -44,7 +44,7 @@
 		place-items: center;
 		width: 25px;
 		height: 25px;
-		border-radius: 7px;
+		border-radius: var(--radius-7);
 		color: var(--text-main);
 		background: var(--color-eef2f7);
 	}

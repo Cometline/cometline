@@ -13,6 +13,9 @@
 
 :root {
 	--app-bg: #fbfbfa;
+	--face-highlight: #fff8ea;
+	--editor-active-line: rgba(15, 23, 42, 0.035);
+	--selection-bg: rgba(0, 102, 204, 0.2);
 	--shell-canvas-bg: rgba(243, 243, 242, 0.82);
 	--sidebar-bg: #f7f7f7;
 	--sidebar-overlay-bg: #f7f7f7;
@@ -30,12 +33,207 @@
 	--status-error-border: rgba(244, 63, 94, 0.18);
 	--overlay-scrim: rgba(251, 251, 250, 0.86);
 
-	--shadow-card: 0 8px 28px rgba(15, 23, 42, 0.08);
+	--shadow-card: 0 8px 28px var(--ink-alpha-8);
 	--content-panel-inset: 6px;
 	--content-panel-overlap: 4px;
 	--content-panel-border-width: 2px;
 	--radius-window: 10px;
 	--radius-card: 16px;
+
+	--accent-alpha-10: rgba(0, 102, 204, 0.1);
+	--accent-alpha-12: rgba(0, 102, 204, 0.12);
+	--accent-alpha-22: rgba(0, 102, 204, 0.22);
+	--accent-alpha-28: rgba(0, 102, 204, 0.28);
+	--accent-alpha-30: rgba(0, 102, 204, 0.3);
+	--accent-alpha-35: rgba(0, 102, 204, 0.35);
+	--accent-alpha-4: rgba(0, 102, 204, 0.04);
+	--accent-alpha-40: rgba(0, 102, 204, 0.4);
+	--accent-alpha-5: rgba(0, 102, 204, 0.05);
+	--accent-alpha-6: rgba(0, 102, 204, 0.06);
+	--accent-alpha-70: rgba(0, 102, 204, 0.7);
+	--accent-alpha-8: rgba(0, 102, 204, 0.08);
+	--accent-alpha-80: rgba(0, 102, 204, 0.8);
+	--accent-alpha-9: rgba(0, 102, 204, 0.09);
+	--amber-alpha-14: rgba(180, 130, 24, 0.14);
+	--azure-alpha-18: rgba(59, 130, 246, 0.18);
+	--azure-alpha-22: rgba(59, 130, 246, 0.22);
+	--azure-alpha-7: rgba(59, 130, 246, 0.07);
+	--blue-alpha-18: rgba(37, 99, 235, 0.18);
+	--blue-alpha-26: rgba(37, 99, 235, 0.26);
+	--blue-alpha-34: rgba(37, 99, 235, 0.34);
+	--blue-alpha-6: rgba(37, 99, 235, 0.06);
+	--blue-alpha-8: rgba(37, 99, 235, 0.08);
+	--bronze-alpha-16: rgba(180, 132, 72, 0.16);
+	--canvas-alpha-72: rgba(251, 251, 250, 0.72);
+	--charcoal-alpha-18: rgba(17, 24, 39, 0.18);
+	--charcoal-alpha-28: rgba(17, 24, 39, 0.28);
+	--charcoal-alpha-32: rgba(17, 24, 39, 0.32);
+	--composer-ochre: #8a5a28;
+	--cornflower-alpha-16: rgba(76, 141, 255, 0.16);
+	--crimson-alpha-10: rgba(185, 28, 28, 0.1);
+	--crimson-alpha-35: rgba(185, 28, 28, 0.35);
+	--divider-alpha-95: rgba(229, 231, 235, 0.95);
+	--emerald-alpha-12: rgba(16, 185, 129, 0.12);
+	--emerald-alpha-22: rgba(16, 185, 129, 0.22);
+	--emerald-alpha-34: rgba(16, 185, 129, 0.34);
+	--emerald-alpha-7: rgba(16, 185, 129, 0.07);
+	--error-alpha-10: rgba(180, 35, 24, 0.1);
+	--error-alpha-12: rgba(180, 35, 24, 0.12);
+	--error-alpha-15: rgba(180, 35, 24, 0.15);
+	--error-alpha-18: rgba(180, 35, 24, 0.18);
+	--error-alpha-22: rgba(180, 35, 24, 0.22);
+	--error-alpha-25: rgba(180, 35, 24, 0.25);
+	--error-alpha-5: rgba(180, 35, 24, 0.05);
+	--error-alpha-6: rgba(180, 35, 24, 0.06);
+	--error-alpha-8: rgba(180, 35, 24, 0.08);
+	--error-alpha-90: rgba(180, 35, 24, 0.9);
+	--forest-alpha-12: rgba(47, 111, 79, 0.12);
+	--forest-alpha-14: rgba(47, 111, 79, 0.14);
+	--forest-alpha-16: rgba(47, 111, 79, 0.16);
+	--forest-alpha-28: rgba(47, 111, 79, 0.28);
+	--forest-alpha-8: rgba(47, 111, 79, 0.08);
+	--frost-alpha-62: rgba(245, 245, 247, 0.62);
+	--graphite-alpha-96: rgba(28, 28, 30, 0.96);
+	--grass-alpha-16: rgba(22, 163, 74, 0.16);
+	--green-alpha-14: rgba(34, 197, 94, 0.14);
+	--green-alpha-18: rgba(34, 197, 94, 0.18);
+	--handoff-ink: #222;
+	--handoff-muted: #f3f3f3;
+	--ice-alpha-10: rgba(96, 165, 250, 0.1);
+	--ink-alpha-10: rgba(15, 23, 42, 0.1);
+	--ink-alpha-12: rgba(15, 23, 42, 0.12);
+	--ink-alpha-14: rgba(15, 23, 42, 0.14);
+	--ink-alpha-15: rgba(15, 23, 42, 0.15);
+	--ink-alpha-16: rgba(15, 23, 42, 0.16);
+	--ink-alpha-18: rgba(15, 23, 42, 0.18);
+	--ink-alpha-28: rgba(15, 23, 42, 0.28);
+	--ink-alpha-3: rgba(15, 23, 42, 0.03);
+	--ink-alpha-4: rgba(15, 23, 42, 0.04);
+	--ink-alpha-5: rgba(15, 23, 42, 0.05);
+	--ink-alpha-6: rgba(15, 23, 42, 0.06);
+	--ink-alpha-7: rgba(15, 23, 42, 0.07);
+	--ink-alpha-72: rgba(15, 23, 42, 0.72);
+	--ink-alpha-8: rgba(15, 23, 42, 0.08);
+	--ink-alpha-82: rgba(15, 23, 42, 0.82);
+	--mist-alpha-98: rgba(246, 249, 252, 0.98);
+	--muted-alpha-10: rgba(148, 163, 184, 0.1);
+	--muted-alpha-12: rgba(148, 163, 184, 0.12);
+	--muted-alpha-32: rgba(148, 163, 184, 0.32);
+	--muted-alpha-45: rgba(148, 163, 184, 0.45);
+	--muted-alpha-80: rgba(148, 163, 184, 0.8);
+	--ochre-alpha-12: rgba(180, 83, 9, 0.12);
+	--parchment-alpha-94: rgba(250, 248, 244, 0.94);
+	--pearl-alpha-88: rgba(248, 250, 252, 0.88);
+	--radius-0_5rem: 0.5rem;
+	--radius-1: 1px;
+	--radius-10: 10px;
+	--radius-11: 11px;
+	--radius-12: 12px;
+	--radius-14: 14px;
+	--radius-18: 18px;
+	--radius-24: 24px;
+	--radius-3: 3px;
+	--radius-4: 4px;
+	--radius-5: 5px;
+	--radius-6: 6px;
+	--radius-7: 7px;
+	--radius-8: 8px;
+	--radius-9: 9px;
+	--radius-99: 99px;
+	--radius-circle: 50%;
+	--radius-pill: 999px;
+	--red-alpha-10: rgba(239, 68, 68, 0.1);
+	--red-alpha-14: rgba(239, 68, 68, 0.14);
+	--red-alpha-18: rgba(239, 68, 68, 0.18);
+	--red-alpha-35: rgba(239, 68, 68, 0.35);
+	--review-border: #333;
+	--review-danger: #c0392b;
+	--shadow-alpha-10: rgba(0, 0, 0, 0.1);
+	--shadow-alpha-12: rgba(0, 0, 0, 0.12);
+	--shadow-alpha-18: rgba(0, 0, 0, 0.18);
+	--shadow-alpha-2: rgba(0, 0, 0, 0.02);
+	--shadow-alpha-20: rgba(0, 0, 0, 0.2);
+	--shadow-alpha-28: rgba(0, 0, 0, 0.28);
+	--shadow-alpha-3: rgba(0, 0, 0, 0.03);
+	--shadow-alpha-4: rgba(0, 0, 0, 0.04);
+	--shadow-alpha-45: rgba(0, 0, 0, 0.45);
+	--shadow-alpha-5: rgba(0, 0, 0, 0.05);
+	--shadow-alpha-55: rgba(0, 0, 0, 0.55);
+	--shadow-alpha-6: rgba(0, 0, 0, 0.06);
+	--shadow-alpha-7: rgba(0, 0, 0, 0.07);
+	--shadow-alpha-8: rgba(0, 0, 0, 0.08);
+	--sky-alpha-14: rgba(114, 192, 255, 0.14);
+	--sky-alpha-20: rgba(114, 192, 255, 0.2);
+	--sky-alpha-24: rgba(114, 192, 255, 0.24);
+	--slate-alpha-10: rgba(100, 116, 139, 0.1);
+	--slate-alpha-28: rgba(100, 116, 139, 0.28);
+	--slate-alpha-72: rgba(100, 116, 139, 0.72);
+	--slate-alpha-82: rgba(100, 116, 139, 0.82);
+	--smoke-alpha-92: rgba(30, 30, 30, 0.92);
+	--space-0_125rem: 0.125rem;
+	--space-0_375rem: 0.375rem;
+	--space-0_5rem: 0.5rem;
+	--space-0_625rem: 0.625rem;
+	--space-0_75rem: 0.75rem;
+	--space-1: 1px;
+	--space-10: 10px;
+	--space-11: 11px;
+	--space-12: 12px;
+	--space-14: 14px;
+	--space-16: 16px;
+	--space-18: 18px;
+	--space-1_5rem: 1.5rem;
+	--space-1rem: 1rem;
+	--space-2: 2px;
+	--space-20: 20px;
+	--space-22: 22px;
+	--space-24: 24px;
+	--space-28: 28px;
+	--space-3: 3px;
+	--space-30: 30px;
+	--space-32: 32px;
+	--space-37: 37px;
+	--space-4: 4px;
+	--space-40: 40px;
+	--space-48: 48px;
+	--space-5: 5px;
+	--space-52: 52px;
+	--space-6: 6px;
+	--space-7: 7px;
+	--space-8: 8px;
+	--space-9: 9px;
+	--stone-alpha-95: rgba(250, 250, 249, 0.95);
+	--stone-alpha-98: rgba(250, 250, 249, 0.98);
+	--story-ink: #35302b;
+	--story-paper: #f6f0e4;
+	--success-alpha-10: rgba(2, 122, 72, 0.1);
+	--surface-alpha-100: rgba(255, 255, 255, 1);
+	--surface-alpha-14: rgba(255, 255, 255, 0.14);
+	--surface-alpha-20: rgba(255, 255, 255, 0.2);
+	--surface-alpha-28: rgba(255, 255, 255, 0.28);
+	--surface-alpha-35: rgba(255, 255, 255, 0.35);
+	--surface-alpha-4: rgba(255, 255, 255, 0.04);
+	--surface-alpha-42: rgba(255, 255, 255, 0.42);
+	--surface-alpha-45: rgba(255, 255, 255, 0.45);
+	--surface-alpha-50: rgba(255, 255, 255, 0.5);
+	--surface-alpha-55: rgba(255, 255, 255, 0.55);
+	--surface-alpha-58: rgba(255, 255, 255, 0.58);
+	--surface-alpha-60: rgba(255, 255, 255, 0.6);
+	--surface-alpha-68: rgba(255, 255, 255, 0.68);
+	--surface-alpha-70: rgba(255, 255, 255, 0.7);
+	--surface-alpha-72: rgba(255, 255, 255, 0.72);
+	--surface-alpha-74: rgba(255, 255, 255, 0.74);
+	--surface-alpha-76: rgba(255, 255, 255, 0.76);
+	--surface-alpha-78: rgba(255, 255, 255, 0.78);
+	--surface-alpha-80: rgba(255, 255, 255, 0.8);
+	--surface-alpha-82: rgba(255, 255, 255, 0.82);
+	--surface-alpha-90: rgba(255, 255, 255, 0.9);
+	--surface-alpha-92: rgba(255, 255, 255, 0.92);
+	--surface-alpha-95: rgba(255, 255, 255, 0.95);
+	--surface-alpha-96: rgba(255, 255, 255, 0.96);
+	--surface-alpha-98: rgba(255, 255, 255, 0.98);
+	--switch-track-alpha-72: rgba(203, 213, 225, 0.72);
+	--violet-alpha-8: rgba(168, 85, 247, 0.08);
 
 	--sidebar-width: 250px;
 	--sidebar-auto-collapse-max: 900px;
@@ -69,6 +267,9 @@
 	--thread-user-pin-offset-followup: 0px;
 	--user-message-collapsed-height: min(18rem, 42dvh);
 
+	--settings-control-transition:
+		background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease,
+		transform 80ms cubic-bezier(0.2, 0, 0, 1);
 	--ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
 	--duration-flight: 560ms;
 	--duration-fast: 240ms;
@@ -241,7 +442,7 @@ select {
 }
 
 ::selection {
-	background: rgba(0, 102, 204, 0.2);
+	background: var(--selection-bg);
 }
 
 .spin {
@@ -398,4 +599,504 @@ select {
 	--color-fafafa: #fafafa;
 	--color-fca5a5: #fca5a5;
 	--color-fff3a3: #fff3a3;
+}
+
+/* Composer controls */
+
+:is(.composer-footer, .composer-actions) button.composer-control,
+.model-button.composer-picker {
+	border: none;
+	background: transparent;
+	color: var(--text-muted);
+	border-radius: var(--radius-7);
+	font-size: 13px;
+	cursor: pointer;
+}
+
+:is(.composer-footer, .composer-actions) button.composer-control:hover:not(:disabled),
+.model-button.composer-picker:hover:not(:disabled) {
+	background: var(--shadow-alpha-4);
+	color: var(--text-main);
+}
+
+:is(.composer-footer, .composer-actions) button.composer-control:active:not(:disabled) {
+	background: var(--shadow-alpha-7);
+}
+
+:is(.composer-footer, .composer-actions) button.composer-control:disabled,
+.model-button.composer-picker:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+:is(.workspace-indicator.composer-control, .model-button.composer-picker) {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-5);
+	min-width: 0;
+	padding: var(--space-5) var(--space-8);
+	font-weight: 500;
+	line-height: 1;
+	white-space: nowrap;
+}
+
+:is(.workspace-indicator.composer-control, .model-button.composer-picker) span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+:is(.workspace-indicator.composer-control, .model-button.composer-picker) svg {
+	flex-shrink: 0;
+}
+
+.image-open.attachment-open {
+	display: block;
+	width: 100%;
+	padding: 0;
+	border: none;
+	background: transparent;
+	cursor: zoom-in;
+}
+
+/* Job and skill segmented controls */
+
+.segment-group {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-4);
+	padding: var(--space-3);
+	border-radius: var(--radius-pill);
+	background: var(--ink-alpha-5);
+}
+
+.segment-group > .segment-option {
+	border: none;
+	background: transparent;
+	color: var(--segment-ink, var(--text-muted));
+	font: inherit;
+	font-size: var(--segment-size, 11px);
+	font-weight: var(--segment-weight, 600);
+	padding: var(--segment-padding, var(--space-5) var(--space-10));
+	border-radius: var(--segment-radius, var(--radius-pill));
+	cursor: pointer;
+}
+
+.segment-group > .segment-option.active {
+	background: var(--segment-active-bg, var(--panel-bg));
+	color: var(--segment-active-ink, var(--text-main));
+	box-shadow: var(--segment-shadow, 0 1px 2px var(--ink-alpha-8));
+}
+
+.segment-group:not(.schedule-kind, .persona-filters, .source-toggle)
+	> .segment-option:hover:not(.active) {
+	color: var(--text-main);
+}
+
+.segment-group.schedule-kind {
+	--segment-weight: 650;
+	width: fit-content;
+}
+
+/* Job, onboarding and usage fields */
+
+:is(.job-create-form, .drawer-form) textarea.job-textarea {
+	width: 100%;
+	border: 1px solid var(--border-soft);
+	border-radius: var(--radius-10);
+	padding: var(--space-8) var(--space-10);
+	font: inherit;
+	font-size: 12px;
+	background: var(--app-bg);
+	color: var(--text-main);
+	resize: vertical;
+}
+
+.field-label.job-field-label {
+	display: block;
+	margin-bottom: var(--space-6);
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--text-main);
+}
+
+.field-input.wizard-input {
+	width: 100%;
+	padding: var(--space-9) var(--space-11);
+	border: 1px solid var(--border-soft);
+	border-radius: var(--radius-8);
+	background: var(--panel-bg);
+	color: var(--text-main);
+	font: inherit;
+	font-size: 13px;
+}
+
+.field-input.wizard-input:focus {
+	outline: none;
+	border-color: var(--accent);
+	box-shadow: 0 0 0 2px var(--accent-alpha-12);
+}
+
+.field.usage-field {
+	display: flex;
+	align-items: center;
+	gap: var(--space-6);
+	min-width: 0;
+	margin: 0;
+	font-size: 11px;
+	color: var(--text-muted);
+}
+
+.field.usage-field > span {
+	flex-shrink: 0;
+}
+
+.usage-field select {
+	box-sizing: border-box;
+	max-width: 100%;
+	border: 1px solid var(--border-soft);
+	background: var(--panel-bg);
+	color: var(--text-main);
+	border-radius: var(--radius-8);
+	padding: var(--space-6) var(--space-8);
+	font-size: 12px;
+}
+
+/* Workspace view switches */
+
+.source-toggle.workspace-switch {
+	display: flex;
+	gap: var(--space-2);
+	padding: var(--space-2);
+	border-radius: var(--radius-8);
+	background: var(--surface-muted, var(--shadow-alpha-4));
+}
+
+.workspace-switch-option {
+	border: none;
+	border-radius: var(--radius-6);
+	padding: var(--space-5) var(--space-10);
+	background: transparent;
+	color: var(--text-muted);
+	font-size: 12px;
+	font-weight: 550;
+	cursor: pointer;
+}
+
+.workspace-switch-option.active {
+	color: var(--text-primary, var(--color-111111));
+	box-shadow: 0 0 0 1px var(--shadow-alpha-6);
+}
+
+.source-toggle-btn.workspace-switch-option.active {
+	background: var(--surface-elevated, var(--panel-bg));
+}
+
+/* Sidebar and Git section controls */
+
+.section-trigger {
+	display: flex;
+	align-items: center;
+	gap: var(--space-6);
+	border: none;
+	border-radius: var(--radius-7);
+	background: transparent;
+	cursor: pointer;
+	text-align: left;
+}
+
+.section-trigger:not(.review-toggle) {
+	font-size: 11px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.02em;
+}
+
+.workspace-add.sidebar-action {
+	display: grid;
+	place-items: center;
+	flex-shrink: 0;
+	width: 18px;
+	height: 18px;
+	padding: 0;
+	border: none;
+	border-radius: var(--radius-5);
+	background: transparent;
+	cursor: pointer;
+}
+
+.workspace-add.sidebar-action:hover {
+	background: var(--ink-alpha-8);
+	color: var(--text-main);
+}
+
+.workspace-delete.sidebar-action {
+	opacity: 0;
+}
+
+.workspace-delete.sidebar-action:hover {
+	background: var(--error-alpha-8);
+	color: var(--status-error);
+}
+
+.git-header-action {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 26px;
+	height: 26px;
+	border: none;
+	border-radius: var(--radius-6);
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.git-header-action:hover:not(:disabled) {
+	background: color-mix(
+		in srgb,
+		var(--workspace-inactive-color, var(--workspace-group-color)) 18%,
+		transparent
+	);
+	color: var(--text-primary, var(--color-111111));
+}
+
+.git-header-action:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+/* Workspace inputs, Git toolbar and context menu controls */
+
+.workspace-address {
+	flex: 1;
+	width: 100%;
+	min-width: 0;
+	border: none;
+	background: transparent;
+	font-size: 11px;
+	color: var(--text-muted);
+	padding: 0;
+	outline: none;
+}
+
+.workspace-address:focus {
+	color: var(--text-main);
+}
+
+.workspace-address::placeholder {
+	color: var(--text-muted);
+	opacity: 0.7;
+}
+
+.git-toolbar-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	border: 1px solid var(--border-subtle, var(--shadow-alpha-10));
+	border-radius: var(--radius-7);
+	background: var(--surface-elevated, var(--panel-bg));
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.git-toolbar-button:disabled {
+	cursor: not-allowed;
+}
+
+.menu-item.context-menu-option {
+	display: block;
+	width: 100%;
+	padding: var(--space-7) var(--space-10);
+	border: none;
+	border-radius: var(--radius-6);
+	background: transparent;
+	color: var(--text-main);
+	font-size: 13px;
+	line-height: 1.35;
+	text-align: left;
+	cursor: pointer;
+}
+
+.dialog-action:not(.compact) {
+	flex: 1 1 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-6);
+	min-height: 34px;
+	padding: 0 var(--space-12);
+	border: none;
+	border-radius: var(--radius-10);
+	font-size: 13px;
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.dialog-action:not(.compact).muted {
+	background: var(--ink-alpha-6);
+	color: var(--text-main);
+}
+.dialog-action:not(.compact).muted:hover {
+	background: var(--ink-alpha-10);
+}
+.dialog-action.danger {
+	background: var(--color-e11d48);
+	color: var(--panel-bg);
+}
+.dialog-action.danger:hover {
+	background: var(--color-be123c);
+}
+.dialog-action.accent {
+	background: var(--accent);
+	color: var(--panel-bg);
+}
+.dialog-action:not(.compact).accent:hover {
+	filter: brightness(0.92);
+}
+
+.dialog-action.compact {
+	padding: var(--space-6) var(--space-12);
+	border-radius: var(--radius-8);
+	border: 1px solid var(--border-subtle, var(--shadow-alpha-10));
+	font-size: 12px;
+	cursor: pointer;
+}
+.dialog-action.compact.muted {
+	background: transparent;
+}
+.dialog-action.compact.accent {
+	border-color: var(--accent);
+}
+
+.api-key-row .toggle-visibility {
+	border: 1px solid var(--border-soft);
+	border-radius: var(--radius-8);
+	background: var(--panel-bg);
+	color: var(--text-muted);
+	font: inherit;
+	font-size: 12px;
+	padding: 0 var(--space-12);
+	cursor: pointer;
+}
+
+.api-key-row .toggle-visibility:hover {
+	color: var(--text-main);
+}
+
+.close-btn {
+	border: none;
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+	padding: var(--space-4);
+	border-radius: var(--radius-6);
+	display: grid;
+	place-items: center;
+}
+
+.close-btn:hover {
+	background: var(--ink-alpha-5);
+	color: var(--text-main);
+}
+
+.gallery-actions button,
+.scheduled-card-actions button {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-4);
+	border: 1px solid var(--border-soft);
+	border-radius: var(--radius-8);
+	background: transparent;
+	color: var(--text-main);
+	font-size: 11px;
+	padding: var(--space-5) var(--space-8);
+	cursor: pointer;
+}
+
+.table-card :is(.table-head, .pager) button,
+.usage-toolbar .chips button {
+	border: 1px solid var(--border-soft);
+	background: var(--panel-bg);
+	color: var(--text-main);
+	border-radius: var(--radius-8);
+	padding: var(--space-6) var(--space-10);
+	font-size: 12px;
+}
+
+.git-review-back,
+.git-diff-back {
+	border: none;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+	padding: var(--space-2) 0;
+}
+
+.git-review-back:hover,
+.git-diff-back:hover {
+	color: var(--text-primary, var(--color-111111));
+}
+
+.section-trigger:is(.discord-header, .git-section-toggle) {
+	padding: var(--space-6) var(--space-8);
+	color: var(--workspace-inactive-color, var(--workspace-group-color));
+}
+
+.git-header-action.danger:hover:not(:disabled),
+.review-file .review-actions .git-header-action.danger:hover:not(:disabled) {
+	background: var(--crimson-alpha-10);
+	color: var(--color-b91c1c);
+}
+
+.todo-rail .todo-toggle:hover,
+.shell-titlebar-btn:hover:not(:disabled),
+.sidebar-footer button:hover {
+	background: var(--shadow-alpha-4);
+	color: var(--text-main);
+}
+
+button.queue-remove:hover,
+.session-actions .delete-session:hover:not(:disabled) {
+	background: var(--error-alpha-8);
+	color: var(--status-error);
+}
+
+.kanban-column .kanban-add:hover,
+.toast-dismiss.app-dismiss:hover {
+	background: var(--ink-alpha-6);
+	color: var(--text-main);
+}
+
+.toast-dismiss.app-dismiss,
+.shell-titlebar-btn,
+.sidebar-footer button {
+	place-items: center;
+	padding: 0;
+	border: none;
+	border-radius: var(--radius-6);
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.session-find-bar :is(.find-action, input):focus-visible,
+.space-picker button:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+
+.audio-badge:focus-visible,
+.audio-chooser button:focus-visible,
+.tab-audio:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+}
+
+.sidebar-footer button {
+	display: grid;
 }

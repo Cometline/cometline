@@ -1,4 +1,7 @@
 <script lang="ts">
+	import SettingsField from './SettingsField.svelte';
+	import SettingsSection from './SettingsSection.svelte';
+	import SettingsButton from './SettingsButton.svelte';
 	import SettingsToggle from './SettingsToggle.svelte';
 	import StorageRetentionSection from './general/StorageRetentionSection.svelte';
 	import DataBackupSection from './general/DataBackupSection.svelte';
@@ -62,15 +65,11 @@
 
 <section class="general-panel settings-panel-frame">
 	<div class="settings-panel-body">
-		<div class="settings-section">
-			<div class="settings-section-heading">
-				<h3>Startup</h3>
-				<p>
-					{isMac
-						? 'Control how Cometline launches on your Mac.'
-						: 'Control how Cometline behaves.'}
-				</p>
-			</div>
+		<SettingsSection inline title="Startup">
+			{#snippet description()}{isMac
+					? 'Control how Cometline launches on your Mac.'
+					: 'Control how Cometline behaves.'}{/snippet}
+
 			{#if isMac}
 				<SettingsToggle
 					label="Open at login"
@@ -92,18 +91,14 @@
 				bind:checked={confirmBeforeDeletingMedia}
 				onchange={onConfirmBeforeDeletingMediaChange}
 			/>
-		</div>
+		</SettingsSection>
 
-		<div class="settings-section">
-			<div class="settings-section-heading">
-				<h3>Screen & system audio</h3>
-				<p>
-					Allow Cometline to capture the screen so the agent can take screenshots and show
-					them inline in chat. You can change this later{isMac
-						? '; macOS may still ask for approval in System Settings.'
-						: '.'}
-				</p>
-			</div>
+		<SettingsSection inline title="Screen & system audio">
+			{#snippet description()}Allow Cometline to capture the screen so the agent can take
+				screenshots and show them inline in chat. You can change this later{isMac
+					? '; macOS may still ask for approval in System Settings.'
+					: '.'}{/snippet}
+
 			<SettingsToggle
 				label="Enable screen capture"
 				description="Prefers Screen & System Audio Recording so screenshots can appear inline in chat."
@@ -113,21 +108,20 @@
 			/>
 			<p class="permission-status">{screenStatusLabel}</p>
 			{#if isMac && window.electronAPI?.openScreenCaptureSettings}
-				<button
-					type="button"
-					class="settings-secondary-btn"
+				<SettingsButton
+					class="permission-action"
 					onclick={() => void onOpenScreenCaptureSettings?.()}
 				>
 					Open System Settings…
-				</button>
+				</SettingsButton>
 			{/if}
-		</div>
+		</SettingsSection>
 
-		<div class="settings-section">
-			<div class="settings-section-heading">
-				<h3>Window</h3>
-				<p>Control what happens when you close the main window with {commandKeyLabel}W.</p>
-			</div>
+		<SettingsSection
+			inline
+			title="Window"
+			description="Control what happens when you close the main window with {commandKeyLabel}W."
+		>
 			<SettingsToggle
 				label="Confirm before closing"
 				description={isMac
@@ -136,57 +130,53 @@
 				bind:checked={confirmCloseOnCmdW}
 				onchange={onConfirmCloseOnCmdWChange}
 			/>
-		</div>
+		</SettingsSection>
 
-		<div class="settings-section">
-			<div class="settings-section-heading">
-				<h3>File search</h3>
-				<p>Default source for the {commandKeyLabel}P quick-open file search modal.</p>
-			</div>
-			<div class="source-toggle" role="group" aria-label="File search source">
-				<button
-					type="button"
-					class="source-toggle-btn"
-					class:active={fileSearchSource === 'wiki'}
+		<SettingsSection
+			inline
+			title="File search"
+			description="Default source for the {commandKeyLabel}P quick-open file search modal."
+		>
+			<div class="source-toggle segment-group" role="group" aria-label="File search source">
+				<SettingsButton
+					variant="segment"
+					selected={fileSearchSource === 'wiki'}
 					onclick={() => {
 						fileSearchSource = 'wiki';
 						void onFileSearchSourceChange?.('wiki');
 					}}
 				>
 					Wiki
-				</button>
-				<button
-					type="button"
-					class="source-toggle-btn"
-					class:active={fileSearchSource === 'workspace'}
+				</SettingsButton>
+				<SettingsButton
+					variant="segment"
+					selected={fileSearchSource === 'workspace'}
 					onclick={() => {
 						fileSearchSource = 'workspace';
 						void onFileSearchSourceChange?.('workspace');
 					}}
 				>
 					Workspace
-				</button>
-				<button
-					type="button"
-					class="source-toggle-btn"
-					class:active={fileSearchSource === 'content'}
+				</SettingsButton>
+				<SettingsButton
+					variant="segment"
+					selected={fileSearchSource === 'content'}
 					onclick={() => {
 						fileSearchSource = 'content';
 						void onFileSearchSourceChange?.('content');
 					}}
 				>
 					Content
-				</button>
+				</SettingsButton>
 			</div>
-		</div>
+		</SettingsSection>
 
-		<div class="settings-section">
-			<div class="settings-section-heading">
-				<h3>Mini window</h3>
-				<p>Control when the compact window starts a fresh rolling session.</p>
-			</div>
-			<label class="field">
-				<span>Mini window reset timeout (minutes)</span>
+		<SettingsSection
+			inline
+			title="Mini window"
+			description="Control when the compact window starts a fresh rolling session."
+		>
+			<SettingsField label="Mini window reset timeout (minutes)" compact>
 				<input
 					type="number"
 					min="1"
@@ -202,8 +192,8 @@
 						? ''
 						: 's'}.
 				</small>
-			</label>
-		</div>
+			</SettingsField>
+		</SettingsSection>
 
 		<StorageRetentionSection bind:storage />
 
@@ -212,70 +202,10 @@
 </section>
 
 <style>
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		font-size: 13px;
-		color: var(--text-main);
-	}
-
-	.field input {
-		max-width: 160px;
-	}
-
-	.field small {
-		font-size: 12px;
-		line-height: 1.45;
-		color: var(--text-muted);
-	}
-
 	.permission-status {
 		margin: 0;
 		font-size: 12px;
 		line-height: 1.45;
 		color: var(--text-muted);
-	}
-
-	.settings-secondary-btn {
-		align-self: flex-start;
-		margin-top: 4px;
-		padding: 6px 10px;
-		border-radius: 8px;
-		border: 1px solid color-mix(in srgb, var(--text-muted) 28%, transparent);
-		background: transparent;
-		color: var(--text-main);
-		font-size: 12px;
-		cursor: pointer;
-	}
-
-	.settings-secondary-btn:hover {
-		background: color-mix(in srgb, var(--text-muted) 10%, transparent);
-	}
-
-	.source-toggle {
-		display: flex;
-		gap: 2px;
-		width: fit-content;
-		padding: 2px;
-		border-radius: 8px;
-		background: var(--surface-muted, rgba(0, 0, 0, 0.04));
-	}
-
-	.source-toggle-btn {
-		border: none;
-		border-radius: 6px;
-		padding: 6px 12px;
-		background: transparent;
-		color: var(--text-muted);
-		font-size: 12px;
-		font-weight: 550;
-		cursor: pointer;
-	}
-
-	.source-toggle-btn.active {
-		background: var(--surface-elevated, var(--panel-bg));
-		color: var(--text-primary, var(--color-111111));
-		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06);
 	}
 </style>

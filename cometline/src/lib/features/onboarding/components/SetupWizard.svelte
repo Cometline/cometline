@@ -127,14 +127,14 @@
 		z-index: 85;
 		display: grid;
 		place-items: center;
-		padding: 30px;
+		padding: var(--space-30);
 	}
 
 	.scrim {
 		position: absolute;
 		inset: 0;
 		border: none;
-		background: rgba(17, 24, 39, 0.18);
+		background: var(--charcoal-alpha-18);
 		backdrop-filter: blur(12px);
 	}
 
@@ -144,15 +144,15 @@
 		max-height: min(680px, 90vh);
 		display: flex;
 		flex-direction: column;
-		background: var(--panel-bg, var(--panel-bg));
+		background: var(--panel-bg);
 		border: 1px solid var(--border-soft);
-		border-radius: var(--radius-card, 16px);
+		border-radius: var(--radius-card);
 		box-shadow: var(--shadow-card);
 		overflow: hidden;
 	}
 
 	.step-body {
-		padding: 20px;
+		padding: var(--space-20);
 		overflow-y: auto;
 		flex: 1;
 	}

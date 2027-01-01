@@ -89,20 +89,20 @@
 		position: relative;
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: var(--space-6);
 	}
 
 	.queue-banner {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
+		gap: var(--space-8);
 		width: 100%;
 		margin: -2px 0 -4px;
-		padding: 6px 10px;
+		padding: var(--space-6) var(--space-10);
 		border: none;
-		border-radius: 10px;
-		background: rgba(15, 23, 42, 0.04);
+		border-radius: var(--radius-10);
+		background: var(--ink-alpha-4);
 		font-size: 11px;
 		font-weight: 500;
 		line-height: 1.2;
@@ -113,7 +113,7 @@
 
 	.queue-banner:hover,
 	.queue-banner.open {
-		background: rgba(15, 23, 42, 0.07);
+		background: var(--ink-alpha-7);
 		color: var(--text-muted);
 	}
 
@@ -127,10 +127,10 @@
 	}
 
 	.queue-preview {
-		padding: 8px;
+		padding: var(--space-8);
 		border: 1px solid var(--border-soft);
-		border-radius: 12px;
-		background: rgba(255, 255, 255, 0.92);
+		border-radius: var(--radius-12);
+		background: var(--surface-alpha-92);
 		box-shadow: var(--shadow-card);
 	}
 
@@ -140,7 +140,7 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: var(--space-6);
 		max-height: 160px;
 		overflow-y: auto;
 	}
@@ -148,10 +148,10 @@
 	.queue-preview-item {
 		display: flex;
 		align-items: flex-start;
-		gap: 8px;
-		padding: 7px 8px;
-		border-radius: 8px;
-		background: rgba(15, 23, 42, 0.03);
+		gap: var(--space-8);
+		padding: var(--space-7) var(--space-8);
+		border-radius: var(--radius-8);
+		background: var(--ink-alpha-3);
 	}
 
 	.queue-remove {
@@ -159,17 +159,12 @@
 		display: grid;
 		place-items: center;
 		margin-left: auto;
-		padding: 4px;
+		padding: var(--space-4);
 		border: none;
-		border-radius: 6px;
+		border-radius: var(--radius-6);
 		background: transparent;
 		color: var(--text-soft);
 		cursor: pointer;
-	}
-
-	.queue-remove:hover {
-		background: rgba(180, 35, 24, 0.08);
-		color: var(--status-error);
 	}
 
 	.queue-preview-index {
@@ -177,14 +172,14 @@
 		font-size: 10px;
 		font-weight: 700;
 		color: var(--text-soft);
-		padding-top: 2px;
+		padding-top: var(--space-2);
 	}
 
 	.queue-mode {
 		flex: 0 0 auto;
-		padding: 2px 6px;
+		padding: var(--space-2) var(--space-6);
 		border: 1px solid var(--hero-composer-glow-ring);
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: var(--hero-composer-glow-soft);
 		color: var(--hero-composer-glow-color);
 		font-size: 9px;
@@ -192,7 +187,7 @@
 		letter-spacing: 0.05em;
 		line-height: 1.2;
 		text-transform: uppercase;
-		margin-top: 1px;
+		margin-top: var(--space-1);
 	}
 
 	.queue-preview-text {

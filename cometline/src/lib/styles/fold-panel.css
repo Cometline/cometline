@@ -1,11 +1,11 @@
 .fold-panel {
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
+	gap: var(--space-6);
 }
 
 .fold-panel.nested {
-	gap: 4px;
+	gap: var(--space-4);
 }
 
 .fold-panel.content-only {
@@ -15,15 +15,15 @@
 .fold-toggle {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
+	gap: var(--space-6);
 	align-self: flex-start;
 	max-width: 100%;
 	white-space: nowrap;
 	border: 1px solid var(--border-soft);
-	background: rgba(255, 255, 255, 0.72);
+	background: var(--surface-alpha-72);
 	color: var(--text-muted);
-	border-radius: 999px;
-	padding: 5px 10px;
+	border-radius: var(--radius-pill);
+	padding: var(--space-5) var(--space-10);
 	font-size: 12px;
 	font-weight: 600;
 	cursor: pointer;
@@ -31,11 +31,11 @@
 
 .fold-panel.nested .fold-toggle {
 	font-size: 11px;
-	padding: 4px 9px;
+	padding: var(--space-4) var(--space-9);
 }
 
 .fold-toggle:hover {
-	background: rgba(255, 255, 255, 0.92);
+	background: var(--surface-alpha-92);
 	color: var(--text-main);
 }
 
@@ -45,7 +45,7 @@
 }
 
 .fold-toggle:disabled:hover {
-	background: rgba(255, 255, 255, 0.72);
+	background: var(--surface-alpha-72);
 	color: var(--text-muted);
 }
 
@@ -69,9 +69,27 @@
 	min-width: 0;
 	overflow: hidden;
 	border: 1px solid var(--border-soft);
-	background: rgba(255, 255, 255, 0.68);
-	border-radius: 12px;
-	padding: 10px 12px;
+	background: var(--surface-alpha-68);
+	border-radius: var(--radius-12);
+	padding: var(--space-10) var(--space-12);
 	color: var(--text-muted);
-	box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+	box-shadow: 0 6px 18px var(--ink-alpha-4);
+}
+
+.fold-panel.nested:is(.thinking-panel, .tool-fold-panel) {
+	align-self: flex-start;
+	width: fit-content;
+	max-width: 100%;
+	min-width: 0;
+}
+
+.fold-panel.nested:is(.thinking-panel, .tool-fold-panel) > .fold-toggle {
+	align-self: flex-start;
+	width: auto;
+	max-width: 100%;
+}
+
+.fold-panel.nested:is(.thinking-panel, .tool-fold-panel).expanded {
+	align-self: stretch;
+	width: 100%;
 }

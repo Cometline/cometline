@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SettingsField from '../SettingsField.svelte';
+	import SettingsButton from '../SettingsButton.svelte';
 	import { LogIn, LoaderCircle, RefreshCw } from '@lucide/svelte';
 	import type { ProviderConfig, ProviderMethod } from '#lib/types.js';
 	import { isFixedBuiltinProvider } from '#lib/features/settings/schema.js';
@@ -51,8 +53,7 @@
 </script>
 
 <div class="form-grid">
-	<label class:locked={isFixedBuiltinProvider(provider.id)}>
-		<span>Name</span>
+	<SettingsField label="Name" locked={isFixedBuiltinProvider(provider.id)}>
 		<input
 			class:locked={isFixedBuiltinProvider(provider.id)}
 			value={provider.name}
@@ -61,10 +62,9 @@
 			spellcheck="false"
 			disabled={isFixedBuiltinProvider(provider.id)}
 		/>
-	</label>
+	</SettingsField>
 
-	<label class:locked={isFixedBuiltinProvider(provider.id)}>
-		<span>Method</span>
+	<SettingsField label="Method" locked={isFixedBuiltinProvider(provider.id)}>
 		<select
 			class:locked={isFixedBuiltinProvider(provider.id)}
 			value={provider.method}
@@ -79,23 +79,21 @@
 			<option value="opencode-go">OpenCode Go</option>
 			<option value="openai-compatible">Advanced / Custom endpoint</option>
 		</select>
-	</label>
+	</SettingsField>
 
 	{#if provider.method !== 'ollama'}
-		<label>
-			<span>Base URL</span>
+		<SettingsField label="Base URL">
 			<input
 				value={provider.baseURL}
 				oninput={(e) => onUpdate({ baseURL: e.currentTarget.value })}
 				placeholder="https://example.com/v1"
 				spellcheck="false"
 			/>
-		</label>
+		</SettingsField>
 	{/if}
 
 	{#if methodNeedsApiKey(provider.method)}
-		<label>
-			<span>API Key</span>
+		<SettingsField label="API Key">
 			<input
 				value={provider.apiKey}
 				oninput={(e) => onUpdate({ apiKey: e.currentTarget.value })}
@@ -103,7 +101,7 @@
 				placeholder="sk-..."
 				spellcheck="false"
 			/>
-		</label>
+		</SettingsField>
 	{:else if provider.method === 'codex'}
 		<div class="field-note">
 			<span>Authentication</span>
@@ -120,26 +118,22 @@
 				</p>
 			{/if}
 			<div class="inline-actions">
-				<button
-					class="secondary"
-					type="button"
+				<SettingsButton
 					onclick={onStartCodexLogin}
 					disabled={startingCodexLogin || !window.electronAPI?.startCodexLogin}
 				>
 					{#if startingCodexLogin}<span class="spin"><LoaderCircle size={14} /></span
 						>{:else}<LogIn size={14} />{/if}
 					Sign in with ChatGPT
-				</button>
-				<button
-					class="secondary"
-					type="button"
+				</SettingsButton>
+				<SettingsButton
 					onclick={onRefreshCodexAuth}
 					disabled={checkingCodexAuth || !window.electronAPI?.getCodexAuthStatus}
 				>
 					{#if checkingCodexAuth}<span class="spin"><LoaderCircle size={14} /></span
 						>{:else}<RefreshCw size={14} />{/if}
 					Check session
-				</button>
+				</SettingsButton>
 			</div>
 		</div>
 	{:else if provider.method === 'xai'}
@@ -157,26 +151,22 @@
 				</p>
 			{/if}
 			<div class="inline-actions">
-				<button
-					class="secondary"
-					type="button"
+				<SettingsButton
 					onclick={onStartXaiLogin}
 					disabled={startingXaiLogin || !window.electronAPI?.startXaiLogin}
 				>
 					{#if startingXaiLogin}<span class="spin"><LoaderCircle size={14} /></span
 						>{:else}<LogIn size={14} />{/if}
 					Sign in with Grok
-				</button>
-				<button
-					class="secondary"
-					type="button"
+				</SettingsButton>
+				<SettingsButton
 					onclick={onRefreshXaiAuth}
 					disabled={checkingXaiAuth || !window.electronAPI?.getXaiAuthStatus}
 				>
 					{#if checkingXaiAuth}<span class="spin"><LoaderCircle size={14} /></span
 						>{:else}<RefreshCw size={14} />{/if}
 					Check session
-				</button>
+				</SettingsButton>
 			</div>
 		</div>
 	{/if}
@@ -186,26 +176,18 @@
 	.form-grid {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 12px;
-		margin-bottom: 16px;
-	}
-
-	label {
-		display: grid;
-		gap: 6px;
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--text-muted);
+		gap: var(--space-12);
+		margin-bottom: var(--space-16);
 	}
 
 	.field-note {
 		display: grid;
 		grid-column: 1 / -1;
-		gap: 6px;
+		gap: var(--space-6);
 		border: 1px solid var(--border-soft);
-		border-radius: 11px;
-		background: rgba(255, 255, 255, 0.55);
-		padding: 10px 11px;
+		border-radius: var(--radius-11);
+		background: var(--surface-alpha-55);
+		padding: var(--space-10) var(--space-11);
 		font-size: 12px;
 		color: var(--text-muted);
 	}
@@ -229,7 +211,7 @@
 	.inline-actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
-		padding-top: 2px;
+		gap: var(--space-8);
+		padding-top: var(--space-2);
 	}
 </style>

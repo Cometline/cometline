@@ -223,7 +223,7 @@
 		height: 100vh;
 		max-height: none;
 		margin: 0;
-		padding: 24px;
+		padding: var(--space-24);
 		border: none;
 		background: transparent;
 		overflow: hidden;
@@ -232,7 +232,7 @@
 	}
 
 	.image-lightbox::backdrop {
-		background: rgba(17, 24, 39, 0.18);
+		background: var(--charcoal-alpha-18);
 		backdrop-filter: blur(12px);
 	}
 
@@ -253,26 +253,13 @@
 		right: 16px;
 		z-index: 2;
 		margin: 0;
-		padding: 4px;
-		border: none;
-		border-radius: 6px;
-		background: transparent;
-		color: var(--text-muted);
-		cursor: pointer;
-		display: grid;
-		place-items: center;
 		transition:
 			background var(--duration-fast) var(--ease-smooth),
 			color var(--duration-fast) var(--ease-smooth);
 	}
 
-	.close-btn:hover {
-		background: rgba(15, 23, 42, 0.05);
-		color: var(--text-main);
-	}
-
 	.close-btn:focus-visible {
-		outline: 2px solid color-mix(in srgb, var(--accent) 70%, white);
+		outline: 2px solid color-mix(in srgb, var(--accent) 70%, var(--panel-bg));
 		outline-offset: 2px;
 	}
 
@@ -286,14 +273,14 @@
 	.surface {
 		max-width: min(92vw, 1200px);
 		max-height: min(88vh, 100%);
-		padding: 12px;
+		padding: var(--space-12);
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 10px;
+		gap: var(--space-10);
 		background: var(--panel-bg);
 		border: 1px solid var(--border-soft);
-		border-radius: var(--radius-card, 16px);
+		border-radius: var(--radius-card);
 		box-shadow: var(--shadow-card);
 		transform-origin: center center;
 		touch-action: none;
@@ -306,7 +293,7 @@
 		max-width: min(calc(92vw - 48px), 1176px);
 		max-height: calc(88vh - 24px);
 		object-fit: contain;
-		border-radius: calc(var(--radius-card, 16px) - 8px);
+		border-radius: calc(var(--radius-card) - var(--radius-8));
 		pointer-events: none;
 		-webkit-user-drag: none;
 	}
@@ -318,7 +305,7 @@
 	.caption {
 		margin: 0;
 		max-width: 100%;
-		padding: 0 4px 2px;
+		padding: 0 var(--space-4) var(--space-2);
 		font-size: 12px;
 		line-height: 1.4;
 		color: var(--text-muted);

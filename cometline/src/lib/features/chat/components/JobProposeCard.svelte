@@ -157,7 +157,7 @@
 	.job-propose-card {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: var(--space-12);
 	}
 
 	.card-eyebrow {
@@ -172,13 +172,13 @@
 	.proposal-fields {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: var(--space-10);
 	}
 
 	.proposal-field {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: var(--space-6);
 		min-width: 0;
 	}
 
@@ -199,13 +199,13 @@
 	.card-actions {
 		display: flex;
 		justify-content: flex-end;
-		gap: 8px;
+		gap: var(--space-8);
 	}
 
 	.card-status {
 		display: inline-flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 		font-size: 12px;
 		color: var(--text-muted);
 	}

@@ -417,8 +417,8 @@
 		flex-shrink: 0;
 		display: flex;
 		align-items: center;
-		padding: 10px 8px;
-		padding-left: calc(8px + var(--traffic-light-gutter));
+		padding: var(--space-10) var(--space-8);
+		padding-left: calc(var(--space-8) + var(--traffic-light-gutter));
 		transition: padding-left var(--duration-fast) var(--ease-smooth);
 		-webkit-app-region: drag;
 	}
@@ -438,12 +438,12 @@
 		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		padding: 0 8px 12px 8px;
+		gap: var(--space-2);
+		padding: 0 var(--space-8) var(--space-12) var(--space-8);
 	}
 
 	.session-empty {
-		padding: 10px;
+		padding: var(--space-10);
 		font-size: 12px;
 		line-height: 1.4;
 		color: var(--text-soft);
@@ -452,9 +452,9 @@
 
 	.sidebar-section-divider {
 		height: 2px;
-		margin: 8px 0 6px;
+		margin: var(--space-8) 0 var(--space-6);
 		background: var(--border-soft);
-		border-radius: 1px;
+		border-radius: var(--radius-1);
 		flex-shrink: 0;
 	}
 

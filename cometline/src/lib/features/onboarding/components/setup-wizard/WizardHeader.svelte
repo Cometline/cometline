@@ -17,16 +17,16 @@
 	header {
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		padding: 18px 20px;
+		gap: var(--space-12);
+		padding: var(--space-18) var(--space-20);
 		border-bottom: 1px solid var(--border-soft);
 	}
 
 	.title-mark {
 		width: 32px;
 		height: 32px;
-		border-radius: 11px;
-		background: rgba(0, 102, 204, 0.09);
+		border-radius: var(--radius-11);
+		background: var(--accent-alpha-9);
 		color: var(--accent);
 		display: grid;
 		place-items: center;
@@ -41,25 +41,12 @@
 	}
 
 	header p {
-		margin: 2px 0 0;
+		margin: var(--space-2) 0 0;
 		font-size: 12px;
 		color: var(--text-muted);
 	}
 
 	.close-btn {
 		margin-left: auto;
-		border: none;
-		background: transparent;
-		color: var(--text-muted);
-		cursor: pointer;
-		padding: 4px;
-		border-radius: 6px;
-		display: grid;
-		place-items: center;
-	}
-
-	.close-btn:hover {
-		background: rgba(15, 23, 42, 0.05);
-		color: var(--text-main);
 	}
 </style>

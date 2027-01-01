@@ -44,7 +44,7 @@
 	.capability-icons {
 		display: inline-flex;
 		align-items: center;
-		gap: 3px;
+		gap: var(--space-3);
 		flex-shrink: 0;
 	}
 
@@ -56,7 +56,7 @@
 		width: 17px;
 		height: 17px;
 		border: 1px solid var(--border-soft);
-		border-radius: 3px;
+		border-radius: var(--radius-3);
 		color: var(--text-soft);
 		opacity: 0.28;
 		outline: none;
@@ -74,9 +74,9 @@
 		bottom: calc(100% + 4px);
 		left: 50%;
 		transform: translateX(-50%);
-		padding: 2px 6px;
-		border-radius: 4px;
-		background: rgba(30, 30, 30, 0.92);
+		padding: var(--space-2) var(--space-6);
+		border-radius: var(--radius-4);
+		background: var(--smoke-alpha-92);
 		color: var(--panel-bg);
 		font-size: 9px;
 		font-weight: 650;

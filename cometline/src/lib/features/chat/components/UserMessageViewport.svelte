@@ -106,7 +106,7 @@
 	}
 
 	.user-message-content.reserve-control {
-		padding-bottom: 30px;
+		padding-bottom: var(--space-30);
 	}
 
 	.user-message-expand {
@@ -120,7 +120,7 @@
 		height: 28px;
 		padding: 0;
 		border: 1px solid color-mix(in srgb, var(--border-soft) 72%, transparent);
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: color-mix(in srgb, var(--panel-bg) 90%, transparent);
 		box-shadow: 0 3px 10px var(--user-bubble-shadow);
 		color: var(--text-muted);

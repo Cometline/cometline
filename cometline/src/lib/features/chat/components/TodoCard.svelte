@@ -22,16 +22,16 @@
 <style>
 	.todo-card {
 		margin: 0;
-		padding: 8px 0;
+		padding: var(--space-8) 0;
 		list-style: none;
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: var(--space-6);
 	}
 
 	.todo {
 		display: flex;
-		gap: 8px;
+		gap: var(--space-8);
 		align-items: baseline;
 		color: var(--text-main);
 		font-size: 13px;

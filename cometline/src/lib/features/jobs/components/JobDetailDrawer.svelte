@@ -209,7 +209,7 @@
 		inset: 0;
 		z-index: 40;
 		border: none;
-		background: rgba(15, 23, 42, 0.18);
+		background: var(--ink-alpha-18);
 		cursor: pointer;
 	}
 
@@ -228,7 +228,7 @@
 		flex-direction: column;
 		padding: 0;
 		overflow: hidden;
-		border-radius: 16px;
+		border-radius: var(--radius-card);
 		border: 1px solid var(--border-soft);
 		background: var(--panel-bg);
 		box-shadow: var(--shadow-card);
@@ -243,8 +243,8 @@
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
-		gap: 12px;
-		padding: 16px;
+		gap: var(--space-12);
+		padding: var(--space-16);
 		border-bottom: 1px solid var(--border-soft);
 		background: var(--panel-bg);
 		flex-shrink: 0;
@@ -269,7 +269,7 @@
 	}
 
 	.drawer-eyebrow {
-		margin: 0 0 4px;
+		margin: 0 0 var(--space-4);
 		font-size: 11px;
 		font-weight: 600;
 		text-transform: uppercase;
@@ -280,16 +280,16 @@
 	.drawer-body {
 		flex: 1;
 		overflow-y: auto;
-		padding: 16px;
+		padding: var(--space-16);
 		display: flex;
 		flex-direction: column;
-		gap: 16px;
+		gap: var(--space-16);
 		background: var(--panel-bg);
 	}
 
 	.drawer-meta {
 		display: grid;
-		gap: 8px;
+		gap: var(--space-8);
 		font-size: 12px;
 		color: var(--text-muted);
 	}
@@ -297,7 +297,7 @@
 	.drawer-meta p {
 		margin: 0;
 		display: grid;
-		gap: 2px;
+		gap: var(--space-2);
 	}
 
 	.drawer-meta span {
@@ -312,7 +312,7 @@
 	}
 
 	.drawer-section h3 {
-		margin: 0 0 8px;
+		margin: 0 0 var(--space-8);
 		font-size: 13px;
 		font-weight: 650;
 		color: var(--text-main);
@@ -330,8 +330,8 @@
 
 	.drawer-pre {
 		white-space: pre-wrap;
-		padding: 10px 12px;
-		border-radius: 10px;
+		padding: var(--space-10) var(--space-12);
+		border-radius: var(--radius-10);
 		border: 1px solid var(--border-soft);
 		background: var(--app-bg);
 	}
@@ -342,12 +342,12 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-8);
 	}
 
 	.drawer-events li {
 		display: grid;
-		gap: 4px;
+		gap: var(--space-4);
 		font-size: 12px;
 		color: var(--text-muted);
 	}

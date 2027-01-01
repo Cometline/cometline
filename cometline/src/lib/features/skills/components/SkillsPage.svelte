@@ -120,8 +120,8 @@
 		min-width: 0;
 		width: 100%;
 		max-width: 100%;
-		padding: 20px 24px;
-		gap: 16px;
+		padding: var(--space-20) var(--space-24);
+		gap: var(--space-16);
 		overflow: hidden;
 	}
 
@@ -131,7 +131,7 @@
 		display: grid;
 		grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
 		grid-template-rows: minmax(0, 1fr);
-		gap: 16px;
+		gap: var(--space-16);
 		min-height: 0;
 		flex: 1;
 		overflow: hidden;
@@ -139,7 +139,7 @@
 
 	@media (max-width: 980px) {
 		.skills-page {
-			padding: 16px;
+			padding: var(--space-16);
 		}
 
 		.page-layout {
@@ -150,7 +150,7 @@
 
 	@container main-pane (max-width: 760px) {
 		.skills-page {
-			padding: 16px;
+			padding: var(--space-16);
 		}
 
 		.page-layout {

@@ -29,6 +29,7 @@
 		<label>
 			<span>Description</span>
 			<textarea
+				class="job-textarea"
 				bind:value={description}
 				rows={3}
 				required
@@ -39,12 +40,16 @@
 	<div class="settings-field">
 		<label>
 			<span>Definition of done</span>
-			<textarea bind:value={dod} rows={3} placeholder="How will you know it's finished?"
+			<textarea
+				class="job-textarea"
+				bind:value={dod}
+				rows={3}
+				placeholder="How will you know it's finished?"
 			></textarea>
 		</label>
 	</div>
 	<div class="settings-field">
-		<span class="field-label">Workspace path (optional)</span>
+		<span class="field-label job-field-label">Workspace path (optional)</span>
 		<WorkspacePathField bind:value={workspacePath} />
 	</div>
 	<div class="job-create-actions">
@@ -58,37 +63,17 @@
 	.job-create-form {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
-	}
-
-	.job-create-form textarea {
-		width: 100%;
-		border: 1px solid var(--border-soft);
-		border-radius: 10px;
-		padding: 8px 10px;
-		font: inherit;
-		font-size: 12px;
-		background: var(--app-bg);
-		color: var(--text-main);
-		resize: vertical;
+		gap: var(--space-12);
 	}
 
 	.job-create-form textarea:focus {
 		outline: none;
-		border-color: rgba(0, 102, 204, 0.35);
-		box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
+		border-color: var(--accent-alpha-35);
+		box-shadow: 0 0 0 3px var(--accent-alpha-10);
 	}
 
 	.job-create-actions {
 		display: flex;
 		justify-content: flex-end;
-	}
-
-	.field-label {
-		display: block;
-		margin-bottom: 6px;
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--text-main);
 	}
 </style>

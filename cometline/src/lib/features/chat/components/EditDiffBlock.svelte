@@ -19,7 +19,7 @@
 	.edit-diff {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: var(--space-6);
 	}
 
 	.edit-diff-summary {
@@ -37,10 +37,10 @@
 		white-space: pre;
 		overflow: auto;
 		max-height: 280px;
-		border-radius: 8px;
+		border-radius: var(--radius-8);
 		border: 1px solid var(--border-soft);
-		background: rgba(15, 23, 42, 0.04);
-		padding: 6px 0;
+		background: var(--ink-alpha-4);
+		padding: var(--space-6) 0;
 		color: inherit;
 	}
 
@@ -49,7 +49,7 @@
 		width: max-content;
 		min-width: 100%;
 		box-sizing: border-box;
-		padding: 0 10px;
+		padding: 0 var(--space-10);
 		white-space: pre;
 	}
 
@@ -60,12 +60,12 @@
 
 	.kind-add {
 		color: var(--status-success);
-		background: rgba(34, 197, 94, 0.14);
+		background: var(--green-alpha-14);
 	}
 
 	.kind-del {
 		color: var(--color-b91c1c);
-		background: rgba(239, 68, 68, 0.14);
+		background: var(--red-alpha-14);
 	}
 
 	.kind-ctx,
@@ -76,12 +76,12 @@
 	:global([data-theme='dark']) .kind-add,
 	:global(.dark) .kind-add {
 		color: var(--color-86efac);
-		background: rgba(34, 197, 94, 0.18);
+		background: var(--green-alpha-18);
 	}
 
 	:global([data-theme='dark']) .kind-del,
 	:global(.dark) .kind-del {
 		color: var(--color-fca5a5);
-		background: rgba(239, 68, 68, 0.18);
+		background: var(--red-alpha-18);
 	}
 </style>

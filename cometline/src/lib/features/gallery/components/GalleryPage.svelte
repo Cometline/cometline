@@ -201,8 +201,8 @@
 		min-width: 0;
 		width: 100%;
 		max-width: 100%;
-		padding: 20px 24px;
-		gap: 16px;
+		padding: var(--space-20) var(--space-24);
+		gap: var(--space-16);
 		overflow: hidden;
 	}
 
@@ -215,13 +215,13 @@
 
 	.gallery-header {
 		display: grid;
-		gap: 6px;
+		gap: var(--space-6);
 		flex-shrink: 0;
 	}
 
 	.gallery-header > p {
 		margin: 0;
-		padding-left: 14px;
+		padding-left: var(--space-14);
 		color: var(--text-muted);
 		font-size: 12px;
 		line-height: 1.5;
@@ -237,7 +237,7 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 10px;
+		gap: var(--space-10);
 		min-height: 0;
 		text-align: center;
 		color: var(--text-muted);
@@ -264,13 +264,13 @@
 		overflow: auto;
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-		gap: 16px;
+		gap: var(--space-16);
 		align-content: start;
 	}
 
 	@container main-pane (max-width: 760px) {
 		.gallery-page {
-			padding: 16px;
+			padding: var(--space-16);
 		}
 	}
 </style>

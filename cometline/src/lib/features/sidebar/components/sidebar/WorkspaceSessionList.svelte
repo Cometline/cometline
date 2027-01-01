@@ -97,7 +97,7 @@
 	.workspace-sessions {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: var(--space-2);
 		--session-group-color: var(
 			--workspace-group-color,
 			var(--workspace-inactive-color, var(--workspace-group-color))
@@ -115,8 +115,8 @@
 	.workspace-sessions-scroll {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		padding-bottom: 2px;
+		gap: var(--space-2);
+		padding-bottom: var(--space-2);
 	}
 
 	.workspace-sessions.overflow .workspace-sessions-scroll {
@@ -128,9 +128,9 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 3px;
+		gap: var(--space-3);
 		width: 100%;
-		padding: 2px 0;
+		padding: var(--space-2) 0;
 		color: var(--text-muted);
 	}
 

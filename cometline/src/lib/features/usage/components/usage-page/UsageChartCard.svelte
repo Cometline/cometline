@@ -13,7 +13,7 @@
 			<h2>Your usage</h2>
 			<p>Cumulative tokens</p>
 		</div>
-		<label class="field">
+		<label class="field usage-field">
 			<span>Group by</span>
 			<select
 				bind:value={controller.groupBy}
@@ -59,21 +59,7 @@
 		min-width: 0;
 		box-sizing: border-box;
 		display: grid;
-		gap: 12px;
-	}
-
-	.field {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		min-width: 0;
-		margin: 0;
-		font-size: 11px;
-		color: var(--text-muted);
-	}
-
-	.field > span {
-		flex-shrink: 0;
+		gap: var(--space-12);
 	}
 
 	.chart-card .field {
@@ -85,22 +71,11 @@
 		width: 7.5rem;
 	}
 
-	select {
-		box-sizing: border-box;
-		max-width: 100%;
-		border: 1px solid var(--border-soft);
-		background: var(--panel-bg);
-		color: var(--text-main);
-		border-radius: 8px;
-		padding: 6px 8px;
-		font-size: 12px;
-	}
-
 	.chart-head {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-12);
 		min-width: 0;
 	}
 
@@ -110,14 +85,14 @@
 	}
 
 	.chart-head p {
-		margin: 2px 0 0;
+		margin: var(--space-2) 0 0;
 		font-size: 12px;
 		color: var(--text-muted);
 	}
 
 	.legend {
 		display: grid;
-		gap: 6px 16px;
+		gap: var(--space-6) var(--space-16);
 		color: var(--text-muted);
 		font-size: 12px;
 	}
@@ -126,7 +101,7 @@
 	.legend-row {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 4.5rem 4.5rem 4.5rem;
-		gap: 12px;
+		gap: var(--space-12);
 		align-items: center;
 	}
 
@@ -153,7 +128,7 @@
 		display: inline-block;
 		width: 8px;
 		height: 8px;
-		margin-right: 6px;
-		border-radius: 99px;
+		margin-right: var(--space-6);
+		border-radius: var(--radius-99);
 	}
 </style>

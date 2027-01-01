@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SettingsSection from '../SettingsSection.svelte';
+	import SettingsButton from '../SettingsButton.svelte';
 	import type { HeroComposerAppearance } from '#lib/types.js';
 	import {
 		heroComposerCssVarStyle,
@@ -25,15 +27,11 @@
 	let customControlsDisabled = $derived(activePreset !== 'custom');
 </script>
 
-<div class="settings-section">
-	<div class="settings-section-heading">
-		<div>
-			<h3>Hero composer glow</h3>
-			<p>This space's rising glow and border on the new-chat composer.</p>
-		</div>
-		<button class="secondary" type="button" onclick={onReset}>Reset defaults</button>
-	</div>
-
+<SettingsSection
+	title="Hero composer glow"
+	description="This space's rising glow and border on the new-chat composer."
+>
+	{#snippet actions()}<SettingsButton onclick={onReset}>Reset defaults</SettingsButton>{/snippet}
 	<div class="appearance-grid">
 		<div class="appearance-fields">
 			<HeroGlowPresets
@@ -65,19 +63,19 @@
 			<div class="preview-ring" aria-hidden="true"></div>
 		</div>
 	</div>
-</div>
+</SettingsSection>
 
 <style>
 	.appearance-grid {
 		display: grid;
 		grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
-		gap: 16px;
+		gap: var(--space-16);
 		align-items: center;
 	}
 
 	.appearance-fields {
 		display: grid;
-		gap: 12px;
+		gap: var(--space-12);
 	}
 
 	.appearance-preview {
@@ -85,9 +83,9 @@
 		min-height: 168px;
 		display: grid;
 		place-items: center;
-		padding: 28px 20px;
-		border-radius: 16px;
-		background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(248, 250, 252, 0.88));
+		padding: var(--space-28) var(--space-20);
+		border-radius: var(--radius-card);
+		background: linear-gradient(180deg, var(--surface-alpha-92), var(--pearl-alpha-88));
 		border: 1px solid var(--border-soft);
 		overflow: hidden;
 	}
@@ -96,7 +94,7 @@
 	.preview-ring {
 		position: absolute;
 		pointer-events: none;
-		border-radius: 24px;
+		border-radius: var(--radius-24);
 	}
 
 	.preview-glow {
@@ -119,7 +117,7 @@
 	.preview-ring {
 		inset: 44px 22% 36px;
 		border: 1px solid var(--hero-composer-ring);
-		box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.42) inset;
+		box-shadow: 0 0 0 1px var(--surface-alpha-42) inset;
 	}
 
 	@media (max-width: 780px) {

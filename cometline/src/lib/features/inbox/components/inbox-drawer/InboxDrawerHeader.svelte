@@ -28,8 +28,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
-		padding: 16px 18px 14px;
+		gap: var(--space-12);
+		padding: var(--space-16) var(--space-18) var(--space-14);
 		border-bottom: 1px solid var(--border-soft);
 		flex-shrink: 0;
 	}
@@ -37,7 +37,7 @@
 	.inbox-title {
 		display: flex;
 		align-items: center;
-		gap: 10px;
+		gap: var(--space-10);
 		min-width: 0;
 	}
 
@@ -54,7 +54,7 @@
 		place-items: center;
 		width: 32px;
 		height: 32px;
-		border-radius: 10px;
+		border-radius: var(--radius-10);
 		background: color-mix(in srgb, var(--accent, var(--text-main)) 12%, transparent);
 		color: var(--accent, var(--text-main));
 		flex-shrink: 0;
@@ -69,7 +69,7 @@
 	}
 
 	.inbox-title p {
-		margin: 2px 0 0;
+		margin: var(--space-2) 0 0;
 		font-size: 12px;
 		color: var(--text-muted, var(--text-soft));
 	}
@@ -78,7 +78,7 @@
 		width: 30px;
 		height: 30px;
 		border: none;
-		border-radius: 8px;
+		border-radius: var(--radius-8);
 		background: transparent;
 		color: var(--text-muted, var(--text-soft));
 		display: grid;

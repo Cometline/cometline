@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SettingsToggle from './SettingsToggle.svelte';
+	import SettingsButton from './SettingsButton.svelte';
 	import { Plus, Trash2 } from '@lucide/svelte';
 	import type { ProviderConfig, ProviderMethod } from '#lib/types.js';
 	import ProviderCard from './ProviderCard.svelte';
@@ -96,9 +98,14 @@
 	<aside class="provider-sidebar">
 		<div class="provider-sidebar-title">
 			<span>{enabledProviderCount} enabled</span>
-			<button class="icon-button inline" aria-label="Add provider" onclick={onAddProvider}>
+			<SettingsButton
+				variant="icon"
+				class="icon-button inline"
+				aria-label="Add provider"
+				onclick={onAddProvider}
+			>
 				<Plus size={15} />
-			</button>
+			</SettingsButton>
 		</div>
 
 		<div class="provider-list scrollbar-none">
@@ -132,25 +139,21 @@
 				</div>
 				<div class="detail-actions">
 					{#if !DEFAULT_PROVIDER_IDS.has(selectedProvider.id)}
-						<button
-							class="secondary danger"
+						<SettingsButton
+							variant="danger"
 							aria-label="Delete provider"
 							onclick={() => onRemoveProvider(selectedProvider.id)}
 						>
 							<Trash2 size={14} />
-						</button>
+						</SettingsButton>
 					{/if}
-					<button
-						class="switch"
-						class:on={selectedProvider.enabled}
-						role="switch"
-						aria-checked={selectedProvider.enabled}
-						aria-label={`${selectedProvider.enabled ? 'Disable' : 'Enable'} ${selectedProvider.name}`}
+					<SettingsToggle
+						variant="standalone"
+						label={`${selectedProvider.enabled ? 'Disable' : 'Enable'} ${selectedProvider.name}`}
+						checked={selectedProvider.enabled}
 						title={`${selectedProvider.enabled ? 'Disable' : 'Enable'} ${selectedProvider.name}`}
 						onclick={() => onToggleProvider(selectedProvider.id)}
-					>
-						<span></span>
-					</button>
+					/>
 				</div>
 			</div>
 
@@ -190,7 +193,7 @@
 		display: grid;
 		grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
 		grid-template-rows: minmax(0, 1fr);
-		gap: 14px;
+		gap: var(--space-14);
 		height: min(640px, calc(100vh - 220px));
 		min-height: 0;
 		overflow: hidden;
@@ -199,11 +202,11 @@
 	.provider-sidebar {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: var(--space-10);
 		height: 100%;
 		min-height: 0;
 		overflow: hidden;
-		padding-right: 12px;
+		padding-right: var(--space-12);
 		border-right: 1px solid var(--border-soft);
 	}
 
@@ -211,7 +214,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
+		gap: var(--space-8);
 		font-size: 12px;
 		font-weight: 600;
 		color: var(--text-muted);
@@ -221,11 +224,11 @@
 		display: flex;
 		flex: 1;
 		flex-direction: column;
-		gap: 6px;
+		gap: var(--space-6);
 		min-height: 0;
 		overflow-x: hidden;
 		overflow-y: auto;
-		padding-right: 4px;
+		padding-right: var(--space-4);
 		scrollbar-gutter: stable;
 	}
 
@@ -235,7 +238,7 @@
 		min-height: 0;
 		overflow-x: hidden;
 		overflow-y: auto;
-		padding-right: 6px;
+		padding-right: var(--space-6);
 		scrollbar-gutter: stable;
 	}
 
@@ -243,8 +246,8 @@
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
-		gap: 12px;
-		margin-bottom: 14px;
+		gap: var(--space-12);
+		margin-bottom: var(--space-14);
 	}
 
 	.detail-heading h3 {
@@ -253,7 +256,7 @@
 	}
 
 	.detail-heading p {
-		margin: 4px 0 0;
+		margin: var(--space-4) 0 0;
 		font-size: 12px;
 		color: var(--text-muted);
 	}
@@ -261,50 +264,11 @@
 	.detail-actions {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-	}
-
-	.switch {
-		flex-shrink: 0;
-		width: 44px;
-		height: 28px;
-		border: none;
-		border-radius: 999px;
-		background: rgba(203, 213, 225, 0.72);
-		padding: 3px;
-		display: flex;
-		align-items: center;
-		justify-content: flex-start;
-		cursor: pointer;
-	}
-
-	.switch span {
-		width: 22px;
-		height: 22px;
-		border-radius: 999px;
-		background: white;
-		box-shadow: 0 1px 5px rgba(15, 23, 42, 0.16);
-	}
-
-	.switch.on {
-		justify-content: flex-end;
-		background: var(--color-7aa1aa);
-	}
-
-	.icon-button {
-		display: grid;
-		place-items: center;
-		width: 28px;
-		height: 28px;
-		border: none;
-		border-radius: 8px;
-		background: rgba(15, 23, 42, 0.04);
-		color: var(--text-muted);
-		cursor: pointer;
+		gap: var(--space-8);
 	}
 
 	.empty-providers {
-		padding: 12px;
+		padding: var(--space-12);
 		font-size: 12px;
 		color: var(--text-muted);
 	}

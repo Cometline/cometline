@@ -22,11 +22,11 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
-		padding: 10px 14px;
-		margin: 0 var(--chat-gutter) 8px;
+		gap: var(--space-12);
+		padding: var(--space-10) var(--space-14);
+		margin: 0 var(--chat-gutter) var(--space-8);
 		border: 1px solid var(--status-error-border);
-		border-radius: 12px;
+		border-radius: var(--radius-12);
 		background: var(--status-error-bg);
 		color: var(--status-error);
 		font-size: 13px;
@@ -41,9 +41,9 @@
 
 	.dismiss {
 		flex-shrink: 0;
-		padding: 4px 10px;
+		padding: var(--space-4) var(--space-10);
 		border: 1px solid var(--status-error-border);
-		border-radius: 8px;
+		border-radius: var(--radius-8);
 		background: transparent;
 		color: var(--status-error);
 		font-size: 12px;

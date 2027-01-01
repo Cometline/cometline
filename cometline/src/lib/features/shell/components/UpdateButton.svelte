@@ -76,15 +76,15 @@
 	.update-button {
 		display: inline-flex;
 		align-items: center;
-		gap: 8px;
-		padding: 8px 12px;
+		gap: var(--space-8);
+		padding: var(--space-8) var(--space-12);
 		font-size: 0.8125rem;
 		font-weight: 500;
-		color: var(--text-main, var(--text-main));
-		background: var(--panel-bg, var(--panel-bg));
-		border: 1px solid var(--border-soft, var(--border-soft));
-		border-radius: var(--radius-pill, 999px);
-		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+		color: var(--text-main);
+		background: var(--panel-bg);
+		border: 1px solid var(--border-soft);
+		border-radius: var(--radius-pill);
+		box-shadow: 0 8px 24px var(--shadow-alpha-28);
 		cursor: default;
 		white-space: nowrap;
 	}
@@ -99,7 +99,7 @@
 
 	.update-button.ready:hover:not(:disabled) {
 		transform: translateY(-1px);
-		background: var(--accent-soft, rgba(76, 141, 255, 0.16));
+		background: var(--accent-soft, var(--cornflower-alpha-16));
 	}
 
 	.update-button:disabled {

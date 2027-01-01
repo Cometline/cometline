@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsSection from '../SettingsSection.svelte';
 	import type { ProviderConfig } from '#lib/types.js';
 	import { formatBytes, type OllamaInstalledModel } from '#lib/ollama/client.js';
 	import { modelStore } from '#lib/stores/model.svelte.js';
@@ -15,17 +16,11 @@
 	} = $props();
 </script>
 
-<section class="settings-section installed-section">
-	<div class="settings-section-heading">
-		<div>
-			<h4>Installed models</h4>
-			<p>
-				Disk usage shown when available. To free space, remove models in Ollama (Cometline
-				does not delete shared model files).
-			</p>
-		</div>
-	</div>
-
+<SettingsSection
+	subsection
+	title="Installed models"
+	description="Disk usage shown when available. To free space, remove models in Ollama (Cometline does not delete shared model files)."
+>
 	{#if installed.length === 0}
 		<p class="settings-field-hint">No models installed yet.</p>
 	{:else}
@@ -49,15 +44,9 @@
 			{/each}
 		</div>
 	{/if}
-</section>
+</SettingsSection>
 
 <style>
-	.installed-section {
-		margin-top: 4px;
-		padding-top: 16px;
-		border-top: 1px solid var(--border-soft);
-	}
-
 	.size-meta {
 		font-size: 11px;
 		color: var(--text-muted);
@@ -66,15 +55,15 @@
 	.model-list {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: var(--space-6);
 	}
 
 	.installed-row {
 		display: grid;
-		gap: 2px;
+		gap: var(--space-2);
 	}
 
 	.installed-row .size-meta {
-		padding-left: 2px;
+		padding-left: var(--space-2);
 	}
 </style>

@@ -20,7 +20,7 @@
 		flex: 1;
 		min-height: 0;
 		margin: 0;
-		padding: 8px 0 16px;
+		padding: var(--space-8) 0 var(--space-16);
 		overflow: auto;
 		font-size: 11.5px;
 		line-height: 1.45;
@@ -34,7 +34,7 @@
 		width: max-content;
 		min-width: 100%;
 		box-sizing: border-box;
-		padding: 0 12px;
+		padding: 0 var(--space-12);
 		white-space: pre;
 	}
 
@@ -53,7 +53,7 @@
 	}
 
 	.kind-add {
-		background: rgba(34, 197, 94, 0.14);
+		background: var(--green-alpha-14);
 	}
 
 	.kind-add .diff-prefix {
@@ -61,7 +61,7 @@
 	}
 
 	.kind-del {
-		background: rgba(239, 68, 68, 0.14);
+		background: var(--red-alpha-14);
 	}
 
 	.kind-del .diff-prefix {
@@ -78,7 +78,7 @@
 
 	:global([data-theme='dark']) .kind-add,
 	:global(.dark) .kind-add {
-		background: rgba(34, 197, 94, 0.18);
+		background: var(--green-alpha-18);
 	}
 
 	:global([data-theme='dark']) .kind-add .diff-prefix,
@@ -88,7 +88,7 @@
 
 	:global([data-theme='dark']) .kind-del,
 	:global(.dark) .kind-del {
-		background: rgba(239, 68, 68, 0.18);
+		background: var(--red-alpha-18);
 	}
 
 	:global([data-theme='dark']) .kind-del .diff-prefix,

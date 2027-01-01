@@ -31,7 +31,7 @@
 	<div class="git-section-header">
 		<button
 			type="button"
-			class="git-section-toggle"
+			class="git-section-toggle section-trigger"
 			onclick={() => (open = !open)}
 			aria-expanded={open}
 		>
@@ -51,7 +51,7 @@
 			{#if section === 'staged'}
 				<button
 					type="button"
-					class="git-section-action"
+					class="git-section-action git-header-action"
 					title="Unstage all"
 					disabled={mutating}
 					onclick={() => void onUnstageAll?.()}
@@ -61,7 +61,7 @@
 			{:else}
 				<button
 					type="button"
-					class="git-section-action danger"
+					class="git-section-action git-header-action danger"
 					title="Discard all"
 					disabled={mutating}
 					onclick={() => onDiscardAll?.()}
@@ -70,7 +70,7 @@
 				</button>
 				<button
 					type="button"
-					class="git-section-action"
+					class="git-section-action git-header-action"
 					title="Stage all"
 					disabled={mutating}
 					onclick={() => void onStageAll?.()}
@@ -94,9 +94,9 @@
 	.git-section {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		border-radius: 8px;
-		padding: 2px;
+		gap: var(--space-4);
+		border-radius: var(--radius-8);
+		padding: var(--space-2);
 		border: 1px solid
 			color-mix(
 				in srgb,
@@ -146,27 +146,13 @@
 	.git-section-header {
 		display: flex;
 		align-items: center;
-		gap: 2px;
-		padding: 0 2px 0 0;
+		gap: var(--space-2);
+		padding: 0 var(--space-2) 0 0;
 	}
 
 	.git-section-toggle {
-		display: flex;
-		align-items: center;
-		gap: 6px;
 		flex: 1;
 		min-width: 0;
-		border: none;
-		border-radius: 7px;
-		padding: 6px 8px;
-		background: transparent;
-		color: var(--workspace-inactive-color, var(--workspace-group-color));
-		font-size: 11px;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.02em;
-		text-align: left;
-		cursor: pointer;
 	}
 
 	.git-section:hover .git-section-toggle {
@@ -202,9 +188,9 @@
 		font-size: 10px;
 		font-weight: 600;
 		color: var(--text-soft);
-		background: rgba(15, 23, 42, 0.06);
-		border-radius: 999px;
-		padding: 1px 6px;
+		background: var(--ink-alpha-6);
+		border-radius: var(--radius-pill);
+		padding: var(--space-1) var(--space-6);
 	}
 
 	.git-section-staged .git-section-count {
@@ -213,31 +199,7 @@
 	}
 
 	.git-section-action {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 26px;
-		height: 26px;
-		margin-right: 2px;
-		border: none;
-		border-radius: 6px;
-		background: transparent;
-		color: var(--text-muted);
-		cursor: pointer;
-	}
-
-	.git-section-action:hover:not(:disabled) {
-		background: color-mix(
-			in srgb,
-			var(--workspace-inactive-color, var(--workspace-group-color)) 18%,
-			transparent
-		);
-		color: var(--text-primary, var(--color-111111));
-	}
-
-	.git-section-action.danger:hover:not(:disabled) {
-		background: rgba(185, 28, 28, 0.1);
-		color: var(--color-b91c1c);
+		margin-right: var(--space-2);
 	}
 
 	.git-section-staged .git-section-action:hover:not(:disabled) {
@@ -245,18 +207,13 @@
 		color: var(--git-section-accent);
 	}
 
-	.git-section-action:disabled {
-		opacity: 0.4;
-		cursor: not-allowed;
-	}
-
 	.git-file-list {
 		list-style: none;
 		margin: 0;
-		padding: 0 2px 2px;
+		padding: 0 var(--space-2) var(--space-2);
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		padding-left: 10px;
+		gap: var(--space-2);
+		padding-left: var(--space-10);
 	}
 </style>

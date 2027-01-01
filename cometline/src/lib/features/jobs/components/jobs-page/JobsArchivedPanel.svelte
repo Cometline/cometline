@@ -43,17 +43,17 @@
 	.archived-panel {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: var(--space-12);
 		min-height: 0;
 		height: 100%;
-		padding: 14px;
+		padding: var(--space-14);
 		overflow: hidden;
 	}
 
 	.archived-header {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 	}
 
 	.archived-header h2 {
@@ -65,18 +65,18 @@
 	.archived-count {
 		font-size: 11px;
 		font-weight: 600;
-		padding: 2px 7px;
-		border-radius: 999px;
-		background: rgba(15, 23, 42, 0.06);
+		padding: var(--space-2) var(--space-7);
+		border-radius: var(--radius-pill);
+		background: var(--ink-alpha-6);
 		color: var(--text-muted);
 	}
 
 	.archived-list {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-		gap: 10px;
+		gap: var(--space-10);
 		overflow-y: auto;
 		min-height: 0;
-		padding-right: 2px;
+		padding-right: var(--space-2);
 	}
 </style>

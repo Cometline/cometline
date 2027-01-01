@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SettingsSection from '../SettingsSection.svelte';
+	import SettingsButton from '../SettingsButton.svelte';
 	import type { OrbSoulHistoryEntry, OrbSoulProposalState } from '#lib/electron-api.js';
 	import { refreshOrbSoulProposalPending } from '../../orb-soul-proposal-client.svelte.js';
 	import { onMount } from 'svelte';
@@ -61,31 +63,24 @@
 </script>
 
 {#if proposal?.ok && proposal.hasProposal}
-	<div class="orb-soul-review settings-section">
-		<div class="settings-section-heading">
-			<div>
-				<h3>Orb SOUL proposal</h3>
-				<p>{proposal.meta.reason}</p>
-			</div>
+	{@const approvalDisabled = busy || proposal.stale || proposal.oversized}
+	<SettingsSection
+		class="orb-soul-review"
+		title="Orb SOUL proposal"
+		description={proposal.meta.reason}
+		>{#snippet actions()}
 			<div class="orb-soul-review-actions">
-				<button
-					type="button"
-					class="secondary"
-					disabled={busy}
-					onclick={() => void reject()}
-				>
+				<SettingsButton disabled={busy} onclick={() => void reject()}>
 					Reject
-				</button>
-				<button
-					type="button"
-					class="primary"
-					disabled={busy || proposal.stale || proposal.oversized}
+				</SettingsButton>
+				<SettingsButton
+					variant="primary"
+					disabled={approvalDisabled}
 					onclick={() => void approve()}
 				>
 					Approve
-				</button>
-			</div>
-		</div>
+				</SettingsButton>
+			</div>{/snippet}
 		{#if proposal.stale}
 			<p class="orb-soul-review-warning">
 				The live SOUL changed after this proposal was created. Reject it and ask Orb to
@@ -111,56 +106,44 @@
 				<pre>{proposal.proposedContent}</pre>
 			</div>
 		</div>
-	</div>
+	</SettingsSection>
 {/if}
 
 {#if history.length > 0}
-	<div class="orb-soul-history settings-section">
-		<div class="settings-section-heading">
-			<div>
-				<h3>Orb SOUL history</h3>
-				<p>Restore a previous override. Reset still returns to the shipped SOUL.</p>
-			</div>
-		</div>
+	<SettingsSection
+		class="orb-soul-history"
+		title="Orb SOUL history"
+		description="Restore a previous override. Reset still returns to the shipped SOUL."
+	>
 		<ul class="orb-soul-history-list">
 			{#each history as entry (entry.id)}
 				<li>
 					<span>{new Date(entry.createdAt * 1000).toLocaleString()}</span>
-					<button
-						type="button"
-						class="secondary"
-						disabled={busy}
-						onclick={() => void restore(entry.id)}
-					>
+					<SettingsButton disabled={busy} onclick={() => void restore(entry.id)}>
 						Restore
-					</button>
+					</SettingsButton>
 				</li>
 			{/each}
 		</ul>
-	</div>
+	</SettingsSection>
 {/if}
 
 <style>
-	.orb-soul-review,
-	.orb-soul-history {
-		margin-top: 1rem;
-	}
-
 	.orb-soul-review-actions {
 		display: flex;
-		gap: 0.5rem;
+		gap: var(--space-0_5rem);
 	}
 
 	.orb-soul-review-warning {
-		color: var(--danger, #c0392b);
-		margin: 0.5rem 0;
+		color: var(--danger, var(--review-danger));
+		margin: var(--space-0_5rem) 0;
 	}
 
 	.orb-soul-diff-grid {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		gap: 0.75rem;
-		margin-top: 0.75rem;
+		gap: var(--space-0_75rem);
+		margin-top: var(--space-0_75rem);
 	}
 
 	.orb-soul-diff-grid h4 {
@@ -172,9 +155,9 @@
 		margin: 0;
 		max-height: 16rem;
 		overflow: auto;
-		border: 1px solid var(--border, #333);
-		border-radius: 0.5rem;
-		padding: 0.5rem;
+		border: 1px solid var(--border, var(--review-border));
+		border-radius: var(--radius-0_5rem);
+		padding: var(--space-0_5rem);
 		font-family: var(--font-mono, monospace);
 		font-size: 0.75rem;
 		line-height: 1.4;
@@ -186,13 +169,13 @@
 		padding: 0;
 		margin: 0;
 		display: grid;
-		gap: 0.5rem;
+		gap: var(--space-0_5rem);
 	}
 
 	.orb-soul-history-list li {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		gap: 1rem;
+		gap: var(--space-1rem);
 	}
 </style>

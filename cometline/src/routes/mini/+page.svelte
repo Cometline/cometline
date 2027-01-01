@@ -31,7 +31,7 @@
 		inset: 0;
 		display: grid;
 		place-items: center;
-		padding: 24px;
+		padding: var(--space-24);
 		color: var(--status-error);
 		text-align: center;
 		-webkit-app-region: no-drag;

@@ -88,8 +88,8 @@
 		vertical-align: middle;
 		padding: 0.05em 0.45em;
 		border: 1px solid var(--border-soft);
-		border-radius: 6px;
-		background: rgba(255, 255, 255, 0.6);
+		border-radius: var(--radius-6);
+		background: var(--surface-alpha-60);
 		text-decoration: none;
 		line-height: 1.4;
 		color: var(--text-main);
@@ -98,7 +98,7 @@
 	}
 
 	.markdown :global(.link-embed:hover) {
-		background: rgba(255, 255, 255, 0.95);
+		background: var(--surface-alpha-95);
 		border-color: var(--text-soft);
 	}
 
@@ -108,7 +108,7 @@
 		height: 1em;
 		vertical-align: -0.15em;
 		object-fit: contain;
-		border-radius: 3px;
+		border-radius: var(--radius-3);
 	}
 
 	.markdown :global(.link-embed-label) {
@@ -122,9 +122,9 @@
 		display: inline;
 		vertical-align: baseline;
 		padding: 0.05em 0.45em;
-		border: 1px solid rgba(16, 185, 129, 0.22);
-		border-radius: 6px;
-		background: rgba(16, 185, 129, 0.07);
+		border: 1px solid var(--emerald-alpha-22);
+		border-radius: var(--radius-6);
+		background: var(--emerald-alpha-7);
 		text-decoration: none;
 		line-height: 1.4;
 		color: var(--color-1d5c42);
@@ -135,21 +135,21 @@
 	}
 
 	.markdown :global(.file-embed:hover) {
-		background: rgba(16, 185, 129, 0.12);
-		border-color: rgba(16, 185, 129, 0.34);
+		background: var(--emerald-alpha-12);
+		border-color: var(--emerald-alpha-34);
 	}
 
 	.markdown :global(.file-embed-broken) {
-		border-color: rgba(148, 163, 184, 0.45);
-		background: rgba(148, 163, 184, 0.1);
+		border-color: var(--muted-alpha-45);
+		background: var(--muted-alpha-10);
 		color: var(--text-muted);
 		cursor: default;
 		font-weight: 550;
 	}
 
 	.markdown :global(.file-embed-broken:hover) {
-		background: rgba(148, 163, 184, 0.1);
-		border-color: rgba(148, 163, 184, 0.45);
+		background: var(--muted-alpha-10);
+		border-color: var(--muted-alpha-45);
 	}
 
 	.markdown :global(.file-embed-label) {
@@ -165,9 +165,9 @@
 		max-width: 16rem;
 		vertical-align: middle;
 		padding: 0.05em 0.45em;
-		border: 1px solid rgba(37, 99, 235, 0.18);
-		border-radius: 6px;
-		background: rgba(37, 99, 235, 0.06);
+		border: 1px solid var(--blue-alpha-18);
+		border-radius: var(--radius-6);
+		background: var(--blue-alpha-6);
 		line-height: 1.4;
 		color: var(--color-31517a);
 		overflow: hidden;

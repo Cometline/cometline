@@ -17,21 +17,21 @@
 		transform: translateX(-50%);
 		display: inline-flex;
 		align-items: center;
-		gap: 6px;
-		padding: 8px 14px;
+		gap: var(--space-6);
+		padding: var(--space-8) var(--space-14);
 		border: 1px solid var(--border-soft);
-		border-radius: 999px;
-		background: rgba(255, 255, 255, 0.92);
+		border-radius: var(--radius-pill);
+		background: var(--surface-alpha-92);
 		color: var(--text-main);
 		font-size: 12px;
 		font-weight: 600;
-		box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+		box-shadow: 0 4px 16px var(--ink-alpha-12);
 		cursor: pointer;
 		z-index: 10;
 		backdrop-filter: blur(6px);
 	}
 
 	.jump-to-bottom:hover {
-		background: rgba(255, 255, 255, 1);
+		background: var(--surface-alpha-100);
 	}
 </style>

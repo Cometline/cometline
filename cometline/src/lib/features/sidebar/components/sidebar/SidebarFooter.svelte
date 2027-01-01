@@ -85,36 +85,25 @@
 	.sidebar-footer button {
 		width: 28px;
 		height: 28px;
-		border: none;
-		background: transparent;
-		border-radius: 6px;
-		color: var(--text-muted);
-		display: grid;
-		place-items: center;
-	}
-
-	.sidebar-footer button:hover {
-		background: rgba(0, 0, 0, 0.04);
-		color: var(--text-main);
 	}
 
 	.sidebar-footer button:active {
-		background: rgba(0, 0, 0, 0.07);
+		background: var(--shadow-alpha-7);
 	}
 
 	.sidebar-footer button.active {
-		background: rgba(0, 0, 0, 0.1);
+		background: var(--shadow-alpha-10);
 	}
 
 	.sidebar-footer {
 		margin-top: auto;
-		margin-right: 10px;
-		margin-left: 10px;
-		padding-top: 8px;
+		margin-right: var(--space-10);
+		margin-left: var(--space-10);
+		padding-top: var(--space-8);
 		border-top: 1px solid var(--border-soft);
 		display: flex;
 		flex-direction: row;
-		gap: 4px;
+		gap: var(--space-4);
 	}
 
 	.sidebar-footer .nav-badge {
@@ -128,7 +117,7 @@
 		right: 4px;
 		width: 5px;
 		height: 5px;
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: var(--accent);
 	}
 </style>

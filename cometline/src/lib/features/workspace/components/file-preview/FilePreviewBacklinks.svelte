@@ -34,13 +34,13 @@
 
 <style>
 	.backlinks {
-		margin-top: 28px;
-		padding-top: 16px;
-		border-top: 1px solid rgba(0, 0, 0, 0.08);
+		margin-top: var(--space-28);
+		padding-top: var(--space-16);
+		border-top: 1px solid var(--shadow-alpha-8);
 	}
 
 	.backlinks-title {
-		margin: 0 0 10px;
+		margin: 0 0 var(--space-10);
 		font-size: 12px;
 		font-weight: 650;
 		letter-spacing: 0.02em;
@@ -60,19 +60,19 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-4);
 	}
 
 	.backlink-item {
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: 2px;
+		gap: var(--space-2);
 		width: 100%;
 		border: none;
-		border-radius: 8px;
-		padding: 8px 10px;
-		background: rgba(0, 0, 0, 0.02);
+		border-radius: var(--radius-8);
+		padding: var(--space-8) var(--space-10);
+		background: var(--shadow-alpha-2);
 		color: var(--text-primary, var(--color-111111));
 		font-size: 13px;
 		font-weight: 550;
@@ -81,7 +81,7 @@
 	}
 
 	.backlink-item:hover {
-		background: rgba(0, 0, 0, 0.05);
+		background: var(--shadow-alpha-5);
 	}
 
 	.backlink-path {
@@ -91,6 +91,6 @@
 	}
 	.backlinks.in-source {
 		flex: 0 0 auto;
-		padding: 0 18px 24px;
+		padding: 0 var(--space-18) var(--space-24);
 	}
 </style>

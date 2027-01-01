@@ -33,8 +33,12 @@
 			</select>
 		</label>
 		<div class="actions">
-			<button type="button" class="btn muted" onclick={onCancel}>Cancel</button>
-			<button type="button" class="btn accent" onclick={onConfirm}>Push</button>
+			<button type="button" class="dialog-action compact muted" onclick={onCancel}
+				>Cancel</button
+			>
+			<button type="button" class="dialog-action compact accent" onclick={onConfirm}
+				>Push</button
+			>
 		</div>
 	</dialog>
 {/if}
@@ -47,13 +51,13 @@
 		margin: 0;
 		transform: translate(-50%, -50%);
 		width: min(360px, calc(100vw - 48px));
-		padding: 18px;
-		border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.1));
-		border-radius: 12px;
+		padding: var(--space-18);
+		border: 1px solid var(--border-subtle, var(--shadow-alpha-10));
+		border-radius: var(--radius-12);
 		background: var(--panel-bg);
 	}
 	.remote-dialog::backdrop {
-		background: rgba(17, 24, 39, 0.28);
+		background: var(--charcoal-alpha-28);
 	}
 	h2 {
 		margin: 0;
@@ -61,40 +65,27 @@
 		font-weight: 650;
 	}
 	p {
-		margin: 8px 0 12px;
+		margin: var(--space-8) 0 var(--space-12);
 		font-size: 12px;
 		color: var(--text-muted);
 	}
 	.field {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-4);
 		font-size: 12px;
 	}
 	select {
-		padding: 8px 10px;
-		border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.1));
-		border-radius: 8px;
+		padding: var(--space-8) var(--space-10);
+		border: 1px solid var(--border-subtle, var(--shadow-alpha-10));
+		border-radius: var(--radius-8);
 		background: var(--panel-bg);
 		color: var(--text-main);
 	}
 	.actions {
 		display: flex;
 		justify-content: flex-end;
-		gap: 8px;
-		margin-top: 14px;
-	}
-	.btn {
-		padding: 6px 12px;
-		border-radius: 8px;
-		border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.1));
-		background: transparent;
-		font-size: 12px;
-		cursor: pointer;
-	}
-	.accent {
-		background: var(--accent);
-		border-color: var(--accent);
-		color: white;
+		gap: var(--space-8);
+		margin-top: var(--space-14);
 	}
 </style>

@@ -21,11 +21,11 @@
 		min-width: 0;
 		width: 100%;
 		border: 1px solid var(--border-soft);
-		background: rgba(255, 255, 255, 0.68);
-		border-radius: 14px;
-		padding: 10px 12px;
+		background: var(--surface-alpha-68);
+		border-radius: var(--radius-14);
+		padding: var(--space-10) var(--space-12);
 		color: var(--text-muted);
-		box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+		box-shadow: 0 6px 18px var(--ink-alpha-4);
 	}
 
 	.error-card {
@@ -37,11 +37,11 @@
 	:global(.event-title) {
 		display: flex;
 		align-items: center;
-		gap: 7px;
+		gap: var(--space-7);
 		font-size: 12px;
 		font-weight: 650;
 		color: var(--text-main);
-		margin-bottom: 7px;
+		margin-bottom: var(--space-7);
 	}
 
 	:global(.event-title svg:last-child) {

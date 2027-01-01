@@ -27,7 +27,7 @@
 
 	.error-card {
 		max-width: 420px;
-		padding: 28px 32px;
+		padding: var(--space-28) var(--space-32);
 		background: var(--panel-bg);
 		border: 1px solid var(--border-soft);
 		border-radius: var(--radius-card);
@@ -36,7 +36,7 @@
 	}
 
 	.error-status {
-		margin: 0 0 8px;
+		margin: 0 0 var(--space-8);
 		font-size: 12px;
 		font-weight: 700;
 		letter-spacing: 0.06em;
@@ -45,13 +45,13 @@
 	}
 
 	h1 {
-		margin: 0 0 10px;
+		margin: 0 0 var(--space-10);
 		font-size: 20px;
 		font-weight: 650;
 	}
 
 	.error-message {
-		margin: 0 0 18px;
+		margin: 0 0 var(--space-18);
 		font-size: 14px;
 		line-height: 1.5;
 		color: var(--text-muted);
@@ -61,8 +61,8 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		padding: 10px 16px;
-		border-radius: 10px;
+		padding: var(--space-10) var(--space-16);
+		border-radius: var(--radius-10);
 		background: var(--accent);
 		color: var(--panel-bg);
 		font-size: 13px;

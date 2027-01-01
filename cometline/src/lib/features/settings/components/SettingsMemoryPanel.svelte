@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsButton from './SettingsButton.svelte';
 	import type { MemorySettings } from '#lib/client/cometmind.js';
 	import type { SavedEmbeddingRef } from '#lib/embedding-models.js';
 	import EmbeddingModelSection from './model-roles/EmbeddingModelSection.svelte';
@@ -59,7 +60,9 @@
 					{panel.s.loadError}. Showing defaults — reload CometMind (Save in Settings →
 					Providers) or run
 					<code>make build-cometmind</code> if endpoints are missing.
-					<button class="link-button" type="button" onclick={panel.reload}>Retry</button>
+					<SettingsButton variant="link" class="retry-link" onclick={panel.reload}
+						>Retry</SettingsButton
+					>
 				</p>
 			{/if}
 			<SettingsMemoryRetrieval {panel} />
@@ -69,7 +72,9 @@
 {:else}
 	<p class="load-error">
 		{panel.s.loadError || 'Could not load memory settings.'}
-		<button class="link-button" type="button" onclick={panel.reload}>Retry</button>
+		<SettingsButton variant="link" class="retry-link" onclick={panel.reload}
+			>Retry</SettingsButton
+		>
 	</p>
 {/if}
 
@@ -81,22 +86,10 @@
 	}
 
 	.load-error {
-		padding: 12px;
-		border: 1px solid rgba(180, 35, 24, 0.25);
-		border-radius: 12px;
-		background: rgba(180, 35, 24, 0.06);
+		padding: var(--space-12);
+		border: 1px solid var(--error-alpha-25);
+		border-radius: var(--radius-12);
+		background: var(--error-alpha-6);
 		color: var(--status-error);
-	}
-
-	.link-button {
-		border: none;
-		background: none;
-		padding: 0;
-		margin-left: 6px;
-		font: inherit;
-		font-size: inherit;
-		color: var(--accent);
-		cursor: pointer;
-		text-decoration: underline;
 	}
 </style>

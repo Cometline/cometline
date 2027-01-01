@@ -50,7 +50,7 @@
 					{@const alt = image.name ?? 'Attached image'}
 					<button
 						type="button"
-						class="image-open"
+						class="image-open attachment-open"
 						aria-label={`View ${alt}`}
 						onclick={() => (lightbox = { src, alt })}
 					>
@@ -145,22 +145,13 @@
 	}
 
 	.user-contexts.text-following {
-		margin-bottom: 8px;
-	}
-
-	.image-open {
-		display: block;
-		width: 100%;
-		padding: 0;
-		border: none;
-		background: transparent;
-		cursor: zoom-in;
+		margin-bottom: var(--space-8);
 	}
 
 	.message-actions {
 		display: flex;
 		align-items: center;
-		gap: 4px;
+		gap: var(--space-4);
 		margin-top: -2px;
 		opacity: 0;
 		transition: opacity var(--duration-fast) var(--ease-smooth);
@@ -173,39 +164,6 @@
 
 	.user-message-actions {
 		justify-content: flex-end;
-	}
-
-	.message-action {
-		display: inline-flex;
-		align-items: center;
-		gap: 5px;
-		padding: 4px 8px;
-		border: 1px solid transparent;
-		border-radius: 7px;
-		background: transparent;
-		color: var(--text-soft);
-		font-size: 11px;
-		font-weight: 600;
-		line-height: 1;
-		cursor: pointer;
-		transition:
-			color var(--duration-fast) var(--ease-smooth),
-			background var(--duration-fast) var(--ease-smooth),
-			border-color var(--duration-fast) var(--ease-smooth);
-	}
-
-	.message-action:hover {
-		color: var(--text-main);
-		background: rgba(255, 255, 255, 0.92);
-		border-color: var(--border-soft);
-	}
-
-	.message-action.copied {
-		color: var(--status-success);
-	}
-
-	.message-action :global(svg) {
-		flex-shrink: 0;
 	}
 
 	@media (prefers-reduced-motion: reduce) {

@@ -168,19 +168,15 @@
 	.editor-actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-8);
 		align-items: center;
 	}
 
 	.mcp-server-editor {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
-		padding: 0 11px 14px 37px;
-	}
-
-	.settings-field-hint.error {
-		color: var(--status-error);
+		gap: var(--space-12);
+		padding: 0 var(--space-11) var(--space-14) var(--space-37);
 	}
 
 	textarea,

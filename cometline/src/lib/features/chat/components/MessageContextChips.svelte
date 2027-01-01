@@ -108,7 +108,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-6);
 		width: 100%;
 	}
 
@@ -124,20 +124,20 @@
 	.message-context-chip.interactive {
 		display: flex;
 		align-items: center;
-		gap: 7px;
+		gap: var(--space-7);
 		flex: 0 0 var(--context-chip-width);
 		width: var(--context-chip-width);
 		min-width: var(--context-chip-width);
 		max-width: var(--context-chip-width);
 		box-sizing: border-box;
-		padding: 5px 7px;
+		padding: var(--space-5) var(--space-7);
 		border: 1px solid
 			color-mix(
 				in srgb,
 				var(--hero-composer-glow-color, var(--color-72c0ff)) 20%,
 				var(--border-soft)
 			);
-		border-radius: 9px;
+		border-radius: var(--radius-9);
 		background: color-mix(
 			in srgb,
 			var(--hero-composer-glow-color, var(--color-72c0ff)) 7%,
@@ -145,7 +145,7 @@
 		);
 		color: var(--text-muted);
 		font-size: 12px;
-		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.58);
+		box-shadow: inset 0 1px 0 var(--surface-alpha-58);
 	}
 
 	.message-context-chips.user-message .message-context-chip,
@@ -171,17 +171,10 @@
 	}
 
 	.message-context-chip-open {
-		display: inline-flex;
-		align-items: center;
-		gap: 7px;
+		gap: var(--space-7);
 		flex: 1 1 auto;
 		min-width: 0;
 		max-width: 100%;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: inherit;
-		font: inherit;
 		cursor: pointer;
 		text-align: left;
 		overflow: hidden;
@@ -193,7 +186,7 @@
 		color: var(--text-soft);
 		font-size: 12px;
 		cursor: pointer;
-		padding: 4px 6px;
+		padding: var(--space-4) var(--space-6);
 	}
 
 	.message-context-clear:hover {
@@ -205,7 +198,7 @@
 		color: color-mix(
 			in srgb,
 			var(--hero-composer-glow-color, var(--color-72c0ff)) 62%,
-			var(--accent, var(--accent))
+			var(--accent)
 		);
 	}
 

@@ -40,14 +40,14 @@
 		box-sizing: border-box;
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 12px;
+		gap: var(--space-12);
 	}
 
 	.kpis article {
 		min-width: 0;
-		padding: 16px;
+		padding: var(--space-16);
 		border: 1px solid var(--border-soft);
-		border-radius: 14px;
+		border-radius: var(--radius-14);
 		background: var(--panel-bg);
 	}
 
@@ -65,11 +65,11 @@
 	@container main-pane (max-width: 760px) {
 		.kpis {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 8px;
+			gap: var(--space-8);
 		}
 
 		.kpis article {
-			padding: 12px;
+			padding: var(--space-12);
 		}
 
 		.kpis strong {

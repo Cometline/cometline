@@ -216,10 +216,10 @@
 	}
 
 	.avatar-flight:not(.face) {
-		border-radius: 50%;
+		border-radius: var(--radius-circle);
 		overflow: hidden;
 		background: linear-gradient(145deg, var(--panel-bg), var(--color-eef2f6));
-		box-shadow: 0 5px 14px rgba(15, 23, 42, 0.06);
+		box-shadow: 0 5px 14px var(--ink-alpha-6);
 	}
 
 	.avatar-flight :global(img),
@@ -231,7 +231,7 @@
 	}
 
 	.avatar-flight:not(.face) :global(img) {
-		border-radius: 50%;
+		border-radius: var(--radius-circle);
 	}
 
 	@keyframes first-turn-flight {

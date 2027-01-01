@@ -192,9 +192,9 @@
 
 <style>
 	article {
-		background: var(--app-bg, #f6f0e4);
-		color: var(--text, #35302b);
-		padding: 32px;
+		background: var(--app-bg, var(--story-paper));
+		color: var(--text, var(--story-ink));
+		padding: var(--space-32);
 		width: max-content;
 		font: 12px system-ui;
 	}
@@ -210,18 +210,18 @@
 	.cards,
 	.pair {
 		display: flex;
-		gap: 24px;
+		gap: var(--space-24);
 		align-items: center;
 	}
 	.cards,
 	.matrix {
-		margin: 24px 0;
+		margin: var(--space-24) 0;
 		border-block: 1px solid color-mix(in srgb, currentColor 16%, transparent);
-		padding: 24px 0;
+		padding: var(--space-24) 0;
 	}
 	.cards > figure {
 		min-width: 200px;
-		gap: 16px;
+		gap: var(--space-16);
 	}
 	h3 {
 		font: italic 24px Georgia;
@@ -230,7 +230,7 @@
 	.matrix {
 		display: grid;
 		grid-template-columns: repeat(var(--columns), 76px);
-		gap: 12px 4px;
+		gap: var(--space-12) var(--space-4);
 		align-items: center;
 		justify-items: center;
 	}
@@ -270,10 +270,10 @@
 
 	.sheet {
 		display: grid;
-		gap: 20px;
-		padding: 24px;
-		background: var(--app-bg, #f6f0e4);
-		color: var(--text, #35302b);
+		gap: var(--space-20);
+		padding: var(--space-24);
+		background: var(--app-bg, var(--story-paper));
+		color: var(--text, var(--story-ink));
 	}
 
 	h2,
@@ -288,7 +288,7 @@
 	.row {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 14px;
+		gap: var(--space-14);
 		align-items: center;
 	}
 
@@ -300,7 +300,7 @@
 	figure {
 		display: grid;
 		justify-items: center;
-		gap: 6px;
+		gap: var(--space-6);
 		margin: 0;
 	}
 </style>

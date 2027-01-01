@@ -170,10 +170,10 @@
 				<g clip-path="url(#{clipId}-clip)">
 					{#if 'shade' in shape}
 						<path d={shape.shade} fill={FACE_INK} opacity="0.31" />
-						<path d={shape.shine} fill="#fff8ea" opacity="0.29" />
+						<path d={shape.shine} fill="var(--face-highlight)" opacity="0.29" />
 					{/if}
 					<path d={texture.dark} fill={FACE_INK} opacity="0.34" />
-					<path d={texture.light} fill="#fff8ea" opacity="0.5" />
+					<path d={texture.light} fill="var(--face-highlight)" opacity="0.5" />
 				</g>
 				<path d={frame.ink} fill={FACE_INK} fill-rule="evenodd" />
 				<g transform="translate(16 {shape.eyeY}) scale({shape.eyeScale})">
@@ -191,7 +191,7 @@
 			{#if expression === 'link'}
 				<g class="wrench" stroke="none">
 					<path
-						fill="color-mix(in srgb, {color.fill} 54%, white)"
+						fill="color-mix(in srgb, {color.fill} 54%, var(--panel-bg))"
 						d="M25.4 14.4 A4.1 4.1 0 0 1 27 7 L26.5 10.5 L29 11.5 L31 9 A4.1 4.1 0 0 1 28.5 15.4 L25.4 25 A1.9 1.9 0 0 1 21.8 23.8 Z"
 					/>
 					<path

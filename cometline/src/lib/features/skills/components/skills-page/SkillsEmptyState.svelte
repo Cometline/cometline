@@ -24,7 +24,7 @@
 	}
 
 	.empty-state p {
-		margin: 6px 0 0;
+		margin: var(--space-6) 0 0;
 		font-size: 12px;
 		line-height: 1.5;
 		color: var(--text-muted);

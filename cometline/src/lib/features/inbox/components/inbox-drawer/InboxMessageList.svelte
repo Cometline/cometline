@@ -36,7 +36,7 @@
 	.inbox-list {
 		list-style: none;
 		margin: 0;
-		padding: 8px;
+		padding: var(--space-8);
 		overflow-y: auto;
 		min-height: 0;
 		border-bottom: 1px solid var(--border-soft);
@@ -51,10 +51,10 @@
 		width: 100%;
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		padding: 10px 12px;
+		gap: var(--space-4);
+		padding: var(--space-10) var(--space-12);
 		border: none;
-		border-radius: 10px;
+		border-radius: var(--radius-10);
 		background: transparent;
 		text-align: left;
 		cursor: pointer;
@@ -70,7 +70,7 @@
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
-		gap: 8px;
+		gap: var(--space-8);
 	}
 
 	.row-title {

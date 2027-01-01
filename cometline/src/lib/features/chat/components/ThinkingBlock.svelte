@@ -73,28 +73,10 @@
 </div>
 
 <style>
-	.fold-panel.nested {
-		align-self: flex-start;
-		width: fit-content;
-		max-width: 100%;
-		min-width: 0;
-	}
-
-	.fold-panel.nested .fold-toggle {
-		align-self: flex-start;
-		width: auto;
-		max-width: 100%;
-	}
-
-	.fold-panel.nested.expanded {
-		align-self: stretch;
-		width: 100%;
-	}
-
 	.thinking-body {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: var(--space-10);
 	}
 
 	.thinking-reasoning p {

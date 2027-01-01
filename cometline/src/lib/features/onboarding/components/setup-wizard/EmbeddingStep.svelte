@@ -76,7 +76,7 @@
 {:else}
 	<WizardField label="Or choose another embedding model">
 		<select
-			class="field-input"
+			class="field-input wizard-input"
 			value={memory.selectedEmbeddingKey}
 			onchange={(e) => memory.selectEmbedding(e.currentTarget.value)}
 		>
@@ -94,31 +94,14 @@
 {/if}
 
 <style>
-	.field-input {
-		width: 100%;
-		padding: 9px 11px;
-		border: 1px solid var(--border-soft);
-		border-radius: 8px;
-		background: var(--panel-bg, var(--panel-bg));
-		color: var(--text-main);
-		font: inherit;
-		font-size: 13px;
-	}
-
-	.field-input:focus {
-		outline: none;
-		border-color: var(--accent);
-		box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.12);
-	}
-
 	.wizard-error {
-		margin: 12px 0 0;
+		margin: var(--space-12) 0 0;
 		font-size: 12px;
 		color: var(--status-error);
 	}
 
 	.codex-status {
-		margin: 0 0 14px;
+		margin: 0 0 var(--space-14);
 		font-size: 13px;
 		color: var(--status-error);
 	}
@@ -128,19 +111,19 @@
 	}
 
 	.ollama-check-status p {
-		margin: 0 0 10px;
+		margin: 0 0 var(--space-10);
 		font-size: 12px;
 		color: var(--text-muted);
 	}
 
 	.recommend-card {
 		display: grid;
-		gap: 8px;
-		padding: 12px 14px;
+		gap: var(--space-8);
+		padding: var(--space-12) var(--space-14);
 		border: 1px solid var(--border-soft);
-		border-radius: 11px;
-		background: rgba(255, 255, 255, 0.55);
-		margin-bottom: 14px;
+		border-radius: var(--radius-11);
+		background: var(--surface-alpha-55);
+		margin-bottom: var(--space-14);
 	}
 
 	.recommend-card strong {
@@ -158,14 +141,14 @@
 
 	.inline-actions {
 		display: flex;
-		gap: 10px;
+		gap: var(--space-10);
 		flex-wrap: wrap;
 	}
 
 	.embedding-loading {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-8);
 		font-size: 13px;
 		color: var(--text-muted);
 	}

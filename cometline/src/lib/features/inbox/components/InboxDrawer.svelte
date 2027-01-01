@@ -92,7 +92,7 @@
 		z-index: 75;
 		display: grid;
 		place-items: center;
-		padding: 24px;
+		padding: var(--space-24);
 		pointer-events: none;
 	}
 
@@ -100,7 +100,7 @@
 		position: fixed;
 		inset: 0;
 		border: none;
-		background: rgba(17, 24, 39, 0.28);
+		background: var(--charcoal-alpha-28);
 		backdrop-filter: blur(10px);
 		pointer-events: auto;
 		cursor: default;
@@ -116,10 +116,10 @@
 		height: min(760px, 88vh);
 		max-height: min(760px, 88vh);
 		overflow: hidden;
-		background: var(--panel-bg, var(--panel-bg));
+		background: var(--panel-bg);
 		border: 1px solid var(--border-soft);
-		border-radius: 18px;
-		box-shadow: 0 22px 70px rgba(15, 23, 42, 0.18);
+		border-radius: var(--radius-18);
+		box-shadow: 0 22px 70px var(--ink-alpha-18);
 		pointer-events: auto;
 	}
 
@@ -128,7 +128,7 @@
 		display: grid;
 		place-items: center;
 		margin: 0;
-		padding: 36px 24px 40px;
+		padding: 36px var(--space-24) var(--space-40);
 		text-align: center;
 	}
 
@@ -140,7 +140,7 @@
 
 	.inbox-error {
 		margin: 0;
-		padding: 12px 20px 0;
+		padding: var(--space-12) var(--space-20) 0;
 		font-size: 13px;
 		color: var(--status-error);
 		text-align: center;
@@ -161,7 +161,7 @@
 
 	@media (max-width: 640px) {
 		.inbox-layer {
-			padding: 12px;
+			padding: var(--space-12);
 		}
 
 		.inbox-modal.has-selection .inbox-body {

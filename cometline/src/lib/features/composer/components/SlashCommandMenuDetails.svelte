@@ -20,8 +20,8 @@
 		flex-direction: row;
 		align-items: center;
 		justify-content: flex-start;
-		gap: 8px;
-		padding: 7px 10px;
+		gap: var(--space-8);
+		padding: var(--space-7) var(--space-10);
 		text-align: left;
 	}
 
@@ -42,8 +42,8 @@
 	}
 
 	.slash-menu-details :global(.mention-hint) {
-		margin: 2px 0 0;
-		padding: 6px 10px 2px;
+		margin: var(--space-2) 0 0;
+		padding: var(--space-6) var(--space-10) var(--space-2);
 		font-size: 10px;
 		color: var(--text-soft);
 		border-top: 1px solid var(--border-soft);
@@ -51,25 +51,25 @@
 
 	.slash-menu-details :global(.skill-command-option.model-command-option) {
 		position: relative;
-		padding-right: 28px;
+		padding-right: var(--space-28);
 	}
 
 	.slash-menu-details :global(.skill-command-option.model-command-option.is-selected) {
-		background: rgba(0, 102, 204, 0.04);
+		background: var(--accent-alpha-4);
 	}
 
 	.slash-menu-details :global(.model-command-name) {
 		display: inline-flex;
 		align-items: center;
 		flex-wrap: wrap;
-		gap: 4px;
+		gap: var(--space-4);
 		min-width: 0;
 	}
 
 	.slash-menu-details :global(.model-command-label) {
 		display: inline-flex;
 		align-items: center;
-		gap: 5px;
+		gap: var(--space-5);
 		min-width: 0;
 	}
 
@@ -83,6 +83,6 @@
 		right: 10px;
 		top: 50%;
 		transform: translateY(-50%);
-		color: rgba(0, 102, 204, 0.7);
+		color: var(--accent-alpha-70);
 	}
 </style>

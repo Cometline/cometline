@@ -30,6 +30,24 @@ function setup() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('persona avatar editor', () => {
+	it('toggles the Discord mention requirement independently of the gateway', async () => {
+		const { editor } = setup();
+		await editor.openBuiltinPersonaEditor('orb', 'Orb');
+		render(Dialogs, { props: { editor } });
+		await fireEvent.click(screen.getByRole('tab', { name: 'Agent' }));
+		const label = 'Require @mention in server channels';
+		const mention = screen.getByRole('switch', { name: label });
+		expect(mention).toHaveAttribute('aria-checked', 'true');
+		await fireEvent.click(screen.getByText(label));
+		expect(mention).toHaveAttribute('aria-checked', 'false');
+		expect(screen.getByRole('switch', { name: 'Run Discord gateway' })).toHaveAttribute(
+			'aria-checked',
+			'false'
+		);
+		await fireEvent.click(mention);
+		expect(mention).toHaveAttribute('aria-checked', 'true');
+	});
+
 	it('opens Orb on his current face when nothing has been saved', async () => {
 		const editor = createSettingsPanelPersonaEditor({
 			saveCustomPersona: vi.fn(),

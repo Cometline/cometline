@@ -263,7 +263,7 @@
 						{#if group.canDelete}
 							<button
 								type="button"
-								class="workspace-add workspace-delete"
+								class="workspace-add sidebar-action workspace-delete"
 								aria-label={`Delete workspace ${group.label}`}
 								title={`Delete workspace ${group.label}`}
 								onclick={() => requestDeleteWorkspace(group.workspacePath)}
@@ -273,7 +273,7 @@
 						{/if}
 						<button
 							type="button"
-							class="workspace-add"
+							class="workspace-add sidebar-action"
 							aria-label={`New chat in ${group.label}`}
 							title={`New chat in ${group.label}`}
 							onclick={() => newChatInWorkspace(group.workspacePath)}
@@ -371,14 +371,14 @@
 		height: 100%;
 		background: color-mix(in srgb, var(--panel-bg) 96%, var(--app-bg));
 		border-right: 1px solid var(--border-soft);
-		box-shadow: 18px 0 46px rgba(0, 0, 0, 0.18);
+		box-shadow: 18px 0 46px var(--shadow-alpha-18);
 	}
 
 	.mini-sidebar-header {
 		display: flex;
 		align-items: center;
-		gap: 6px;
-		padding: 10px;
+		gap: var(--space-6);
+		padding: var(--space-10);
 		border-bottom: 1px solid var(--border-soft);
 	}
 
@@ -389,7 +389,7 @@
 		height: 28px;
 		flex: 0 0 auto;
 		border: 1px solid var(--border-soft);
-		border-radius: 8px;
+		border-radius: var(--radius-8);
 		background: transparent;
 		color: var(--text-muted);
 		cursor: pointer;
@@ -404,18 +404,18 @@
 		display: flex;
 		flex: 1;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-8);
 		overflow-y: auto;
-		padding: 10px;
+		padding: var(--space-10);
 	}
 
 	.session-section {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		padding: 2px;
+		gap: var(--space-2);
+		padding: var(--space-2);
 		border: 1px solid transparent;
-		border-radius: 9px;
+		border-radius: var(--radius-9);
 		background: color-mix(
 			in srgb,
 			var(--workspace-inactive-color, var(--workspace-group-color)) 8%,
@@ -439,7 +439,7 @@
 	.section-header-row {
 		display: flex;
 		align-items: center;
-		gap: 2px;
+		gap: var(--space-2);
 		min-width: 0;
 	}
 
@@ -449,37 +449,18 @@
 	}
 
 	.workspace-add {
-		display: grid;
-		place-items: center;
-		flex-shrink: 0;
-		width: 18px;
-		height: 18px;
-		padding: 0;
-		border: none;
-		border-radius: 5px;
-		background: transparent;
 		color: var(--text-muted);
-		cursor: pointer;
-	}
-
-	.workspace-add:hover {
-		background: rgba(15, 23, 42, 0.08);
-		color: var(--text-main);
 	}
 
 	.workspace-count {
 		flex-shrink: 0;
-		margin-right: 6px;
-		padding: 1px 5px;
-		border-radius: 999px;
+		margin-right: var(--space-6);
+		padding: var(--space-1) var(--space-5);
+		border-radius: var(--radius-pill);
 		background: color-mix(in srgb, var(--text-main) 7%, transparent);
 		color: var(--text-muted);
 		font-size: 11px;
 		font-weight: 650;
-	}
-
-	.workspace-delete {
-		opacity: 0;
 	}
 
 	.section-header-row:hover .workspace-delete,
@@ -487,36 +468,23 @@
 		opacity: 1;
 	}
 
-	.workspace-delete:hover {
-		background: rgba(180, 35, 24, 0.08);
-		color: var(--status-error);
-	}
-
 	.session-section.pinned {
-		background: color-mix(
-			in srgb,
-			var(--pinned-group-color, var(--pinned-group-color)) 10%,
-			transparent
-		);
+		background: color-mix(in srgb, var(--pinned-group-color) 10%, transparent);
 	}
 
 	.session-section.discord {
-		background: color-mix(
-			in srgb,
-			var(--discord-group-color, var(--discord-group-color)) 10%,
-			transparent
-		);
+		background: color-mix(in srgb, var(--discord-group-color) 10%, transparent);
 	}
 
 	.section-header {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
+		gap: var(--space-8);
 		width: 100%;
-		padding: 6px 8px;
+		padding: var(--space-6) var(--space-8);
 		border: 0;
-		border-radius: 7px;
+		border-radius: var(--radius-7);
 		background: transparent;
 		color: var(--text-muted);
 		font-size: 11px;
@@ -528,14 +496,14 @@
 	}
 
 	.section-header > span:last-child:not(:first-child) {
-		padding: 1px 5px;
-		border-radius: 999px;
+		padding: var(--space-1) var(--space-5);
+		border-radius: var(--radius-pill);
 		background: color-mix(in srgb, var(--text-main) 7%, transparent);
 		font-size: 11px;
 	}
 
 	.session-empty {
-		margin: 18px 0;
+		margin: var(--space-18) 0;
 		color: var(--text-muted);
 		font-size: 12px;
 		text-align: center;

@@ -73,9 +73,9 @@
 		max-width: 16rem;
 		margin-right: 0.2em;
 		padding: 0.1em 0.45em;
-		border: 1px solid rgba(255, 255, 255, 0.28);
-		border-radius: 6px;
-		background: rgba(255, 255, 255, 0.14);
+		border: 1px solid var(--surface-alpha-28);
+		border-radius: var(--radius-6);
+		background: var(--surface-alpha-14);
 		font-size: 0.92em;
 		font-weight: 650;
 		line-height: 1.3;
@@ -90,8 +90,8 @@
 		gap: 0.28em;
 		margin: 0 0.12em;
 		padding: 0.08em 0.5em 0.08em 0.12em;
-		border-radius: 999px;
-		background: rgba(255, 255, 255, 0.2);
+		border-radius: var(--radius-pill);
+		background: var(--surface-alpha-20);
 		color: inherit;
 		font-size: 0.92em;
 		font-weight: 650;
@@ -106,6 +106,6 @@
 		width: 1.15em;
 		height: 1.15em;
 		overflow: hidden;
-		border-radius: 4px;
+		border-radius: var(--radius-4);
 	}
 </style>

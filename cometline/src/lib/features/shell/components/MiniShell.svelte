@@ -139,7 +139,7 @@
 		inset: 0;
 		display: grid;
 		place-items: center;
-		padding: 24px;
+		padding: var(--space-24);
 		z-index: 90;
 		background: color-mix(in srgb, var(--app-bg) 38%, transparent);
 		backdrop-filter: blur(10px);
@@ -152,7 +152,7 @@
 		inset: 0;
 		z-index: 70;
 		border: 0;
-		background: rgba(0, 0, 0, 0.18);
+		background: var(--shadow-alpha-18);
 		cursor: default;
 	}
 

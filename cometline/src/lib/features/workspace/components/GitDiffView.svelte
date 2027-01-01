@@ -119,8 +119,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 8px;
-		padding: 24px;
+		gap: var(--space-8);
+		padding: var(--space-24);
 		color: var(--text-muted);
 		font-size: 13px;
 		text-align: center;
@@ -150,7 +150,7 @@
 
 	.git-diff-truncated {
 		margin: 0;
-		padding: 8px 12px 12px;
+		padding: var(--space-8) var(--space-12) var(--space-12);
 		font-size: 12px;
 		color: var(--text-muted);
 	}
