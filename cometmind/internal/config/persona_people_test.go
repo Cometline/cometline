@@ -54,3 +54,16 @@ func TestPeopleIncludesOrbAndCustomJob(t *testing.T) {
 		t.Fatalf("custom person = %#v, want kitty with job", last)
 	}
 }
+
+func TestPeopleKeepsExplicitEmptyOrbJob(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("COMETMIND_DATA_DIR", dir)
+	raw := []byte(`{"app":{"personas":{"custom":[{"id":"orb","name":"Orb","job":""}],"preferences":{"orb":{}}}}}`)
+	if err := os.WriteFile(filepath.Join(dir, "cometline-desktop.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	people := People()
+	if len(people) != 1 || people[0].ID != "orb" || people[0].Job != "" {
+		t.Fatal("expected a single Orb with its job still cleared")
+	}
+}

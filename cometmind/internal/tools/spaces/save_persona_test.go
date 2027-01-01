@@ -121,3 +121,24 @@ func TestSavePersonaCreatesThenUpdatesJobAndKeepsAvatar(t *testing.T) {
 		t.Fatalf("SOUL = %q, want second", soul)
 	}
 }
+
+func TestSavePersonaJobOmissionAndClear(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("COMETMIND_DATA_DIR", dir)
+	tool := SavePersona{Sessions: fakeStore{sessions: map[string]session.Session{"from": {ID: "from", PersonaID: "orb"}}}, SessionID: "from"}
+	ctx := toolkit.WithToolSession(context.Background(), "from")
+	for i, step := range []struct{ input, want string }{
+		{`{"name":"Kitty","job":"review","soul_markdown":"first"}`, "review"},
+		{`{"id":"kitty","name":"Kitty","soul_markdown":"second"}`, "review"},
+		{`{"id":"kitty","name":"Kitty","job":"","soul_markdown":"third"}`, ""},
+	} {
+		r, err := tool.Execute(ctx, json.RawMessage(step.input))
+		if err != nil || !r.OK {
+			t.Fatalf("step %d: save failed", i)
+		}
+		var card personaCard
+		if json.Unmarshal([]byte(r.Output), &card) != nil || card.Job != step.want {
+			t.Fatalf("step %d: wrong job", i)
+		}
+	}
+}

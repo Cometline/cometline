@@ -22,7 +22,7 @@ func (SavePersona) Spec() toolkit.ToolSpec {
 		Name: "save_persona",
 		Description: "Create or edit another persona. Only Orb may call this. " +
 			"Rejects a target id of orb. Does not delete a persona. " +
-			"Writes SOUL.md and the job used by handoff.",
+			"Writes SOUL.md. Omit job to keep it or pass an empty string to clear it.",
 		Parameters: json.RawMessage(`{"type":"object","properties":{
 			"id":{"type":"string"},
 			"name":{"type":"string","minLength":1},
@@ -34,10 +34,10 @@ func (SavePersona) Spec() toolkit.ToolSpec {
 
 func (t SavePersona) Execute(ctx context.Context, input json.RawMessage) (toolkit.Result, error) {
 	var args struct {
-		ID           string `json:"id"`
-		Name         string `json:"name"`
-		Job          string `json:"job"`
-		SoulMarkdown string `json:"soul_markdown"`
+		ID           string  `json:"id"`
+		Name         string  `json:"name"`
+		Job          *string `json:"job"`
+		SoulMarkdown string  `json:"soul_markdown"`
 	}
 	if err := decode(ctx, t.SessionID, input, &args); err != nil {
 		return toolkit.InvalidToolInputResult("save_persona", input, err), nil
@@ -64,7 +64,7 @@ func (t SavePersona) Execute(ctx context.Context, input json.RawMessage) (toolki
 	if id == "" || id == "orb" {
 		return toolkit.Result{Output: "orb cannot be edited"}, nil
 	}
-	card, err := writePersona(id, name, strings.TrimSpace(args.Job), soul)
+	card, err := writePersona(id, name, args.Job, soul)
 	return result(card, err)
 }
 
@@ -97,7 +97,7 @@ type personaCard struct {
 	Job  string `json:"job"`
 }
 
-func writePersona(id, name, job, soul string) (personaCard, error) {
+func writePersona(id, name string, requestedJob *string, soul string) (personaCard, error) {
 	dir, err := paths.DataDir()
 	if err != nil {
 		return personaCard{}, err
@@ -144,6 +144,10 @@ func writePersona(id, name, job, soul string) (personaCard, error) {
 		kept = map[string]any{"id": id}
 	}
 	kept["name"] = name
+	job, _ := kept["job"].(string)
+	if requestedJob != nil {
+		job = strings.TrimSpace(*requestedJob)
+	}
 	kept["job"] = job
 	kept["soulPath"] = soulPath
 	next = append(next, kept)
@@ -154,7 +158,17 @@ func writePersona(id, name, job, soul string) (personaCard, error) {
 	if err != nil {
 		return personaCard{}, err
 	}
-	if err := os.WriteFile(settingsPath, append(raw, '\n'), 0o600); err != nil {
+	// Publish a complete document to the desktop settings watcher.
+	tmp, err := os.CreateTemp(dir, ".persona-*")
+	if err != nil {
+		return personaCard{}, err
+	}
+	defer os.Remove(tmp.Name())
+	_, writeErr := tmp.Write(append(raw, '\n'))
+	if err := errors.Join(writeErr, tmp.Close()); err != nil {
+		return personaCard{}, err
+	}
+	if err := os.Rename(tmp.Name(), settingsPath); err != nil {
 		return personaCard{}, err
 	}
 	return personaCard{ID: id, Name: name, Job: job}, nil
