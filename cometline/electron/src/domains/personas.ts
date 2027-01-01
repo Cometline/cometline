@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import type { App, BrowserWindow, Tray } from 'electron';
 
+import { ORB_JOB } from '../../../src/lib/personas/builtins.js';
 import type { CustomPersona, ProviderSettings } from '../../../src/lib/types.js';
 import {
 	PERSONA_AVATAR_MAX_BYTES,
@@ -16,7 +18,14 @@ import { cometmindDataDir } from './terminal-env.js';
 
 type PersonaFileSystem = Pick<
 	typeof import('node:fs'),
-	'existsSync' | 'mkdirSync' | 'readFileSync' | 'statSync' | 'writeFileSync' | 'promises'
+	| 'existsSync'
+	| 'mkdirSync'
+	| 'readFileSync'
+	| 'statSync'
+	| 'writeFileSync'
+	| 'renameSync'
+	| 'rmSync'
+	| 'promises'
 >;
 type PersonaPath = Pick<
 	typeof import('node:path'),
@@ -46,7 +55,7 @@ export interface PersonaDependencies {
 	getMiniWindow: () => BrowserWindow | null;
 	getTray: () => Tray | null;
 	getSettings: () => ProviderSettings;
-	writeSettings: (settings: ProviderSettings) => ProviderSettings;
+	writeSettings: (settings: Pick<ProviderSettings, 'app'>) => ProviderSettings;
 	broadcastProviderSettingsChanged: (settings: ProviderSettings) => void;
 	broadcastPersonaAvatarChanged: (personaId: string) => void;
 	now?: () => number;
@@ -159,6 +168,7 @@ export function createPersonas(dependencies: PersonaDependencies) {
 			name,
 			avatarPath,
 			avatarToken,
+			job: typeof entry.job === 'string' ? entry.job : '',
 			soulPath,
 			createdAt: Number.isFinite(entry.createdAt) ? Number(entry.createdAt) : now()
 		};
@@ -366,6 +376,9 @@ export function createPersonas(dependencies: PersonaDependencies) {
 			avatarDataUrl?: unknown;
 			avatarToken?: unknown;
 			job?: unknown;
+			expectedJob?: unknown;
+			installOnly?: boolean;
+			requireExisting?: boolean;
 		} = {}
 	): Promise<SaveCustomPersonaResult> {
 		const name = String(payload.name || '').trim();
@@ -398,59 +411,87 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		const id = isBuiltinPersonaId(requestedId)
 			? requestedId
 			: nextCustomPersonaId(payload.id, name, customPersonas, now);
+		const original = customPersonas.find((row) => row.id === id);
+		const job = typeof payload.job === 'string' ? payload.job.trim() : undefined;
+		function checkTarget(row: CustomPersona | undefined) {
+			if ((payload.requireExisting || original) && !row) return 'Persona not found.';
+			if (row && (payload.installOnly || (!original && !requestedId)))
+				return 'Persona already installed.';
+			if (
+				job !== undefined &&
+				payload.expectedJob !== undefined &&
+				payload.expectedJob !== (row?.job ?? '')
+			) {
+				return 'Persona job changed.';
+			}
+		}
+		const error = checkTarget(original);
+		if (error) return { ok: false, error };
 		const personaDir = getPersonaDir(id);
 		if (!personaDir) return { ok: false, error: 'Invalid persona id.' };
 		await fs.promises.mkdir(personaDir, { recursive: true });
-		const existing = customPersonas.find((persona) => persona.id === id);
+
+		// Stage beside the live files. A stale editor must not publish even a SOUL change.
 		const soulPath = path.join(personaDir, 'SOUL.md');
-		await fs.promises.writeFile(soulPath, `${soulMarkdown}\n`, { mode: 0o600 });
-		let avatarToken =
-			incomingToken === undefined ? (existing?.avatarToken ?? '') : incomingToken;
-		let avatarPath = avatarToken ? '' : (existing?.avatarPath ?? '');
-		if (decoded) {
-			avatarPath = path.join(personaDir, `avatar${decoded.ext}`);
-			await fs.promises.writeFile(avatarPath, decoded.buffer, { mode: 0o600 });
-			avatarToken = '';
+		const imagePath = decoded ? path.join(personaDir, `avatar${decoded.ext}`) : '';
+		const suffix = `.${randomUUID()}.tmp`;
+		try {
+			await fs.promises.writeFile(soulPath + suffix, `${soulMarkdown}\n`, { mode: 0o600 });
+			if (decoded)
+				await fs.promises.writeFile(imagePath + suffix, decoded.buffer, { mode: 0o600 });
+
+			// No await between the final read, conflict check and settings write.
+			const latest = dependencies.getSettings();
+			const custom = latest.app.personas?.custom ?? [];
+			const existing = custom.find((row) => row.id === id);
+			const conflict = checkTarget(existing);
+			if (conflict) return { ok: false, error: conflict };
+			const avatarToken = decoded ? '' : (incomingToken ?? existing?.avatarToken ?? '');
+			const persona: CustomPersona = {
+				id,
+				name,
+				avatarPath: imagePath || (avatarToken ? '' : (existing?.avatarPath ?? '')),
+				avatarToken,
+				job: job ?? (existing ? (existing.job ?? '') : id === 'orb' ? ORB_JOB : ''),
+				soulPath,
+				createdAt: existing?.createdAt ?? now()
+			};
+			const rows = existing
+				? custom.map((row) => (row.id === id ? persona : row))
+				: [...custom, persona];
+			fs.renameSync(soulPath + suffix, soulPath);
+			if (decoded) fs.renameSync(imagePath + suffix, imagePath);
+			const saved = dependencies.writeSettings({
+				app: { ...latest.app, personas: { ...latest.app.personas, custom: rows } }
+			});
+			dependencies.broadcastProviderSettingsChanged(saved);
+			if (payload.avatarDataUrl || payload.avatarToken !== undefined) {
+				dependencies.broadcastPersonaAvatarChanged(persona.id);
+			}
+			return { ok: true, persona };
+		} finally {
+			fs.rmSync(soulPath + suffix, { force: true });
+			if (decoded) fs.rmSync(imagePath + suffix, { force: true });
 		}
-		const persona: CustomPersona = {
-			id,
-			name,
-			avatarPath,
-			avatarToken,
-			job: typeof payload.job === 'string' ? payload.job.trim() : (existing?.job ?? ''),
-			soulPath,
-			createdAt: existing?.createdAt ?? now()
-		};
-		const latest = dependencies.getSettings();
-		const nextCustomPersonas = [
-			...customPersonasFromSettings(latest).filter((item) => item.id !== id),
-			persona
-		];
-		latest.app = {
-			...latest.app,
-			personas: { custom: nextCustomPersonas }
-		};
-		const saved = dependencies.writeSettings(latest);
-		dependencies.broadcastProviderSettingsChanged(saved);
-		if (payload.avatarDataUrl || payload.avatarToken !== undefined) {
-			dependencies.broadcastPersonaAvatarChanged(persona.id);
-		}
-		return { ok: true, persona };
 	}
 
 	async function resetBuiltinPersona(id: unknown): Promise<DeleteCustomPersonaResult> {
 		const cleanId = normalizePersonaSlug(id);
 		if (!isBuiltinPersonaId(cleanId)) return { ok: false, error: 'Persona is not built in.' };
 		const settings = dependencies.getSettings();
-		const customPersonas = customPersonasFromSettings(settings);
-		settings.app = {
-			...settings.app,
-			personas: { custom: customPersonas.filter((persona) => persona.id !== cleanId) }
-		};
-		const saved = dependencies.writeSettings(settings);
+		const roster = settings.app.personas;
+		const saved = dependencies.writeSettings({
+			app: {
+				...settings.app,
+				personas: {
+					...roster,
+					custom: (roster?.custom ?? []).filter((row) => row.id !== cleanId)
+				}
+			}
+		});
+		dependencies.broadcastProviderSettingsChanged(saved);
 		const personaDir = getPersonaDir(cleanId);
 		if (personaDir) await fs.promises.rm(personaDir, { recursive: true, force: true });
-		dependencies.broadcastProviderSettingsChanged(saved);
 		dependencies.broadcastPersonaAvatarChanged(cleanId);
 		return { ok: true };
 	}
@@ -462,18 +503,24 @@ export function createPersonas(dependencies: PersonaDependencies) {
 			return { ok: false, error: 'Orb cannot be deleted.' };
 		}
 		const settings = dependencies.getSettings();
-		const customPersonas = customPersonasFromSettings(settings);
-		const existing = customPersonas.find((persona) => persona.id === cleanId);
-		if (!existing) return { ok: false, error: 'Persona not found.' };
-		settings.app = {
-			...settings.app,
-			personaId: settings.app?.personaId === cleanId ? 'orb' : settings.app?.personaId,
-			personas: { custom: customPersonas.filter((persona) => persona.id !== cleanId) }
-		};
-		const saved = dependencies.writeSettings(settings);
+		const roster = settings.app.personas;
+		if (!roster?.custom.some((row) => row.id === cleanId))
+			return { ok: false, error: 'Persona not found.' };
+		const personas = { ...roster, custom: roster.custom.filter((row) => row.id !== cleanId) };
+		if (roster.preferences) {
+			personas.preferences = { ...roster.preferences };
+			delete personas.preferences[cleanId];
+		}
+		const saved = dependencies.writeSettings({
+			app: {
+				...settings.app,
+				personaId: settings.app.personaId === cleanId ? 'orb' : settings.app.personaId,
+				personas
+			}
+		});
+		dependencies.broadcastProviderSettingsChanged(saved);
 		const personaDir = getPersonaDir(cleanId);
 		if (personaDir) await fs.promises.rm(personaDir, { recursive: true, force: true });
-		dependencies.broadcastProviderSettingsChanged(saved);
 		return { ok: true };
 	}
 

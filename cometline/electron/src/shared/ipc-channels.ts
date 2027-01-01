@@ -22,6 +22,7 @@ export const INVOKE_CHANNELS = {
 	terminateTerminal: 'cometline:terminal-terminate',
 	removeTerminal: 'cometline:terminal-remove',
 	listCustomPersonas: 'cometline:list-custom-personas',
+	patchPersonaPreferences: 'cometline:patch-persona-preferences',
 	selectSpace: 'cometline:select-space',
 	saveCustomPersona: 'cometline:save-custom-persona',
 	deleteCustomPersona: 'cometline:delete-custom-persona',

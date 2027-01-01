@@ -32,7 +32,7 @@ function memoryFs(files: Map<string, string | Buffer>) {
 function proposalHarness(files: Map<string, string | Buffer>, livePath: string) {
 	const dataDir = '/home/test/state';
 	const orbDir = `${dataDir}/personas/orb`;
-	const saved: string[] = [];
+	const saved: unknown[] = [];
 	const proposal = createOrbSoulProposal({
 		fs: memoryFs(files) as never,
 		path: {
@@ -47,7 +47,7 @@ function proposalHarness(files: Map<string, string | Buffer>, livePath: string) 
 		resolveSystemPromptPath: () => livePath,
 		readPersonaSoul: async () => ({ ok: true, content: 'current soul\n' }),
 		saveCustomPersona: async (payload: { soulMarkdown?: unknown }) => {
-			saved.push(String(payload.soulMarkdown ?? ''));
+			saved.push(payload);
 			return {
 				ok: true,
 				persona: {
@@ -60,7 +60,8 @@ function proposalHarness(files: Map<string, string | Buffer>, livePath: string) 
 				}
 			};
 		},
-		getSettings: () => ({ app: { personas: { custom: [] } } }) as never
+		getSettings: () =>
+			({ app: { personas: { custom: [{ id: 'orb', name: 'Orb', job: '' }] } } }) as never
 	});
 	return { proposal, saved, orbDir };
 }
@@ -81,8 +82,20 @@ describe('orb soul proposal review', () => {
 
 		const approved = await proposal.approveOrbSoulProposal();
 		expect(approved.ok).toBe(true);
-		expect(saved).toEqual(['next soul']);
+		expect(saved[0]).toMatchObject({ soulMarkdown: 'next soul' });
+		expect(saved[0]).not.toHaveProperty('job');
 		expect(files.has(`${orbDir}/SOUL.proposed.md`)).toBe(false);
+	});
+
+	it('restores history without submitting a job edit', async () => {
+		const files = new Map<string, string | Buffer>();
+		const livePath = '/home/test/live.md';
+		files.set(livePath, 'current soul');
+		const { proposal, saved, orbDir } = proposalHarness(files, livePath);
+		files.set(`${orbDir}/history/old.md`, 'old soul');
+		expect((await proposal.restoreOrbSoulHistory('old')).ok).toBe(true);
+		expect(saved[0]).toMatchObject({ soulMarkdown: 'old soul' });
+		expect(saved[0]).not.toHaveProperty('job');
 	});
 
 	it('refuses to approve a stale proposal', async () => {
