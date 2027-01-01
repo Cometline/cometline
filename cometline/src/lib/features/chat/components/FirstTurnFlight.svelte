@@ -10,11 +10,7 @@
 		waitForSelector
 	} from '#lib/features/chat/first-turn-flight.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
-	import {
-		resolvePersona,
-		personaAvatarSrcset as builtinAvatarSrcset,
-		personaAvatarToken
-	} from '#lib/personas/index.js';
+	import { resolvePersona, personaAvatarToken } from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import { DEFAULT_FACE_EXPRESSION, faceExpressionForAction } from '#lib/personas/face-action.js';
@@ -56,12 +52,9 @@
 			settingsStore.settings.app.personas.custom
 		)
 	);
-	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona, 192));
+	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona));
 	let avatarToken = $derived(
 		personaAvatarToken(resolvedPersona, settingsStore.settings.app.personas.custom)
-	);
-	let avatarSrcset = $derived(
-		resolvedPersona.kind === 'builtin' ? builtinAvatarSrcset(resolvedPersona) : undefined
 	);
 	let face = $derived(resolveAvatarToken(avatarToken, resolvedPersona.id).kind !== 'image');
 	let showAvatarFlight = $state(false);
@@ -204,7 +197,6 @@
 	>
 		<PersonaMark
 			{avatarSrc}
-			{avatarSrcset}
 			{avatarToken}
 			seed={resolvedPersona.id}
 			expression={avatarExpression}

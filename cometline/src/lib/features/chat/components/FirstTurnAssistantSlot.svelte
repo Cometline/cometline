@@ -13,7 +13,6 @@
 
 	let {
 		avatarSrc,
-		avatarSrcset,
 		avatarToken = '',
 		seed = '',
 		expression = DEFAULT_FACE_EXPRESSION,
@@ -27,7 +26,6 @@
 		ariaHidden = false
 	}: {
 		avatarSrc: string;
-		avatarSrcset?: string;
 		avatarToken?: string;
 		seed?: string;
 		expression?: FaceExpressionId;
@@ -51,7 +49,6 @@
 	<ThreadAvatar
 		variant="avatar"
 		{avatarSrc}
-		{avatarSrcset}
 		{avatarToken}
 		{seed}
 		{expression}

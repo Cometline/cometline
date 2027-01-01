@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { Plus, Trash2, X } from '@lucide/svelte';
 	import { flip } from 'svelte/animate';
 	import type { Session } from '#lib/types.js';
@@ -63,7 +62,7 @@
 	let sidebarLayout = $derived(
 		layoutSessionsForSidebar(
 			filteredSessions,
-			shellStore.sidebarOrderWorkspacePath,
+			shellStore.workspacePathReceived ? shellStore.sidebarOrderWorkspacePath : '',
 			shellStore.sidebarOrderDiscordActive,
 			visibleRegisteredPaths(),
 			sessionStore.sessions
@@ -77,15 +76,13 @@
 	}
 
 	async function refreshRegisteredWorkspaces() {
+		const currentPath = shellStore.sidebarOrderWorkspacePath;
+		if (!shellStore.workspacePathReceived) return;
 		try {
-			const result = await loadWorkspacePaths(
-				shellStore.sidebarOrderWorkspacePath || undefined
-			);
+			const result = await loadWorkspacePaths(currentPath);
 			registeredWorkspacePaths = result.paths;
 		} catch {
-			registeredWorkspacePaths = shellStore.sidebarOrderWorkspacePath
-				? [shellStore.sidebarOrderWorkspacePath]
-				: [];
+			registeredWorkspacePaths = [currentPath];
 		}
 	}
 
@@ -116,7 +113,9 @@
 		);
 	}
 
-	onMount(() => {
+	$effect(() => {
+		if (!shellStore.workspacePathReceived) return;
+		void shellStore.sidebarOrderWorkspacePath;
 		void refreshRegisteredWorkspaces();
 	});
 

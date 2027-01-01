@@ -1,12 +1,45 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { defaultSettings } from '#lib/features/settings/schema.js';
 import { ORB_JOB } from '#lib/personas/builtins.js';
 import { createSettingsPanelPersonaEditor } from '../../settings-panel-persona-editor.svelte';
 import SettingsPanelPersonaSection from './SettingsPanelPersonaSection.svelte';
 
 describe('installed persona card', () => {
+	it.each(['Minako', 'Souma'])(
+		'adds %s from its SOUL and shows a face on the installed card',
+		async (name) => {
+			const id = name.toLowerCase();
+			const readBuiltinSoul = vi.fn().mockResolvedValue({ ok: true, content: 'sample soul' });
+			const saveCustomPersona = vi.fn().mockResolvedValue({ ok: true });
+			const listCustomPersonas = vi.fn(() => [saveCustomPersona.mock.calls[0]![0]]);
+			vi.stubGlobal('electronAPI', { readBuiltinSoul, listCustomPersonas });
+			try {
+				const editor = createSettingsPanelPersonaEditor({
+					saveCustomPersona,
+					deleteCustomPersona: vi.fn()
+				});
+				render(SettingsPanelPersonaSection, {
+					props: { app: defaultSettings().app, editor, onSelectPersona: () => {} }
+				});
+				await fireEvent.click(screen.getByRole('button', { name: `Add ${name}` }));
+				const card = await screen.findByRole('radio', { name });
+				expect(readBuiltinSoul).toHaveBeenCalledWith(id);
+				expect(saveCustomPersona).toHaveBeenCalledWith(
+					expect.objectContaining({
+						id,
+						avatarToken: `f:${id}:cobalt`,
+						soulMarkdown: 'sample soul'
+					})
+				);
+				expect(card.querySelector('svg.face')).toBeTruthy();
+				expect(screen.queryByRole('button', { name: `Add ${name}` })).toBeNull();
+			} finally {
+				vi.unstubAllGlobals();
+			}
+		}
+	);
 	it('shows the stored job under the name', () => {
 		const app = defaultSettings().app;
 		app.personas.custom = [

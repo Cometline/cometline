@@ -32,7 +32,7 @@ type Pose = {
 	tempo?: number;
 	/** How strongly the marks draw and undraw themselves. */
 	pulse?: number;
-	/** Turns per second for the marks and the texture. */
+	/** Turns per second for the orbiting marks. */
 	spin?: number;
 	/** How strongly the marks follow the writing hand. */
 	write?: number;
@@ -261,6 +261,7 @@ const POSES: Record<FaceExpressionId, Pose> = {
 		]
 	},
 	link: {
+		x: -1.5,
 		form: 'squircle',
 		mix: 0.7,
 		rot: -4,
@@ -269,15 +270,9 @@ const POSES: Record<FaceExpressionId, Pose> = {
 		bob: 0.4,
 		sway: 3,
 		tempo: 0.9,
-		pulse: 0.4,
 		eyes: [
 			[-4.2, -0.4, 1.5, 78, 0, 3.6],
 			[4.6, 0.5, 1.5, 102, 0, 3.6]
-		],
-		marks: [
-			[26.4, 8.2, 1.6, 20, 0, 1.3],
-			[28.2, 16, 2.2, 0, 0, 1.3],
-			[26.4, 23.8, 1.6, -20, 0, 1.3]
 		]
 	},
 	focus: {
@@ -422,7 +417,9 @@ export function faceTarget(
 	const pose = POSES[expression];
 	const own = sampleOutline(shapeId);
 	const form = sampleOutline(pose.form ?? shapeId);
-	const mix = pose.form ? (pose.mix ?? 0) : 0;
+	const borrow = pose.form ? (pose.mix ?? 0) : 0;
+	// Preserve the curls and part through action morphs.
+	const mix = shapeId === 'minako' || shapeId === 'souma' ? borrow * 0.22 : borrow;
 	const v = new Float64Array(SIZE);
 	for (let i = 0; i < own.length; i += 1) v[i] = own[i]! + (form[i]! - own[i]!) * mix;
 	v[X] = pose.x ?? 0;
@@ -455,7 +452,7 @@ export type FaceFrame = {
 	body: string;
 	ink: string;
 	transform: string;
-	/** Degrees the marks and texture have turned. */
+	/** Degrees the orbiting marks have turned. */
 	turn: number;
 	eyes: FaceStroke[];
 	marks: FaceStroke[];

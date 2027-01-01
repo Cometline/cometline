@@ -168,10 +168,12 @@
 				<path d={frame.body} fill={color.fill} />
 				<clipPath id="{clipId}-clip"><path d={frame.body} /></clipPath>
 				<g clip-path="url(#{clipId}-clip)">
-					<g transform="rotate({frame.turn} 16 16)">
-						<path d={texture.dark} fill={FACE_INK} opacity="0.34" />
-						<path d={texture.light} fill="#fff8ea" opacity="0.5" />
-					</g>
+					{#if 'shade' in shape}
+						<path d={shape.shade} fill={FACE_INK} opacity="0.31" />
+						<path d={shape.shine} fill="#fff8ea" opacity="0.29" />
+					{/if}
+					<path d={texture.dark} fill={FACE_INK} opacity="0.34" />
+					<path d={texture.light} fill="#fff8ea" opacity="0.5" />
 				</g>
 				<path d={frame.ink} fill={FACE_INK} fill-rule="evenodd" />
 				<g transform="translate(16 {shape.eyeY}) scale({shape.eyeScale})">
@@ -186,15 +188,28 @@
 			</g>
 		</g>
 		<g class="marks" stroke={FACE_INK}>
-			<g transform="rotate({frame.turn} 16 16)">
-				{#each frame.marks as mark, i (i)}
+			{#if expression === 'link'}
+				<g class="wrench" stroke="none">
 					<path
-						d={mark.d}
-						stroke-width={mark.width}
-						fill={mark.filled ? FACE_INK : 'none'}
+						fill="color-mix(in srgb, {color.fill} 54%, white)"
+						d="M25.4 14.4 A4.1 4.1 0 0 1 27 7 L26.5 10.5 L29 11.5 L31 9 A4.1 4.1 0 0 1 28.5 15.4 L25.4 25 A1.9 1.9 0 0 1 21.8 23.8 Z"
 					/>
-				{/each}
-			</g>
+					<path
+						fill={color.fill}
+						d="M21.2 20.7 C22.2 18.5 27.8 20.6 26.7 23 C25.9 25.3 20 23.4 21.2 20.7 Z"
+					/>
+				</g>
+			{:else}
+				<g transform="rotate({frame.turn} 16 16)">
+					{#each frame.marks as mark, i (i)}
+						<path
+							d={mark.d}
+							stroke-width={mark.width}
+							fill={mark.filled ? FACE_INK : 'none'}
+						/>
+					{/each}
+				</g>
+			{/if}
 		</g>
 	</g>
 </svg>

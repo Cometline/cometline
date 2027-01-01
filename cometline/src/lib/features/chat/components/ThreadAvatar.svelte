@@ -6,7 +6,6 @@
 	let {
 		variant,
 		avatarSrc,
-		avatarSrcset,
 		avatarToken = '',
 		seed = '',
 		active = false,
@@ -16,7 +15,6 @@
 	}: {
 		variant: 'avatar' | 'gutter';
 		avatarSrc: string;
-		avatarSrcset?: string;
 		avatarToken?: string;
 		seed?: string;
 		active?: boolean;
@@ -36,14 +34,12 @@
 	>
 		<PersonaMark
 			{avatarSrc}
-			{avatarSrcset}
 			{avatarToken}
 			{seed}
 			{active}
 			{expression}
 			animated={!flightHidden && face}
 			follow={!flightHidden && face}
-			sizes="(min-width: 1280px) 48px, (min-width: 1024px) 44px, (min-width: 768px) 40px, 36px"
 		/>
 	</div>
 {:else}

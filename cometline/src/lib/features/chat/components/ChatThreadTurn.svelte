@@ -29,7 +29,6 @@
 	let {
 		entry,
 		avatarSrc = '',
-		avatarSrcset = '',
 		avatarToken = '',
 		seed = '',
 		expression = DEFAULT_FACE_EXPRESSION,
@@ -44,7 +43,6 @@
 	}: {
 		entry: VisibleTurnEntry;
 		avatarSrc?: string;
-		avatarSrcset?: string;
 		avatarToken?: string;
 		seed?: string;
 		expression?: FaceExpressionId;
@@ -91,7 +89,6 @@
 		<UserMessageRow
 			item={turn.user}
 			{avatarSrc}
-			{avatarSrcset}
 			continuationRow={!startsSpeakerRun(
 				visibilityContext.threadItems,
 				turn.userIndex,
@@ -104,7 +101,6 @@
 		{#if showFirstTurnAvatarSlot(visibilityContext) && turn.user.id === visibilityContext.firstUserId}
 			<FirstTurnAssistantSlot
 				{avatarSrc}
-				{avatarSrcset}
 				{avatarToken}
 				{seed}
 				{expression}
@@ -127,7 +123,6 @@
 				threadItems={visibilityContext.threadItems}
 				{index}
 				{avatarSrc}
-				{avatarSrcset}
 				{avatarToken}
 				{seed}
 				{expression}
@@ -147,7 +142,6 @@
 				threadItems={visibilityContext.threadItems}
 				{index}
 				{avatarSrc}
-				{avatarSrcset}
 				sessionId={stackContext.sessionId}
 				toolFoldLabel={stackContext.toolFoldLabel}
 				fold={stackContext.fold}
@@ -160,7 +154,6 @@
 				threadItems={visibilityContext.threadItems}
 				{index}
 				{avatarSrc}
-				{avatarSrcset}
 				fold={stackContext.fold}
 			/>
 		{:else if item.type === 'memory' && !thinking.memoryIdsInBuffer.has(item.id)}

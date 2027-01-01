@@ -1,6 +1,6 @@
 import { DEFAULT_FACE_EXPRESSION } from './face-action';
 
-export const FACE_SHAPES = [
+const SEEDED_SHAPES = [
 	{
 		id: 'circle',
 		label: 'Circle',
@@ -101,6 +101,28 @@ export const FACE_SHAPES = [
 	}
 ] as const;
 
+export const FACE_SHAPES = [
+	...SEEDED_SHAPES,
+	{
+		id: 'minako',
+		label: 'Minako',
+		eyeY: 16.4,
+		eyeScale: 0.97,
+		path: 'M16 3.8 C21 0.6 27 4.6 26 9 C33 12 24 16.6 29.5 19 C31.2 21 28.7 23.6 26 22 C26 24.8 29 25.6 31 23 C31 29.4 23.4 31.5 21 26 C18.8 29 13 29 10.5 26 C7.5 32 0 29 0.9 22.8 C3.4 25.7 6 24.3 6 21.8 C1.2 23.3 0 18.8 3.5 16.4 C6.3 14 0 11 5.4 8.1 C6 3.1 12 0.1 16 3.8 Z',
+		shade: 'M0 12 C9 15 1 21 9 20 C6 24 9 27 12 24 C8 32 0 31 0 25 Z M32 13 C24 13 30 20 23 21 C26 24 22 26 20 25 C24 32 31 31 32 25 Z',
+		shine: 'M5 12 C6 5 10 4 15 5 C9 6 10 10 5 12 M19 5 C25 5 26 12 25 14 C24 8 21 9 19 5 M2 26 Q7 28 7 23 Q8 29 2 26'
+	},
+	{
+		id: 'souma',
+		label: 'Souma',
+		eyeY: 16.8,
+		eyeScale: 0.96,
+		path: 'M16 3.8 C19 3.3 21 1.5 22 0.8 C23 3 21 5.2 20 6.1 C23 3.6 27 3.5 29 4.8 L24 8 C28 7.6 29 10 31 14 L26.6 12.3 C30.5 18.8 26.5 28.1 16 28.1 C7.6 28.1 3.1 22.5 4 15 L1 17 C2 11.8 4 8.8 9 7.8 L3.5 6.4 C8 3 12 3.2 16 3.8 Z',
+		shade: 'M20 4 C18 10 11 13 3 14 C11 16 20 13 20 4 M20 5 Q21 13 29 14 L30 19 Q20 14 20 5',
+		shine: 'M19 4 C16 5 9 4 5 12 C11 8 16 10 19 4 M22 7 Q26 7 27 11 Q24 10 22 7'
+	}
+] as const;
+
 export const FACE_EXPRESSIONS = [
 	{ id: 'calm', label: 'Calm' },
 	{ id: 'happy', label: 'Happy' },
@@ -170,7 +192,7 @@ export function hashSeed(seed: string): number {
 
 export function defaultFaceShape(seed: string): FaceShapeId {
 	if (!seed) return FACE_SHAPES[0].id;
-	return FACE_SHAPES[hashSeed(seed) % FACE_SHAPES.length].id;
+	return SEEDED_SHAPES[hashSeed(seed) % SEEDED_SHAPES.length].id;
 }
 
 export function faceToken(
@@ -197,7 +219,14 @@ export function sanitizeAvatarToken(raw: unknown): string {
 	const spec = resolveAvatarToken(value, '');
 	if (spec.kind === 'face') {
 		const [shapeId = '', expressionId = ''] = value.slice(2).split(':');
-		if (shapeById(shapeId)?.id !== shapeId || !expressionById(expressionId)) return '';
+		if (shapeById(shapeId)?.id !== shapeId) return '';
+		if (
+			value.split(':').length === 3 &&
+			expressionId !== 'slate' &&
+			faceColor(expressionId).id === expressionId
+		)
+			return value;
+		if (!expressionById(expressionId)) return '';
 		return spec.token;
 	}
 	if (spec.kind === 'glyph') return spec.glyph;
