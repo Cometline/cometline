@@ -16,6 +16,8 @@ import { flushSync } from 'svelte';
 import type { ProviderConfig } from '#lib/types.js';
 import EmbeddingModelSection from './model-roles/EmbeddingModelSection.svelte';
 import SettingsMemoryPanel from './SettingsMemoryPanel.svelte';
+import SettingsPanelPersonaDialogs from './settings-panel/SettingsPanelPersonaDialogs.svelte';
+import { createSettingsPanelPersonaEditor } from '../settings-panel-persona-editor.svelte';
 import { createSettingsController } from '../settings-controller.svelte';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import {
@@ -52,6 +54,7 @@ vi.mock('#lib/client/cometmind.js', () => {
 		searchMemories: vi.fn(),
 		createMemory: vi.fn(),
 		deleteMemory: vi.fn(),
+		listWorkspaces: vi.fn(() => Promise.resolve([])),
 		compactMemory: vi.fn(() =>
 			Promise.resolve({ status: 'ok', before: 2, after: 1, trigger: 'manual' })
 		),
@@ -83,6 +86,41 @@ afterEach(() => {
 function selectModel(select: HTMLSelectElement, value: string) {
 	select.value = value;
 	select.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function renderPersonaMemory() {
+	const editor = createSettingsPanelPersonaEditor({
+		getApp: () =>
+			({
+				personas: {
+					custom: [
+						{
+							id: 'minako',
+							name: 'Minako',
+							job: '',
+							avatarPath: '',
+							avatarToken: '',
+							soulPath: '/soul',
+							createdAt: 1
+						}
+					],
+					preferences: {}
+				}
+			}) as never,
+		saveCustomPersona: vi.fn(),
+		deleteCustomPersona: vi.fn()
+	});
+	editor.openPersonaEditorForEdit({
+		id: 'minako',
+		name: 'Minako',
+		job: '',
+		avatarPath: '',
+		avatarToken: '',
+		soulPath: '/soul',
+		createdAt: 1
+	});
+	editor.setPersonaFilter('memory');
+	return render(SettingsPanelPersonaDialogs, { props: { editor, showSave: false } });
 }
 
 function renderEmbeddingSection() {
@@ -209,7 +247,7 @@ describe('SettingsMemoryPanel manual memories', () => {
 			updated_at: 1
 		}));
 
-		const { getByLabelText, getByRole } = render(SettingsMemoryPanel, { props: { providers } });
+		const { getByLabelText, getByRole } = renderPersonaMemory();
 		await waitFor(() => expect(getByLabelText('Memory content')).toBeTruthy());
 
 		await fireEvent.change(getByLabelText('Kind'), { target: { value: 'preference' } });
@@ -222,12 +260,15 @@ describe('SettingsMemoryPanel manual memories', () => {
 		});
 		await fireEvent.click(getByRole('button', { name: 'Add memory' }));
 
-		expect(vi.mocked(createMemory)).toHaveBeenLastCalledWith({
-			content: 'Use concise replies',
-			kind: 'preference',
-			application_policy: 'always',
-			retention_policy: 'protected'
-		});
+		expect(vi.mocked(createMemory)).toHaveBeenLastCalledWith(
+			{
+				content: 'Use concise replies',
+				kind: 'preference',
+				application_policy: 'always',
+				retention_policy: 'protected'
+			},
+			'minako'
+		);
 
 		await fireEvent.change(getByLabelText('Kind'), { target: { value: 'fact' } });
 		await fireEvent.input(getByLabelText('Memory content'), {
@@ -235,18 +276,21 @@ describe('SettingsMemoryPanel manual memories', () => {
 		});
 		await fireEvent.click(getByRole('button', { name: 'Add memory' }));
 
-		expect(vi.mocked(createMemory)).toHaveBeenLastCalledWith({
-			content: 'Cometline uses Svelte',
-			kind: 'fact',
-			application_policy: 'relevant',
-			retention_policy: 'protected'
-		});
+		expect(vi.mocked(createMemory)).toHaveBeenLastCalledWith(
+			{
+				content: 'Cometline uses Svelte',
+				kind: 'fact',
+				application_policy: 'relevant',
+				retention_policy: 'protected'
+			},
+			'minako'
+		);
 	});
 });
 
 describe('SettingsMemoryPanel compaction', () => {
 	it('shows the total count and keeps preview feedback in the compaction section', async () => {
-		vi.mocked(listMemories).mockResolvedValueOnce({
+		vi.mocked(listMemories).mockResolvedValue({
 			memories: [
 				{
 					id: 'm1',
@@ -287,9 +331,7 @@ describe('SettingsMemoryPanel compaction', () => {
 			max_memories: 500
 		});
 
-		const { container, getByLabelText, getByRole } = render(SettingsMemoryPanel, {
-			props: { providers }
-		});
+		const { container, getByLabelText, getByRole } = renderPersonaMemory();
 		await waitFor(() => expect(getByLabelText('2 total memories')).toBeTruthy());
 
 		await fireEvent.click(getByRole('button', { name: 'Preview compaction' }));
@@ -305,7 +347,7 @@ describe('SettingsMemoryPanel compaction', () => {
 	});
 
 	it('shows a completed run result in the compaction section', async () => {
-		const { container, getByRole } = render(SettingsMemoryPanel, { props: { providers } });
+		const { container, getByRole } = renderPersonaMemory();
 		await waitFor(() => expect(getByRole('button', { name: 'Run compaction' })).toBeTruthy());
 
 		await fireEvent.click(getByRole('button', { name: 'Run compaction' }));
