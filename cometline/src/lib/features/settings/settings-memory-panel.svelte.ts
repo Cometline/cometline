@@ -388,13 +388,16 @@ export function createSettingsMemoryPanel(deps: {
 		try {
 			const personaId = deps.getPersonaId?.()?.trim();
 			if (!personaId) return;
-			const rec = await createMemory({
-				content: s.newContent.trim(),
-				kind: s.newKind,
-				application_policy:
-					s.newKind === 'preference' ? s.newApplicationPolicy : 'relevant',
-				retention_policy: s.newRetentionPolicy
-			}, personaId);
+			const rec = await createMemory(
+				{
+					content: s.newContent.trim(),
+					kind: s.newKind,
+					application_policy:
+						s.newKind === 'preference' ? s.newApplicationPolicy : 'relevant',
+					retention_policy: s.newRetentionPolicy
+				},
+				personaId
+			);
 			s.fullMemories = [rec, ...s.fullMemories];
 			if (!s.searchQuery.trim()) {
 				s.memories = s.fullMemories;

@@ -1,13 +1,7 @@
 import { cloneCometMindSettings, normalizeCometMindSettings } from '#lib/cometmind-settings.js';
 import type { ProviderConfig, ProviderSettings } from '#lib/types.js';
 
-export type SettingsSection =
-	| 'models'
-	| 'memory'
-	| 'connector'
-	| 'personas'
-	| 'shortcuts'
-	| 'app';
+export type SettingsSection = 'models' | 'memory' | 'connector' | 'personas' | 'shortcuts' | 'app';
 
 function cloneProvider(provider: ProviderConfig): ProviderConfig {
 	return {

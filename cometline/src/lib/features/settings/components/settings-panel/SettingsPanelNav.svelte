@@ -1,12 +1,5 @@
 <script lang="ts">
-	import {
-		Brain,
-		Cable,
-		Keyboard,
-		Users,
-		Power,
-		Settings
-	} from '@lucide/svelte';
+	import { Brain, Cable, Keyboard, Users, Power, Settings } from '@lucide/svelte';
 	import type { SettingsSection } from '../../settings-controller.svelte';
 
 	let {

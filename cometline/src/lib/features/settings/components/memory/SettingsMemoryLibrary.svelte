@@ -2,7 +2,8 @@
 	import { LoaderCircle, Trash2 } from '@lucide/svelte';
 	import type { SettingsMemoryPanel } from '#lib/features/settings/settings-memory-panel.svelte.js';
 
-	let { panel, personaName = '' }: { panel: SettingsMemoryPanel; personaName?: string } = $props();
+	let { panel, personaName = '' }: { panel: SettingsMemoryPanel; personaName?: string } =
+		$props();
 	const owner = $derived(personaName.trim() || 'this persona');
 </script>
 

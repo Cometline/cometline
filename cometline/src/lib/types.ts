@@ -142,7 +142,9 @@ export interface PersonaPreferences {
 }
 
 export type PersonaPreferenceChanges = {
-	[Key in 'defaultModel' | 'heroComposer' | 'discord']?: NonNullable<PersonaPreferences[Key]> | null;
+	[Key in 'defaultModel' | 'heroComposer' | 'discord']?: NonNullable<
+		PersonaPreferences[Key]
+	> | null;
 };
 
 export interface AppSettings {

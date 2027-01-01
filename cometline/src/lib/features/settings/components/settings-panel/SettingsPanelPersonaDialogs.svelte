@@ -63,7 +63,11 @@
 	let discordChannels = $state('');
 	$effect(() => {
 		const saved = editor.preferences.values.discord ?? emptyDiscord();
-		discord = { ...saved, allowedUsers: [...saved.allowedUsers], allowedChannels: [...saved.allowedChannels] };
+		discord = {
+			...saved,
+			allowedUsers: [...saved.allowedUsers],
+			allowedChannels: [...saved.allowedChannels]
+		};
 		discordUsers = saved.allowedUsers.join('\n');
 		discordChannels = saved.allowedChannels.join('\n');
 	});
@@ -123,199 +127,217 @@
 
 {#if editor.personaEditorOpen}
 	<div class="persona-filters" role="tablist" aria-label="Persona settings">
-		<button type="button" role="tab" class:selected={editor.personaFilter === 'identity'} aria-selected={editor.personaFilter === 'identity'} onclick={() => editor.setPersonaFilter('identity')}>Identity</button>
-		<button type="button" role="tab" class:selected={editor.personaFilter === 'memory'} aria-selected={editor.personaFilter === 'memory'} onclick={() => editor.setPersonaFilter('memory')}>Memory</button>
-		<button type="button" role="tab" class:selected={editor.personaFilter === 'agent'} aria-selected={editor.personaFilter === 'agent'} onclick={() => editor.setPersonaFilter('agent')}>Agent</button>
+		<button
+			type="button"
+			role="tab"
+			class:selected={editor.personaFilter === 'identity'}
+			aria-selected={editor.personaFilter === 'identity'}
+			onclick={() => editor.setPersonaFilter('identity')}>Identity</button
+		>
+		<button
+			type="button"
+			role="tab"
+			class:selected={editor.personaFilter === 'memory'}
+			aria-selected={editor.personaFilter === 'memory'}
+			onclick={() => editor.setPersonaFilter('memory')}>Memory</button
+		>
+		<button
+			type="button"
+			role="tab"
+			class:selected={editor.personaFilter === 'agent'}
+			aria-selected={editor.personaFilter === 'agent'}
+			onclick={() => editor.setPersonaFilter('agent')}>Agent</button
+		>
 	</div>
 	{#if editor.personaFilter === 'identity'}
-	<section class="persona-editor-panel settings-panel-frame" aria-label="Persona editor">
-		<div class="settings-section">
-			<div class="soul-preview-header">
-				<h4>{editor.personaEditorId ? 'Edit persona' : 'New persona'}</h4>
-			</div>
-			{#if editor.personaEditorError}
-				<p class="persona-editor-error">{editor.personaEditorError}</p>
-			{/if}
-			<fieldset class="settings-fields" disabled={editor.personaEditorBusy}>
-				<label class="settings-field">
-					<span>Name</span>
-					<input type="text" bind:value={editor.personaEditorName} />
-				</label>
-				<label class="settings-field">
-					<span>Job</span>
-					<input type="text" bind:value={editor.personaEditorJob} />
-				</label>
-				<label class="settings-field">
-					<span>Default model</span>
-					<select
-						value={selected?.id ?? (requested ? 'unavailable' : '')}
-						onchange={selectModel}
-					>
-						<option value="">Use global default</option>
-						{#if requested && !selected}<option value="unavailable" disabled
-								>{requested} (unavailable)</option
-							>{/if}
-						{#each modelStore.options as option (option.id)}<option value={option.id}
-								>{modelLabel(option)}</option
-							>{/each}
-					</select>
-				</label>
-				<HeroGlowSection
-					bind:appearance={editor.preferences.glow}
-					onReset={editor.preferences.resetGlow}
-				/>
-				<div class="settings-field">
-					<span>Avatar</span>
-					<div class="persona-editor-modes">
-						<button
-							type="button"
-							class="secondary"
-							aria-pressed={editor.personaEditorAvatarMode === 'face'}
-							onclick={() => editor.setPersonaAvatarMode('face')}
+		<section class="persona-editor-panel settings-panel-frame" aria-label="Persona editor">
+			<div class="settings-section">
+				<div class="soul-preview-header">
+					<h4>{editor.personaEditorId ? 'Edit persona' : 'New persona'}</h4>
+				</div>
+				{#if editor.personaEditorError}
+					<p class="persona-editor-error">{editor.personaEditorError}</p>
+				{/if}
+				<fieldset class="settings-fields" disabled={editor.personaEditorBusy}>
+					<label class="settings-field">
+						<span>Name</span>
+						<input type="text" bind:value={editor.personaEditorName} />
+					</label>
+					<label class="settings-field">
+						<span>Job</span>
+						<input type="text" bind:value={editor.personaEditorJob} />
+					</label>
+					<label class="settings-field">
+						<span>Default model</span>
+						<select
+							value={selected?.id ?? (requested ? 'unavailable' : '')}
+							onchange={selectModel}
 						>
-							Face
-						</button>
-						<button
-							type="button"
-							class="secondary"
-							aria-pressed={editor.personaEditorAvatarMode === 'image'}
-							onclick={() => editor.setPersonaAvatarMode('image')}
-						>
-							Image
-						</button>
-					</div>
-					<div class="persona-editor-avatar-row">
-						<span class="persona-editor-preview" aria-label="Avatar preview">
-							<PersonaMark
-								avatarSrc={editor.personaEditorAvatarDataUrl ?? ''}
-								avatarToken={editor.personaEditorAvatarToken}
-								seed={editor.personaEditorId ?? editor.personaEditorName}
-								animated
-								follow
-							/>
-						</span>
-						<button
-							type="button"
-							class="secondary"
-							onclick={editor.shufflePersonaAvatar}>Shuffle</button
-						>
-						<button
-							type="button"
-							class="secondary"
-							disabled={!editor.personaEditorCanUndo}
-							onclick={editor.undoPersonaAvatar}>Undo</button
-						>
-					</div>
-					{#if editor.personaEditorAvatarMode === 'image'}
-						<div class="persona-editor-avatar-row">
-							{#if editor.personaEditorAvatarDataUrl}
-								<img
-									class="persona-editor-avatar-preview"
-									src={editor.personaEditorAvatarDataUrl}
-									alt=""
-									width="64"
-									height="64"
-								/>
-							{/if}
+							<option value="">Use global default</option>
+							{#if requested && !selected}<option value="unavailable" disabled
+									>{requested} (unavailable)</option
+								>{/if}
+							{#each modelStore.options as option (option.id)}<option
+									value={option.id}>{modelLabel(option)}</option
+								>{/each}
+						</select>
+					</label>
+					<HeroGlowSection
+						bind:appearance={editor.preferences.glow}
+						onReset={editor.preferences.resetGlow}
+					/>
+					<div class="settings-field">
+						<span>Avatar</span>
+						<div class="persona-editor-modes">
 							<button
 								type="button"
 								class="secondary"
-								onclick={() => personaAvatarFileInput?.click()}
+								aria-pressed={editor.personaEditorAvatarMode === 'face'}
+								onclick={() => editor.setPersonaAvatarMode('face')}
 							>
-								Choose image
+								Face
 							</button>
-							<input
-								{@attach (input) => {
-									personaAvatarFileInput = input;
-								}}
-								type="file"
-								class="persona-editor-file-input"
-								accept="image/png,image/jpeg,image/webp"
-								onchange={editor.onPersonaAvatarFileChange}
-							/>
+							<button
+								type="button"
+								class="secondary"
+								aria-pressed={editor.personaEditorAvatarMode === 'image'}
+								onclick={() => editor.setPersonaAvatarMode('image')}
+							>
+								Image
+							</button>
 						</div>
-					{/if}
-				</div>
-				{#if editor.personaEditorAvatarMode === 'face'}
-					<div class="settings-field">
-						<span id="persona-editor-shape">Shape</span>
-						<div
-							class="persona-editor-tiles"
-							role="group"
-							aria-labelledby="persona-editor-shape"
-						>
-							{#each FACE_SHAPES as shape (shape.id)}
+						<div class="persona-editor-avatar-row">
+							<span class="persona-editor-preview" aria-label="Avatar preview">
+								<PersonaMark
+									avatarSrc={editor.personaEditorAvatarDataUrl ?? ''}
+									avatarToken={editor.personaEditorAvatarToken}
+									seed={editor.personaEditorId ?? editor.personaEditorName}
+									animated
+									follow
+								/>
+							</span>
+							<button
+								type="button"
+								class="secondary"
+								onclick={editor.shufflePersonaAvatar}>Shuffle</button
+							>
+							<button
+								type="button"
+								class="secondary"
+								disabled={!editor.personaEditorCanUndo}
+								onclick={editor.undoPersonaAvatar}>Undo</button
+							>
+						</div>
+						{#if editor.personaEditorAvatarMode === 'image'}
+							<div class="persona-editor-avatar-row">
+								{#if editor.personaEditorAvatarDataUrl}
+									<img
+										class="persona-editor-avatar-preview"
+										src={editor.personaEditorAvatarDataUrl}
+										alt=""
+										width="64"
+										height="64"
+									/>
+								{/if}
 								<button
 									type="button"
-									aria-pressed={faceShape === shape.id}
-									onclick={() => setFace(shape.id, faceColor)}
+									class="secondary"
+									onclick={() => personaAvatarFileInput?.click()}
 								>
-									{shape.label}
+									Choose image
 								</button>
-							{/each}
-						</div>
+								<input
+									{@attach (input) => {
+										personaAvatarFileInput = input;
+									}}
+									type="file"
+									class="persona-editor-file-input"
+									accept="image/png,image/jpeg,image/webp"
+									onchange={editor.onPersonaAvatarFileChange}
+								/>
+							</div>
+						{/if}
 					</div>
-					<div class="settings-field">
-						<span id="persona-editor-color">Color</span>
-						<div
-							class="persona-editor-tiles"
-							role="group"
-							aria-labelledby="persona-editor-color"
-						>
-							{#each FACE_COLORS as color (color.id)}
-								<button
-									type="button"
-									aria-pressed={faceColor === color.id}
-									style:--swatch={color.fill}
-									onclick={() => setFace(faceShape, color.id)}
-								>
-									{color.label}
-								</button>
-							{/each}
+					{#if editor.personaEditorAvatarMode === 'face'}
+						<div class="settings-field">
+							<span id="persona-editor-shape">Shape</span>
+							<div
+								class="persona-editor-tiles"
+								role="group"
+								aria-labelledby="persona-editor-shape"
+							>
+								{#each FACE_SHAPES as shape (shape.id)}
+									<button
+										type="button"
+										aria-pressed={faceShape === shape.id}
+										onclick={() => setFace(shape.id, faceColor)}
+									>
+										{shape.label}
+									</button>
+								{/each}
+							</div>
 						</div>
+						<div class="settings-field">
+							<span id="persona-editor-color">Color</span>
+							<div
+								class="persona-editor-tiles"
+								role="group"
+								aria-labelledby="persona-editor-color"
+							>
+								{#each FACE_COLORS as color (color.id)}
+									<button
+										type="button"
+										aria-pressed={faceColor === color.id}
+										style:--swatch={color.fill}
+										onclick={() => setFace(faceShape, color.id)}
+									>
+										{color.label}
+									</button>
+								{/each}
+							</div>
+						</div>
+					{/if}
+					{#if editor.personaEditorSoulStale}
+						<div class="persona-editor-soul-stale" role="status">
+							The live SOUL changed while this editor was open.
+							<button
+								type="button"
+								class="secondary"
+								onclick={() => editor.reloadPersonaEditorSoul()}
+							>
+								Reload SOUL
+							</button>
+						</div>
+					{/if}
+					<label class="settings-field">
+						<span>SOUL.md content</span>
+						<textarea rows="10" bind:value={editor.personaEditorSoul}></textarea>
+					</label>
+				</fieldset>
+				{#if showSave || editor.personaEditorBuiltin}
+					<div class="persona-editor-actions">
+						{#if editor.personaEditorBuiltin}
+							<button
+								type="button"
+								class="secondary"
+								disabled={editor.personaEditorBusy}
+								onclick={editor.resetOpenBuiltinPersona}>Reset</button
+							>
+						{/if}
+						{#if showSave}
+							<button
+								type="button"
+								class="primary"
+								disabled={editor.personaEditorBusy}
+								onclick={editor.submitPersonaEditor}
+							>
+								{editor.personaEditorBusy ? 'Saving…' : 'Save persona'}
+							</button>
+						{/if}
 					</div>
 				{/if}
-				{#if editor.personaEditorSoulStale}
-					<div class="persona-editor-soul-stale" role="status">
-						The live SOUL changed while this editor was open.
-						<button
-							type="button"
-							class="secondary"
-							onclick={() => editor.reloadPersonaEditorSoul()}
-						>
-							Reload SOUL
-						</button>
-					</div>
-				{/if}
-				<label class="settings-field">
-					<span>SOUL.md content</span>
-					<textarea rows="10" bind:value={editor.personaEditorSoul}></textarea>
-				</label>
-			</fieldset>
-			{#if showSave || editor.personaEditorBuiltin}
-				<div class="persona-editor-actions">
-					{#if editor.personaEditorBuiltin}
-						<button
-							type="button"
-							class="secondary"
-							disabled={editor.personaEditorBusy}
-							onclick={editor.resetOpenBuiltinPersona}>Reset</button
-						>
-					{/if}
-					{#if showSave}
-						<button
-							type="button"
-							class="primary"
-							disabled={editor.personaEditorBusy}
-							onclick={editor.submitPersonaEditor}
-						>
-							{editor.personaEditorBusy ? 'Saving…' : 'Save persona'}
-						</button>
-					{/if}
-				</div>
-			{/if}
-		</div>
-	</section>
+			</div>
+		</section>
 	{:else if editor.personaFilter === 'memory'}
 		<section class="settings-panel-frame" aria-label="Persona memories">
 			<SettingsMemoryLibrary panel={personaMemory} personaName={editor.personaEditorName} />
@@ -323,62 +345,67 @@
 	{:else}
 		<section class="settings-panel-frame" aria-label="Persona Discord gateway">
 			<div class="settings-section">
-			<div class="settings-section-heading">
-				<h3>Discord gateway</h3>
-				<p>Only {editor.personaEditorName || 'this persona'}.</p>
-			</div>
-			<div class="settings-row">
-				<div class="settings-row-copy">
-					<span class="settings-row-label">Run Discord gateway</span>
-					<p class="settings-row-hint">Start this persona's Discord bot while this app is running.</p>
+				<div class="settings-section-heading">
+					<h3>Discord gateway</h3>
+					<p>Only {editor.personaEditorName || 'this persona'}.</p>
 				</div>
-				<SettingsToggle
-					label="Run Discord gateway"
-					bind:checked={discord.enabled}
-				/>
-			</div>
-			<p class="settings-field-hint">Status: {discord.enabled ? 'Enabled' : 'Stopped'}</p>
-			<label class="settings-field">
-				<span>Bot Token</span>
-				<input type="password" bind:value={discord.botToken} placeholder="Paste from Discord Developer Portal" spellcheck="false" autocomplete="off" />
-			</label>
-			<label class="settings-field">
-				<span>Default provider</span>
-				<select bind:value={discord.providerId}>
-					{#each modelStore.options as option (option.id)}
-						<option value={option.providerId}>{option.providerId}</option>
-					{/each}
-				</select>
-			</label>
-			<label class="settings-field">
-				<span>Default model</span>
-				<select bind:value={discord.modelId}>
-					{#each modelStore.options.filter((option) => option.providerId === discord.providerId) as option (option.id)}
-						<option value={option.modelId}>{option.modelId}</option>
-					{/each}
-				</select>
-			</label>
-			<label class="settings-field">
-				<span>Workspace path</span>
-				<select bind:value={discord.workspacePath}>
-					<option value="">Select a workspace</option>
-					{#each workspacePaths as path (path)}
-						<option value={path}>{path}</option>
-					{/each}
-				</select>
-			</label>
-			<label class="settings-field">
-				<span>Allowed user IDs</span>
-				<textarea bind:value={discordUsers} rows="3" spellcheck="false"></textarea>
-			</label>
-			<label class="settings-field">
-				<span>Allowed channel IDs</span>
-				<textarea bind:value={discordChannels} rows="3" spellcheck="false"></textarea>
-			</label>
-			<label class="checkbox-row">
-				<input type="checkbox" bind:checked={discord.requireMention} />
-				<span>Require @mention in server channels</span>
-			</label>
+				<div class="settings-row">
+					<div class="settings-row-copy">
+						<span class="settings-row-label">Run Discord gateway</span>
+						<p class="settings-row-hint">
+							Start this persona's Discord bot while this app is running.
+						</p>
+					</div>
+					<SettingsToggle label="Run Discord gateway" bind:checked={discord.enabled} />
+				</div>
+				<p class="settings-field-hint">Status: {discord.enabled ? 'Enabled' : 'Stopped'}</p>
+				<label class="settings-field">
+					<span>Bot Token</span>
+					<input
+						type="password"
+						bind:value={discord.botToken}
+						placeholder="Paste from Discord Developer Portal"
+						spellcheck="false"
+						autocomplete="off"
+					/>
+				</label>
+				<label class="settings-field">
+					<span>Default provider</span>
+					<select bind:value={discord.providerId}>
+						{#each modelStore.options as option (option.id)}
+							<option value={option.providerId}>{option.providerId}</option>
+						{/each}
+					</select>
+				</label>
+				<label class="settings-field">
+					<span>Default model</span>
+					<select bind:value={discord.modelId}>
+						{#each modelStore.options.filter((option) => option.providerId === discord.providerId) as option (option.id)}
+							<option value={option.modelId}>{option.modelId}</option>
+						{/each}
+					</select>
+				</label>
+				<label class="settings-field">
+					<span>Workspace path</span>
+					<select bind:value={discord.workspacePath}>
+						<option value="">Select a workspace</option>
+						{#each workspacePaths as path (path)}
+							<option value={path}>{path}</option>
+						{/each}
+					</select>
+				</label>
+				<label class="settings-field">
+					<span>Allowed user IDs</span>
+					<textarea bind:value={discordUsers} rows="3" spellcheck="false"></textarea>
+				</label>
+				<label class="settings-field">
+					<span>Allowed channel IDs</span>
+					<textarea bind:value={discordChannels} rows="3" spellcheck="false"></textarea>
+				</label>
+				<label class="checkbox-row">
+					<input type="checkbox" bind:checked={discord.requireMention} />
+					<span>Require @mention in server channels</span>
+				</label>
 			</div>
 		</section>
 	{/if}
