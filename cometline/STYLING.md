@@ -32,20 +32,9 @@ Prefer `var(--*)` in scoped CSS; use Tailwind token classes in markup when apply
 
 ### Layer 2 — Scoped component CSS (`<style>` in `.svelte` files)
 
-The default approach for component-specific layout, pseudo-elements, animations, and state selectors:
+Use scoped CSS for component layout and motion. Shared controls belong in `src/app.css` or the owning stylesheet under `src/lib/styles/`. Use the Settings components rather than redefining `.settings-*`, `.btn`, `.switch` or `.toggle-*` in a component.
 
-```svelte
-<div class="bubble">...</div>
-
-<style>
-	.bubble {
-		border-radius: var(--radius-card);
-		background: var(--panel-bg);
-	}
-</style>
-```
-
-Svelte scopes these rules automatically. Do not extract to separate `.css` files unless creating a child component.
+Run `pnpm run lint:colors` before pushing. See [design system enforcement](../docs/FRONTEND_DESIGN_SYSTEM.md#design-system-enforcement) for baseline rules.
 
 ### Layer 3 — Tailwind utilities (markup)
 
@@ -106,7 +95,7 @@ When extracting a child component:
 
 Good small components to follow:
 
-- `settings/SettingsToggle.svelte` — self-contained toggle with scoped styles
+- `src/lib/features/settings/components/SettingsToggle.svelte` uses `settings-panels.css`
 - `ThinkingIndicator.svelte` — dynamic values via `style:` directive
 
 ## Global utilities in `app.css`

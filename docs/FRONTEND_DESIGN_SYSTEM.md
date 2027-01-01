@@ -8,9 +8,9 @@ Primary source files:
 - `cometline/STYLING.md`
 - `cometline/docs/FRONTEND_PATTERNS.md`
 - `cometline/src/app.css`
-- `cometline/src/lib/components/workspace/` and `WorkspacePanel.svelte`
-- `cometline/src/lib/components/TerminalPanel.svelte` / `TerminalInstance.svelte`
-- `cometline/src/lib/terminal-appearance.ts`
+- `cometline/src/lib/features/workspace/components/` and `WorkspacePanel.svelte`
+- `cometline/src/lib/features/workspace/components/TerminalPanel.svelte` / `TerminalInstance.svelte`
+- `cometline/src/lib/features/workspace/terminal-appearance.ts`
 - `cometline/src/lib/features/jobs/` and `features/settings/`
 
 ## Core Styling Model
@@ -32,14 +32,7 @@ This file owns:
 
 ### 2. Scoped component CSS
 
-Most real component styling belongs in local `<style>` blocks.
-
-Use this for:
-
-- component-specific layout
-- local state selectors
-- animation details
-- interaction polish
+Keep component layout and animation here. Do not redefine `.settings-*`, `.btn`, `.switch`, or `.toggle-*` in a component. Change the shared owner instead.
 
 ### 3. Tailwind utilities
 
@@ -52,20 +45,22 @@ Use it for:
 
 Do not use it as a replacement for semantic tokens and component CSS.
 
-## Non-Negotiable Styling Rules
+## Design system enforcement
 
-From current project guidance:
+Use `cometline/src/app.css` for shared color, radius, spacing and motion tokens. When a second component needs a value, give it a token and use `var(--token)` in both places. Reuse the existing control before writing CSS. This applies to chat, composer, jobs, sidebar, onboarding and every other route.
 
-- prefer `var(--token)` over hardcoded values
-- do not use `@apply`
-- let semantic classes own component styling; use Tailwind only for small, local layout/responsive adjustments when it does not obscure ownership
-- add a token before introducing a new repeated semantic color
-- keep styling colocated unless it is clearly a shared primitive
+In `cometline/src/lib/features/settings/components/`, use `SettingsButton`, `SettingsToggle`, `SettingsField`, `SettingsSearchField`, `SettingsSection` and `SettingsPersistenceHint`. Edit `cometline/src/lib/styles/settings-panels.css` for their shared styles, rows and frames. Keep chat bubbles in `chat-bubble.css` and folds in `fold-panel.css`. Terminal preset values belong to `lib/features/workspace/terminal-appearance.ts` because the terminal consumes its own palette.
 
-Source docs:
+### Frontend CI
 
-- `cometline/STYLING.md`
-- `cometline/docs/FRONTEND_PATTERNS.md`
+Run `cd cometline && pnpm run lint:colors`. The **Check design system** step in `.github/workflows/ci.yml` runs the guard tests and `scripts/lint-colors.mjs` before type checking. Each finding names a source file, line and replacement.
+
+- `@apply` fails anywhere under `src`, including fixtures and terminal presets.
+- The check matches reserved selectors in Svelte styles, local button and switch styles, and literal colors. Only `src/app.css` defines shared color tokens. TypeScript test data and the terminal preset file are not app paints.
+- `src/lib/features/settings/` has no baseline exceptions. Use `SettingsToggle` rather than a raw checkbox or switch.
+- `scripts/design-baseline.json` records the remaining non-Settings control rules and runtime color literals at rollout. Each entry covers one occurrence in one file. Remove entries as you fix them. CI compares the list with the PR base or the previous push (`DESIGN_BASE`, default `HEAD` locally). An addition requires a change to this spec in the same diff. Do not regenerate the list to make CI green.
+
+Reviewers decide whether a new primitive is needed, whether layouts are visually equivalent and what a token should be called. The check does not compare screenshots or infer intent from similar spacing.
 
 ## Current Visual Language
 
@@ -209,6 +204,7 @@ Rule:
 - `SettingsButton.svelte`
 - `SettingsToggle.svelte`
 - `SettingsField.svelte`
+- `SettingsSearchField.svelte` for shortcut and MCP tool filters. Use `compact` for the 34px tool filter.
 - `SettingsSection.svelte`
 - `SettingsPersistenceHint.svelte`
 
@@ -289,19 +285,9 @@ Rule:
 
 - New work should move toward the documented model, not away from it.
 
-### 5. Component-local semantic colors
+### 5. Local color recipes
 
-Some subsystems define local color recipes instead of shared semantic tokens.
-
-Examples:
-
-- skill/file chips
-- markdown callouts
-- some dialog states
-
-Rule:
-
-- When extending an existing local recipe into a broader pattern, promote it into shared tokens.
+When two components use the same mix or fallback, move it into `app.css`. Check the existing tokens before adding one.
 
 ### 6. More routes share the same shell tokens
 
