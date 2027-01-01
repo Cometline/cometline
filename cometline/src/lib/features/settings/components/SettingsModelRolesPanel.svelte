@@ -13,24 +13,20 @@
 		withTitleModel,
 		withTitleProvider
 	} from '#lib/features/settings/model-roles-panel-roles.js';
-	import EmbeddingModelSection from './model-roles/EmbeddingModelSection.svelte';
 	import GenerationModelSection from './model-roles/GenerationModelSection.svelte';
 	import DefaultModelPicker from './model-roles/DefaultModelPicker.svelte';
 	import ModelRoleSection from './model-roles/ModelRoleSection.svelte';
-	import type { SettingsMemoryPanel } from '#lib/features/settings/settings-memory-panel.svelte.js';
 
 	let {
 		cometmind = $bindable(),
 		defaultModelId = $bindable(''),
 		defaultProviderId = $bindable(''),
-		providers = [],
-		memoryPanel
+		providers = []
 	}: {
 		cometmind: CometMindSettings;
 		defaultModelId: string;
 		defaultProviderId: string;
 		providers?: ProviderConfig[];
-		memoryPanel?: SettingsMemoryPanel;
 	} = $props();
 
 	const runtimeProviders = $derived(

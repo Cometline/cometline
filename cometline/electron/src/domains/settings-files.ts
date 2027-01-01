@@ -46,6 +46,7 @@ export function publishSettingsFile(
 	exclusive = false
 ) {
 	const tmp = `${path}.${processId}.${randomUUID()}.tmp`;
+	let cleanupError: unknown;
 	try {
 		fs.writeFileSync(tmp, text, { mode, flag: 'wx' });
 		fs.chmodSync(tmp, mode);
@@ -55,9 +56,10 @@ export function publishSettingsFile(
 		try {
 			fs.unlinkSync(tmp);
 		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+			if ((error as NodeJS.ErrnoException).code !== 'ENOENT') cleanupError = error;
 		}
 	}
+	if (cleanupError) throw cleanupError;
 }
 
 function retainOriginal(fs: FileSystem, file: Snapshot, processId: number) {

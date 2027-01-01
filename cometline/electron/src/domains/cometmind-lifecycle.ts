@@ -99,16 +99,6 @@ function readPidFile(pidPath: string): number | null {
 	}
 }
 
-function pidAlive(pid: number): boolean {
-	try {
-		globalThis.process.kill(pid, 0);
-		return true;
-	} catch (error) {
-		const code = (error as NodeJS.ErrnoException).code;
-		return code === 'EPERM';
-	}
-}
-
 function signalPid(pid: number, signal: NodeJS.Signals) {
 	try {
 		globalThis.process.kill(pid, signal);
@@ -116,14 +106,6 @@ function signalPid(pid: number, signal: NodeJS.Signals) {
 		const code = (error as NodeJS.ErrnoException).code;
 		if (code === 'ESRCH') return;
 		console.warn(`Failed to signal pid ${pid} with ${signal}:`, error);
-	}
-}
-
-async function waitForPidExit(pid: number, timeoutMs: number) {
-	const deadline = Date.now() + timeoutMs;
-	while (Date.now() < deadline) {
-		if (!pidAlive(pid)) return;
-		await new Promise((resolve) => setTimeout(resolve, 100));
 	}
 }
 
@@ -307,17 +289,6 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 		});
 	}
 
-	async function stopRecordedGatewayPid(trackedPid?: number | null) {
-		const pid = readPidFile(gatewayPidPath());
-		if (pid == null || pid === trackedPid) return;
-		if (!pidAlive(pid)) return;
-		signalPid(pid, 'SIGTERM');
-		await waitForPidExit(pid, PROCESS_STOP_GRACE_MS);
-		if (!pidAlive(pid)) return;
-		signalPid(pid, 'SIGKILL');
-		await waitForPidExit(pid, PROCESS_STOP_FORCE_WAIT_MS);
-	}
-
 	function stop() {
 		if (respawnTimer) clearTimeout(respawnTimer);
 		respawnTimer = null;
@@ -454,7 +425,14 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 				const preferences =
 					(
 						settings as {
-							app?: { personas?: { preferences?: Record<string, { discord?: { enabled?: boolean; botToken?: string } }> } };
+							app?: {
+								personas?: {
+									preferences?: Record<
+										string,
+										{ discord?: { enabled?: boolean; botToken?: string } }
+									>;
+								};
+							};
 						}
 					)?.app?.personas?.preferences ?? {};
 				for (const [personaId, preference] of Object.entries(preferences)) {

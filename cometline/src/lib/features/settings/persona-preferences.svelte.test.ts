@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { tick } from 'svelte';
 import { modelStore } from '#lib/stores/model.svelte.js';
 import { HERO_COMPOSER_PRESET_ROSE as rose } from '#lib/hero-composer-appearance.js';
 import { defaultSettings } from './schema';

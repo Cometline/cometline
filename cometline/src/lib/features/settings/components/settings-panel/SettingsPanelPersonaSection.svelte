@@ -6,7 +6,6 @@
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import SettingsButton from '../SettingsButton.svelte';
 	import SettingsPanelOrbSoulReview from './SettingsPanelOrbSoulReview.svelte';
-	import { orbSoulProposalPending } from '../../orb-soul-proposal-client.svelte.js';
 	import type { createSettingsPanelPersonaEditor } from '../../settings-panel-persona-editor.svelte';
 
 	let {

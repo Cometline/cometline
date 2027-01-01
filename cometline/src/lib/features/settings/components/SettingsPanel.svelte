@@ -195,7 +195,6 @@
 							bind:defaultModelId={draft.defaultModelId}
 							bind:defaultProviderId={draft.defaultProviderId}
 							providers={draft.providers}
-							memoryPanel={memoryPanel?.controller()}
 						/>
 					</div>
 					{#key panelController.memoryPanelKey}
@@ -244,7 +243,10 @@
 								/>
 							</aside>
 							<section class="persona-detail scrollbar-none">
-								<SettingsPanelPersonaDialogs editor={personaEditor} showSave={false} />
+								<SettingsPanelPersonaDialogs
+									editor={personaEditor}
+									showSave={false}
+								/>
 							</section>
 						</div>
 					</div>
