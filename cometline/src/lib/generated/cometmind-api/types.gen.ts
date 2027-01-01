@@ -58,6 +58,7 @@ export type CreateHandoffRequest = {
 };
 
 export type HandoffCard = {
+    handoff_id: string;
     session_id: string;
     /**
      * pending means the other persona has the question.
@@ -1141,10 +1142,18 @@ export type DoneEvent = {
     type: 'done';
 };
 
+export type HandoffReply = {
+    handoff_id: string;
+    persona_id: string;
+    session_id: string;
+    status: 'completed' | 'failed' | 'cancelled';
+};
+
 export type QueuePoppedEvent = {
     type: 'queue_popped';
     id?: string;
     source: 'user' | 'handoff';
+    handoff?: HandoffReply;
     session_id?: string;
     text?: string;
     display_text?: string;

@@ -15,6 +15,7 @@ type HandoffRequest struct {
 }
 
 type Card struct {
+	HandoffID string `json:"handoff_id"`
 	SessionID string `json:"session_id"`
 	Status    string `json:"status"`
 }

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 
 	"github.com/Cometline/cometline/cometmind/internal/agent"
@@ -33,12 +34,18 @@ func (a *App) consumeSteer(ctx context.Context, sessionID string) (agent.SteerCo
 func (a *App) applyPoppedSteer(ctx context.Context, sessionID string, item steerItem) (agent.SteerConsumption, error) {
 	switch item.Source {
 	case steerSourceHandoff:
-		if _, err := a.sessions.AppendSystemMessage(ctx, sessionID, handoffReplyBoundary); err != nil {
+		r := item.Handoff
+		reply := event.HandoffReply{HandoffID: r.HandoffID, PersonaID: r.PersonaID, SessionID: r.SessionID, Status: r.Status}
+		data, err := json.Marshal(reply)
+		if err != nil {
+			return agent.SteerConsumption{}, err
+		}
+		if _, err := a.sessions.AppendSystemMessage(ctx, sessionID, handoffReplyBoundary+" "+string(data)); err != nil {
 			return agent.SteerConsumption{}, err
 		}
 		return agent.SteerConsumption{
 			Applied:      true,
-			Event:        event.QueuePoppedHandoff(item.ID),
+			Event:        event.QueuePoppedHandoff(item.ID, reply),
 			HandoffNudge: agent.FormatHandoffResultsBlock(a.formatHandoffResults([]handoffResult{item.Handoff})),
 		}, nil
 	default:

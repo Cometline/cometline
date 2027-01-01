@@ -44,7 +44,8 @@ func (a *App) enqueueUserSteer(sessionID string, item steerItem) (string, bool) 
 	}
 	a.handoffs.Lock()
 	defer a.handoffs.Unlock()
-	if steerDuplicateLocked(a.steerQueue[sessionID], item.Signature) {
+	// Each handoff question has its own waiter, even when the text is identical.
+	if item.notice == nil && steerDuplicateLocked(a.steerQueue[sessionID], item.Signature) {
 		return "", false
 	}
 	if a.steerQueue == nil {

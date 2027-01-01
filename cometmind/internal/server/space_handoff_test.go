@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -259,7 +260,7 @@ func TestLateHandoffResultStartsAnotherCallerRun(t *testing.T) {
 		close(done)
 	}()
 	time.Sleep(30 * time.Millisecond)
-	postHandoff(t, engine, minako.ID, "souma", "later")
+	card := postHandoff(t, engine, minako.ID, "souma", "later")
 	close(release)
 	select {
 	case <-done:
@@ -267,6 +268,15 @@ func TestLateHandoffResultStartsAnotherCallerRun(t *testing.T) {
 		t.Fatal("caller run did not finish")
 	}
 	body := waitForTranscript(t, engine, minako.ID, handoffReplyBoundary)
+	if card.HandoffID == "" {
+		t.Fatal("accepted handoff missing id")
+	}
+	want := event.HandoffReply{HandoffID: card.HandoffID, PersonaID: "souma", SessionID: card.SessionID, Status: "completed"}
+	marker, err := json.Marshal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertHandoffMarker(t, svc, minako.ID, marker)
 	if strings.Contains(body, "status: completed") || strings.Contains(body, "session_id:") {
 		t.Fatalf("caller transcript shows the handoff result as a user turn: %s", body)
 	}
@@ -662,6 +672,7 @@ func ensureTempWorkspace(t *testing.T, svc *session.Service) session.Workspace {
 }
 
 type handoffCardBody struct {
+	HandoffID string `json:"handoff_id"`
 	SessionID string `json:"session_id"`
 	Status    string `json:"status"`
 	Reply     string `json:"reply"`
@@ -750,4 +761,113 @@ func svcRunning(t *testing.T, engine http.Handler, sessionID string) bool {
 	rec := httptest.NewRecorder()
 	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/sessions/"+sessionID, nil))
 	return strings.Contains(rec.Body.String(), `"running":true`)
+}
+
+func TestRunningCallerCorrelatesIdenticalBusyHandoffs(t *testing.T) {
+	installHandoffPeople(t)
+	ctx := t.Context()
+	db, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "runs.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	svc := session.New(db)
+	app := &App{sessions: svc, runs: NewRunManager(runstate.New(db)), runContext: ctx}
+	ws := ensureTempWorkspace(t, svc)
+	caller := spaceSession(t, svc, ws.ID, "minako")
+	target := spaceSession(t, svc, ws.ID, "souma")
+	_, stopCaller, err := app.runs.Start(ctx, caller.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stopCaller()
+	_, stopTarget, err := app.runs.Start(ctx, target.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ask := func() string {
+		card, err := app.Handoff(ctx, caller.ID, spaces.HandoffRequest{ToPersonaID: "souma", TargetSessionID: target.ID, Text: "same"})
+		if err != nil || card.HandoffID == "" || card.SessionID != target.ID || card.Status != "pending" {
+			t.Fatalf("accept: %+v %v", card, err)
+		}
+		return card.HandoffID
+	}
+	first, second := ask(), ask()
+	if first == second {
+		t.Fatal("reused handoff id")
+	}
+	app.handoffs.Lock()
+	pending := append([]*pendingHandoff(nil), app.handoffRuns[caller.ID]...)
+	app.handoffs.Unlock()
+	if len(pending) != 2 {
+		t.Fatalf("pending = %d", len(pending))
+	}
+	for i := range 2 {
+		pop, err := app.consumeSteer(ctx, target.ID)
+		if err != nil || !pop.Applied || pop.Event.Handoff != nil {
+			t.Fatalf("question pop: %+v %v", pop, err)
+		}
+		if i == 0 {
+			if _, _, err := svc.AppendAssistantStep(ctx, target.ID, "private answer", nil, nil, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	stopTarget()
+	for _, item := range pending {
+		select {
+		case <-item.done:
+		case <-time.After(5 * time.Second):
+			t.Fatal("handoff did not finish")
+		}
+	}
+	statuses := map[string]string{first: "completed", second: "failed"}
+	for range 2 {
+		pop, err := app.consumeSteer(ctx, caller.ID)
+		if err != nil || !pop.Applied || pop.Event.Handoff == nil {
+			t.Fatalf("reply pop: %+v %v", pop, err)
+		}
+		h := pop.Event.Handoff
+		if h.Status != statuses[h.HandoffID] || h.SessionID != target.ID || h.PersonaID != "souma" {
+			t.Fatalf("wrong correlation: %+v", h)
+		}
+		delete(statuses, h.HandoffID)
+		wire, err := json.Marshal(pop.Event)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var payload struct {
+			Handoff json.RawMessage `json:"handoff"`
+			Source  string          `json:"source"`
+		}
+		decodeJSON(t, wire, &payload)
+		var fields map[string]string
+		decodeJSON(t, payload.Handoff, &fields)
+		if payload.Source != "handoff" || len(fields) != 4 || fields["handoff_id"] != h.HandoffID || fields["status"] != h.Status || fields["persona_id"] != "souma" || fields["session_id"] != target.ID {
+			t.Fatalf("wire = %s", wire)
+		}
+		assertHandoffMarker(t, svc, caller.ID, payload.Handoff)
+		detail := "reply: private answer"
+		if h.Status == "failed" {
+			detail = "error: handoff returned no reply"
+		}
+		want := agent.FormatHandoffResultsBlock("session_id: " + target.ID + "\nstatus: " + h.Status + "\n" + detail)
+		if strings.Contains(string(wire), "private answer") || strings.Contains(string(wire), "handoff returned no reply") || pop.HandoffNudge != want {
+			t.Fatalf("wire=%s nudge=%q", wire, pop.HandoffNudge)
+		}
+	}
+}
+
+func assertHandoffMarker(t *testing.T, svc *session.Service, callerID string, metadata []byte) {
+	t.Helper()
+	rows, err := svc.ListMessageRows(t.Context(), callerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		if row.Role == "system" && row.Content == handoffReplyBoundary+" "+string(metadata) {
+			return
+		}
+	}
+	t.Fatalf("missing handoff marker for %s", metadata)
 }
