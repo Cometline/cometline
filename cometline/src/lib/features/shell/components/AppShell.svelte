@@ -40,7 +40,7 @@
 	const panels = createAppShellLazyPanels();
 
 	let activeSessionId = $derived(sessionStore.current?.id ?? null);
-	let tint = $derived(spaceTint(foreground.id, settingsStore.settings.appearance));
+	let tint = $derived(spaceTint(foreground.id, settingsStore.settings.app.personas));
 	let titlebarSessionTitle = $derived.by(() => {
 		const session = sessionStore.current;
 		if (!session) return '';

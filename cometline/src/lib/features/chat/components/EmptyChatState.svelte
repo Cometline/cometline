@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModelPicker from '#lib/features/composer/components/ModelPicker.svelte';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
 	import { resolvePersona, personaAvatarToken } from '#lib/personas/index.js';
 	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
@@ -19,8 +20,9 @@
 </script>
 
 <div class="empty-state">
-	<div class={['avatar', { face }]} aria-hidden="true">
+	<div class={['avatar', { face }]}>
 		<PersonaMark {avatarSrc} {avatarToken} seed={resolvedPersona.id} animated follow />
+		<ModelPicker avatar />
 	</div>
 	<p class="subtitle">A thought, a task, a file — Cometline continues.</p>
 </div>
@@ -35,6 +37,7 @@
 	}
 
 	.avatar {
+		position: relative;
 		width: 82px;
 		height: 82px;
 		margin-bottom: 24px;

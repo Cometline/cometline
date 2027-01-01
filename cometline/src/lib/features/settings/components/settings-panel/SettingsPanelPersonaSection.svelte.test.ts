@@ -20,11 +20,16 @@ describe('installed persona card', () => {
 					saveCustomPersona,
 					deleteCustomPersona: vi.fn()
 				});
-				render(SettingsPanelPersonaSection, {
-					props: { app: defaultSettings().app, editor, onSelectPersona: () => {} }
+				const { rerender } = render(SettingsPanelPersonaSection, {
+					props: { app: defaultSettings().app, editor }
 				});
 				await fireEvent.click(screen.getByRole('button', { name: `Add ${name}` }));
-				const card = await screen.findByRole('radio', { name });
+				const app = defaultSettings().app;
+				app.personas.custom = listCustomPersonas();
+				await rerender({ app, editor });
+				const card = await screen.findByRole('article', { name });
+				expect(screen.queryByRole('radio')).toBeNull();
+				expect(screen.getByText('No job set')).toBeTruthy();
 				expect(readBuiltinSoul).toHaveBeenCalledWith(id);
 				expect(saveCustomPersona).toHaveBeenCalledWith(
 					expect.objectContaining({
@@ -58,7 +63,7 @@ describe('installed persona card', () => {
 			deleteCustomPersona: vi.fn()
 		});
 		const { container } = render(SettingsPanelPersonaSection, {
-			props: { app, editor, onSelectPersona: () => {} }
+			props: { app, editor }
 		});
 		expect(screen.getByText('Cometline repo work')).toBeTruthy();
 		expect(container.textContent).toContain('hands work out only when another job matches');
@@ -82,9 +87,9 @@ describe('installed persona card', () => {
 			deleteCustomPersona: vi.fn()
 		});
 		render(SettingsPanelPersonaSection, {
-			props: { app, editor, onSelectPersona: () => {} }
+			props: { app, editor }
 		});
-		expect(screen.getAllByRole('radio')).toHaveLength(1);
+		expect(screen.getAllByRole('article')).toHaveLength(1);
 		expect(screen.getByRole('button', { name: 'Reset Orb' })).toBeTruthy();
 		expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
 	});

@@ -11,37 +11,23 @@
 
 	let {
 		app,
-		editor,
-		onSelectPersona
+		editor
 	}: {
 		app: ProviderSettings['app'];
 		editor: ReturnType<typeof createSettingsPanelPersonaEditor>;
-		onSelectPersona: (personaId: string) => void;
 	} = $props();
-
-	const residentPersonas = [{ id: 'orb' as const, label: 'Orb', soulFilename: 'SOUL_ORB.md' }];
 	async function installCatalog(persona: (typeof CATALOG_PERSONAS)[number]) {
 		const soul = await window.electronAPI?.readBuiltinSoul(persona.id);
 		await editor.installCatalogPersona(persona.id, persona.name, soul?.ok ? soul.content : '');
 	}
 
-	const installedIds = $derived(
-		new Set(
-			[...app.personas.custom, ...editor.customPersonas, ...editor.personaOverrides].map(
-				(persona) => persona.id
-			)
-		)
-	);
+	const orb = $derived(app.personas.custom.find((row) => row.id === 'orb'));
+	const rows = $derived([
+		{ id: 'orb', name: orb?.name || 'Orb', job: orb ? orb.job : ORB_JOB },
+		...app.personas.custom.filter((row) => row.id !== 'orb')
+	]);
 	const availableCatalog = $derived(
-		CATALOG_PERSONAS.filter((persona) => !installedIds.has(persona.id))
-	);
-	const customPersonaCards = $derived(
-		[
-			...app.personas.custom,
-			...editor.customPersonas.filter(
-				(persona) => !app.personas.custom.some((saved) => saved.id === persona.id)
-			)
-		].filter((persona) => persona.id !== 'orb')
+		CATALOG_PERSONAS.filter((item) => !rows.some((row) => row.id === item.id))
 	);
 </script>
 
@@ -49,102 +35,78 @@
 	<div class="settings-section">
 		<div class="settings-section-heading">
 			<div>
-				<h3>Persona</h3>
-				<p>Chat avatar, intro animation, and SOUL system prompt</p>
+				<h3>Installed personas</h3>
+				<p>Jobs for new chats</p>
 			</div>
 			<SettingsButton onclick={editor.openPersonaEditorForCreate}>New persona</SettingsButton>
 		</div>
-		<div class="icon-variant-options" role="radiogroup" aria-label="Persona">
-			{#each residentPersonas as option (option.id)}
-				{@const resolved = resolvePersona(option.id, editor.personaOverrides)}
-				<div
+		<div class="persona-list">
+			{#each rows as row (row.id)}
+				{@const resolved = resolvePersona(row.id, app.personas.custom)}
+				{@const active = app.personaId === row.id}
+				<article
 					class="icon-variant-chip custom-persona-chip"
-					class:selected={app.personaId === option.id}
+					class:selected={active}
+					aria-label={row.name}
 				>
-					<button
-						type="button"
-						class="custom-persona-select"
-						class:selected={app.personaId === option.id}
-						role="radio"
-						aria-checked={app.personaId === option.id}
-						onclick={() => onSelectPersona(option.id)}
-					>
+					<div class="custom-persona-select">
 						<PersonaMark
 							avatarSrc={personaAvatarCache.avatarSrcFor(resolved)}
 							avatarToken={personaAvatarToken(resolved)}
-							seed={option.id}
+							seed={row.id}
 						/>
 						<span class="custom-persona-copy">
-							<span>
-								{editor.personaLabel(option.id, option.label)}
-								{#if option.id === 'orb' && orbSoulProposalPending()}
-									<span
+							<span
+								>{row.name}
+								{#if active}<span class="orb-soul-proposal-badge">Active</span>{/if}
+								{#if row.id === 'orb' && orbSoulProposalPending()}<span
 										class="orb-soul-proposal-badge"
 										aria-label="Pending SOUL proposal">Proposal</span
-									>
-								{/if}
-							</span>
-							{#if option.id === 'orb'}
-								<span class="custom-persona-job">{ORB_JOB}</span>
-							{/if}
+									>{/if}</span
+							>
+							<span class="custom-persona-job">{row.job?.trim() || 'No job set'}</span
+							>
 						</span>
-					</button>
-					<div class="custom-persona-actions">
-						<button
-							type="button"
-							class="persona-action-edit"
-							aria-label={`Edit ${option.label}`}
-							onclick={() => editor.openBuiltinPersonaEditor(option.id, option.label)}
-							>Edit</button
-						>
-						<button
-							type="button"
-							class="persona-action-delete"
-							aria-label={`Reset ${option.label}`}
-							onclick={() => editor.resetBuiltinPersona(option.id)}>Reset</button
-						>
 					</div>
-				</div>
-			{/each}
-			{#each customPersonaCards as persona (persona.id)}
-				{@const resolved = resolvePersona(persona.id, [persona])}
-				<div
-					class="icon-variant-chip custom-persona-chip"
-					class:selected={app.personaId === persona.id}
-				>
-					<button
-						type="button"
-						class="custom-persona-select"
-						class:selected={app.personaId === persona.id}
-						role="radio"
-						aria-checked={app.personaId === persona.id}
-						onclick={() => onSelectPersona(persona.id)}
-					>
-						<PersonaMark
-							avatarSrc={personaAvatarCache.avatarSrcFor(resolved)}
-							avatarToken={personaAvatarToken(resolved)}
-							seed={persona.id}
-						/>
-						<span class="custom-persona-copy">
-							<span>{persona.name}</span>
-							{#if persona.job}
-								<span class="custom-persona-job">{persona.job}</span>
-							{/if}
-						</span>
-					</button>
 					<div class="custom-persona-actions">
-						<button
-							type="button"
-							class="persona-action-edit"
-							onclick={() => editor.openPersonaEditorForEdit(persona)}>Edit</button
-						>
-						<button
-							type="button"
-							class="persona-action-delete"
-							onclick={() => editor.removeCustomPersona(persona.id)}>Delete</button
-						>
+						{#if 'soulPath' in row}
+							<button
+								type="button"
+								class="persona-action-edit"
+								aria-label={`Edit ${row.name}`}
+								onclick={() => editor.openPersonaEditorForEdit(row)}>Edit</button
+							>
+							<button
+								type="button"
+								class="persona-action-delete"
+								aria-label={`Delete ${row.name}`}
+								onclick={() => {
+									if (
+										window.confirm(
+											`Delete ${row.name}, preferences and all chats?`
+										)
+									)
+										void editor.removeCustomPersona(row.id);
+								}}>Delete</button
+							>
+						{:else}
+							<button
+								type="button"
+								class="persona-action-edit"
+								aria-label={`Edit ${row.name}`}
+								onclick={() =>
+									editor.openBuiltinPersonaEditor('orb', row.name, orb)}
+								>Edit</button
+							>
+							<button
+								type="button"
+								class="persona-action-delete"
+								aria-label={`Reset ${row.name}`}
+								onclick={() => editor.resetBuiltinPersona('orb')}>Reset</button
+							>
+						{/if}
 					</div>
-				</div>
+				</article>
 			{/each}
 		</div>
 		{#if editor.personaEditorError}
@@ -164,11 +126,17 @@
 </section>
 
 <style>
-	.icon-variant-options,
+	.persona-list {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: 10px;
+	}
+
 	.catalog-personas {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 10px;
+		gap: 8px;
+		margin-top: 4px;
 	}
 
 	.catalog-error {
@@ -196,17 +164,19 @@
 		box-shadow: 0 0 0 3px var(--pane-focus-glow);
 	}
 
-	.icon-variant-chip:hover {
+	.icon-variant-chip:not(.custom-persona-chip):hover {
 		background: rgba(15, 23, 42, 0.08);
 	}
 
 	.custom-persona-chip {
 		box-sizing: border-box;
-		width: 220px;
+		width: 100%;
+		min-height: 112px;
 		flex-direction: column;
 		align-items: stretch;
-		gap: 6px;
-		padding: 8px;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 12px;
 	}
 
 	.custom-persona-copy {
@@ -222,7 +192,7 @@
 		max-width: 100%;
 		overflow: hidden;
 		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 	}
 
 	.custom-persona-job {
@@ -256,13 +226,8 @@
 		font-size: 13px;
 		font-weight: 650;
 		color: var(--text-main);
-		cursor: pointer;
-		border-radius: 10px;
-	}
 
-	.custom-persona-select:focus-visible {
-		outline: none;
-		box-shadow: 0 0 0 3px var(--pane-focus-glow);
+		border-radius: 10px;
 	}
 
 	.custom-persona-select :global(img),
@@ -275,10 +240,6 @@
 
 	.custom-persona-select :global(img) {
 		border-radius: 999px;
-	}
-
-	.custom-persona-select.selected {
-		color: var(--hero-composer-glow-color);
 	}
 
 	.custom-persona-chip.selected {

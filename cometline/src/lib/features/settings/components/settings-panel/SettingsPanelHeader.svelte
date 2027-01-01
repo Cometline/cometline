@@ -17,8 +17,11 @@
 		<p>
 			{#if activeSection === 'models'}
 				Enable providers, fetch models, and pick which models power each role.
+			{:else if activeSection === 'personas'}
+				Manage jobs, avatars, SOUL, new-chat models and composer glow without switching
+				spaces.
 			{:else if activeSection === 'appearance'}
-				Customize hero composer glow, caret trail, and the project icon.
+				Customize the terminal, caret trail and response sound.
 			{:else if activeSection === 'agent'}
 				Configure the runtime, OpenCode subagents, skills, and the Discord gateway.
 			{:else if activeSection === 'connector'}

@@ -57,7 +57,7 @@
 	});
 	const spaceId = $derived(activeSpaceId());
 	const active = $derived(resolvePersona(spaceId, custom));
-	const tint = $derived(spaceTint(spaceId, settingsStore.settings.appearance));
+	const tint = $derived(spaceTint(spaceId, settingsStore.settings.app.personas));
 	let searchQuery = $state('');
 	let searchInput = $state<HTMLInputElement | null>(null);
 	let registeredWorkspacePaths = $state<string[]>([]);

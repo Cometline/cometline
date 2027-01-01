@@ -1,4 +1,7 @@
 <script lang="ts">
+	import HeroGlowSection from '../appearance/HeroGlowSection.svelte';
+	import { modelStore } from '#lib/stores/model.svelte.js';
+	import { modelLabel, overrideLabel, selectedOverride } from '../../persona-model';
 	import { fade, fly } from 'svelte/transition';
 	import type { createSettingsPanelPersonaEditor } from '../../settings-panel-persona-editor.svelte';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
@@ -12,8 +15,23 @@
 		type FaceShapeId
 	} from '#lib/personas/face-token.js';
 
-	let { editor }: { editor: ReturnType<typeof createSettingsPanelPersonaEditor> } = $props();
+	let {
+		editor,
+		showSave = true
+	}: {
+		editor: ReturnType<typeof createSettingsPanelPersonaEditor>;
+		showSave?: boolean;
+	} = $props();
 
+	const selected = $derived(selectedOverride(editor.preferences.values, modelStore.options));
+	const requested = $derived(overrideLabel(editor.preferences.values));
+	function selectModel(event: Event) {
+		const id = (event.currentTarget as HTMLSelectElement).value;
+		const option = modelStore.options.find((item) => item.id === id);
+		if (option)
+			editor.preferences.setModel({ providerId: option.providerId, modelId: option.modelId });
+		else if (!id) editor.preferences.setModel(null);
+	}
 	let personaAvatarFileInput: HTMLInputElement | undefined;
 	const spec = $derived(
 		resolveAvatarToken(editor.personaEditorAvatarToken, editor.personaEditorId ?? '')
@@ -60,29 +78,18 @@
 {/if}
 
 {#if editor.personaEditorOpen}
-	<div class="soul-preview-overlay" transition:fade={{ duration: 100 }}>
-		<button
-			class="soul-preview-scrim"
-			aria-label="Close persona editor"
-			onclick={editor.closePersonaEditor}
-		></button>
-		<div
-			class="soul-preview-panel persona-editor-panel settings-panel-frame"
-			role="dialog"
-			aria-modal="true"
-			aria-label="Persona editor"
-			transition:fly={{ y: 8, duration: 140 }}
-		>
+	<section class="persona-editor-panel settings-panel-frame" aria-label="Persona editor">
+		<div class="settings-section">
 			<div class="soul-preview-header">
 				<h4>{editor.personaEditorId ? 'Edit persona' : 'New persona'}</h4>
 				<button type="button" class="secondary" onclick={editor.closePersonaEditor}
-					>Close</button
+					>Back</button
 				>
 			</div>
 			{#if editor.personaEditorError}
 				<p class="persona-editor-error">{editor.personaEditorError}</p>
 			{/if}
-			<div class="settings-fields">
+			<fieldset class="settings-fields" disabled={editor.personaEditorBusy}>
 				<label class="settings-field">
 					<span>Name</span>
 					<input type="text" bind:value={editor.personaEditorName} />
@@ -91,6 +98,25 @@
 					<span>Job</span>
 					<input type="text" bind:value={editor.personaEditorJob} />
 				</label>
+				<label class="settings-field">
+					<span>Default model</span>
+					<select
+						value={selected?.id ?? (requested ? 'unavailable' : '')}
+						onchange={selectModel}
+					>
+						<option value="">Use global default</option>
+						{#if requested && !selected}<option value="unavailable" disabled
+								>{requested} (unavailable)</option
+							>{/if}
+						{#each modelStore.options as option (option.id)}<option value={option.id}
+								>{modelLabel(option)}</option
+							>{/each}
+					</select>
+				</label>
+				<HeroGlowSection
+					bind:appearance={editor.preferences.glow}
+					onReset={editor.preferences.resetGlow}
+				/>
 				<div class="settings-field">
 					<span>Avatar</span>
 					<div class="persona-editor-modes">
@@ -218,24 +244,31 @@
 					<span>SOUL.md content</span>
 					<textarea rows="10" bind:value={editor.personaEditorSoul}></textarea>
 				</label>
-			</div>
-			<div class="persona-editor-actions">
-				{#if editor.personaEditorBuiltin}
-					<button type="button" class="secondary" onclick={editor.resetOpenBuiltinPersona}
-						>Reset</button
-					>
-				{/if}
-				<button
-					type="button"
-					class="primary"
-					disabled={editor.personaEditorBusy}
-					onclick={editor.submitPersonaEditor}
-				>
-					{editor.personaEditorBusy ? 'Saving…' : 'Save persona'}
-				</button>
-			</div>
+			</fieldset>
+			{#if showSave || editor.personaEditorBuiltin}
+				<div class="persona-editor-actions">
+					{#if editor.personaEditorBuiltin}
+						<button
+							type="button"
+							class="secondary"
+							disabled={editor.personaEditorBusy}
+							onclick={editor.resetOpenBuiltinPersona}>Reset</button
+						>
+					{/if}
+					{#if showSave}
+						<button
+							type="button"
+							class="primary"
+							disabled={editor.personaEditorBusy}
+							onclick={editor.submitPersonaEditor}
+						>
+							{editor.personaEditorBusy ? 'Saving…' : 'Save persona'}
+						</button>
+					{/if}
+				</div>
+			{/if}
 		</div>
-	</div>
+	</section>
 {/if}
 
 <style>
@@ -272,10 +305,21 @@
 		box-shadow: var(--shadow-card);
 	}
 
+	fieldset.settings-fields {
+		border: 0;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+	}
 	.persona-editor-panel {
-		background: rgba(255, 255, 255, 0.98);
-		grid-template-rows: auto auto minmax(0, auto) auto;
-		overflow-y: auto;
+		display: grid;
+		gap: 14px;
+		min-width: 0;
+	}
+
+	.persona-editor-panel .settings-fields {
+		display: grid;
+		gap: 12px;
 	}
 
 	.soul-preview-header {

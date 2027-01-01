@@ -24,7 +24,7 @@
 	import { createSettingsController } from '../settings-controller.svelte';
 	import { createSettingsPanelController } from '../settings-panel-controller.svelte';
 	import { createSettingsPanelPersonaEditor } from '../settings-panel-persona-editor.svelte';
-	import { previewDraftHeroComposer } from '../settings-panel-hero-preview.svelte';
+
 	import type { SettingsPanelMode } from '../settings-panel-types';
 	import {
 		countEnabledModels,
@@ -77,21 +77,22 @@
 	});
 
 	const personaEditor = createSettingsPanelPersonaEditor({
+		getApp: () => settingsStore.settings.app,
+		patchPersonaPreferences: (id, changes, expected) =>
+			settingsStore.patchPersonaPreferences(id, changes, expected),
 		saveCustomPersona: panelController.saveCustomPersona,
 		deleteCustomPersona: panelController.deleteCustomPersona
 	});
 
 	onMount(() => {
-		void personaEditor.refreshCustomPersonas();
 		void refreshOrbSoulProposalPending();
 		const detachProposal = window.electronAPI?.onOrbSoulProposalChanged?.(() => {
 			void refreshOrbSoulProposalPending();
 			void personaEditor.checkPersonaEditorSoulStale();
 		});
-		const detachSettings = window.electronAPI?.onProviderSettingsChanged?.(() => {
-			void personaEditor.refreshCustomPersonas();
+		const detachSettings = window.electronAPI?.onProviderSettingsChanged?.((settings) => {
 			void refreshOrbSoulProposalPending();
-			void personaEditor.checkPersonaEditorSoulStale();
+			void personaEditor.refreshOpenProfile(settings.app);
 		});
 		return () => {
 			detachProposal?.();
@@ -117,7 +118,11 @@
 		)
 	);
 
-	previewDraftHeroComposer(() => draft.appearance.heroComposer);
+	$effect(() => {
+		const { personas, personaId } = settingsStore.settings.app;
+		draft.app.personas = $state.snapshot(personas);
+		draft.app.personaId = personaId;
+	});
 
 	onMount(() => panelController.initElectron());
 </script>
@@ -244,20 +249,22 @@
 					<div class="settings-panel-stack">
 						<SettingsTabPersistence section="appearance" />
 						<SettingsAppearancePanel
-							personaId={draft.app.personaId}
-							bind:appearance={draft.appearance.heroComposer}
 							bind:caretTrail={draft.appearance.caretTrail}
 							bind:terminal={draft.appearance.terminal}
 							bind:responseCompleteSound={draft.appearance.responseCompleteSound}
 						/>
-						<SettingsPanelPersonaSection
-							app={draft.app}
-							editor={personaEditor}
-							onSelectPersona={panelController.setPersonaId}
-						/>
 					</div>
-
-					<SettingsPanelPersonaDialogs editor={personaEditor} />
+				{:else if settingsController.activeSection === 'personas'}
+					<div class="settings-panel-stack">
+						<SettingsTabPersistence section="personas" />
+						{#if !personaEditor.personaEditorOpen}
+							<SettingsPanelPersonaSection
+								app={settingsStore.settings.app}
+								editor={personaEditor}
+							/>
+						{/if}
+						<SettingsPanelPersonaDialogs editor={personaEditor} showSave={false} />
+					</div>
 				{:else if settingsController.activeSection === 'shortcuts'}
 					<div class="settings-panel-stack">
 						<SettingsTabPersistence section="shortcuts" />
@@ -302,6 +309,12 @@
 			saveDisabled={settingsController.saveDisabled}
 			onDiscard={panelController.discardSettings}
 			onSave={panelController.save}
+			personaSave={personaEditor.personaEditorOpen
+				? {
+						busy: personaEditor.personaEditorBusy,
+						save: () => void personaEditor.submitPersonaEditor()
+					}
+				: undefined}
 		/>
 	</div>
 </div>
