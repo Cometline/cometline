@@ -93,6 +93,7 @@
 		<InlineArtifact
 			title={artifact.title}
 			html={artifact.html}
+			fold={context.artifactFold}
 			onOpenInPanel={context.onOpenArtifact
 				? () => context.onOpenArtifact?.(artifact)
 				: undefined}

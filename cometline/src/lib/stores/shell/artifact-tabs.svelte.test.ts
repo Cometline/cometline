@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const active = vi.hoisted(() => ({ id: 's1' as string | null }));
 vi.mock('#lib/active-session.js', () => ({ getActiveSessionId: () => active.id }));
 
+import { artifactKey } from '#lib/artifacts/artifact-key.js';
 import { sessionStore } from '#lib/stores/session.svelte.js';
 import { shellStore } from '#lib/stores/shell.svelte.js';
 
@@ -150,5 +151,74 @@ describe('shellStore artifact tabs', () => {
 		expect(fresh.workspacePanelOpen).toBe(false);
 		expect(fresh.workspacePanelArtifacts).toEqual([]);
 		expect(fresh.contentSurface).not.toBe('artifact');
+	});
+
+	describe('inline collapse', () => {
+		const key = artifactKey(chart);
+		const collapsed = (session = 's1') => shellStore.isArtifactCollapsed(session, key);
+		const toggle = () => shellStore.toggleArtifactCollapsed('s1', key);
+
+		it('follows the tab and the panel', async () => {
+			expect(collapsed()).toBe(false);
+			await shellStore.openArtifactForSession('s1', chart);
+			await shellStore.openArtifactForSession('s1', table);
+			expect(collapsed()).toBe(true);
+			expect(collapsed('s2')).toBe(false);
+
+			shellStore.setWorkspacePanelBrowseSource('wiki');
+			expect(collapsed()).toBe(true);
+			shellStore.openTerminalPanel();
+			expect(collapsed()).toBe(true);
+
+			shellStore.toggleWorkspacePanel();
+			expect(collapsed()).toBe(false);
+			shellStore.toggleWorkspacePanel();
+			expect(collapsed()).toBe(true);
+
+			shellStore.showArtifactPanel();
+			shellStore.closeArtifactTabForActive(shellStore.workspacePanelArtifacts[0].id);
+			expect(collapsed()).toBe(false);
+			expect(shellStore.isArtifactCollapsed('s1', artifactKey(table))).toBe(true);
+			shellStore.closeWorkspacePanel();
+			expect(shellStore.isArtifactCollapsed('s1', artifactKey(table))).toBe(false);
+		});
+
+		it('holds a manual choice until the next transition', async () => {
+			toggle();
+			expect(collapsed()).toBe(true);
+			toggle();
+			toggle();
+
+			await shellStore.openArtifactForSession('s1', chart);
+			toggle();
+			expect(collapsed()).toBe(false);
+			await shellStore.openArtifactForSession('s1', table);
+			shellStore.setWorkspacePanelBrowseSource('wiki');
+			active.id = 's2';
+			shellStore.onActiveSessionChange();
+			active.id = 's1';
+			shellStore.onActiveSessionChange();
+			expect(collapsed()).toBe(false);
+
+			shellStore.toggleWorkspacePanel();
+			shellStore.toggleWorkspacePanel();
+			expect(collapsed()).toBe(true);
+
+			shellStore.toggleWorkspacePanel();
+			expect(collapsed()).toBe(false);
+			toggle();
+			shellStore.toggleWorkspacePanel();
+			shellStore.toggleWorkspacePanel();
+			expect(collapsed()).toBe(false);
+		});
+
+		it('forgets choices when the session is cleared', async () => {
+			toggle();
+			shellStore.clearArtifactsForSession('s1');
+			expect(collapsed()).toBe(false);
+			await shellStore.openArtifactForSession('s1', chart);
+			shellStore.clearWorkspacePanelForSession('s1');
+			expect(collapsed()).toBe(false);
+		});
 	});
 });

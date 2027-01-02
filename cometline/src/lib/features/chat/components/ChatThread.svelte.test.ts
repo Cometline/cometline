@@ -770,11 +770,8 @@ describe('ChatThread placement', () => {
 
 	it('opens an artifact in the workspace panel when the shell hosts one', async () => {
 		sessionStore.selectSession({ id: SESSION } as Session);
-		const { queryByRole, getByRole } = await mount([
-			user('u1'),
-			assistant('a1'),
-			artifactTool('p1')
-		]);
+		const items = [user('u1'), assistant('a1'), artifactTool('p1')];
+		const { queryByRole, getByRole, unmount } = await mount(items);
 		const name = 'Open in workspace panel';
 		expect(queryByRole('button', { name })).toBeNull();
 		expect(getByRole('button', { name: 'Expand preview' })).toBeTruthy();
@@ -786,6 +783,22 @@ describe('ChatThread placement', () => {
 		expect(shellStore.workspacePanelArtifacts).toMatchObject([
 			{ title: 'Chart', html: '<p>Data</p>' }
 		]);
+		expect(getByRole('button', { name: 'Expand inline preview' })).toBeTruthy();
+
+		// Transitions and manual choices apply while the preview is unmounted.
+		await fireEvent.click(getByRole('button', { name: 'Expand inline preview' }));
+		unmount();
+		const again = await mount(items);
+		expect(again.getByRole('button', { name: 'Collapse inline preview' })).toBeTruthy();
+		again.unmount();
+		shellStore.closeWorkspacePanel();
+		await shellStore.openArtifactForSession(SESSION, { title: 'Chart', html: '<p>Data</p>' });
+		const third = await mount(items);
+		expect(third.getByRole('button', { name: 'Expand inline preview' })).toBeTruthy();
+		shellStore.closeWorkspacePanel();
+		await settle();
+		expect(third.getByRole('button', { name: 'Collapse inline preview' })).toBeTruthy();
+
 		unregister();
 		shellStore.clearWorkspacePanelForSession(SESSION);
 		sessionStore.selectSession(null);

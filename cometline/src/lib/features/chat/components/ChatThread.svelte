@@ -4,7 +4,10 @@
 	import { chatStore, type ChatItem } from '#lib/stores/chat.svelte.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
 	import { toolFoldLabel as formatToolFoldLabel } from '#lib/features/chat/thread-format.js';
-	import type { AssistantStackContext } from '#lib/features/chat/assistant-stack-props.js';
+	import type {
+		ArtifactFoldController,
+		AssistantStackContext
+	} from '#lib/features/chat/assistant-stack-props.js';
 	import FirstTurnAssistantSlot from '#lib/features/chat/components/FirstTurnAssistantSlot.svelte';
 	import ChatThreadTurn from '#lib/features/chat/components/ChatThreadTurn.svelte';
 	import JumpToBottom from '#lib/features/chat/components/JumpToBottom.svelte';
@@ -167,6 +170,12 @@
 		})
 	);
 
+	const artifactFold: ArtifactFoldController = {
+		collapsed: (key) => shellStore.isArtifactCollapsed(sessionId, key),
+		inPanel: (key) => shellStore.isArtifactOpenInPanel(sessionId, key),
+		toggle: (key) => shellStore.toggleArtifactCollapsed(sessionId, key)
+	};
+
 	let stackContext = $derived<AssistantStackContext>({
 		sessionId,
 		now: clocks.now,
@@ -178,6 +187,7 @@
 		onCopyMessage: clocks.copyMessage,
 		onNotifyAgent,
 		onStartJob,
+		artifactFold,
 		onOpenArtifact: shellStore.canOpenArtifactForSession(sessionId)
 			? (artifact) => void shellStore.openArtifactForSession(sessionId, artifact)
 			: undefined

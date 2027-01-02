@@ -8,6 +8,7 @@ import {
 	type ArtifactDocument,
 	type WorkspacePanelState
 } from '#lib/features/workspace/workspace-panel-state.js';
+import type { ArtifactFolds } from './artifact-folds.svelte';
 import type { ShellFocusStore } from './focus.svelte';
 import type { PanelHistoryStore } from './panel-history.svelte';
 import type { PanelNavigation } from './panel-navigation.svelte';
@@ -18,6 +19,7 @@ type ArtifactTabsDeps = {
 	history: PanelHistoryStore;
 	focus: ShellFocusStore;
 	navigation: PanelNavigation;
+	folds: ArtifactFolds;
 	confirmLeave: (
 		sessionId: string,
 		next: { mode: 'artifact'; artifactId: string }
@@ -29,6 +31,7 @@ export function createArtifactTabs({
 	history,
 	focus,
 	navigation,
+	folds,
 	confirmLeave
 }: ArtifactTabsDeps) {
 	let hosted = $state(false);
@@ -61,6 +64,9 @@ export function createArtifactTabs({
 			};
 		},
 		canOpenArtifactForSession: canOpen,
+		isArtifactOpenInPanel: folds.isOpen,
+		isArtifactCollapsed: folds.isCollapsed,
+		toggleArtifactCollapsed: folds.toggle,
 		async openArtifactForSession(sessionId: string, artifact: ArtifactDocument) {
 			if (!canOpen(sessionId)) return false;
 			if (!artifact.html.trim()) return false;
@@ -98,6 +104,7 @@ export function createArtifactTabs({
 		},
 		clearArtifactsForSession(sessionId: string) {
 			history.prune(sessionId, 'artifact', () => false);
+			folds.clear(sessionId);
 			if (!panel.hasSession(sessionId)) return;
 			const current = panel.panelStateFor(sessionId);
 			const next = clearWorkspacePanelArtifacts(

@@ -27,7 +27,9 @@ export function ownerSurfaceForFile(filePath: string): FileTreeExpandSource {
 	return isWikiUiPath(filePath) ? 'wiki' : 'workspace';
 }
 
-export function createWorkspacePanelStore() {
+export function createWorkspacePanelStore(
+	onChange?: (sessionId: string, state: WorkspacePanelState) => void
+) {
 	let workspacePanelVisibleBySession = $state<Record<string, boolean>>({});
 	let contentBySessionSurface = $state<
 		Record<string, Partial<Record<SurfaceContentKey, SurfaceContent>>>
@@ -92,6 +94,7 @@ export function createWorkspacePanelStore() {
 			...urlTabMetaBySession,
 			[sessionId]: state.urlTabMeta
 		};
+		onChange?.(sessionId, state);
 	}
 
 	function isOpenForActive() {
@@ -154,6 +157,12 @@ export function createWorkspacePanelStore() {
 		const next = { ...terminalPanelsBySession };
 		delete next[sessionId];
 		terminalPanelsBySession = next;
+		notify(sessionId);
+	}
+
+	function notify(sessionId: string) {
+		if (onChange && artifactsBySession[sessionId])
+			onChange(sessionId, panelStateFor(sessionId));
 	}
 
 	return {
@@ -229,6 +238,7 @@ export function createWorkspacePanelStore() {
 				...workspacePanelVisibleBySession,
 				[sessionId]: true
 			};
+			notify(sessionId);
 		},
 		showTerminalSurface(sessionId: string) {
 			terminalPanelsBySession = { ...terminalPanelsBySession, [sessionId]: true };
@@ -236,6 +246,7 @@ export function createWorkspacePanelStore() {
 				...workspacePanelSurfaceBySession,
 				[sessionId]: 'terminal'
 			};
+			notify(sessionId);
 		},
 		softHide(sessionId: string) {
 			if (!hasSession(sessionId)) return;
@@ -243,6 +254,7 @@ export function createWorkspacePanelStore() {
 				...workspacePanelVisibleBySession,
 				[sessionId]: false
 			};
+			notify(sessionId);
 		},
 		removeTerminal,
 		clearForSession(sessionId: string) {
