@@ -49,6 +49,15 @@ export function createTurnEvents(
 		return addUserToSession(targetSessionID, text, images, false, contexts);
 	}
 
+	function removeUserFromSession(targetSessionID: string, id: string) {
+		const current = cache.getCachedItems(targetSessionID);
+		if (!current.some((item) => item.id === id)) return;
+		cache.writeSessionItems(
+			targetSessionID,
+			current.filter((item) => item.id !== id)
+		);
+	}
+
 	function revealStagedUserForSession(targetSessionID: string) {
 		const current = cache.getCachedItems(targetSessionID);
 		let revealIndex = -1;
@@ -196,6 +205,7 @@ export function createTurnEvents(
 	return {
 		addUserToSession,
 		stageUserForSession,
+		removeUserFromSession,
 		revealStagedUserForSession,
 		applyEventToSession,
 		ensureVisibleTurnFeedback,

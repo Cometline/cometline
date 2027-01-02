@@ -8,6 +8,7 @@ import {
 } from './chat/fake-turn-client.test-helper';
 import { chatStore, sessionTurns, type FirstTurnFlight, type TurnView } from './chat.svelte';
 import { sessionStore } from './session.svelte';
+import { shellStore } from './shell.svelte';
 
 vi.mock('#lib/client/cometmind.js', async () => {
 	const { fakeServer } = await import('./chat/fake-turn-client.test-helper');
@@ -210,24 +211,41 @@ describe('sessionTurns submission', () => {
 		await vi.waitFor(() => expect(server.sentTexts(id)).toEqual(['held']));
 	});
 
-	it('keeps draining and skips the refresh when a send throws', async () => {
+	it('hands held turns to the server when another stream attached first', async () => {
 		const release = holdActivation(id);
-		void sessionTurns.submit(id, 'lost');
-		void sessionTurns.submit(id, 'next');
-		server.client.getSession.mockClear();
+		await expect(sessionTurns.submit(id, 'held')).resolves.toBe(true);
+		await expect(sessionTurns.submit(id, 'next')).resolves.toBe(true);
 
-		// A stream this queue does not own makes the next local send throw.
 		const foreign = server.startRun(id);
-		void chatStore.resumeRun(id);
+		const resumed = chatStore.resumeRun(id);
 		release();
-		await vi.waitFor(() => expect(queuedTexts()).toEqual([]));
+		await vi.waitFor(() => expect(server.serverQueue(id)).toHaveLength(2));
+		await vi.waitFor(() =>
+			expect(sessionTurns.queued(id).map((item) => item.id)).toEqual(server.serverQueue(id))
+		);
+		expect(queuedTexts()).toEqual(['held', 'next']);
 		expect(server.sentTexts(id)).toEqual([]);
-		expect(server.client.getSession).not.toHaveBeenCalled();
+		expect(userItems()).toEqual([]);
 
 		foreign.finish();
-		await vi.waitFor(() => expect(sessionTurns.isBusy(id)).toBe(false));
-		await sessionTurns.submit(id, 'later');
-		expect(server.sentTexts(id)).toEqual(['later']);
+		await resumed;
+	});
+
+	it('restores the draft and keeps draining when a turn throws', async () => {
+		sessionStore.setSessions([server.session(id)]);
+		const view = attach(id);
+		const release = holdActivation(id);
+		void sessionTurns.submit(id, 'broken');
+		void sessionTurns.submit(id, 'next');
+		server.client.getSession.mockClear();
+		vi.spyOn(shellStore, 'setSidebarOrderDiscordActive').mockImplementationOnce(() => {
+			throw new Error('unexpected');
+		});
+
+		release();
+		await vi.waitFor(() => expect(server.sentTexts(id)).toEqual(['next']));
+		expect(view.restoreDraft).toHaveBeenCalledWith({ text: 'broken', images: undefined });
+		await vi.waitFor(() => expect(server.client.getSession).toHaveBeenCalledOnce());
 	});
 
 	it('refreshes title metadata after a turn without blocking the next one', async () => {
@@ -283,11 +301,49 @@ describe('sessionTurns activation', () => {
 
 		const cached = nextSessionId();
 		seed(cached);
+		chatStore.bindSession(cached);
 		sessionTurns.activate(cached);
 		await sessionTurns.submit(cached, 'after');
 		await vi.waitFor(() => expect(server.sentTexts(cached)).toEqual(['after']));
 		expect(server.client.getSessionMessages).not.toHaveBeenCalledWith(cached);
 	});
+
+	it('drops queue state when a session is removed', async () => {
+		const release = holdActivation(id);
+		await sessionTurns.submit(id, 'held');
+		sessionStore.removeSession(id);
+		expect(queuedTexts()).toEqual([]);
+
+		release();
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(server.sentTexts(id)).toEqual([]);
+		expect(server.client.getSessionMessages).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['left session first', ['left', 'next']],
+		['next session first', ['next', 'left']]
+	] as const)(
+		'keeps the next session bound when switching during activation (%s)',
+		async (_, order) => {
+			const next = nextSessionId();
+			server.transcripts.set(id, [{ type: 'user', text: 'left history' }]);
+			seed(next);
+			const releases = { left: holdActivation(id), next: () => {} };
+			chatStore.bindSession(next);
+			releases.next = holdActivation(next);
+
+			for (const key of order) {
+				releases[key]();
+				await new Promise((resolve) => setTimeout(resolve));
+				expect(chatStore.sessionID).toBe(next);
+			}
+			expect(userItems()).toEqual([expect.objectContaining({ text: 'prior' })]);
+
+			chatStore.bindSession(id);
+			expect(userItems()).toEqual([expect.objectContaining({ text: 'left history' })]);
+		}
+	);
 
 	it('skips the transcript load for an in-flight turn', async () => {
 		server.state.autoFinish = false;

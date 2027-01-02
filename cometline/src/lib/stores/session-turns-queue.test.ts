@@ -375,3 +375,99 @@ describe('compaction', () => {
 		held.resolve({ status: 'skipped', reason: 'cancelled' });
 	});
 });
+
+describe('held turns and other streams', () => {
+	it('admits a turn when another run starts before the compaction poll notices', async () => {
+		server.patch(id, { running: true, compacting: true });
+		const polled = gate();
+		client.getSession.mockImplementationOnce(async () => {
+			await polled.promise;
+			return server.session(id);
+		});
+		const done = sessionTurns.submit(id, 'patient');
+		await vi.waitFor(() => expect(client.getSession).toHaveBeenCalledWith(id));
+
+		server.patch(id, { compacting: false });
+		const handoff = server.startRun(id);
+		const resumed = chatStore.resumeRun(id);
+		polled.resolve();
+		await done;
+
+		expect(queuedTexts()).toEqual(['patient']);
+		expect(server.serverQueue(id)).toHaveLength(1);
+		expect(userTexts()).toEqual([]);
+		handoff.finish();
+		await resumed;
+	});
+
+	it('waits for another stream to close when the server is already idle', async () => {
+		const run = server.startRun(id);
+		const resumed = chatStore.resumeRun(id);
+		client.enqueueSessionPrompt
+			.mockRejectedValueOnce(new Error('session_idle'))
+			.mockRejectedValueOnce(new Error('session_idle'));
+
+		const done = sessionTurns.submit(id, 'late');
+		await vi.waitFor(() => expect(client.enqueueSessionPrompt).toHaveBeenCalledTimes(2));
+		expect(server.sentTexts(id)).toEqual([]);
+
+		run.finish();
+		await resumed;
+		await expect(done).resolves.toBe(true);
+		expect(server.sentTexts(id)).toEqual(['late']);
+		expect(userTexts()).toEqual(['late']);
+	});
+
+	/** Leaves a local turn held behind a server-admitted one with the loop idle. */
+	async function holdBehindAdmitted() {
+		const { done, run } = startTurn();
+		await sessionTurns.submit(id, 'admitted');
+		client.enqueueSessionPrompt.mockRejectedValueOnce(new Error('session_idle'));
+		await sessionTurns.submit(id, 'local');
+		server.state.autoFinish = true;
+		run.finish();
+		await done;
+		expect(queuedTexts()).toEqual(['admitted', 'local']);
+		return sessionTurns.queued(id)[0].id;
+	}
+
+	it('sends a local turn once the admitted turn ahead of it is popped', async () => {
+		sessionTurns.notePopped(id, await holdBehindAdmitted());
+		await vi.waitFor(() => expect(server.sentTexts(id)).toEqual(['first', 'local']));
+		expect(queuedTexts()).toEqual([]);
+	});
+
+	it('sends a local turn once the admitted turn ahead of it is removed', async () => {
+		sessionTurns.removeQueued(id, await holdBehindAdmitted());
+		await vi.waitFor(() => expect(server.sentTexts(id)).toEqual(['first', 'local']));
+		expect(queuedTexts()).toEqual([]);
+	});
+
+	it('admits the local turn when the pop arrives on another stream', async () => {
+		const admitted = await holdBehindAdmitted();
+		const run = server.startRun(id);
+		const resumed = chatStore.resumeRun(id);
+		run.pop(admitted, 'admitted');
+
+		await vi.waitFor(() => expect(server.serverQueue(id)).toHaveLength(2));
+		await vi.waitFor(() => expect(queuedTexts()).toEqual(['local']));
+		expect(userTexts()).toContain('admitted');
+		expect(userTexts()).not.toContain('local');
+		run.finish();
+		await resumed;
+	});
+
+	it('ignores an admission that returns after its session was removed', async () => {
+		remoteRun();
+		await sessionTurns.submit(id, 'kept');
+		const response = gate<{ id?: string; status: string }>();
+		client.enqueueSessionPrompt.mockImplementationOnce(() => response.promise);
+		const submitted = sessionTurns.submit(id, 'late');
+
+		sessionStore.removeSession(id);
+		expect(queuedTexts()).toEqual([]);
+		response.resolve({ id: 'srv-late', status: 'queued' });
+		await expect(submitted).resolves.toBe(false);
+		expect(queuedTexts()).toEqual([]);
+	});
+});

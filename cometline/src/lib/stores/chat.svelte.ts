@@ -31,7 +31,13 @@ function createChatStore() {
 	};
 	const turns = createTurnEvents(state, cache, serverQueue);
 	const runner = createStreamRunner(state, cache, binding, loader, turns, serverQueue);
-	const sessionTurns = createSessionTurns({ ...cache, ...loader, ...turns, ...runner });
+	const sessionTurns = createSessionTurns({
+		...cache,
+		...loader,
+		...turns,
+		...runner,
+		boundSession: () => state.sessionID
+	});
 
 	if (browser) {
 		subscribeWindowSync((message) => {

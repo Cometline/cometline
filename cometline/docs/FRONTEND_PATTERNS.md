@@ -31,7 +31,7 @@ The `.svelte` shell wires props, mounts controllers, and renders child component
 
 - Read `sessionTurns.queued(sessionId)`, `isBusy(sessionId)`, and `isCompacting(sessionId)` in `$derived`. Do not recompute busy state or mirror the queue into view state.
 - To hand a turn to a session that is about to open, call `sessionTurns.defer(sessionId, payload)` before navigating. `sessionTurns.activate(sessionId)` sends it.
-- A mounted view attaches presentation hooks (first-turn flight, restoring a rejected draft) with `sessionTurns.attachView()` and returns the detach function from its `$effect`. The owner looks up the attached view when it needs one, so do not store view callbacks in per-session state.
+- A mounted view attaches presentation hooks (first-turn flight, restoring a rejected draft) with `sessionTurns.attachView()` and returns the detach function from `onMount`. The owner looks up the attached view when it needs one, so do not store view callbacks in per-session state.
 - `chat.svelte.ts` wires the stream runner and turn events to the owner directly. Do not add module-level hook registries between them.
 - Test submission through the `sessionTurns` interface with the fake CometMind client in `stores/chat/fake-turn-client.test-helper.ts`.
 

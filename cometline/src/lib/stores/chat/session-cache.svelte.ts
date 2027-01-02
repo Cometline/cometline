@@ -8,6 +8,7 @@ const CHAT_ITEMS_BROADCAST_MS = 64;
 
 export function createSessionCache(state: ChatState) {
 	const locallySettledSessionIds = new Set<string>();
+	let streamWaiters: { id: string; resolve: () => void }[] = [];
 	function cachedItemCount(targetSessionID: string) {
 		return state.sessionCache.get(targetSessionID)?.length ?? 0;
 	}
@@ -33,6 +34,16 @@ export function createSessionCache(state: ChatState) {
 			...state.localStreamingSessionIds,
 			...state.remoteStreamingSessionIds
 		]);
+		streamWaiters = streamWaiters.filter(({ id, resolve }) => {
+			if (state.streamingSessionIds.has(id)) return true;
+			resolve();
+			return false;
+		});
+	}
+
+	function whenStreamEnds(targetSessionID: string): Promise<void> {
+		if (!isStreamingFor(targetSessionID)) return Promise.resolve();
+		return new Promise((resolve) => streamWaiters.push({ id: targetSessionID, resolve }));
 	}
 
 	function setRunError(targetSessionID: string, failed: boolean, broadcast = true) {
@@ -225,6 +236,7 @@ export function createSessionCache(state: ChatState) {
 		consumeLocalRunSettled,
 		setRemoteStreamingState,
 		isStreamingFor,
+		whenStreamEnds,
 		hasRunError,
 		hasInFlightTurn,
 		isAwaitingFirstAssistant,

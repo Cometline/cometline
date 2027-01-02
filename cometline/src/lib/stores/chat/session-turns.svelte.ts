@@ -32,11 +32,23 @@ export interface TurnView {
 
 type TurnChat = Pick<
 	SessionCache,
-	'isStreamingFor' | 'hasInFlightTurn' | 'getCachedItemCount' | 'hasCachedConversationTurns'
+	| 'isStreamingFor'
+	| 'whenStreamEnds'
+	| 'hasInFlightTurn'
+	| 'getCachedItemCount'
+	| 'hasCachedConversationTurns'
 > &
-	Pick<TranscriptLoader, 'loadTranscript'> &
-	Pick<TurnEvents, 'stageUserForSession' | 'revealStagedUserForSession' | 'noteContextBudget'> &
-	Pick<StreamRunner, 'send' | 'resumeRun' | 'cancel'>;
+	Pick<TranscriptLoader, 'loadTranscript' | 'refreshTranscript'> &
+	Pick<
+		TurnEvents,
+		| 'stageUserForSession'
+		| 'removeUserFromSession'
+		| 'revealStagedUserForSession'
+		| 'noteContextBudget'
+	> &
+	Pick<StreamRunner, 'send' | 'resumeRun' | 'cancel'> & {
+		boundSession: () => string | null;
+	};
 
 const NO_TURNS: readonly QueuedMessage[] = [];
 
@@ -72,7 +84,10 @@ export function createSessionTurns(chat: TurnChat) {
 	function queueFor(sessionId: string): TurnQueue {
 		let queue = queues.get(sessionId);
 		if (!queue) {
-			queue = new TurnQueue((payload) => runTurn(sessionId, payload));
+			const created: TurnQueue = new TurnQueue((payload) =>
+				runTurn(sessionId, created, payload)
+			);
+			queue = created;
 			queues.set(sessionId, queue);
 		}
 		return queue;
@@ -111,9 +126,43 @@ export function createSessionTurns(chat: TurnChat) {
 		viewFor(sessionId)?.restoreDraft(draft);
 	}
 
-	async function send(sessionId: string, payload: ChatTurnPayload) {
+	/** Resolves 'unavailable' when the server has no run that can take the turn. */
+	async function admit(
+		sessionId: string,
+		queue: TurnQueue,
+		payload: ChatTurnPayload
+	): Promise<boolean | 'unavailable'> {
+		let admitted: { id?: string; status: string };
+		try {
+			admitted = await enqueueSessionPrompt(sessionId, toPostMessageRequest(payload));
+		} catch (err) {
+			const message = err instanceof Error ? err.message : '';
+			if (message.includes('session_idle') || message.includes('session_compacting')) {
+				return 'unavailable';
+			}
+			if (!queue.disposed) reject(sessionId, payload);
+			return false;
+		}
+		if (admitted.status === 'duplicate' || !admitted.id) return false;
+		return queue.admit(admitted.id, payload);
+	}
+
+	async function send(
+		sessionId: string,
+		queue: TurnQueue,
+		payload: ChatTurnPayload,
+		unstage: () => void
+	) {
 		let skipUser = true;
-		while (true) {
+		while (!queue.disposed) {
+			// Another stream attached while this turn was held.
+			if (chat.isStreamingFor(sessionId)) {
+				unstage();
+				skipUser = false;
+				if ((await admit(sessionId, queue, payload)) !== 'unavailable') return;
+				await chat.whenStreamEnds(sessionId);
+				continue;
+			}
 			const outcome = await chat.send(sessionId, payload, {
 				skipUser,
 				onConflict: () => reject(sessionId, payload)
@@ -129,7 +178,7 @@ export function createSessionTurns(chat: TurnChat) {
 		}
 	}
 
-	async function runTurn(sessionId: string, payload: ChatTurnPayload) {
+	async function runTurn(sessionId: string, queue: TurnQueue, payload: ChatTurnPayload) {
 		const text = payload.displayText ?? payload.text;
 		const { images } = payload;
 		// No user/assistant yet — not raw item count. Fork AppendSystemMessage
@@ -138,9 +187,13 @@ export function createSessionTurns(chat: TurnChat) {
 		const contexts = messageContextRefsFromWebContexts(payload.webContexts);
 		let stagedUserId: string | undefined;
 		let sending: Promise<void> | undefined;
+		const unstage = () => {
+			if (stagedUserId) chat.removeUserFromSession(sessionId, stagedUserId);
+			stagedUserId = undefined;
+		};
 		const startSend = () => {
 			if (!sending) {
-				sending = send(sessionId, payload);
+				sending = send(sessionId, queue, payload, unstage);
 				void sending.catch(() => undefined);
 			}
 			return sending;
@@ -157,53 +210,49 @@ export function createSessionTurns(chat: TurnChat) {
 		};
 		const revealStagedUser = () => chat.revealStagedUserForSession(sessionId);
 
-		commitSidebarWorkspaceForSession(findSession(sessionId) ?? sessionStore.current);
-
-		const view = viewFor(sessionId);
-		let revealed: Promise<void> | undefined;
-		if (view && firstTurn) {
-			try {
-				await view.playFirstTurn({ text, images, stageUser, revealStagedUser });
-			} catch {
-				// A flight failure must not lose or strand the user turn.
-				if (!stagedUserId) stageUser(text, images);
-			} finally {
-				revealStagedUser();
-			}
-		} else {
-			stageUser(text, images);
-			if (view) revealed = tick().then(revealStagedUser);
-			else revealStagedUser();
-		}
-
-		await startSend();
-		await revealed;
-		if (firstTurn) viewFor(sessionId)?.endFirstTurn();
-		void refreshSessionMetadata(sessionId);
-	}
-
-	async function admit(sessionId: string, payload: ChatTurnPayload): Promise<boolean> {
-		const queue = queueFor(sessionId);
-		let admitted: { id?: string; status: string };
 		try {
-			admitted = await enqueueSessionPrompt(sessionId, toPostMessageRequest(payload));
-		} catch (err) {
-			const message = err instanceof Error ? err.message : '';
-			if (message.includes('session_idle') || message.includes('session_compacting')) {
-				return queue.enqueue(payload);
+			commitSidebarWorkspaceForSession(findSession(sessionId) ?? sessionStore.current);
+
+			const view = viewFor(sessionId);
+			let revealed: Promise<void> | undefined;
+			if (chat.isStreamingFor(sessionId)) {
+				void startSend();
+			} else if (view && firstTurn) {
+				try {
+					await view.playFirstTurn({ text, images, stageUser, revealStagedUser });
+				} catch {
+					// A flight failure must not lose or strand the user turn.
+					if (!stagedUserId && !sending) stageUser(text, images);
+				} finally {
+					revealStagedUser();
+				}
+			} else {
+				stageUser(text, images);
+				if (view) revealed = tick().then(revealStagedUser);
+				else revealStagedUser();
 			}
-			reject(sessionId, payload);
-			return false;
+
+			await startSend();
+			await revealed;
+		} catch {
+			unstage();
+			if (!queue.disposed) reject(sessionId, payload);
+			if (firstTurn) viewFor(sessionId)?.endFirstTurn();
+			return;
 		}
-		if (admitted.status === 'duplicate' || !admitted.id) return false;
-		return queue.admit(admitted.id, payload);
+		if (firstTurn) viewFor(sessionId)?.endFirstTurn();
+		if (!queue.disposed) void refreshSessionMetadata(sessionId);
 	}
 
-	function submit(sessionId: string, input: ChatTurnPayload | string): Promise<boolean> {
+	async function submit(sessionId: string, input: ChatTurnPayload | string): Promise<boolean> {
 		const payload = typeof input === 'string' ? { text: input } : input;
+		const queue = queueFor(sessionId);
 		// The server queue refuses turns during compaction; hold them here instead.
-		if (isBusy(sessionId) && !isCompacting(sessionId)) return admit(sessionId, payload);
-		return queueFor(sessionId).enqueue(payload);
+		if (isBusy(sessionId) && !isCompacting(sessionId)) {
+			const admitted = await admit(sessionId, queue, payload);
+			if (admitted !== 'unavailable') return admitted;
+		}
+		return queue.enqueue(payload);
 	}
 
 	function deleteOnServer(sessionId: string, id: string) {
@@ -232,7 +281,7 @@ export function createSessionTurns(chat: TurnChat) {
 		return true;
 	}
 
-	async function loadSession(sessionId: string) {
+	async function loadSession(sessionId: string, queue: TurnQueue) {
 		let running = findSession(sessionId)?.running ?? false;
 		let held = ownsCompaction(sessionId);
 		try {
@@ -243,19 +292,24 @@ export function createSessionTurns(chat: TurnChat) {
 		} catch {
 			/* ignore */
 		}
+		if (queue.disposed) return;
 		if (
 			!deferred.has(sessionId) &&
 			!chat.hasInFlightTurn(sessionId) &&
 			chat.getCachedItemCount(sessionId) === 0
 		) {
-			await chat.loadTranscript(sessionId);
+			// loadTranscript rebinds the chat store, so a session the user left
+			// during the round trip only fills its cache.
+			if (chat.boundSession() === sessionId) await chat.loadTranscript(sessionId);
+			else await chat.refreshTranscript(sessionId);
 		}
-		if (running && !held) await chat.resumeRun(sessionId);
+		if (running && !held && !queue.disposed) await chat.resumeRun(sessionId);
 	}
 
 	function activate(sessionId: string) {
 		if (startDeferred(sessionId)) return;
-		queueFor(sessionId).blockUntil(loadSession(sessionId));
+		const queue = queueFor(sessionId);
+		queue.blockUntil(loadSession(sessionId, queue));
 	}
 
 	function cancel(sessionId: string) {
@@ -288,11 +342,13 @@ export function createSessionTurns(chat: TurnChat) {
 
 	sessionStore.onSessionRemoved((sessionId) => {
 		deferred.delete(sessionId);
+		queues.get(sessionId)?.dispose();
+		queues.delete(sessionId);
 	});
 
 	const serverQueue: ServerQueueEvents = {
 		admitted(sessionId, id, payload) {
-			queueFor(sessionId).admit(id, payload);
+			queues.get(sessionId)?.admit(id, payload);
 		},
 		popped(sessionId, id) {
 			return queues.get(sessionId)?.pop(id);

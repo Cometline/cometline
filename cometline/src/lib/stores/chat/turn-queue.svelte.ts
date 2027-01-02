@@ -38,6 +38,7 @@ export interface ServerQueueEvents {
 export class TurnQueue {
 	items = $state.raw<QueuedMessage[]>([]);
 	processing = false;
+	disposed = false;
 	#runTurn: (payload: ChatTurnPayload) => Promise<void>;
 	#admitted = new Set<string>();
 	#earlyPops = new Set<string>();
@@ -48,6 +49,7 @@ export class TurnQueue {
 	}
 
 	enqueue(payload: ChatTurnPayload): Promise<boolean> {
+		if (this.disposed) return Promise.resolve(false);
 		if (!this.processing) return this.#run(payload);
 		if (this.#isDuplicate(payload)) return Promise.resolve(false);
 		this.#nextID += 1;
@@ -56,6 +58,7 @@ export class TurnQueue {
 	}
 
 	admit(id: string, payload: ChatTurnPayload): boolean {
+		if (this.disposed) return false;
 		// The pop event can arrive before the admission response.
 		if (this.#earlyPops.delete(id)) return true;
 		if (this.#isDuplicate(payload)) return false;
@@ -96,12 +99,26 @@ export class TurnQueue {
 		return admitted;
 	}
 
+	dispose() {
+		this.disposed = true;
+		this.clear();
+	}
+
 	#take(id: string): QueuedMessage | undefined {
 		const item = this.items.find((candidate) => candidate.id === id);
 		if (!item) return undefined;
-		this.#admitted.delete(id);
 		this.items = this.items.filter((candidate) => candidate !== item);
+		if (this.#admitted.delete(id)) {
+			// Pops arrive mid-reduction of a stream event; resume after it is applied.
+			queueMicrotask(() => {
+				if (!this.processing && this.#canDrain()) void this.#run();
+			});
+		}
 		return item;
+	}
+
+	#canDrain() {
+		return this.items.length > 0 && !this.#admitted.has(this.items[0].id);
 	}
 
 	#isDuplicate(payload: ChatTurnPayload): boolean {
@@ -114,7 +131,7 @@ export class TurnQueue {
 		try {
 			if (barrier) await barrier.catch(() => undefined);
 			if (initial) await this.#runSafely(initial);
-			while (this.items.length > 0 && !this.#admitted.has(this.items[0].id)) {
+			while (this.#canDrain()) {
 				const [{ id: _id, ...payload }, ...rest] = this.items;
 				this.items = rest;
 				await this.#runSafely(payload);
