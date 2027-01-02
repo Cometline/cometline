@@ -17,7 +17,6 @@ vi.mock('electron', () => ({
 
 import { normalizeSettings } from '../../../src/lib/features/settings/schema.js';
 import type { SettingsPatch } from '../../../src/lib/features/settings/settings-apply.js';
-import type { ProviderSettings } from '../../../src/lib/types.js';
 import type { RuntimeReloadOutcome, SaveProviderSettingsResult } from '../shared/api.js';
 import { INVOKE_CHANNELS } from '../shared/ipc-channels.js';
 import { registerRuntimeIpcHandlers, type RuntimeIpcDependencies } from './runtime-ipc.js';
