@@ -2,22 +2,15 @@
 	import { switchSpace } from '#lib/actions/switch-space.js';
 
 	import type { HandoffReply } from '#lib/features/chat/parse-handoff-reply.js';
-	import { BUILTIN_PERSONAS, personaAvatarToken, resolvePersona } from '#lib/personas/index.js';
-	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+	import { personaRoster } from '#lib/personas/roster.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
-	import { settingsStore } from '#lib/stores/settings.svelte.js';
 
 	let { handoff }: { handoff: HandoffReply } = $props();
 
-	const custom = $derived(settingsStore.settings.app.personas.custom);
-	const resolved = $derived(resolvePersona(handoff.personaId, custom));
-	const personaName = $derived(
-		custom.find((p) => p.id === handoff.personaId)?.name ??
-			BUILTIN_PERSONAS.find((p) => p.id === handoff.personaId)?.label ??
-			handoff.personaId
-	);
-	const avatarToken = $derived(personaAvatarToken(resolved, custom));
-	const avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolved));
+	const persona = $derived(personaRoster.findSpace(handoff.personaId));
+	const personaName = $derived(persona?.name ?? handoff.personaId);
+	// A deleted persona keeps its id as the name and borrows Orb's avatar.
+	const avatar = $derived(persona ?? personaRoster.resolveSpace(handoff.personaId));
 	let opening = $state(false);
 
 	async function openConversation() {
@@ -42,7 +35,11 @@
 	>
 		<span>{handoff.status ? 'Message from' : 'Messaged'}</span>
 		<span class="chip">
-			<PersonaMark {avatarSrc} {avatarToken} seed={handoff.personaId} />
+			<PersonaMark
+				avatarSrc={avatar.avatarSrc}
+				avatarToken={avatar.avatarToken}
+				seed={handoff.personaId}
+			/>
 			<span>{personaName}</span>
 		</span>
 		{#if handoff.status === 'failed' || handoff.status === 'cancelled'}

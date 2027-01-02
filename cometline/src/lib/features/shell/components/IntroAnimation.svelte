@@ -3,10 +3,8 @@
 	import { onMount } from 'svelte';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
-	import { resolvePersona, personaAvatarToken } from '#lib/personas/index.js';
-	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+	import { personaRoster } from '#lib/personas/roster.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
-	import { resolveAvatarToken } from '#lib/personas/face-token.js';
 	import { rectStyle } from '#lib/features/chat/first-turn-flight.js';
 	import { normalizeHeroComposerAppearance } from '#lib/hero-composer-appearance.js';
 	import { INTRO_BEATS as T } from '#lib/features/shell/intro-timeline.js';
@@ -25,17 +23,7 @@
 	let showFlyIcon = $state(false);
 	let flyIconStyle = $state('');
 
-	let resolvedPersona = $derived(
-		resolvePersona(
-			settingsStore.settings.app.personaId,
-			settingsStore.settings.app.personas.custom
-		)
-	);
-	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona));
-	let avatarToken = $derived(
-		personaAvatarToken(resolvedPersona, settingsStore.settings.app.personas.custom)
-	);
-	let face = $derived(resolveAvatarToken(avatarToken, resolvedPersona.id).kind !== 'image');
+	let face = $derived(!personaRoster.current.hasImageAvatar);
 
 	let heroGlowColor = $derived(
 		normalizeHeroComposerAppearance(settingsStore.settings.appearance.heroComposer).glowColor
@@ -117,7 +105,11 @@
 
 {#if showFlyIcon}
 	<div class={['fly-icon', { face }]} style={flyIconStyle} aria-hidden="true">
-		<PersonaMark {avatarSrc} {avatarToken} seed={resolvedPersona.id} />
+		<PersonaMark
+			avatarSrc={personaRoster.current.avatarSrc}
+			avatarToken={personaRoster.current.avatarToken}
+			seed={personaRoster.current.id}
+		/>
 	</div>
 {/if}
 
@@ -137,9 +129,9 @@
 
 	<IntroTitleCard
 		bind:projectIconRef
-		{avatarSrc}
-		{avatarToken}
-		seed={resolvedPersona.id}
+		avatarSrc={personaRoster.current.avatarSrc}
+		avatarToken={personaRoster.current.avatarToken}
+		seed={personaRoster.current.id}
 		{showWordmark}
 		{showTagline}
 		{showFlyIcon}

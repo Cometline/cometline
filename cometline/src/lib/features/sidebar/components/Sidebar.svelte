@@ -28,7 +28,7 @@
 	import { loadWorkspacePaths } from '#lib/workspaces/load-workspace-paths.js';
 	import { deleteEmptyWorkspaceRegistration } from '#lib/features/sidebar/delete-empty-workspace.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
-	import { resolvePersona } from '#lib/personas/index.js';
+	import { personaRoster } from '#lib/personas/roster.svelte.js';
 	import SpacePicker from './sidebar/SpacePicker.svelte';
 
 	const WORKSPACE_GROUP_FLIP = { duration: 240 };
@@ -50,13 +50,9 @@
 		return current?.workspace_path ?? shellStore.sidebarOrderWorkspacePath;
 	});
 	const actions = createSidebarSessionActions();
-	const custom = $derived(settingsStore.settings.app.personas.custom);
-	const options = $derived.by(() => {
-		const ids = new Set(['orb', ...custom.map(({ id }) => id)]);
-		return Array.from(ids, (id) => resolvePersona(id, custom));
-	});
+	const options = $derived(personaRoster.members);
 	const spaceId = $derived(activeSpaceId());
-	const active = $derived(resolvePersona(spaceId, custom));
+	const active = $derived(personaRoster.resolveSpace(spaceId));
 	const tint = $derived(spaceTint(spaceId, settingsStore.settings.app.personas));
 	let searchQuery = $state('');
 	let searchInput = $state<HTMLInputElement | null>(null);
