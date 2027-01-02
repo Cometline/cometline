@@ -271,7 +271,7 @@ func (a *App) handleAbortSession(c *gin.Context) {
 			}
 		}
 	}
-	a.cancelHandoffs(sessID)
+	a.handoffs.Cancel(sessID)
 	if !a.turns.Cancel(sessID) {
 		if sess.ParentSessionID != "" {
 			c.JSON(http.StatusAccepted, statusResponse{Status: "aborting"})

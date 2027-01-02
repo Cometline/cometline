@@ -15,7 +15,6 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/processctl"
 	"github.com/Cometline/cometline/cometmind/internal/runtime"
 	"github.com/Cometline/cometline/cometmind/internal/server"
-	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
 	"github.com/spf13/cobra"
 	"go.uber.org/zap"
 )
@@ -124,18 +123,13 @@ func newServeEngine(ctx context.Context, rt *runtime.Runtime) (http.Handler, err
 			rt.SetJobSettings(s)
 		},
 		Turns:        rt.StartTurns(ctx),
+		Handoffs:     rt.EnableHandoffs(ctx),
 		ACPMgr:       rt.ACPManager(),
 		MCPMgr:       rt.MCPManager(),
 		SubagentOrch: rt.SubagentOrchestrator(),
 		Curator:      rt.Curator,
 		Questions:    rt.Questions(),
 		Todos:        rt.Todos(),
-		BindHandoff: func(handoff spaces.HandoffFunc) {
-			rt.Handoff = handoff
-		},
-		BindHandoffResults: func(take func(string) string) {
-			rt.TakeHandoffResults = take
-		},
 	})
 	if err != nil {
 		return nil, err

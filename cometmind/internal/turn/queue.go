@@ -20,7 +20,8 @@ import (
 type Notice struct {
 	Marker string
 	Reply  event.HandoffReply
-	Nudge  string
+	// Nudge is the complete text the model reads on its next step.
+	Nudge string
 	// Carry adds values to the context of a follow-up turn for this notice.
 	Carry func(context.Context) context.Context
 }
@@ -90,16 +91,25 @@ func (s *Service) ClearQueue(sessionID string) {
 	delete(s.queues, sessionID)
 }
 
-// HasQueued reports whether input is waiting for the session.
+// HasQueued reports whether input is waiting for the session's running turn.
 func (s *Service) HasQueued(sessionID string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return len(s.queues[sessionID]) > 0
+	h := s.active[sessionID]
+	return len(s.queues[sessionID]) > 0 || (h != nil && h.opening != "")
 }
 
 // Take pops one queued entry for a running turn and persists it. An entry
 // that cannot be persisted stays queued.
 func (s *Service) Take(ctx context.Context, sessionID string) (agent.SteerConsumption, error) {
+	s.mu.Lock()
+	if h := s.active[sessionID]; h != nil && h.opening != "" {
+		nudge := h.opening
+		h.opening = ""
+		s.mu.Unlock()
+		return agent.SteerConsumption{Applied: true, Nudge: nudge}, nil
+	}
+	s.mu.Unlock()
 	taken, _, _ := s.take(ctx, sessionID)
 	return taken, nil
 }
@@ -168,7 +178,7 @@ func (s *Service) persistQueued(ctx context.Context, sessionID string, q queued)
 		if _, err := s.sessions.AppendSystemMessage(ctx, sessionID, n.Marker); err != nil {
 			return agent.SteerConsumption{}, err
 		}
-		return agent.SteerConsumption{Event: event.QueuePoppedHandoff(q.id, n.Reply), HandoffNudge: n.Nudge}, nil
+		return agent.SteerConsumption{Event: event.QueuePoppedHandoff(q.id, n.Reply), Nudge: n.Nudge}, nil
 	}
 	msg := q.msg
 	saved, err := s.sessions.AppendUserMessageContent(ctx, sessionID, msg.Blocks, msg.DisplayText, msg.Contexts)
@@ -269,8 +279,11 @@ func (s *Service) prepareFollowUp(ctx context.Context, sessionID string) (*Turn,
 		carry = s.queuedCarry(sessionID)
 	}
 	t.carry(carry)
-	if taken.HandoffNudge != "" {
-		t.ctx = context.WithValue(t.ctx, agent.HandoffResultContextKey{}, taken.HandoffNudge)
+	if taken.Nudge != "" {
+		s.mu.Lock()
+		h.opening = taken.Nudge
+		s.mu.Unlock()
+		t.input.OpensWithSteer = true
 	}
 	s.stream.Publish(sessionID, h.lease.RunID(), taken.Event)
 	t.heartbeat = jobs.StartHeartbeatDuringTurn(t.ctx, s.jobs, sessionID)

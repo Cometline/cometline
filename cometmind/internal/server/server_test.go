@@ -12,6 +12,7 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/event"
+	"github.com/Cometline/cometline/cometmind/internal/handoff"
 	"github.com/Cometline/cometline/cometmind/internal/interact"
 	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/session"
@@ -41,6 +42,9 @@ func newTestServer(db *sql.DB, deps Deps, newRunner RunnerFactory) (*gin.Engine,
 		Events:   deps.Events,
 		Config:   deps.Config,
 	}, newRunner)
+	if deps.Handoffs == nil {
+		deps.Handoffs = handoff.New(handoff.Deps{Sessions: deps.Sessions, Turns: deps.Turns})
+	}
 	return New(deps)
 }
 

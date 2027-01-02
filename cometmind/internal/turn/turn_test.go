@@ -462,3 +462,28 @@ func TestCompactionExcludesTurns(t *testing.T) {
 	finish()
 	eventually(t, "delegated input", func() bool { return len(f.transcript()) == 2 })
 }
+
+func TestWaitIdle(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	if err := f.svc.WaitIdle(t.Context(), f.sess.ID); err != nil {
+		t.Fatal(err)
+	}
+	admitted := f.admit(f.request("hello"))
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := f.svc.WaitIdle(ctx, f.sess.ID); !errors.Is(err, context.Canceled) {
+		t.Fatalf("WaitIdle() with cancelled context = %v", err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- f.svc.WaitIdle(t.Context(), f.sess.ID) }()
+	select {
+	case <-done:
+		t.Fatal("WaitIdle() returned while the turn ran")
+	case <-time.After(20 * time.Millisecond):
+	}
+	admitted.Close()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}

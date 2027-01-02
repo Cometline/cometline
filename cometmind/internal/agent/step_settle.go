@@ -111,7 +111,7 @@ func (r *Runner) persistAssistantStep(
 	return persistedToolIDs, incompleteToolCalls, nil
 }
 
-// continueForFollowUp injects subagent results, unread persona handoff results,
+// continueForFollowUp injects subagent results, queued input,
 // or the job completion gate, or finishes the turn when none applies.
 func (r *Runner) continueForFollowUp(ctx context.Context, s *turnState) (stepOutcome, error) {
 	if collected, waited, err := r.collectActiveSubagentResults(ctx, s.turn.ID); err != nil {
@@ -127,11 +127,6 @@ func (r *Runner) continueForFollowUp(ctx context.Context, s *turnState) (stepOut
 		s.ch <- event.Errorf(err.Error(), "steer")
 		return stepDone, err
 	} else if applied {
-		s.steps++
-		return stepAgain, nil
-	}
-	if collected := r.takeHandoffResults(s.turn.ID); collected != "" {
-		s.nudges.handoffResults = collected
 		s.steps++
 		return stepAgain, nil
 	}

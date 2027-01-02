@@ -57,6 +57,7 @@ func newSessionEventTestServer(t *testing.T) *sessionEventTestServer {
 		Config:   &config.Config{DefaultProviderID: "provider", DefaultModelID: "model"},
 		Sessions: sessions,
 		Turns:    turns,
+		Handoffs: &fakeHandoffs{},
 		Events:   events,
 	})
 	if err != nil {
