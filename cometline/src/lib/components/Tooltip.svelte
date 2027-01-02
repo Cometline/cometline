@@ -12,12 +12,15 @@
 		action,
 		disabled = false,
 		delay = 350,
+		wrap = false,
 		children
 	}: {
 		label: string;
 		action?: ShortcutAction;
 		disabled?: boolean;
 		delay?: number;
+		/** Wrap long text, such as a truncated title, onto several lines. */
+		wrap?: boolean;
 		children: Snippet;
 	} = $props();
 
@@ -141,6 +144,7 @@
 		<span
 			class="tooltip-bubble"
 			class:placed
+			class:wrap
 			id={tipId}
 			role="tooltip"
 			use:portal
@@ -187,6 +191,15 @@
 		box-shadow: 0 6px 18px var(--ink-alpha-10);
 		opacity: 0;
 		visibility: hidden;
+	}
+
+	.tooltip-bubble.wrap {
+		box-sizing: border-box;
+		width: max-content;
+		max-width: min(360px, calc(100vw - var(--space-16)));
+		line-height: 1.4;
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 
 	.tooltip-bubble.placed {
