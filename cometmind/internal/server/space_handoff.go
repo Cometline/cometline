@@ -457,10 +457,7 @@ func (a *App) appendHandoffQuestion(ctx context.Context, from session.Session, i
 }
 
 func handoffTitle(text string) string {
-	title := strings.TrimSpace(text)
-	if len(title) > 80 {
-		title = title[:80] + "…"
-	}
+	title := session.TitleFromText(text)
 	if title == "" {
 		return "Handoff"
 	}

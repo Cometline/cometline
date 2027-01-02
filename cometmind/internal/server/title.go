@@ -17,7 +17,6 @@ import (
 const titleSystemPrompt = "You generate short, descriptive titles for chat conversations. " +
 	"Reply with only the title: 3 to 6 words, no quotes, no trailing punctuation, no markdown."
 
-const maxTitleLen = 80
 const titleLLMTimeout = 20 * time.Second
 
 // maybeGenerateTitle sets the session title from its first user message. It runs
@@ -111,7 +110,7 @@ func plainTextTitle(blocks []session.ContentBlock, displayText string) string {
 	if title == "" {
 		return "Image"
 	}
-	return truncateTitle(title)
+	return session.TitleFromText(title)
 }
 
 // sanitizeTitle strips wrapping quotes/whitespace and enforces the length cap.
@@ -124,13 +123,5 @@ func sanitizeTitle(title string) string {
 	if idx := strings.IndexAny(title, "\r\n"); idx >= 0 {
 		title = strings.TrimSpace(title[:idx])
 	}
-	return truncateTitle(title)
-}
-
-func truncateTitle(title string) string {
-	r := []rune(title)
-	if len(r) > maxTitleLen {
-		return string(r[:maxTitleLen]) + "…"
-	}
-	return title
+	return session.TitleFromText(title)
 }
