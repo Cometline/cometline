@@ -120,7 +120,7 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 		Config:               r.Config,
 		Provider:             p,
 		Sessions:             r.Sessions,
-		Memory:               r.Memory,
+		Memory:               r.memoryStore(),
 		Registry:             registry,
 		Jobs:                 r.Jobs,
 		MaxSteps:             maxSteps,
@@ -145,6 +145,14 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 		runner.Compactor = &agent.ContextCompactor{Sessions: r.Sessions, Config: r.Config}
 	}
 	return runner, nil
+}
+
+// memoryStore keeps a disabled memory service from becoming a non-nil interface.
+func (r *Runtime) memoryStore() agent.MemoryStore {
+	if r.Memory == nil {
+		return nil
+	}
+	return r.Memory
 }
 
 func (r *Runtime) subagentOrchestratorForRunner(isSubagent bool) *subagent.Orchestrator {
@@ -261,7 +269,7 @@ func (r *Runtime) RunnerForInbox(sess session.Session, workspacePath string, reg
 		Config:       r.Config,
 		Provider:     p,
 		Sessions:     r.Sessions,
-		Memory:       r.Memory,
+		Memory:       r.memoryStore(),
 		Registry:     registry,
 		Jobs:         r.Jobs,
 		MaxSteps:     maxSteps,
