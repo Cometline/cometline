@@ -5,7 +5,7 @@ import {
 	forkSession,
 	type JobResource
 } from '#lib/client/cometmind.js';
-import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+import type { ChatTurnPayload } from '#lib/types.js';
 import { modelStore } from '#lib/stores/model.svelte.js';
 import { sessionStore } from '#lib/stores/session.svelte.js';
 import { shellStore } from '#lib/stores/shell.svelte.js';

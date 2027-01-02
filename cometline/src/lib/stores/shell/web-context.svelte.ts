@@ -1,5 +1,5 @@
 import { getActiveSessionId } from '#lib/active-session.js';
-import type { WebContext } from '#lib/actions/start-chat.js';
+import type { WebContext } from '#lib/types.js';
 
 export type PendingPageContext = {
 	kind: 'page';

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { onDestroy, onMount, tick } from 'svelte';
-	import type { QueuedMessage } from '#lib/actions/chat-turn-queue.js';
-	import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+	import type { ChatTurnPayload, QueuedMessage } from '#lib/types.js';
 	import { modelStore, type ModelOption } from '#lib/stores/model.svelte.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
 	import { shellStore } from '#lib/stores/shell.svelte.js';

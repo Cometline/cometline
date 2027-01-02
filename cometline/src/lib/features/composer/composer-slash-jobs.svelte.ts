@@ -1,5 +1,5 @@
 import { tick } from 'svelte';
-import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+import type { ChatTurnPayload } from '#lib/types.js';
 import { buildJobExecutionPrompt, claimJob, listJobs } from '#lib/client/cometmind.js';
 import type { ComposerInputRef } from '#lib/features/composer/composer-input-ref.js';
 import { createMenuHighlight } from '#lib/features/composer/menu-highlight.svelte.js';

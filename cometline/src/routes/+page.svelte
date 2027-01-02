@@ -11,7 +11,7 @@
 	import { openSettings } from '#lib/actions/open-settings.js';
 	import { bootstrapHomeSession } from '#lib/actions/bootstrap-home-session.js';
 	import { createNewSession } from '#lib/actions/create-new-session.js';
-	import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+	import type { ChatTurnPayload } from '#lib/types.js';
 	import { foreground } from '#lib/stores/foreground.svelte.js';
 	import { composerHistoryStore } from '#lib/stores/composer-history.svelte.js';
 	import { gotoSession } from '#lib/routes/session-route.js';

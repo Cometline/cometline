@@ -6,7 +6,7 @@ import {
 	streamSessionEvents
 } from '#lib/client/cometmind.js';
 import type { ChatItem } from '#lib/types.js';
-import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+import type { ChatTurnPayload } from '#lib/types.js';
 import { contextCompactionStore } from '#lib/features/chat/context-compaction.svelte.js';
 import { messageContextRefsFromWebContexts } from '#lib/features/chat/message-context.js';
 import { sessionStore } from '#lib/stores/session.svelte.js';
