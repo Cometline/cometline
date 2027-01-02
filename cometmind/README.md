@@ -36,8 +36,8 @@ internal/
     job_handlers.go    jobs, leases, events, completion, settings
     scheduled_job_handlers.go deferred and recurring job definitions
     mcp_handlers.go    MCP status, tools, reconnect, OAuth start
-    run_manager.go     per-session single in-flight run control
   runtime/           shared composition root (config · DB · services · runner factory)
+  turn/              turn lifecycle: lease, input, events, errors, per-session queue
   agent/runner.go    core agent loop (multi-step tool iteration, default 100 steps)
   agent/request.go   builds cometsdk.Request from session history + memory + skills
   agent/contextwindow.go context budget and transcript compaction helpers

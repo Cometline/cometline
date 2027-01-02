@@ -491,6 +491,7 @@ cometmind/
     +-- sqlite/        opens SQLite and applies pragmas
     +-- subagent/      in-process subagent control
     +-- tools/         tool registry (composition root); families must not import it
+    +-- turn/          turn lifecycle and per-session input queue
     +-- usage/         token-usage and cost aggregation
     +-- wakeup/        coalesced signals for background workers
     +-- wiki/          workspace wiki files and links
@@ -547,11 +548,11 @@ A fresh database is built from `schema.sql`. Upgrades are the embedded files in 
 
 ## HTTP/SSE Server
 
-The server is a Gin app built by `server.New` in `cometmind/internal/server/server.go`. It takes explicit dependencies in `server.Deps`, including a runner factory and optional `RunManager`. Routes come from the generated Gin strict server in `cometmind/internal/apigen` (`server.gen.go`). Hand-registered exclusions in `internal/server/routes.go` are `postSessionMessage`, `streamSessionEvents`, `streamRuntimeEvents`, `getSessionMedia`, `getMediaContent`, and `exportSkill`. The spec documents two error shapes, and both remain: `{error:{code,message}}` (`ErrorResponse`) and `{"error":"string"}` (`SimpleErrorResponse`). depguard does not exempt `cmd/session.go` or `internal/session/wire.go`.
+The server is a Gin app built by `server.New` in `cometmind/internal/server/server.go`. It takes explicit dependencies in `server.Deps`, including the `turn.Service` that the runtime owns. Routes come from the generated Gin strict server in `cometmind/internal/apigen` (`server.gen.go`). Hand-registered exclusions in `internal/server/routes.go` are `postSessionMessage`, `streamSessionEvents`, `streamRuntimeEvents`, `getSessionMedia`, `getMediaContent`, and `exportSkill`. The spec documents two error shapes, and both remain: `{error:{code,message}}` (`ErrorResponse`) and `{"error":"string"}` (`SimpleErrorResponse`). depguard does not exempt `cmd/session.go` or `internal/session/wire.go`.
 
-`handlePostMessage` is the critical endpoint in `cometmind/internal/server/messages.go`. It validates input, loads the session and workspace, builds a runner, acquires the per-session run lock, persists the user message, sets SSE headers, runs the agent, writes every event with `writeSSE`, and flushes.
+`handlePostMessage` is the critical endpoint in `cometmind/internal/server/messages.go`. It validates input, loads the session and workspace, and submits the message to `turn.Service`. When a turn is admitted it sets SSE headers, writes every event with `writeSSE`, and flushes.
 
-`RunManager` enforces one active run per session. This prevents overlapping writes and interleaved streams for the same conversation.
+`internal/turn` runs every in-process turn of `serve`: HTTP messages, handoffs, queued follow-ups, and the autonomy and inbox workers. It enforces one active run per session, builds the runner, persists the input and title, keeps the job heartbeat, publishes `run_started` and `run_finished`, records failures in the transcript, and releases the lease before `done`. Input for a busy session waits in a per-session queue that the finished turn drains. The gateway keeps its own lease handling and mirrors its runs through `ApplyRemote`.
 
 Local CORS allows Vite dev origins, localhost, packaged `app://`, `file://`, empty origin, and `null`; see `localCORS` in `cometmind/internal/server/server.go`.
 
