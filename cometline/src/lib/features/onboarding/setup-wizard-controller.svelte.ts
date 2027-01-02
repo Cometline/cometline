@@ -33,6 +33,7 @@ export function createSetupWizardController() {
 	// Draft built from current settings so the wizard edits don't leak if
 	// the user cancels.
 	const initialDraft = cloneCurrentSettings();
+	let base = cloneCurrentSettings();
 	const initialSelectedIds = initialSelectedProviderIds(initialDraft.providers);
 	const initialDefaultId = initialDefaultProviderId(
 		initialDraft.defaultProviderId,
@@ -219,9 +220,11 @@ export function createSetupWizardController() {
 		try {
 			await settingsStore.save(finalDraft, {
 				exception: 'setup-wizard',
+				base,
 				memory: hasEmbedding ? (memoryPayload ?? undefined) : undefined
 			});
 			draft = cloneCurrentSettings();
+			base = cloneCurrentSettings();
 			await settingsStore.savePreferences({ hasCompletedSetup: true });
 			settingsSaved = true;
 			connecting = true;

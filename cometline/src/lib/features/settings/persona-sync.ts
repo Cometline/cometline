@@ -17,7 +17,7 @@ export function createReplyGuard() {
 }
 
 /**
- * Saves with an optimistic check. When Electron reports `conflict` and the user
+ * Saves with an optimistic check. When CometMind reports `conflict` and the user
  * agrees to overwrite, saves once more without the check.
  */
 export async function saveUnlessConflict<Guard, T>(options: {

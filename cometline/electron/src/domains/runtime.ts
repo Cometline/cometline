@@ -20,8 +20,7 @@ import path from 'node:path';
 
 import type { CommandEnterModifiers } from '../../../src/lib/keyboard-shortcuts.js';
 import { defaultSettings } from '../../../src/lib/features/settings/schema.js';
-import type { ProviderSettings } from '../../../src/lib/types.js';
-import { createOllamaService } from '../services/ollama.js';
+import type { DesktopSettings } from '../../../src/lib/features/settings/settings-patch.js';
 import type { SettingsFileResult } from '../shared/api.js';
 import { EVENT_CHANNELS, type EventChannel } from '../shared/ipc-channels.js';
 import { createAppIcons } from './app-icons.js';
@@ -32,8 +31,6 @@ import { createBrowserSearchBridge } from './browser-search.js';
 import { createCometMindLifecycle } from './cometmind-lifecycle.js';
 import { createLinuxTrayHostProbe } from './linux-tray-host.js';
 import { createMediaClipboard } from './media-clipboard.js';
-import { createPersonaResolution } from './persona-resolution.js';
-import { createPersonas } from './personas.js';
 import {
 	PDF_PREVIEW_SCHEME,
 	createPdfPreviewRegistry,
@@ -174,18 +171,9 @@ export function initializeRuntime() {
 		}
 	};
 
-	const ollama = createOllamaService({
-		sendProgress: (payload: object) => {
-			for (const window of BrowserWindow.getAllWindows()) {
-				if (!window.isDestroyed())
-					window.webContents.send(EVENT_CHANNELS.onOllamaPullProgress, payload);
-			}
-		}
-	});
 	const browserSearch = createBrowserSearchBridge();
 	const screenCapture = createScreenCaptureBridge({
-		isPreferred: () =>
-			Boolean(settingsDomain.readProviderSettings().app?.screenCapturePreferred)
+		isPreferred: () => Boolean(settingsDomain.readDesktopSettings().app?.screenCapturePreferred)
 	});
 	const terminals = createTerminalManager(() => windows?.getMainWindow() ?? null);
 	const workspaceWatcher = createWorkspaceWatcher({
@@ -207,16 +195,16 @@ export function initializeRuntime() {
 		}
 	}
 
-	function broadcastProviderSettingsChanged(settings: ProviderSettings) {
-		broadcast(EVENT_CHANNELS.onProviderSettingsChanged, settings);
+	function broadcastDesktopSettingsChanged(settings: DesktopSettings) {
+		broadcast(EVENT_CHANNELS.onDesktopSettingsChanged, settings);
 	}
 
 	function watchDesktopSettings() {
 		watchSettingsFile(
 			fs,
 			path.join(os.homedir(), '.cometmind', 'cometline-desktop.json'),
-			() => settingsDomain.readProviderSettings(),
-			broadcastProviderSettingsChanged
+			() => settingsDomain.readDesktopSettings(),
+			broadcastDesktopSettingsChanged
 		);
 	}
 
@@ -230,13 +218,6 @@ export function initializeRuntime() {
 		getMiniWindow: () => windows?.getMiniWindow() ?? null,
 		getTray: () => tray
 	});
-	const personaResolution = createPersonaResolution({
-		homedir: os.homedir,
-		environment: process.env,
-		builtinSoulDirectory: app.isPackaged
-			? process.resourcesPath
-			: path.join(runtimeDirectory, '..')
-	});
 	const settingsDomain = createSettingsDomain({
 		fs,
 		path,
@@ -244,8 +225,6 @@ export function initializeRuntime() {
 		environment: process.env,
 		processId: process.pid,
 		now: Date.now,
-		resolveNextPersonaId: personaResolution.resolveNextPersonaId,
-		resolveSystemPromptPath: personaResolution.resolveSystemPromptPath,
 		getFocusedWindow: () => BrowserWindow.getFocusedWindow(),
 		showOpenDialog: (window, options) =>
 			window instanceof BrowserWindow
@@ -253,35 +232,12 @@ export function initializeRuntime() {
 				: dialog.showOpenDialog(options)
 	});
 
-	function providerEnv(): NodeJS.ProcessEnv {
-		const settings = settingsDomain.readProviderSettings();
-		const runtimeProviders = settings.providers.filter(
-			(provider) => provider.enabled && provider.enabledModels.length > 0
-		);
-		const defaultId = String(settings.defaultProviderId || '').trim();
-		const active =
-			runtimeProviders.find((provider) => provider.id === defaultId) ??
-			runtimeProviders[0] ??
-			settings.providers[0];
-		const model =
-			(active &&
-			settings.defaultModelId &&
-			active.enabledModels?.includes(settings.defaultModelId)
-				? settings.defaultModelId
-				: null) ||
-			active?.enabledModels[0] ||
-			active?.selectedModel ||
-			active?.models[0] ||
-			'';
-		const env: NodeJS.ProcessEnv = {
+	function sidecarEnvironment(): NodeJS.ProcessEnv {
+		return {
 			...process.env,
-			COMETMIND_PROVIDER: active?.id ?? '',
-			COMETMIND_MODEL: model,
-			COMETMIND_LOG_LEVEL: settings.cometmind?.logLevel ?? 'error'
+			...browserSearch.getEnvironment(),
+			...screenCapture.getEnvironment()
 		};
-		if (active?.baseURL) env.COMETMIND_BASE_URL = active.baseURL;
-		if (active?.apiKey) env.COMETMIND_API_KEY = active.apiKey;
-		return { ...env, ...browserSearch.getEnvironment(), ...screenCapture.getEnvironment() };
 	}
 
 	function getLogsDir() {
@@ -318,17 +274,8 @@ export function initializeRuntime() {
 	const cometMind: CometMindLifecycle = createCometMindLifecycle({
 		context: shellContext,
 		resolveBinary: resolveCometMindBinary,
-		providerEnv,
-		getLogPath,
-		getGatewayLogPath: () => getLogPath().replace(/\.log$/, '-gateway.log')
-	});
-	const personas = createPersonas({
-		homedir: os.homedir,
-		environment: process.env,
-		resolution: personaResolution,
-		settings: settingsDomain,
-		broadcast,
-		syncDiscordGateway: cometMind.syncDiscordGateway
+		environment: sidecarEnvironment,
+		getLogPath
 	});
 	const providerAuth = createProviderAuth({
 		fs,
@@ -340,8 +287,7 @@ export function initializeRuntime() {
 		window: {
 			openExternal: shell.openExternal,
 			showMessageBox: (options) => dialog.showMessageBox(options)
-		},
-		ollama
+		}
 	});
 	const routeSignals = createRouteSignals(shellContext);
 	const windowChrome = createWindowChrome(shellContext);
@@ -349,7 +295,7 @@ export function initializeRuntime() {
 	const applicationMenuTray = createApplicationMenuTray({
 		context: shellContext,
 		readShortcuts: () =>
-			settingsDomain.readProviderSettings().shortcuts ?? defaultSettings().shortcuts,
+			settingsDomain.readDesktopSettings().shortcuts ?? defaultSettings().shortcuts,
 		resolveTrayResourcePath: appIcons.resolveTrayResourcePath,
 		resolveTrayIcon: appIcons.resolveTrayIcon,
 		pathExists: fs.existsSync,
@@ -361,7 +307,7 @@ export function initializeRuntime() {
 	const shortcuts = createShortcutCoordinator({
 		context: shellContext,
 		getShortcuts: () =>
-			settingsDomain.readProviderSettings().shortcuts ?? defaultSettings().shortcuts,
+			settingsDomain.readDesktopSettings().shortcuts ?? defaultSettings().shortcuts,
 		routeSignals,
 		showSettingsWindow: async () => windows?.showSettingsWindow(),
 		toggleMiniWindow: async () => windows?.toggleMiniWindow(),
@@ -407,7 +353,6 @@ export function initializeRuntime() {
 		beforeInstall: async () => {
 			relaunchForUpdate = true;
 			stoppingForQuit = true;
-			await personas.stop();
 			await cometMind.stop();
 		}
 	});
@@ -423,16 +368,14 @@ export function initializeRuntime() {
 		windows,
 		terminals,
 		settings: settingsDomain,
-		personas,
 		providerAuth,
-		ollama,
 		cometMind,
 		updater,
 		shortcuts,
 		applicationMenuTray,
 		windowChrome,
 		workspaceWatcher,
-		broadcastProviderSettingsChanged
+		broadcastDesktopSettingsChanged
 	});
 
 	app.whenReady().then(async () => {
@@ -450,9 +393,9 @@ export function initializeRuntime() {
 		if (process.platform === 'darwin' || process.platform === 'linux') {
 			applicationMenuTray.ensureTray();
 		}
-		let startupSettings: ProviderSettings;
+		let startupSettings: DesktopSettings;
 		try {
-			startupSettings = settingsDomain.initializeProviderSettings();
+			startupSettings = settingsDomain.initializeDesktopSettings();
 		} catch {
 			dialog.showErrorBox(
 				'Cannot load settings',
@@ -477,11 +420,6 @@ export function initializeRuntime() {
 		} catch (error) {
 			console.error('Screen capture bridge failed to start:', error);
 		}
-		try {
-			personas.acceptChangeRequests();
-		} catch (error) {
-			console.error('Persona change requests are unavailable:', error);
-		}
 		cometMind.start();
 		const windowReady = windows.createMainWindow();
 		const healthReady = cometMind.waitForHealth();
@@ -490,7 +428,6 @@ export function initializeRuntime() {
 				console.error('CometMind failed to become healthy');
 				return;
 			}
-			void personas.syncGateways();
 		});
 		void windowReady
 			.then(() => {
@@ -541,7 +478,6 @@ export function initializeRuntime() {
 		await screenCapture.stop();
 		terminals.terminateAll();
 		workspaceWatcher.close();
-		await personas.stop();
 		await cometMind.stop();
 		shortcuts.unregisterAll();
 		stoppedForQuit = true;
@@ -557,8 +493,8 @@ export function initializeRuntime() {
 export function watchSettingsFile(
 	fileSystem: Pick<typeof fs, 'watch'>,
 	filePath: string,
-	read: () => ProviderSettings,
-	broadcast: (settings: ProviderSettings) => void
+	read: () => DesktopSettings,
+	broadcast: (settings: DesktopSettings) => void
 ) {
 	try {
 		fileSystem.watch(filePath, () => {

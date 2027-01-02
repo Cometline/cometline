@@ -1,13 +1,11 @@
 import { z } from 'zod';
 import {
 	DEFAULT_HERO_COMPOSER_APPEARANCE,
-	heroComposerForPersona,
-	normalizeHeroComposerAppearance
+	heroComposerForPersona
 } from '#lib/hero-composer-appearance.js';
 import { defaultKeyboardShortcuts, normalizeKeyboardShortcuts } from '#lib/keyboard-shortcuts.js';
 import type {
 	AppSettings,
-	PersonaPreferences,
 	AppearanceSettings,
 	CaretTrailSettings,
 	ProviderConfig,
@@ -18,7 +16,8 @@ import type {
 import {
 	createPersonaRoster,
 	DEFAULT_PERSONA_ID,
-	normalizeCustomPersonas
+	isRosterLoaded,
+	placeholderRoster
 } from '#lib/personas/roster.js';
 import { normalizeOllamaNativeBase } from '#lib/ollama/url.js';
 import { WORKSPACE_PANEL_MAX_RATIO } from '#lib/layout/workspace-panel-width.js';
@@ -223,7 +222,6 @@ function normalizeLogLevel(value: unknown): LogLevel {
 }
 
 export interface CometMindSettings {
-	systemPromptPath: string;
 	logLevel: LogLevel;
 	titleProviderId: string;
 	titleModelId: string;
@@ -517,7 +515,6 @@ export function defaultCometMindStorageSettings(): CometMindStorageSettings {
 
 export function defaultCometMindSettings(workspacePath = ''): CometMindSettings {
 	return {
-		systemPromptPath: '',
 		logLevel: 'error',
 		titleProviderId: '',
 		titleModelId: '',
@@ -623,7 +620,6 @@ export function normalizeCometMindSettings(
 		defaultsDiscord.botTokenEnv;
 
 	return {
-		systemPromptPath: String(input?.systemPromptPath ?? defaults.systemPromptPath).trim(),
 		logLevel: normalizeLogLevel(input?.logLevel ?? defaults.logLevel),
 		titleProviderId: String(input?.titleProviderId ?? defaults.titleProviderId).trim(),
 		titleModelId: String(input?.titleModelId ?? defaults.titleModelId).trim(),
@@ -938,29 +934,6 @@ function defaultAppearance(): AppearanceSettings {
 	};
 }
 
-function normalizePreferences(
-	next: SettingsNormalizeInput,
-	activeId: string
-): Record<string, PersonaPreferences> {
-	const stored = next.app?.personas?.preferences;
-	const legacy = next.appearance?.heroComposerByPersona;
-	const preferences = new Map(Object.entries(personaPreferencesSchema.parse(stored ?? {})));
-	if (stored === undefined || legacy !== undefined) {
-		const glows = new Map(Object.entries(legacy ?? {}));
-		if (!glows.has(activeId) && next.appearance?.heroComposer)
-			glows.set(activeId, next.appearance.heroComposer);
-		for (const [id, glow] of glows) {
-			const current = preferences.get(id);
-			if (!current?.heroComposer)
-				preferences.set(id, {
-					...current,
-					heroComposer: normalizeHeroComposerAppearance(glow)
-				});
-		}
-	}
-	return Object.fromEntries(preferences);
-}
-
 function defaultAppSettings(): AppSettings {
 	return {
 		openAtLogin: false,
@@ -968,7 +941,7 @@ function defaultAppSettings(): AppSettings {
 		hasCompletedSetup: false,
 		hasDismissedSetupWizard: false,
 		personaId: DEFAULT_PERSONA_ID,
-		personas: { custom: [] },
+		personas: placeholderRoster(),
 		miniWindowSessionId: '',
 		miniWindowLastActiveAt: 0,
 		miniWindowInactivityTimeoutMinutes: 30,
@@ -1104,11 +1077,7 @@ export function newProvider(id: string): ProviderConfig {
 	};
 }
 
-export type SettingsNormalizeInput = Partial<ProviderSettings> & {
-	appearance?: AppearanceSettings & {
-		heroComposerByPersona?: Record<string, AppearanceSettings['heroComposer']>;
-	};
-};
+export type SettingsNormalizeInput = Partial<ProviderSettings>;
 
 export function defaultSettings(): ProviderSettings {
 	const providers = DEFAULT_PROVIDERS.map(cloneProvider);
@@ -1126,7 +1095,6 @@ export function defaultSettings(): ProviderSettings {
 
 export interface NormalizeSettingsOptions {
 	fallbackWorkspacePath?: string;
-	systemPromptPath?: string;
 }
 
 export function normalizeSettings(
@@ -1143,18 +1111,19 @@ export function normalizeSettings(
 		next.cometmind,
 		options.fallbackWorkspacePath ?? ''
 	);
-	if (options.systemPromptPath) {
-		cometmind.systemPromptPath = options.systemPromptPath;
-	}
-	const customPersonas = normalizeCustomPersonas(next.app?.personas?.custom);
-	const personaId = createPersonaRoster(customPersonas).resolveSpace(next.app?.personaId).id;
-	const preferences = normalizePreferences(next, personaId);
+	// Only a roster CometMind served counts. Older files kept their own copy here.
+	const personas = isRosterLoaded(next.app?.personas) ? next.app!.personas : placeholderRoster();
+	const chosen = String(next.app?.personaId ?? '').trim();
+	// Keep the choice until the roster is known.
+	const personaId = isRosterLoaded(personas)
+		? createPersonaRoster(personas).resolveSpace(chosen).id
+		: chosen || DEFAULT_PERSONA_ID;
 	return {
 		providers,
 		defaultModelId,
 		defaultProviderId,
 		appearance: {
-			heroComposer: heroComposerForPersona(personaId, preferences),
+			heroComposer: heroComposerForPersona(personaId, personas.preferences),
 			caretTrail: normalizeCaretTrailSettings(next.appearance?.caretTrail),
 			terminal: normalizeTerminalAppearance(next.appearance?.terminal),
 			responseCompleteSound: normalizeResponseCompleteSoundSettings(
@@ -1180,7 +1149,7 @@ export function normalizeSettings(
 					? next.app.hasDismissedSetupWizard
 					: defaultAppSettings().hasDismissedSetupWizard,
 			personaId,
-			personas: { custom: customPersonas, preferences },
+			personas,
 			miniWindowSessionId: String(next.app?.miniWindowSessionId ?? '').trim(),
 			miniWindowLastActiveAt: normalizeMiniWindowLastActiveAt(
 				next.app?.miniWindowLastActiveAt
@@ -1278,44 +1247,6 @@ const heroSchema = z.object({
 		})
 		.optional()
 });
-const modelSchema = z.object({ providerId: z.string().min(1), modelId: z.string().min(1) });
-const personaDiscordSchema = z.object({
-	enabled: z.boolean(),
-	botToken: z.string(),
-	botTokenEnv: z.string(),
-	providerId: z.string(),
-	modelId: z.string(),
-	allowedUsers: z.array(z.string()),
-	allowedChannels: z.array(z.string()),
-	requireMention: z.boolean(),
-	workspacePath: z.string()
-});
-const personaPreferencesSchema = z.record(
-	z.string().min(1),
-	z.object({
-		defaultModel: modelSchema.optional(),
-		heroComposer: heroSchema.optional(),
-		discord: personaDiscordSchema.optional(),
-		legacyModelId: z.string().min(1).optional(),
-		modelImported: z.boolean().optional()
-	})
-);
-const preferenceChanges = z
-	.object({
-		defaultModel: modelSchema.nullable().optional(),
-		heroComposer: heroSchema.nullable().optional(),
-		discord: personaDiscordSchema.nullable().optional()
-	})
-	.strict();
-export const personaPreferencePatchSchema = z
-	.object({
-		id: z.string().min(1),
-		changes: preferenceChanges,
-		expected: preferenceChanges.optional(),
-		importKey: z.string().min(1).optional()
-	})
-	.strict();
-
 const providerSettingsSchema = z.object({
 	providers: z.array(providerConfigSchema).min(1),
 	defaultModelId: z.string(),
@@ -1343,20 +1274,7 @@ const providerSettingsSchema = z.object({
 		hasCompletedSetup: z.boolean(),
 		hasDismissedSetupWizard: z.boolean(),
 		personaId: z.string().min(1),
-		personas: z.object({
-			preferences: personaPreferencesSchema.optional(),
-			custom: z.array(
-				z.object({
-					id: z.string().min(1),
-					name: z.string().min(1),
-					avatarPath: z.string(),
-					job: z.string().optional(),
-					avatarToken: z.string().optional().default(''),
-					soulPath: z.string().min(1),
-					createdAt: z.number()
-				})
-			)
-		}),
+		personas: z.object({ revision: z.number() }),
 		miniWindowSessionId: z.string(),
 		miniWindowLastActiveAt: z.number().int().min(0),
 		miniWindowInactivityTimeoutMinutes: z
@@ -1373,7 +1291,6 @@ const providerSettingsSchema = z.object({
 		screenCapturePreferred: z.boolean()
 	}),
 	cometmind: z.object({
-		systemPromptPath: z.string(),
 		logLevel: z.enum(['debug', 'info', 'warn', 'error']),
 		titleProviderId: z.string(),
 		titleModelId: z.string(),

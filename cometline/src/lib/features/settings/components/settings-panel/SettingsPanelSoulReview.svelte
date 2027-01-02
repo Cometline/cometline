@@ -33,7 +33,7 @@
 		<SettingsSection
 			class="orb-soul-review"
 			title="{personaName} SOUL proposal"
-			description={proposal.meta.reason}
+			description={proposal.reason}
 			>{#snippet actions()}
 				<div class="orb-soul-review-actions">
 					<SettingsButton

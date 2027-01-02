@@ -1,6 +1,7 @@
+import { BASE_URL } from '#lib/client/transport.js';
+
 const FAST_POLL_INTERVAL_MS = 1000;
 const STEADY_POLL_INTERVAL_MS = 10_000;
-const BASE_URL = 'http://127.0.0.1:7700';
 const CONNECTING_GRACE_ATTEMPTS = 30;
 
 type Status = 'connecting' | 'ready' | 'error';

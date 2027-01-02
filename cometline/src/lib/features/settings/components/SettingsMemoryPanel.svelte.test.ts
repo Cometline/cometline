@@ -10,6 +10,7 @@
 // exactly how the original bug slipped through) and asserts that changing the
 // embedding dropdown makes `isDirty()` return true — without first calling
 // `buildSavePayload()` and without `isDirty()` mutating state.
+import { rosterWith, savedPersona } from '#lib/personas/roster.test-helper.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
@@ -91,33 +92,28 @@ function renderPersonaMemory() {
 	const editor = createSettingsPanelPersonaEditor({
 		getApp: () =>
 			({
-				personas: {
-					custom: [
-						{
-							id: 'minako',
-							name: 'Minako',
-							job: '',
-							avatarPath: '',
-							avatarToken: '',
-							soulPath: '/soul',
-							createdAt: 1
-						}
-					],
-					preferences: {}
-				}
+				personas: rosterWith([
+					{
+						id: 'minako',
+						name: 'Minako',
+						job: '',
+						avatarToken: '',
+						createdAt: 1
+					}
+				])
 			}) as never,
 		saveCustomPersona: vi.fn(),
 		deleteCustomPersona: vi.fn()
 	});
-	editor.openPersonaEditorForEdit({
-		id: 'minako',
-		name: 'Minako',
-		job: '',
-		avatarPath: '',
-		avatarToken: '',
-		soulPath: '/soul',
-		createdAt: 1
-	});
+	editor.openPersonaEditorForEdit(
+		savedPersona({
+			id: 'minako',
+			name: 'Minako',
+			job: '',
+			avatarToken: '',
+			createdAt: 1
+		})
+	);
 	editor.setPersonaFilter('memory');
 	return render(SettingsPanelPersonaDialogs, { props: { editor, showSave: false } });
 }

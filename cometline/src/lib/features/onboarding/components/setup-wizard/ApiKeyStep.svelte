@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Check, LoaderCircle, LogIn, RefreshCw } from '@lucide/svelte';
 	import SettingsButton from '#lib/features/settings/components/SettingsButton.svelte';
+	import SecretInput from '#lib/features/settings/components/SecretInput.svelte';
 	import type { ProviderConfig } from '#lib/types.js';
 	import { openOllamaDownloadPage } from '#lib/ollama/client.js';
 	import { providerLabel } from '#lib/features/onboarding/setup-wizard.js';
@@ -147,12 +148,12 @@
 		</StepIntro>
 		<WizardField label="API key">
 			<div class="api-key-row">
-				<input
+				<SecretInput
 					type={showApiKey ? 'text' : 'password'}
 					class="field-input wizard-input"
 					placeholder="Paste your API key"
 					value={provider.apiKey}
-					oninput={(e) => onPatchProvider(provider.id, { apiKey: e.currentTarget.value })}
+					onchange={(apiKey) => onPatchProvider(provider.id, { apiKey })}
 				/>
 				<button class="toggle-visibility" onclick={onToggleShowApiKey} type="button">
 					{showApiKey ? 'Hide' : 'Show'}
@@ -176,7 +177,7 @@
 		gap: var(--space-8);
 	}
 
-	.api-key-row .field-input {
+	.api-key-row :global(.field-input) {
 		flex: 1;
 	}
 

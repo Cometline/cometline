@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { rosterWith, savedPersona } from '#lib/personas/roster.test-helper.js';
+import { notifyPersonasChanged } from '#lib/personas/changes.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { modelStore } from '#lib/stores/model.svelte.js';
@@ -10,23 +12,23 @@ import Section from './components/settings-panel/SettingsPanelPersonaSection.sve
 import Footer from './components/settings-panel/SettingsPanelFooter.svelte';
 import Nav from './components/settings-panel/SettingsPanelNav.svelte';
 
-const souma = {
+const api = vi.hoisted(() => ({ getPersonaSoul: vi.fn(), listSoulReviews: vi.fn() }));
+vi.mock('#lib/client/personas.js', () => api);
+
+const souma = savedPersona({
 	id: 'souma',
 	name: 'Souma',
 	job: 'first',
 	avatarToken: 'f:cloud:curious:berry',
-	avatarPath: '',
-	soulPath: '/soul',
 	createdAt: 1
-};
+});
 const first = { providerId: 'provider', modelId: 'family:one' };
 const next = { ...first, modelId: 'family:two' };
 function setup() {
 	const settings = defaultSettings();
 	const app = $state(settings.app);
 	app.personaId = 'orb';
-	app.personas.custom = [{ ...souma }];
-	app.personas.preferences = {};
+	app.personas = rosterWith([souma]);
 	modelStore.setProviders(
 		[
 			{
@@ -42,9 +44,8 @@ function setup() {
 	);
 	const patchPersonaPreferences = vi.fn().mockResolvedValue(undefined);
 	const saveCustomPersona = vi.fn().mockResolvedValue({ ok: true, persona: souma });
-	vi.stubGlobal('electronAPI', {
-		readBuiltinSoul: async () => ({ ok: true, content: 'test soul' })
-	});
+	api.getPersonaSoul.mockResolvedValue('test soul');
+	api.listSoulReviews.mockResolvedValue([]);
 	const editor = createSettingsPanelPersonaEditor({
 		getApp: () => app,
 		patchPersonaPreferences,
@@ -66,7 +67,7 @@ describe('persona preferences', () => {
 		});
 		await fireEvent.click(screen.getByRole('button', { name: 'Personas' }));
 		expect(onSelect).toHaveBeenCalledWith('personas');
-		app.personas.custom.push({ ...souma, id: 'orb', name: 'Orb', job: '' });
+		app.personas = rosterWith([souma, { ...souma, id: 'orb', name: 'Orb', job: '' }]);
 		app.personas.preferences = { souma: { defaultModel: first } };
 		render(Section, { props: { app, editor } });
 		const orb = screen.getByRole('button', { name: 'Orb' });
@@ -178,7 +179,7 @@ describe('persona preferences', () => {
 		await editor.openPersonaEditorForEdit(souma);
 		editor.preferences.setModel(next);
 		app.personas.preferences = { souma: { defaultModel: first, heroComposer: rose } };
-		app.personas.custom = [{ ...souma, job: 'second' }];
+		app.personas = rosterWith([{ ...souma, job: 'second' }], app.personas.preferences);
 		expect(editor.personaEditorJob).toBe('second');
 		expect(editor.preferences.glow).toEqual(rose);
 		expect(editor.preferences.values.defaultModel).toEqual(next);
@@ -198,7 +199,10 @@ describe('persona preferences', () => {
 	it('omits clean job and avatar on unrelated SOUL saves after a broadcast', async () => {
 		const { app, editor, saveCustomPersona } = setup();
 		await editor.openPersonaEditorForEdit(souma);
-		app.personas.custom = [{ ...souma, job: 'second', name: 'New name' }];
+		app.personas = rosterWith(
+			[{ ...souma, job: 'second', name: 'New name' }],
+			app.personas.preferences
+		);
 		editor.personaEditorSoul = 'new soul';
 		await editor.submitPersonaEditor();
 		expect(saveCustomPersona).toHaveBeenCalledWith({
@@ -212,7 +216,7 @@ describe('persona preferences', () => {
 		const { app, editor, saveCustomPersona } = setup();
 		await editor.openPersonaEditorForEdit(souma);
 		editor.personaEditorJob = '';
-		app.personas.custom = [{ ...souma, job: 'second' }];
+		app.personas = rosterWith([{ ...souma, job: 'second' }], app.personas.preferences);
 		expect(editor.personaEditorJob).toBe('');
 		const conflict = { ok: false, error: 'Persona job changed.' };
 		saveCustomPersona.mockResolvedValueOnce(conflict).mockResolvedValueOnce(conflict);
@@ -235,7 +239,7 @@ describe('persona preferences', () => {
 		await editor.openPersonaEditorForEdit(souma);
 		editor.personaEditorJob = 'draft';
 		editor.preferences.setModel(next);
-		app.personas.custom = [];
+		app.personas = rosterWith([], app.personas.preferences);
 		await editor.submitPersonaEditor();
 		expect(editor.personaEditorError).toContain('removed');
 		expect(saveCustomPersona).not.toHaveBeenCalled();
@@ -245,24 +249,23 @@ describe('persona preferences', () => {
 		const { app, editor } = setup();
 		await editor.openPersonaEditorForEdit(souma);
 		let soul = 'new soul';
-		let broadcast: (settings: { app: typeof app }) => void = () => {};
-		vi.stubGlobal('electronAPI', {
-			readBuiltinSoul: async () => ({ ok: true, content: soul }),
-			onProviderSettingsChanged: (listener: typeof broadcast) => {
-				broadcast = listener;
-				return () => {};
-			}
-		});
+		api.getPersonaSoul.mockImplementation(async () => soul);
 		const stop = editor.watchExternalChanges();
-		app.personas.custom = [{ ...souma, avatarToken: 'f:pebble:curious:cobalt' }];
-		broadcast({ app });
+		app.personas = rosterWith(
+			[{ ...souma, avatarToken: 'f:pebble:curious:cobalt' }],
+			app.personas.preferences
+		);
+		notifyPersonasChanged();
 		await waitFor(() => expect(editor.personaEditorSoul).toBe('new soul'));
 		expect(editor.personaEditorAvatarToken).toContain('pebble');
 		editor.personaEditorSoul = 'draft';
 		editor.personaEditorAvatarToken = 'f:cloud:curious:berry';
-		app.personas.custom = [{ ...souma, avatarToken: 'f:circle:curious:cobalt' }];
+		app.personas = rosterWith(
+			[{ ...souma, avatarToken: 'f:circle:curious:cobalt' }],
+			app.personas.preferences
+		);
 		soul = 'third';
-		broadcast({ app });
+		notifyPersonasChanged();
 		await waitFor(() => expect(editor.personaEditorSoulStale).toBe(true));
 		stop();
 		expect(editor.personaEditorSoul).toBe('draft');
@@ -272,7 +275,7 @@ describe('persona preferences', () => {
 		const { app, editor, saveCustomPersona, patchPersonaPreferences } = setup();
 		const created = { ...souma, id: 'assigned', name: 'New' };
 		saveCustomPersona.mockImplementation(async () => {
-			app.personas.custom.push(created);
+			app.personas = rosterWith([souma, created], app.personas.preferences);
 			return { ok: true, persona: created };
 		});
 		patchPersonaPreferences.mockRejectedValueOnce(new Error('Unable to save'));

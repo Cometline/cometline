@@ -155,7 +155,7 @@ import type {
 	UsageSeriesResponse,
 	UsageEventsResponse
 } from '#lib/generated/cometmind-api/index.js';
-import { client } from '#lib/generated/cometmind-api/client.gen.js';
+import { BASE_URL, CometMindApiError } from './transport';
 import { activeSpaceId } from '#lib/space-id.js';
 import { createSSEParser } from '#lib/sse/parser.js';
 import {
@@ -230,9 +230,7 @@ export type MemorySettings = {
 	embedding: MemoryEmbeddingSettings;
 };
 
-const BASE_URL = 'http://127.0.0.1:7700';
-
-client.setConfig({ baseUrl: BASE_URL });
+export { CometMindApiError };
 
 export class QueuedTurnError extends Error {
 	readonly id?: string;
@@ -243,18 +241,6 @@ export class QueuedTurnError extends Error {
 		this.name = 'QueuedTurnError';
 		this.id = id;
 		this.status = status;
-	}
-}
-
-export class CometMindApiError extends Error {
-	status: number;
-	code: string;
-
-	constructor(status: number, code: string, message: string) {
-		super(message);
-		this.name = 'CometMindApiError';
-		this.status = status;
-		this.code = code;
 	}
 }
 

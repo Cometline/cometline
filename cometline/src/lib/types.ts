@@ -55,10 +55,6 @@ export interface ProviderConfig {
 	manualModels?: string[];
 }
 
-export interface FetchProviderModelsResult {
-	models: string[];
-}
-
 export type TerminalStatus = 'running' | 'exited';
 
 export interface TerminalSnapshot {
@@ -113,16 +109,7 @@ export type {
 } from '#lib/keyboard-shortcuts.js';
 
 import type { CometMindSettings } from '#lib/cometmind-settings.js';
-
-export interface CustomPersona {
-	id: string;
-	name: string;
-	avatarPath: string;
-	avatarToken: string;
-	job?: string;
-	soulPath: string;
-	createdAt: number;
-}
+import type { PersonaSnapshot } from '#lib/personas/roster.js';
 
 export interface PersonaDiscordGateway {
 	enabled: boolean;
@@ -155,8 +142,10 @@ export interface AppSettings {
 	hasSeenIntro: boolean;
 	hasCompletedSetup: boolean;
 	hasDismissedSetupWizard: boolean;
+	/** The space this client has open. */
 	personaId: string;
-	personas: { custom: CustomPersona[]; preferences?: Record<string, PersonaPreferences> };
+	/** The roster CometMind serves. Clients render it and never persist it. */
+	personas: PersonaSnapshot;
 	miniWindowSessionId: string;
 	miniWindowLastActiveAt: number;
 	miniWindowInactivityTimeoutMinutes: number;

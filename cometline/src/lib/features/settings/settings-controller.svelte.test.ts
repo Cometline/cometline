@@ -2,10 +2,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import type { MemorySettings } from '#lib/client/cometmind.js';
-import type { RuntimeReloadOutcome } from '#lib/electron-api.js';
+import type { RuntimeReloadOutcome } from '#lib/client/settings.js';
 import type { ProviderSettings } from '#lib/types.js';
 
-const mocks = vi.hoisted(() => ({ putMemorySettings: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+	putMemorySettings: vi.fn(),
+	getRuntimeSettings: vi.fn(),
+	patchRuntimeSettings: vi.fn()
+}));
+vi.mock('#lib/client/settings.js', () => ({
+	getRuntimeSettings: mocks.getRuntimeSettings,
+	patchRuntimeSettings: mocks.patchRuntimeSettings,
+	fetchProviderModels: vi.fn()
+}));
+vi.mock('#lib/client/personas.js', () => ({
+	listPersonas: vi.fn(async () => {
+		throw new Error('offline');
+	}),
+	patchPersonaPreferences: vi.fn()
+}));
 vi.mock('#lib/client/cometmind.js', () => ({
 	lookupModelCatalog: vi.fn(async () => []),
 	putMemorySettings: mocks.putMemorySettings
@@ -16,11 +31,7 @@ vi.mock('#lib/retention/storage-retention-sync.js', () => ({
 
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { defaultSettings, normalizeSettings } from './schema';
-import {
-	settingsApplyAction,
-	type SettingsApplyException,
-	type SettingsPatch
-} from './settings-apply';
+import { desktopPart, runtimePart, type DesktopPatch } from './settings-patch';
 import { createSettingsController } from './settings-controller.svelte';
 import type { MemoryPanelRef } from './settings-panel-types';
 
@@ -71,28 +82,55 @@ function memorySettings(overrides: Partial<MemorySettings> = {}): MemorySettings
 	};
 }
 
-let onDisk: ProviderSettings;
-let forcedOutcome: RuntimeReloadOutcome | undefined;
-const saveProviderSettings = vi.fn(
-	async (patch: SettingsPatch, exception?: SettingsApplyException) => {
-		const settings = { ...onDisk, ...patch, app: { ...onDisk.app, ...patch.app } };
-		const action = settingsApplyAction(onDisk, settings, exception);
-		onDisk = structuredClone(settings);
-		const reload = forcedOutcome ?? (action === 'none' ? null : { action, healthy: true });
-		return { settings: structuredClone(settings), action, reload };
-	}
-);
+type Doc = Record<string, unknown>;
+const isDoc = (v: unknown): v is Doc => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 
-function useElectron(extra: Record<string, unknown> = {}) {
-	Object.assign(window, { electronAPI: { saveProviderSettings, ...extra } });
+/** Applies a merge patch the way CometMind does. */
+function merge(base: unknown, patch: unknown): unknown {
+	if (!isDoc(patch)) return patch;
+	if (Array.isArray(base)) {
+		return base
+			.filter((item: Doc) => patch[String(item.id)] !== null)
+			.map((item: Doc) => merge(item, patch[String(item.id)] ?? {}));
+	}
+	const out: Doc = isDoc(base) ? { ...base } : {};
+	for (const [key, value] of Object.entries(patch)) {
+		if (value === null) delete out[key];
+		else out[key] = merge(out[key], value);
+	}
+	return out;
 }
 
-beforeEach(() => {
+let onDisk: ProviderSettings;
+let revision = 0;
+let forcedOutcome: RuntimeReloadOutcome | undefined;
+const served = () => ({ settings: runtimePart(structuredClone(onDisk)), revision: `${revision}` });
+const patchRuntime = mocks.patchRuntimeSettings;
+
+const saveDesktopSettings = vi.fn(async (patch: DesktopPatch) => {
+	onDisk = structuredClone({ ...onDisk, ...patch, app: { ...onDisk.app, ...patch.app } });
+	return desktopPart(structuredClone(onDisk));
+});
+
+function useElectron(extra: Record<string, unknown> = {}) {
+	Object.assign(window, { electronAPI: { saveDesktopSettings, ...extra } });
+}
+
+beforeEach(async () => {
 	vi.clearAllMocks();
 	localStorage.clear();
 	forcedOutcome = undefined;
 	onDisk = initialSettings();
-	settingsStore.apply(onDisk);
+	revision += 1;
+	mocks.getRuntimeSettings.mockImplementation(async () => served());
+	patchRuntime.mockImplementation(async (patch: Doc) => {
+		const next = merge(onDisk, patch) as ProviderSettings;
+		const action = next.cometmind.logLevel === onDisk.cometmind.logLevel ? 'reload' : 'restart';
+		onDisk = structuredClone(next);
+		revision += 1;
+		return { ...served(), action, reload: forcedOutcome ?? { action, healthy: true } };
+	});
+	await settingsStore.load();
 	mocks.putMemorySettings.mockImplementation(async (memory: MemorySettings) => memory);
 });
 
@@ -168,10 +206,7 @@ describe('save', () => {
 
 		await controller.save();
 
-		expect(saveProviderSettings).toHaveBeenCalledWith(
-			expect.objectContaining({ defaultModelId: 'two' }),
-			undefined
-		);
+		expect(patchRuntime).toHaveBeenCalledWith({ defaultModelId: 'two' }, undefined);
 		expect(controller.status).toBe('Changes saved. CometMind reloaded.');
 		expect(controller.hasPendingChanges).toBe(false);
 		expect(controller.selectedProviderId).toBe('anthropic');
@@ -201,18 +236,22 @@ describe('save', () => {
 	it('keeps the draft when the write fails', async () => {
 		const controller = createSettingsController();
 		controller.draft.defaultModelId = 'two';
-		saveProviderSettings.mockRejectedValueOnce(new Error('disk full'));
+		patchRuntime.mockRejectedValueOnce(new Error('disk full'));
 		await expect(controller.save()).rejects.toThrow('disk full');
 		expect(controller.draft.defaultModelId).toBe('two');
 		expect(controller.hasPendingChanges).toBe(true);
 	});
 
-	it('saves to localStorage in browser mode', async () => {
+	it('saves runtime settings to CometMind and appearance locally in browser mode', async () => {
 		Reflect.deleteProperty(window, 'electronAPI');
 		const controller = createSettingsController();
 		controller.draft.defaultModelId = 'two';
+		controller.draft.appearance.terminal.fontSize = 20;
 		await controller.save();
-		expect(JSON.parse(localStorage.getItem('cometline-settings')!).defaultModelId).toBe('two');
+		expect(onDisk.defaultModelId).toBe('two');
+		const local = JSON.parse(localStorage.getItem('cometline-settings')!);
+		expect(local.appearance.terminal.fontSize).toBe(20);
+		expect(local).not.toHaveProperty('defaultModelId');
 		expect(controller.status).toBe('Changes saved. CometMind reloaded.');
 	});
 });
@@ -270,9 +309,39 @@ describe('persistDraftForRuntime', () => {
 	it('fails when the reload fell back to a restart', async () => {
 		forcedOutcome = { action: 'restart-fallback', healthy: true, error: 'boom' };
 		const controller = createSettingsController();
-		await expect(controller.persistDraftForRuntime()).rejects.toThrow(
-			'CometMind had to restart instead of reloading in place: boom'
+		await expect(
+			controller.persistDraftForRuntime({ mcp: { enabled: true, servers: [] } })
+		).rejects.toThrow('CometMind had to restart instead of reloading in place: boom');
+	});
+});
+
+describe('followExternal', () => {
+	async function changeElsewhere() {
+		onDisk.cometmind.jobs.leaseMinutes += 5;
+		revision += 1;
+		await settingsStore.refreshRuntime();
+	}
+
+	it('adopts outside changes into a clean draft', async () => {
+		const controller = createSettingsController();
+		await changeElsewhere();
+		controller.followExternal(settingsStore.settings);
+		expect(controller.draft.cometmind.jobs.leaseMinutes).toBe(
+			onDisk.cometmind.jobs.leaseMinutes
 		);
+		expect(controller.hasPendingChanges).toBe(false);
+	});
+
+	it('keeps a dirty draft and saves without reverting outside changes', async () => {
+		const controller = createSettingsController();
+		controller.draft.defaultModelId = 'two';
+		await changeElsewhere();
+		const outside = onDisk.cometmind.jobs.leaseMinutes;
+		controller.followExternal(settingsStore.settings);
+		expect(controller.draft.defaultModelId).toBe('two');
+		await controller.save();
+		expect(onDisk.defaultModelId).toBe('two');
+		expect(onDisk.cometmind.jobs.leaseMinutes).toBe(outside);
 	});
 });
 
@@ -315,7 +384,7 @@ describe('instant edits', () => {
 	it('reports a failed preference save', async () => {
 		useElectron();
 		const controller = createSettingsController();
-		saveProviderSettings.mockRejectedValueOnce('nope');
+		saveDesktopSettings.mockRejectedValueOnce('nope');
 		await controller.setPreference('confirmCloseOnCmdW', false);
 		expect(controller.status).toBe('Failed to save close preference');
 	});
@@ -336,8 +405,7 @@ describe('instant edits', () => {
 			setOpenAtLogin: async () => ({ openAtLogin: false }),
 			getScreenCaptureAccess: async () => ({ status: 'denied', preferred: false }),
 			setScreenCapturePreferred: async () => ({ status: 'granted', preferred: true }),
-			openScreenCaptureSettings: async () => true,
-			selectWorkspacePath: async () => '/picked'
+			openScreenCaptureSettings: async () => true
 		});
 		const controller = createSettingsController();
 		controller.loadDesktopPreferences();
@@ -354,8 +422,5 @@ describe('instant edits', () => {
 
 		await controller.openScreenCaptureSettings();
 		expect(controller.screenCaptureStatus).toBe('denied');
-
-		await controller.pickGatewayWorkspace();
-		expect(controller.draft.cometmind.gateway.discord.workspacePath).toBe('/picked');
 	});
 });

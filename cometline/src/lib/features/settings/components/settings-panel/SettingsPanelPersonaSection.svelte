@@ -14,18 +14,12 @@
 		app: ProviderSettings['app'];
 		editor: ReturnType<typeof createSettingsPanelPersonaEditor>;
 	} = $props();
-	async function installCatalog(persona: PersonaView) {
-		const soul = await window.electronAPI?.readBuiltinSoul(persona.id);
-		await editor.installCatalogPersona(persona.id, persona.name, soul?.ok ? soul.content : '');
-	}
-
 	function edit(persona: PersonaView) {
-		if (persona.saved && !persona.canReset)
-			return editor.openPersonaEditorForEdit(persona.saved);
-		return editor.openBuiltinPersonaEditor(persona.id, persona.name, persona.saved);
+		if (persona.saved && !persona.canReset) return editor.openPersonaEditorForEdit(persona);
+		return editor.openBuiltinPersonaEditor(persona.id, persona.name, persona);
 	}
 
-	const roster = $derived(personaRoster.forRows(app.personas.custom));
+	const roster = $derived(personaRoster.forSnapshot(app.personas));
 	const rows = $derived(roster.members);
 	$effect(() => {
 		if (editor.personaEditorOpen || rows.length === 0) return;
@@ -96,7 +90,7 @@
 		{#if availableCatalog.length > 0}
 			<div class="catalog-personas">
 				{#each availableCatalog as persona (persona.id)}
-					<SettingsButton onclick={() => installCatalog(persona)}>
+					<SettingsButton onclick={() => editor.installCatalogPersona(persona.id)}>
 						Add {persona.name}
 					</SettingsButton>
 				{/each}

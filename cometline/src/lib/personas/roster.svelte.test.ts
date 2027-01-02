@@ -2,35 +2,31 @@
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
-import type { CustomPersona } from '#lib/types.js';
 import { personaRoster } from './roster.svelte';
+import { rosterWith, type SavedRow } from './roster.test-helper';
+
+const getPersonaAvatar = vi.hoisted(() => vi.fn());
+vi.mock('#lib/client/personas.js', () => ({ getPersonaAvatar }));
 
 const dataUrl = 'data:image/png;base64,YQ==';
+const row = (id: string, fields: Partial<SavedRow> = {}): SavedRow => ({
+	id,
+	name: 'Nova',
+	...fields
+});
 
-function row(id: string, fields: Partial<CustomPersona> = {}): CustomPersona {
-	return {
-		id,
-		name: 'Nova',
-		avatarPath: '',
-		avatarToken: '',
-		soulPath: '/SOUL.md',
-		createdAt: 1,
-		...fields
-	};
-}
-
-function install(custom: CustomPersona[], personaId = 'orb') {
-	settingsStore.settings.app.personas = { custom };
+function install(rows: SavedRow[], personaId = 'orb') {
+	settingsStore.settings.app.personas = rosterWith(rows);
 	settingsStore.settings.app.personaId = personaId;
 }
 
 afterEach(() => {
-	vi.unstubAllGlobals();
+	getPersonaAvatar.mockReset();
 	install([]);
 });
 
 describe('persona roster view', () => {
-	it('follows the saved rows and the selected persona', () => {
+	it('follows the roster and the selected persona', () => {
 		const seen: string[] = [];
 		const cleanup = $effect.root(() => {
 			$effect(() => {
@@ -46,7 +42,7 @@ describe('persona roster view', () => {
 		expect(seen).toEqual(['Orb|orb', 'Nova|orb,nova']);
 	});
 
-	it('applies both membership rules to the current settings', () => {
+	it('reads membership from the current roster', () => {
 		install([row('nova')], 'minako');
 		expect(personaRoster.current.id).toBe('minako');
 		expect(personaRoster.spaces.map((p) => p.id)).toEqual(['orb', 'minako', 'souma', 'nova']);
@@ -56,43 +52,36 @@ describe('persona roster view', () => {
 		expect(personaRoster.resolveSpace('ghost').id).toBe('orb');
 	});
 
-	it('presents rows passed in by a component', () => {
-		const view = personaRoster.forRows([row('souma', { name: 'Ren' })]);
+	it('presents a snapshot passed in by a component', () => {
+		const view = personaRoster.forSnapshot(rosterWith([row('souma', { name: 'Ren' })]));
 		expect(view.findMember('souma')?.name).toBe('Ren');
 		expect(personaRoster.findMember('souma')).toBeUndefined();
 	});
 
-	it.each([
-		{ name: 'a token', fields: { avatarToken: '🌙' } },
-		{ name: 'no avatar', fields: {} },
-		{ name: 'a token beside an image', fields: { avatarToken: '🌙', avatarPath: '/a.png' } }
-	])('reads no file for $name', ({ fields }) => {
-		const readPersonaAvatar = vi.fn();
-		vi.stubGlobal('electronAPI', { readPersonaAvatar });
-		install([row('souma', fields)]);
+	it('reads no image for a token', () => {
+		install([row('souma', { avatarToken: '🌙' })]);
 		const persona = personaRoster.resolveSpace('souma');
 		expect(persona.hasImageAvatar).toBe(false);
 		expect(persona.avatarSrc).toBe('');
-		expect(readPersonaAvatar).not.toHaveBeenCalled();
+		expect(getPersonaAvatar).not.toHaveBeenCalled();
 	});
 
-	it('loads an uploaded image once on demand and again after invalidation', async () => {
-		const readPersonaAvatar = vi.fn().mockResolvedValue({ ok: true, dataUrl });
-		vi.stubGlobal('electronAPI', { readPersonaAvatar });
-		install([row('reader', { avatarPath: '/a.png' })]);
+	it('loads an uploaded image once on demand and again for a new revision', async () => {
+		getPersonaAvatar.mockResolvedValue(dataUrl);
+		install([row('reader', { avatarRevision: 'a' })]);
 		const persona = personaRoster.resolveSpace('reader');
 		expect(persona.hasImageAvatar).toBe(true);
-		expect(readPersonaAvatar).not.toHaveBeenCalled();
+		expect(getPersonaAvatar).not.toHaveBeenCalled();
 
 		expect(persona.avatarSrc).toBe('');
 		expect(persona.avatarSrc).toBe('');
 		await vi.waitFor(() => expect(persona.avatarSrc).toBe(dataUrl));
-		expect(readPersonaAvatar).toHaveBeenCalledTimes(1);
+		expect(getPersonaAvatar).toHaveBeenCalledTimes(1);
 
-		personaRoster.invalidateAvatar('reader');
-		expect(persona.avatarSrc).toBe('');
-		await vi.waitFor(() => expect(persona.avatarSrc).toBe(dataUrl));
-		expect(readPersonaAvatar).toHaveBeenCalledTimes(2);
-		personaRoster.invalidateAvatar('reader');
+		install([row('reader', { avatarRevision: 'b' })]);
+		const next = personaRoster.resolveSpace('reader');
+		expect(next.avatarSrc).toBe('');
+		await vi.waitFor(() => expect(next.avatarSrc).toBe(dataUrl));
+		expect(getPersonaAvatar).toHaveBeenCalledTimes(2);
 	});
 });

@@ -1,34 +1,27 @@
-import type { DeleteCustomPersonaResult, SaveCustomPersonaResult } from '#lib/electron-api.js';
+import { listGateways } from '#lib/client/settings.js';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
+import { personaApi, type PersonaSavePayload } from './persona-api';
 import type { PatchPreferences } from './persona-preference-draft.svelte';
-import type { PersonaSavePayload } from './settings-panel-persona-editor.svelte';
-
-const unavailable = {
-	ok: false,
-	error: 'Custom personas are only available in the desktop app.'
-} as const;
 
 async function afterPersonaWrite<T extends { ok: boolean }>(pending: Promise<T>) {
 	const result = await pending;
-	if (result.ok) {
-		const before = settingsStore.settings;
-		const settings = await window.electronAPI?.getProviderSettings?.();
-		if (settings && settingsStore.settings === before) settingsStore.apply(settings);
-	}
+	// The write is stored either way; the next change event catches up.
+	if (result.ok) await settingsStore.refreshPersonas().catch(() => {});
 	return result;
 }
 
-/** The desktop-backed dependencies of the persona editor. */
+/** The CometMind-backed dependencies of the persona editor. */
 export const personaEditorBackend = {
 	getApp: () => settingsStore.settings.app,
+	async gatewayStatus(id: string) {
+		const gateway = (await listGateways()).find((g) => g.persona_id === id);
+		if (!gateway) return '';
+		return gateway.running ? 'Running' : gateway.error || 'Stopped';
+	},
 	patchPersonaPreferences: ((id, changes, expected) =>
 		settingsStore.patchPersonaPreferences(id, changes, expected)) satisfies PatchPreferences,
-	saveCustomPersona: async (payload: PersonaSavePayload): Promise<SaveCustomPersonaResult> =>
-		window.electronAPI?.saveCustomPersona
-			? afterPersonaWrite(window.electronAPI.saveCustomPersona(payload))
-			: unavailable,
-	deleteCustomPersona: async (id: string): Promise<DeleteCustomPersonaResult> =>
-		window.electronAPI?.deleteCustomPersona
-			? afterPersonaWrite(window.electronAPI.deleteCustomPersona(id))
-			: unavailable
+	saveCustomPersona: (payload: PersonaSavePayload) => afterPersonaWrite(personaApi.save(payload)),
+	installPersona: (id: string) => afterPersonaWrite(personaApi.install(id)),
+	resetPersona: (id: string) => afterPersonaWrite(personaApi.reset(id)),
+	deleteCustomPersona: (id: string) => afterPersonaWrite(personaApi.remove(id))
 };

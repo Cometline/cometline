@@ -22,7 +22,7 @@ export function readSettingsFile(fs: FileSystem, path: string) {
 			(error as NodeJS.ErrnoException).code === 'ENOENT' &&
 			!fs.lstatSync(path, { throwIfNoEntry: false })
 		)
-			return { path, text: null, data: {} };
+			return { path, text: null, data: {} as Record<string, unknown> };
 		throw error;
 	}
 	try {
@@ -64,7 +64,7 @@ export function publishSettingsFile(
 
 function retainOriginal(fs: FileSystem, file: Snapshot, processId: number) {
 	if (file.text === null) return;
-	const backup = `${file.path}.pre-persona-preferences.bak`;
+	const backup = `${file.path}.pre-runtime-personas.bak`;
 	// Publish a fully written private file without ever replacing a prior backup.
 	let stat = fs.lstatSync(backup, { throwIfNoEntry: false });
 	if (!stat) {

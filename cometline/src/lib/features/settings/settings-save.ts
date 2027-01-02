@@ -1,6 +1,5 @@
-import type { RuntimeReloadOutcome } from '#lib/electron-api.js';
+import type { RuntimeApplyAction, RuntimeReloadOutcome } from '#lib/client/settings.js';
 import type { SettingsSection } from './pending-settings.js';
-import type { RuntimeApplyAction } from './settings-apply.js';
 
 function runtimeNoteFor(
 	runtimeAction: RuntimeApplyAction,

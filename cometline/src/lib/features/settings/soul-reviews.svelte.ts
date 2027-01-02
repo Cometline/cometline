@@ -1,4 +1,10 @@
-import type { ElectronAPI, SoulReview } from '#lib/electron-api.js';
+import { onPersonasChanged } from '#lib/personas/changes.js';
+import {
+	personaApi,
+	type PersonaActionResult,
+	type PersonaApi,
+	type SoulReview
+} from './persona-api';
 import { createReplyGuard } from './persona-sync';
 
 let reviews = $state.raw<SoulReview[]>([]);
@@ -10,7 +16,7 @@ async function refresh() {
 	const isCurrent = guard.restart();
 	let next: SoulReview[] = [];
 	try {
-		next = (await window.electronAPI?.listSoulReviews?.()) ?? [];
+		next = await personaApi.listSoulReviews();
 	} catch {
 		/* an unreadable list shows nothing to review */
 	}
@@ -31,12 +37,10 @@ export function watchSoulReviews() {
 	if (watchers === 1) {
 		const reload = () => void refresh();
 		window.addEventListener('focus', reload);
-		const stopReviews = window.electronAPI?.onSoulReviewsChanged?.(reload);
-		const stopSettings = window.electronAPI?.onProviderSettingsChanged?.(reload);
+		const stop = onPersonasChanged(reload);
 		detach = () => {
 			window.removeEventListener('focus', reload);
-			stopReviews?.();
-			stopSettings?.();
+			stop();
 		};
 	}
 	void refresh();
@@ -51,11 +55,10 @@ export function watchSoulReviews() {
 
 /** Runs one review action and returns its error message, or '' on success. */
 export async function runSoulReviewAction(
-	action: (api: ElectronAPI) => Promise<{ ok: true } | { ok: false; error: string }>
+	action: (api: PersonaApi) => Promise<PersonaActionResult>
 ) {
-	if (!window.electronAPI) return '';
 	try {
-		const result = await action(window.electronAPI);
+		const result = await action(personaApi);
 		return result.ok ? '' : result.error;
 	} catch (error) {
 		return error instanceof Error ? error.message : String(error);

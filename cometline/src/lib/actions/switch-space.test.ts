@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { rosterWith } from '#lib/personas/roster.test-helper.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { goto } from '$app/navigation';
 import { listAllSessions } from '#lib/client/cometmind.js';
@@ -68,16 +69,14 @@ describe('TestSidebarSwipeRestoresRecentSession', () => {
 		const custom = {
 			id: 'nova',
 			name: 'Nova',
-			avatarPath: '',
 			avatarToken: '',
-			soulPath: '/nova.md',
 			createdAt: 0
 		};
 		settingsStore.apply({
 			...settingsStore.settings,
 			app: {
 				...settingsStore.settings.app,
-				personas: { custom: [custom] }
+				personas: rosterWith([custom])
 			}
 		});
 		const later = session('later', 'nova');
@@ -95,19 +94,17 @@ describe('TestSidebarSwipeRestoresRecentSession', () => {
 		const custom = {
 			id: 'poteto',
 			name: 'Poteto',
-			avatarPath: '',
 			avatarToken: '',
-			soulPath: '/poteto.md',
 			createdAt: 0
 		};
 		settingsStore.apply({
 			...settingsStore.settings,
 			app: {
 				...settingsStore.settings.app,
-				personas: { custom: [custom] }
+				personas: rosterWith([custom])
 			}
 		});
-		expect(settingsStore.settings.app.personas.custom.map((persona) => persona.id)).toContain(
+		expect(settingsStore.settings.app.personas.members.map((persona) => persona.id)).toContain(
 			'poteto'
 		);
 		const running = session('review', 'poteto');

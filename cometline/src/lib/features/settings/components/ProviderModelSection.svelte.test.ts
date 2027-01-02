@@ -5,6 +5,12 @@ import ProviderModelSection from './providers/ProviderModelSection.svelte';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import type { ProviderConfig } from '#lib/types.js';
 
+const fetchProviderModels = vi.hoisted(() => vi.fn());
+vi.mock('#lib/client/settings.js', async (original) => ({
+	...(await original<object>()),
+	fetchProviderModels
+}));
+
 vi.mock('#lib/client/cometmind.js', () => ({
 	lookupModelCatalog: vi.fn(() => Promise.resolve([]))
 }));
@@ -56,12 +62,7 @@ describe('ProviderModelSection manual models', () => {
 	});
 
 	it('shows the failure and keeps manual add available after a failed fetch', async () => {
-		vi.stubGlobal('window', {
-			...window,
-			electronAPI: {
-				fetchProviderModels: vi.fn().mockRejectedValue(new Error('401: bad key'))
-			}
-		});
+		fetchProviderModels.mockReset().mockRejectedValue(new Error('401: bad key'));
 		await settingsStore.fetchModelsFor(provider).catch(() => {});
 
 		const { getByRole, getByLabelText } = renderSection();
@@ -83,12 +84,7 @@ describe('ProviderModelSection manual models', () => {
 
 	it('hides a failure after the key changes', async () => {
 		const failing = { ...provider, id: 'key-change' };
-		vi.stubGlobal('window', {
-			...window,
-			electronAPI: {
-				fetchProviderModels: vi.fn().mockRejectedValue(new Error('401: bad key'))
-			}
-		});
+		fetchProviderModels.mockReset().mockRejectedValue(new Error('401: bad key'));
 		await settingsStore.fetchModelsFor(failing).catch(() => {});
 
 		expect(renderSection(vi.fn(), failing).queryByRole('alert')).not.toBeNull();
@@ -100,10 +96,7 @@ describe('ProviderModelSection manual models', () => {
 
 	it('shows Retrying only for the provider that is retrying', async () => {
 		vi.useFakeTimers();
-		vi.stubGlobal('window', {
-			...window,
-			electronAPI: { fetchProviderModels: vi.fn().mockRejectedValue(new Error('503: busy')) }
-		});
+		fetchProviderModels.mockReset().mockRejectedValue(new Error('503: busy'));
 		const retrying = { ...provider, id: 'retrying' };
 		const done = settingsStore.fetchModelsFor(retrying).catch(() => {});
 		await vi.advanceTimersByTimeAsync(1000);

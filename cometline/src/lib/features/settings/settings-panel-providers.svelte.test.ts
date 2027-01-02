@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProviderConfig, ProviderSettings } from '#lib/types.js';
 
+const fetchProviderModels = vi.hoisted(() => vi.fn());
+vi.mock('#lib/client/settings.js', async (original) => ({
+	...(await original<object>()),
+	fetchProviderModels
+}));
+
 vi.mock('#lib/client/cometmind.js', () => ({
 	lookupModelCatalog: vi.fn(() => Promise.resolve([]))
 }));
@@ -42,11 +48,8 @@ function setup(providers: ProviderConfig[], selectedId = providers[0].id) {
 }
 
 describe('settings panel providers: fetching models', () => {
-	const fetchProviderModels = vi.fn();
-
 	beforeEach(() => {
 		fetchProviderModels.mockReset();
-		vi.stubGlobal('window', { electronAPI: { fetchProviderModels } });
 	});
 
 	afterEach(() => {
@@ -55,12 +58,12 @@ describe('settings panel providers: fetching models', () => {
 
 	it('writes the result to the provider that was fetched, not the one selected later', async () => {
 		const { controller, select, find } = setup([provider('a'), provider('b')]);
-		let finish: (value: { models: string[] }) => void = () => {};
+		let finish: (value: string[]) => void = () => {};
 		fetchProviderModels.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 
 		const pending = controller.fetchModels();
 		select('b');
-		finish({ models: ['m1', 'm2'] });
+		finish(['m1', 'm2']);
 		await pending;
 
 		expect(find('a').models).toEqual(['m1', 'm2']);
@@ -71,12 +74,12 @@ describe('settings panel providers: fetching models', () => {
 		const { controller, find } = setup([
 			provider('a', { models: ['old'], enabledModels: ['old'], selectedModel: 'old' })
 		]);
-		let finish: (value: { models: string[] }) => void = () => {};
+		let finish: (value: string[]) => void = () => {};
 		fetchProviderModels.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 
 		const pending = controller.fetchModels();
 		controller.addModel('typed-during-fetch');
-		finish({ models: ['old', 'new'] });
+		finish(['old', 'new']);
 		await pending;
 
 		expect(find('a').models).toEqual(['old', 'new', 'typed-during-fetch']);
@@ -89,9 +92,9 @@ describe('settings panel providers: fetching models', () => {
 		controller.toggleModel('hand');
 		expect(find('a').enabledModels).toEqual([]);
 
-		fetchProviderModels.mockResolvedValueOnce({ models: ['x', 'y'] });
+		fetchProviderModels.mockResolvedValueOnce(['x', 'y']);
 		await controller.fetchModels();
-		fetchProviderModels.mockResolvedValueOnce({ models: ['y'] });
+		fetchProviderModels.mockResolvedValueOnce(['y']);
 		await controller.fetchModels();
 
 		expect(find('a').models).toEqual(['y', 'hand']);
@@ -100,7 +103,7 @@ describe('settings panel providers: fetching models', () => {
 
 	it('removes a manual model for good, but not a fetched one', async () => {
 		const { controller, find } = setup([provider('a')]);
-		fetchProviderModels.mockResolvedValue({ models: ['x'] });
+		fetchProviderModels.mockResolvedValue(['x']);
 		controller.addModel('hand');
 		await controller.fetchModels();
 

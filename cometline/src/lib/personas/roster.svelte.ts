@@ -1,6 +1,6 @@
+import { getPersonaAvatar } from '#lib/client/personas.js';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
-import type { CustomPersona } from '#lib/types.js';
-import { createPersonaRoster, type Persona } from './roster';
+import { createPersonaRoster, type Persona, type PersonaSnapshot } from './roster';
 
 export interface PersonaView extends Persona {
 	/** Uploaded image as a data URL. Empty until it loads or when there is none. */
@@ -8,54 +8,46 @@ export interface PersonaView extends Persona {
 	readonly hasImageAvatar: boolean;
 }
 
+// Keyed by persona and revision, so a replaced image loads again by itself.
 let images = $state<Record<string, string>>({});
-const pending: Record<string, symbol> = Object.create(null);
+const pending = new Set<string>();
 
-async function loadImage(id: string) {
-	if (Object.hasOwn(images, id) || pending[id]) return;
-	if (typeof window === 'undefined' || !window.electronAPI?.readPersonaAvatar) return;
-	const request = Symbol();
-	pending[id] = request;
+async function loadImage(id: string, key: string) {
+	if (Object.hasOwn(images, key) || pending.has(key)) return;
+	pending.add(key);
 	try {
-		const result = await window.electronAPI.readPersonaAvatar(id);
-		if (result.ok && pending[id] === request) {
-			images = { ...images, [id]: result.dataUrl };
-		}
+		const src = await getPersonaAvatar(id);
+		const kept = Object.entries(images).filter(([other]) => !other.startsWith(`${id}\n`));
+		images = { ...Object.fromEntries(kept), [key]: src };
 	} catch {
 		/* ignore */
 	} finally {
-		if (pending[id] === request) delete pending[id];
+		pending.delete(key);
 	}
-}
-
-function invalidateAvatar(id: string) {
-	delete pending[id];
-	const next = { ...images };
-	delete next[id];
-	images = next;
 }
 
 function present(persona: Persona): PersonaView {
 	const hasImageAvatar = !persona.avatarToken.trim();
+	const key = `${persona.id}\n${persona.avatarRevision}`;
 	return {
 		...persona,
 		hasImageAvatar,
 		// Load lazily so listing members does not fetch every image.
 		get avatarSrc() {
 			if (!hasImageAvatar) return '';
-			if (Object.hasOwn(images, persona.id)) return images[persona.id];
-			void loadImage(persona.id);
+			if (Object.hasOwn(images, key)) return images[key];
+			void loadImage(persona.id, key);
 			return '';
 		}
 	};
 }
 
-const presentRows = (rows: readonly CustomPersona[] | undefined) =>
-	createPersonaRoster(rows, present);
+const presentSnapshot = (snapshot: PersonaSnapshot | undefined) =>
+	createPersonaRoster(snapshot, present);
 
-const live = $derived(presentRows(settingsStore.settings.app.personas.custom));
+const live = $derived(presentSnapshot(settingsStore.settings.app.personas));
 
-/** The roster in the current settings, ready to render. */
+/** The roster CometMind served, ready to render. */
 export const personaRoster = {
 	get members() {
 		return live.members;
@@ -63,14 +55,13 @@ export const personaRoster = {
 	get spaces() {
 		return live.spaces;
 	},
-	/** The persona selected in settings. */
+	/** The persona this client has open. */
 	get current() {
 		return live.resolveSpace(settingsStore.settings.app.personaId);
 	},
 	findMember: (id: unknown) => live.findMember(id),
 	findSpace: (id: unknown) => live.findSpace(id),
 	resolveSpace: (id: unknown) => live.resolveSpace(id),
-	/** The same view over rows a component receives as props. */
-	forRows: presentRows,
-	invalidateAvatar
+	/** The same view over a snapshot a component receives as props. */
+	forSnapshot: presentSnapshot
 };

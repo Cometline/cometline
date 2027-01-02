@@ -19,18 +19,16 @@ describe('modelFetchRetryDelay', () => {
 });
 
 describe('modelFetchErrorMessage', () => {
-	it('drops the Electron IPC prefix', () => {
-		const err = new Error(
-			"Error invoking remote method 'cometline:fetch-provider-models': Error: 401: bad key"
-		);
-		expect(modelFetchErrorMessage(err)).toBe('401: bad key');
+	it('reads the message of an error or any other value', () => {
+		expect(modelFetchErrorMessage(new Error('401: bad key'))).toBe('401: bad key');
+		expect(modelFetchErrorMessage('offline')).toBe('offline');
 	});
 });
 
 describe('isTransientModelFetchError', () => {
 	it.each([
 		'Failed to reach https://x.test/v1/models: fetch failed',
-		"Error invoking remote method 'c': Error: 503: unavailable",
+		'503: unavailable',
 		'429: slow down',
 		'408: timeout'
 	])('retries %s', (message) => {

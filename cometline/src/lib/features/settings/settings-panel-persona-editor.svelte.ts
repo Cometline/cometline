@@ -1,14 +1,15 @@
-import type { AppSettings, CustomPersona } from '#lib/types.js';
+import type { AppSettings } from '#lib/types.js';
 import { createPreferenceDraft, type PatchPreferences } from './persona-preference-draft.svelte';
 import { createReplyGuard, saveUnlessConflict } from './persona-sync';
 import { deleteSession, listAllSessions } from '#lib/client/cometmind.js';
-import type {
-	DeleteCustomPersonaResult,
-	SaveCustomPersonaResult,
-	ElectronAPI
-} from '#lib/electron-api.js';
-import { personaRoster } from '#lib/personas/roster.svelte.js';
-import { createPersonaRoster } from '#lib/personas/roster.js';
+import { onPersonasChanged } from '#lib/personas/changes.js';
+import { createPersonaRoster, type Persona } from '#lib/personas/roster.js';
+import {
+	personaApi,
+	type PersonaActionResult,
+	type PersonaSavePayload,
+	type SavePersonaResult
+} from './persona-api';
 import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
 import {
 	FACE_COLORS,
@@ -21,12 +22,16 @@ import {
 
 export type PersonaAvatarMode = 'face' | 'image';
 
-export type PersonaSavePayload = Parameters<ElectronAPI['saveCustomPersona']>[0];
+export type { PersonaSavePayload };
 export function createSettingsPanelPersonaEditor(deps: {
 	getApp?: () => AppSettings;
 	patchPersonaPreferences?: PatchPreferences;
-	saveCustomPersona: (payload: PersonaSavePayload) => Promise<SaveCustomPersonaResult>;
-	deleteCustomPersona: (id: string) => Promise<DeleteCustomPersonaResult>;
+	saveCustomPersona: (payload: PersonaSavePayload) => Promise<SavePersonaResult>;
+	deleteCustomPersona: (id: string) => Promise<PersonaActionResult>;
+	installPersona?: (id: string) => Promise<SavePersonaResult>;
+	resetPersona?: (id: string) => Promise<PersonaActionResult>;
+	/** Describes the running state of a persona's Discord gateway. */
+	gatewayStatus?: (id: string) => Promise<string>;
 }) {
 	let soulPreviewOpen = $state(false);
 	let soulPreviewText = $state('');
@@ -35,27 +40,44 @@ export function createSettingsPanelPersonaEditor(deps: {
 	let personaEditorOpen = $state(false);
 	let personaFilter = $state<'identity' | 'memory' | 'agent'>('identity');
 	let personaEditorId = $state<string | undefined>(undefined);
-	let original = $state<CustomPersona>();
+	/** The saved profile the editor opened on. Undefined when none was stored. */
+	let original = $state<Persona>();
+	let opened = $state<Persona>();
 	let nameDraft = $state<string>();
 	let jobDraft = $state<string>();
 	let expectedJob = '';
 	let nameBaseline = '';
 	let originalLabel = $state('');
-	const row = $derived(
+	const roster = () => createPersonaRoster(deps.getApp?.().personas);
+	const latest = $derived(
 		deps.getApp
-			? deps.getApp().personas.custom.find((item) => item.id === personaEditorId)
-			: original
+			? createPersonaRoster(deps.getApp().personas).findSpace(personaEditorId)
+			: opened
 	);
+	const row = $derived(latest?.saved ? latest : undefined);
 	const savedName = $derived(row?.name ?? originalLabel);
-	const savedJob = $derived(
-		createPersonaRoster(row ? [row] : []).findSpace(personaEditorId)?.job ?? ''
-	);
+	const savedJob = $derived(latest?.job ?? '');
 	const preferences = createPreferenceDraft(
 		() =>
 			personaEditorId ? (deps.getApp?.().personas.preferences?.[personaEditorId] ?? {}) : {},
 		() => personaEditorId
 	);
 	let savedImage = $state<string>();
+	let gatewayStatus = $state('');
+	async function refreshGatewayStatus() {
+		const id = personaEditorId;
+		if (
+			!id ||
+			!deps.gatewayStatus ||
+			!deps.getApp?.().personas.preferences?.[id]?.discord?.enabled
+		) {
+			gatewayStatus = '';
+			return;
+		}
+		const isCurrent = edit.current();
+		const status = await deps.gatewayStatus(id).catch(() => '');
+		if (isCurrent()) gatewayStatus = status;
+	}
 	const edit = createReplyGuard();
 	const upload = createReplyGuard();
 	function endEdit() {
@@ -63,14 +85,10 @@ export function createSettingsPanelPersonaEditor(deps: {
 		upload.restart();
 		preferences.reset();
 	}
-	function beginEdit(
-		id: string | undefined,
-		persona?: CustomPersona,
-		label = '',
-		builtin = false
-	) {
+	function beginEdit(id: string | undefined, persona?: Persona, label = '', builtin = false) {
 		endEdit();
-		original = persona;
+		opened = persona;
+		original = persona?.saved ? persona : undefined;
 		originalLabel = label;
 		nameDraft = undefined;
 		jobDraft = undefined;
@@ -83,6 +101,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		personaEditorSoulBaseline = '';
 		personaEditorSoulStale = false;
 		personaEditorOpen = true;
+		gatewayStatus = '';
 		return edit.current();
 	}
 
@@ -100,14 +119,14 @@ export function createSettingsPanelPersonaEditor(deps: {
 
 	/** Reads the open persona's SOUL; undefined when unreadable or the editor moved on. */
 	async function readOpenSoul() {
-		if (!personaEditorId || !window.electronAPI?.readBuiltinSoul) return undefined;
+		if (!personaEditorId) return undefined;
 		const isCurrent = edit.current();
-		const soul = await window.electronAPI.readBuiltinSoul(personaEditorId);
+		const soul = await personaApi.readSoul(personaEditorId);
 		return soul.ok && isCurrent() ? soul.content : undefined;
 	}
 
 	async function checkPersonaEditorSoulStale(refreshClean = false) {
-		if (!personaEditorOpen || !personaEditorId || !window.electronAPI?.readBuiltinSoul) {
+		if (!personaEditorOpen || !personaEditorId) {
 			personaEditorSoulStale = false;
 			return;
 		}
@@ -153,11 +172,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		soulPreviewText = 'Loading…';
 		soulPreviewOpen = true;
 		soulPreviewCopied = false;
-		if (!window.electronAPI?.readBuiltinSoul) {
-			soulPreviewText = 'SOUL preview is only available in the desktop app.';
-			return;
-		}
-		const result = await window.electronAPI.readBuiltinSoul(personaId);
+		const result = await personaApi.readSoul(personaId);
 		soulPreviewText = result.ok ? result.content : `Could not load SOUL: ${result.error}`;
 	}
 
@@ -179,20 +194,16 @@ export function createSettingsPanelPersonaEditor(deps: {
 	function openBuiltinPersonaEditor(
 		id: string,
 		label: string,
-		override = deps.getApp?.().personas.custom.find((item) => item.id === id)
+		persona: Persona = roster().resolveSpace(id)
 	) {
-		return openExisting(id, label, override, true);
+		return openExisting(id, label, persona, true);
 	}
-	function openPersonaEditorForEdit(persona: CustomPersona) {
+	function openPersonaEditorForEdit(persona: Persona) {
 		return openExisting(persona.id, persona.name, persona, false);
 	}
-	async function openExisting(
-		id: string,
-		label: string,
-		persona: CustomPersona | undefined,
-		builtin: boolean
-	) {
+	async function openExisting(id: string, label: string, persona: Persona, builtin: boolean) {
 		const isCurrent = beginEdit(id, persona, label, builtin);
+		void refreshGatewayStatus();
 		await loadAvatar(id, persona);
 		if (!isCurrent()) return;
 		const soul = await readOpenSoul();
@@ -201,16 +212,16 @@ export function createSettingsPanelPersonaEditor(deps: {
 		if (!personaEditorSoul) personaEditorSoul = soul;
 	}
 
-	async function loadAvatar(id: string, persona?: CustomPersona) {
+	async function loadAvatar(id: string, persona: Persona) {
 		savedImage = undefined;
 		personaEditorAvatarDataUrl = undefined;
-		const token = createPersonaRoster(persona ? [persona] : []).resolveSpace(id).avatarToken;
+		const token = persona.avatarToken;
 		personaEditorAvatarToken = token ? faceFromToken(token, id) : '';
 		rememberAvatar(personaEditorAvatarToken);
 
 		const isCurrent = upload.restart();
-		if (!token && window.electronAPI?.readPersonaAvatar) {
-			const avatar = await window.electronAPI.readPersonaAvatar(id);
+		if (!token) {
+			const avatar = await personaApi.readAvatar(id);
 
 			if (avatar.ok && isCurrent()) {
 				savedImage = personaEditorAvatarDataUrl = avatar.dataUrl;
@@ -222,46 +233,37 @@ export function createSettingsPanelPersonaEditor(deps: {
 		personaEditorSavedToken !== personaEditorAvatarToken ||
 			savedImage !== personaEditorAvatarDataUrl
 	);
-	function differentAvatar(persona?: CustomPersona) {
+	function differentAvatar(persona?: Persona) {
+		const before = original ?? opened;
 		return (
-			original?.avatarToken !== persona?.avatarToken ||
-			original?.avatarPath !== persona?.avatarPath
+			before?.avatarToken !== persona?.avatarToken ||
+			before?.avatarRevision !== persona?.avatarRevision
 		);
 	}
-	async function refreshOpenProfile(app: AppSettings) {
+	async function refreshOpenProfile() {
 		if (!personaEditorOpen || !personaEditorId || personaEditorBusy) return;
-		const latest = app.personas.custom.find((item) => item.id === personaEditorId);
-		if (!latest && original) return;
-		if (!avatarChanged && differentAvatar(latest)) {
-			original = latest;
-			await loadAvatar(personaEditorId, latest);
+		const next = latest;
+		if (!next || (!next.saved && original)) return;
+		if (!avatarChanged && differentAvatar(next)) {
+			opened = next;
+			original = next.saved ? next : undefined;
+			await loadAvatar(personaEditorId, next);
 		}
 		await checkPersonaEditorSoulStale(true);
 	}
 	function watchExternalChanges() {
-		const stopSoul = window.electronAPI?.onSoulReviewsChanged?.(() => {
-			void checkPersonaEditorSoulStale();
+		return onPersonasChanged(() => {
+			void refreshOpenProfile();
+			if (personaEditorOpen) void refreshGatewayStatus();
 		});
-		const stopSettings = window.electronAPI?.onProviderSettingsChanged?.((settings) => {
-			void refreshOpenProfile(settings.app);
-		});
-		return () => {
-			stopSoul?.();
-			stopSettings?.();
-		};
 	}
 	async function resetBuiltinPersona(id: string) {
-		if (
-			!window.electronAPI?.resetBuiltinPersona ||
-			!window.confirm('Reset the profile, including job, avatar and SOUL?')
-		)
-			return false;
-		const result = await window.electronAPI.resetBuiltinPersona(id);
+		if (!window.confirm('Reset the profile, including job, avatar and SOUL?')) return false;
+		const result = await (deps.resetPersona ?? personaApi.reset)(id);
 		if (!result.ok) {
 			personaEditorError = result.error;
 			return;
 		}
-		personaRoster.invalidateAvatar(id);
 		return true;
 	}
 
@@ -348,7 +350,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 			return false;
 		if (
 			avatarChanged &&
-			differentAvatar(row) &&
+			differentAvatar(latest) &&
 			!window.confirm('Avatar changed elsewhere. Replace it?')
 		)
 			return false;
@@ -379,14 +381,13 @@ export function createSettingsPanelPersonaEditor(deps: {
 				return result.persona;
 			}
 		});
-		original = persona;
+		original = opened = persona;
 		personaEditorId = persona.id;
 		nameDraft = undefined;
 		jobDraft = undefined;
 		personaEditorSoulBaseline = personaEditorSoul;
 		personaEditorSavedToken = personaEditorAvatarToken;
 		savedImage = personaEditorAvatarDataUrl;
-		personaRoster.invalidateAvatar(persona.id);
 
 		return true;
 	}
@@ -424,30 +425,16 @@ export function createSettingsPanelPersonaEditor(deps: {
 		}
 	}
 
-	async function installCatalogPersona(id: string, name: string, soulMarkdown: string) {
+	async function installCatalogPersona(id: string) {
 		personaEditorError = '';
-		const persona = createPersonaRoster(deps.getApp?.().personas.custom).findSpace(id);
-		if (!persona?.canInstall) return;
-		if (!soulMarkdown.trim()) {
-			personaEditorError = 'SOUL content cannot be empty.';
-			return;
-		}
-		const result = await deps.saveCustomPersona({
-			id,
-			name,
-			installOnly: true,
-			soulMarkdown,
-			avatarToken: persona.avatarToken
-		});
-		if (!result.ok) {
-			personaEditorError = result.error;
-			return;
-		}
+		const result = await (deps.installPersona ?? personaApi.install)(id);
+		if (!result.ok) personaEditorError = result.error;
 	}
 
 	async function removeCustomPersona(id: string) {
-		// Members that exist without a saved row cannot be deleted. Electron rejects unknown ids.
-		if (createPersonaRoster().findMember(id)?.canDelete === false) return;
+		// CometMind rejects unknown ids and members that cannot be deleted.
+		const known = roster().findSpace(id);
+		if (known?.canReset) return;
 		const result = await deps.deleteCustomPersona(id);
 		if (!result.ok) {
 			personaEditorError = result.error;
@@ -533,6 +520,9 @@ export function createSettingsPanelPersonaEditor(deps: {
 		},
 		get personaEditorSoulStale() {
 			return personaEditorSoulStale;
+		},
+		get gatewayStatus() {
+			return gatewayStatus;
 		},
 		preferences,
 		openBuiltinPersonaEditor,

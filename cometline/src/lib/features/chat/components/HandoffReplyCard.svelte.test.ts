@@ -8,17 +8,18 @@ const { switchSpace } = vi.hoisted(() => ({
 }));
 
 vi.mock('#lib/actions/switch-space.js', () => ({ switchSpace }));
-vi.mock('#lib/stores/settings.svelte.js', () => ({
-	settingsStore: {
-		settings: {
-			app: {
-				personas: {
-					custom: [{ id: 'kitty', name: 'Kitty', avatarToken: '', avatarPath: '' }]
+vi.mock('#lib/stores/settings.svelte.js', async () => {
+	const { rosterWith } = await import('#lib/personas/roster.test-helper.js');
+	return {
+		settingsStore: {
+			settings: {
+				app: {
+					personas: rosterWith([{ id: 'kitty', name: 'Kitty' }])
 				}
 			}
 		}
-	}
-}));
+	};
+});
 
 const handoff: HandoffReply = {
 	id: 'handoff',

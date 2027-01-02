@@ -11,7 +11,7 @@
 	import { foreground } from '#lib/stores/foreground.svelte.js';
 	import { noteSpacePhase, noteSpaceRun, switchSpace } from '#lib/actions/switch-space.js';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
-	import { personaRoster } from '#lib/personas/roster.svelte.js';
+	import type { ProviderSettings } from '#lib/types.js';
 	import { heroComposerCssVars } from '#lib/hero-composer-appearance.js';
 	import {
 		ensureWorkspace,
@@ -83,6 +83,14 @@
 		};
 		const stopRuntimeEvents = startRuntimeEventStream(
 			(event) => {
+				if (event.type === 'personas_changed') {
+					void refreshPersonas();
+					return;
+				}
+				if (event.type === 'settings_changed') {
+					void refreshRuntime(event.revision);
+					return;
+				}
 				if (event.type === 'run_started' || event.type === 'run_finished') {
 					void noteSpaceRun(event.session_id, event.type === 'run_started');
 				}
@@ -128,7 +136,11 @@
 					inboxStore.applyArchived(event.id, event.open_count);
 				}
 			},
-			() => reconcileActiveSession(runtimeEventDeps)
+			() => {
+				// Changes made while disconnected sent no event.
+				if (settingsLoaded) void refreshFromRuntime();
+				return reconcileActiveSession(runtimeEventDeps);
+			}
 		);
 		void inboxStore.refreshSummary();
 		let skillDraftsTimer: ReturnType<typeof setInterval> | null = null;
@@ -174,25 +186,8 @@
 							}
 						}
 					});
-		const unsubscribeSettingsChanged = window.electronAPI?.onProviderSettingsChanged?.(
-			(settings) => {
-				const id = settings.app.personaId;
-				if (id !== foreground.id) {
-					if (foreground.switching) return;
-					if (settingsLoaded && !isSettingsRoute) {
-						void switchSpace(id, undefined, settings);
-						return;
-					}
-					foreground.id = id;
-					if (settingsLoaded) void loadSessions();
-				}
-				settingsStore.apply(settings);
-			}
-		);
-		const unsubscribePersonaAvatar = window.electronAPI?.onPersonaAvatarChanged?.(
-			(personaId) => {
-				personaRoster.invalidateAvatar(personaId);
-			}
+		const unsubscribeSettingsChanged = window.electronAPI?.onDesktopSettingsChanged?.(
+			(desktop) => followSettings(settingsStore.compose(desktop))
 		);
 		const unsubscribeWorkspaceChanged =
 			window.electronAPI?.onWorkspaceChanged?.(applyWorkspaceChange);
@@ -224,7 +219,6 @@
 			stopSkillDraftToasts();
 			stopStorageRetentionSync?.();
 			unsubscribeSettingsChanged?.();
-			unsubscribePersonaAvatar?.();
 			unsubscribeWorkspaceChanged?.();
 			stopSoulReviews?.();
 			window.removeEventListener('focus', refreshOnFocus);
@@ -245,6 +239,7 @@
 		},
 		refreshModelLimits: () => {
 			void settingsStore.refreshModelLimits();
+			void refreshFromRuntime();
 		},
 		ensureWorkspace: (path) => {
 			void ensureWorkspace(path).catch(() => {});
@@ -261,7 +256,8 @@
 	$effect(() => {
 		boot.sync({
 			connectionReady: settingsLoaded && connectionState.status === 'ready',
-			settingsLoaded,
+			// The setup wizard copies the runtime settings when it opens.
+			settingsLoaded: settingsLoaded && settingsStore.runtimeLoaded,
 			introOpen: shellStore.introOpen,
 			setupOpen: shellStore.setupOpen,
 			setupDismissed:
@@ -271,6 +267,40 @@
 			skipWatch: isMiniRoute || isSettingsRoute
 		});
 	});
+
+	async function refreshFromRuntime() {
+		await Promise.all([refreshRuntime(), refreshPersonas(true)]);
+	}
+
+	async function refreshRuntime(revision?: string) {
+		// The next reconnect tries again.
+		await settingsStore.refreshRuntime(revision).catch(() => {});
+	}
+
+	async function refreshPersonas(force = false) {
+		try {
+			await settingsStore.refreshPersonas(force);
+		} catch {
+			return;
+		}
+		// The open space was deleted.
+		if (settingsLoaded && settingsStore.settings.app.personaId !== foreground.id)
+			followSettings(settingsStore.settings);
+	}
+
+	function followSettings(settings: ProviderSettings) {
+		const id = settings.app.personaId;
+		if (id !== foreground.id) {
+			if (foreground.switching) return;
+			if (settingsLoaded && !isSettingsRoute) {
+				void switchSpace(id, undefined, settings);
+				return;
+			}
+			foreground.id = id;
+			if (settingsLoaded) void loadSessions();
+		}
+		settingsStore.apply(settings);
+	}
 
 	async function initializeWorkspace() {
 		try {

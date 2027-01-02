@@ -1,3 +1,4 @@
+import { rosterWith } from '#lib/personas/roster.test-helper.js';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -28,7 +29,7 @@ describe('settings schema', () => {
 		expect(settings.defaultProviderId).toBe('local-llm');
 		expect(settings.defaultModelId).toBe('qwen2.5');
 		expect(settings).not.toHaveProperty('activeProviderId');
-		expect(settings.cometmind.systemPromptPath).toBe('/tmp/SOUL.md');
+		expect(settings.cometmind).not.toHaveProperty('systemPromptPath');
 		expect(settings.cometmind.storage).toMatchObject({
 			retentionDays: 90,
 			maxSessionsPerWorkspace: 0,
@@ -72,7 +73,6 @@ describe('settings schema', () => {
 		expect(settings.app.hasDismissedSetupWizard).toBe(false);
 		expect(settings.app.screenCapturePreferred).toBe(false);
 		expect(settings.app.confirmBeforeDeletingMedia).toBe(true);
-		expect(settings.cometmind.systemPromptPath).toBe('');
 		expect(settings.cometmind.storage.retentionDays).toBe(90);
 		expect(settings.cometmind.storage.detachedMediaRetentionDays).toBe(30);
 		expect(settings.cometmind.storage.maxSessionsPerWorkspace).toBe(0);
@@ -339,9 +339,16 @@ describe('settings schema', () => {
 		});
 	});
 
-	it('parseAndNormalizeSettings applies systemPromptPath option', () => {
-		const settings = parseAndNormalizeSettings({}, { systemPromptPath: '/tmp/SOUL.md' });
-		expect(settings.cometmind.systemPromptPath).toBe('/tmp/SOUL.md');
+	it('assumes the same defaults CometMind serves', () => {
+		const served = JSON.parse(
+			readFileSync(
+				resolve(process.cwd(), '../cometmind/internal/runtimesettings/defaults.json'),
+				'utf8'
+			)
+		);
+		const { providers, defaultProviderId, defaultModelId, cometmind } =
+			normalizeSettings(defaultSettings());
+		expect(served).toEqual({ providers, defaultProviderId, defaultModelId, cometmind });
 	});
 
 	it('normalizeSettings falls back to the first enabled provider when default is empty', () => {
@@ -393,22 +400,29 @@ describe('settings schema', () => {
 		expect(settings.defaultModelId).toBe('deepseek-v4-flash');
 	});
 
-	it('keeps a catalog persona job when settings are saved', () => {
+	it('keeps the chosen space until a roster arrives and ignores legacy rosters', () => {
 		const settings = defaultSettings();
-		settings.app.personas.custom = [
-			{
-				id: 'minako',
-				name: 'Minako',
-				avatarPath: '',
-				avatarToken: 'f:circle:curious:berry',
-				job: 'Cometline repo work',
-				soulPath: '/tmp/minako/SOUL.md',
-				createdAt: 1
+		const legacy = parseAndNormalizeSettings({
+			...settings,
+			app: {
+				...settings.app,
+				personaId: 'nova',
+				personas: { custom: [{ id: 'nova', name: 'Nova' }] }
 			}
-		];
-		expect(() => validateSettings(settings)).not.toThrow();
-		const saved = parseAndNormalizeSettings(settings);
-		expect(saved.app.personas.custom[0]?.job).toBe('Cometline repo work');
+		});
+		expect(legacy.app.personaId).toBe('nova');
+		expect(legacy.app.personas.members.map((p) => p.id)).toEqual(['orb']);
+		const loaded = normalizeSettings({
+			...legacy,
+			app: { ...legacy.app, personas: rosterWith([{ id: 'nova', job: 'notes' }]) }
+		});
+		expect(loaded.app.personaId).toBe('nova');
+		expect(loaded.app.personas.members[1]?.job).toBe('notes');
+		const gone = normalizeSettings({
+			...loaded,
+			app: { ...loaded.app, personas: rosterWith([]) }
+		});
+		expect(gone.app.personaId).toBe('orb');
 	});
 
 	it('validateSettings rejects empty providers list', () => {
@@ -532,32 +546,11 @@ describe('provider manual models', () => {
 		expect(settings.appearance).not.toHaveProperty('heroComposerByPersona');
 		const other = normalizeSettings({
 			...settings,
-			app: { ...settings.app, personaId: 'souma', personas: { custom: [], preferences: {} } }
+			app: { ...settings.app, personaId: 'souma', personas: rosterWith([]) }
 		});
 		expect(other.appearance.heroComposer.glowColor).toBe('#64b6f4');
 	});
-	it('migrates a legacy global glow onto the previously active persona', () => {
-		const settings = normalizeSettings({
-			...defaultSettings(),
-			appearance: {
-				...defaultSettings().appearance,
-				heroComposer: {
-					presetId: 'rose',
-					glowColor: '#f43f5e',
-					ringColor: '#fb7185'
-				},
-				heroComposerByPersona: undefined as never
-			},
-			app: { ...defaultSettings().app, personaId: 'souma' }
-		});
-
-		expect(settings.app.personas.preferences?.souma?.heroComposer?.presetId).toBe('rose');
-		expect(settings.app.personas.preferences?.orb).toBeUndefined();
-		expect(settings.appearance.heroComposer.presetId).toBe('rose');
-		expect(() => validateSettings(settings)).not.toThrow();
-	});
-
-	it('keeps stored preferences above legacy defaults and never recreates a cleared glow', () => {
+	it('derives the glow from the open space and never recreates a cleared one', () => {
 		const base = defaultSettings();
 		const defaultModel = { providerId: 'p', modelId: 'a:b' };
 		const prefs = {
@@ -568,41 +561,14 @@ describe('provider manual models', () => {
 		};
 		const first = normalizeSettings({
 			...base,
-			app: { ...base.app, personas: { custom: [], preferences: prefs } },
-			appearance: {
-				...base.appearance,
-				heroComposerByPersona: { orb: base.appearance.heroComposer }
-			}
+			app: { ...base.app, personas: rosterWith([], prefs) }
 		});
 		expect(first.appearance.heroComposer.presetId).toBe('blue');
-		delete first.app.personas.preferences!.orb!.heroComposer;
-		const next = parseAndNormalizeSettings(first);
+		const next = parseAndNormalizeSettings({
+			...first,
+			app: { ...first.app, personas: rosterWith([], { orb: { defaultModel } }) }
+		});
 		expect(next.app.personas.preferences).toEqual({ orb: { defaultModel } });
 		expect(next.appearance.heroComposer.presetId).toBe('clay');
-	});
-	it('applies the active space glow after a persona switch', () => {
-		const base = defaultSettings();
-		const settings = normalizeSettings({
-			...base,
-			appearance: {
-				...base.appearance,
-				heroComposerByPersona: {
-					minako: {
-						presetId: 'rose',
-						glowColor: '#f43f5e',
-						ringColor: '#fb7185'
-					},
-					souma: {
-						presetId: 'blue',
-						glowColor: '#64b6f4',
-						ringColor: '#4a9de8'
-					}
-				}
-			},
-			app: { ...base.app, personaId: 'souma' }
-		});
-
-		expect(settings.appearance.heroComposer.glowColor).toBe('#64b6f4');
-		expect(settings.app.personas.preferences?.minako?.heroComposer?.glowColor).toBe('#f43f5e');
 	});
 });

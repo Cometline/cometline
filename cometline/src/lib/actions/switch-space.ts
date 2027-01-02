@@ -98,13 +98,7 @@ export async function previewSpace(id: string) {
 	}
 }
 
-async function persistSelection(id: string) {
-	if (window.electronAPI?.selectSpace) return window.electronAPI.selectSpace(id);
-	const current = settingsStore.settings;
-	const next = { ...current, app: { ...current.app, personaId: id } };
-	localStorage.setItem('cometline-settings', JSON.stringify(next));
-	return next;
-}
+const persistSelection = (id: string) => settingsStore.selectSpace(id);
 
 export async function switchSpace(
 	id: string,
@@ -112,7 +106,7 @@ export async function switchSpace(
 	external?: ProviderSettings
 ): Promise<boolean> {
 	const settings = external ?? settingsStore.settings;
-	if (!createPersonaRoster(settings.app.personas.custom).findSpace(id)) return false;
+	if (!createPersonaRoster(settings.app.personas).findSpace(id)) return false;
 	const previous = foreground.id;
 	if (previous === id && !sessionId && !foreground.switching) return true;
 	const oldList = sessionStore.sessions;

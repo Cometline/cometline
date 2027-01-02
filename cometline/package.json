@@ -184,18 +184,6 @@
 				"to": "cometmind"
 			},
 			{
-				"from": "SOUL.md",
-				"to": "SOUL.md"
-			},
-			{
-				"from": "SOUL_MAN.md",
-				"to": "SOUL_MAN.md"
-			},
-			{
-				"from": "SOUL_ORB.md",
-				"to": "SOUL_ORB.md"
-			},
-			{
 				"from": "buildResources/icon.png",
 				"to": "icon.png"
 			},

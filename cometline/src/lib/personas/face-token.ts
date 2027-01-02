@@ -163,7 +163,6 @@ export const FACE_COLORS = [
 	{ id: 'orb', label: 'Terracotta', fill: '#c8694a', eye: '#faf5ea' }
 ] as const;
 export type FaceColorId = (typeof FACE_COLORS)[number]['id'];
-export const PERSONA_AVATAR_MAX_BYTES = 20 * 1024 * 1024;
 
 export function faceColor(id?: string) {
 	return FACE_COLORS.find((color) => color.id === id) ?? FACE_COLORS[0];

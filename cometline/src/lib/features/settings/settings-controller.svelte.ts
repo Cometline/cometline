@@ -61,6 +61,8 @@ export function createSettingsController(
 		getMemoryPanel?: () => MemoryPanelRef | undefined;
 	} = {}
 ) {
+	// Saves send only what changed since `base`, so edits made elsewhere survive.
+	let base = $state.raw<ProviderSettings>(cloneSettings(settingsStore.settings));
 	let draft = $state<ProviderSettings>(freshDraft(settingsStore.settings));
 	let activeSection = $state<SettingsSection>('models');
 	let status = $state('');
@@ -75,7 +77,7 @@ export function createSettingsController(
 	);
 
 	// Everything read here must be pure; see docs/SETTINGS_AND_PERSISTENCE.md.
-	const dirtySections = $derived(pendingSections(draft, settingsStore.settings));
+	const dirtySections = $derived(pendingSections(draft, base));
 	const memoryPanelDirty = $derived(panels.getMemoryPanel?.()?.isDirty?.() ?? false);
 	const hasPendingChanges = $derived(dirtySections.size > 0 || memoryPanelDirty);
 	const saveDisabled = $derived(
@@ -99,6 +101,7 @@ export function createSettingsController(
 	}
 
 	function resetDraft(settings: ProviderSettings) {
+		base = cloneSettings(settings);
 		setDraft(cloneSettings(settings));
 		cometmindPanelKey += 1;
 		if (!settings.providers.some((provider) => provider.id === selectedProviderId)) {
@@ -114,9 +117,10 @@ export function createSettingsController(
 			setDraft(next);
 			const { settings, memory, action, reload } = await settingsStore.save(
 				providerPayloadFromDraft(next),
-				{ memory: memoryPayload }
+				{ memory: memoryPayload, base }
 			);
 			if (memory) panels.getMemoryPanel?.()?.applySavedMemory?.(memory);
+			base = cloneSettings(settings);
 			setDraft(cloneSettings(settings));
 			status = saveStatusMessage('memory', action, reload);
 		} catch (error) {
@@ -132,7 +136,8 @@ export function createSettingsController(
 
 		const preservedSearch = modelSearch;
 		const { settings, action, reload } = await settingsStore.save(
-			providerPayloadFromDraft(draft)
+			providerPayloadFromDraft(draft),
+			{ base }
 		);
 		resetDraft(settings);
 		activeSection = section;
@@ -146,7 +151,8 @@ export function createSettingsController(
 		panels.getCometmindPanel?.()?.syncFields?.();
 		const payload = providerPayloadFromDraft(draft);
 		payload.cometmind = { ...payload.cometmind, ...overrides };
-		const { settings, reload } = await settingsStore.save(payload);
+		const { settings, reload } = await settingsStore.save(payload, { base });
+		base = cloneSettings(settings);
 		setDraft(cloneSettings(settings));
 		if (reload?.action === 'restart-fallback') {
 			throw new Error(
@@ -162,9 +168,11 @@ export function createSettingsController(
 		status = 'Discarded unsaved changes.';
 	}
 
-	async function pickGatewayWorkspace() {
-		const picked = await window.electronAPI?.selectWorkspacePath?.();
-		if (picked) draft.cometmind.gateway.discord.workspacePath = picked;
+	/** Follows settings changed elsewhere while this draft has no edits of its own. */
+	function followExternal(settings: ProviderSettings) {
+		if (settingsStore.isSaving || hasPendingChanges) return;
+		if (pendingSections(settings, base).size === 0) return;
+		resetDraft(settings);
 	}
 
 	function loadDesktopPreferences() {
@@ -294,7 +302,7 @@ export function createSettingsController(
 		save,
 		discard,
 		persistDraftForRuntime,
-		pickGatewayWorkspace,
+		followExternal,
 		loadDesktopPreferences,
 		updateShortcut,
 		setPreference,

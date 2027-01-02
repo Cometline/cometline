@@ -17,7 +17,7 @@
 	import SettingsPanelAppSection from './settings-panel/SettingsPanelAppSection.svelte';
 	import SettingsPanelPersonaSection from './settings-panel/SettingsPanelPersonaSection.svelte';
 	import SettingsPanelPersonaDialogs from './settings-panel/SettingsPanelPersonaDialogs.svelte';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { watchSoulReviews } from '../soul-reviews.svelte.js';
 	import { personaEditorBackend } from '../persona-editor-backend';
 	import { createSettingsController } from '../settings-controller.svelte';
@@ -35,12 +35,11 @@
 
 	let { mode = 'modal', onClose }: { mode?: SettingsPanelMode; onClose?: () => void } = $props();
 
-	let cometmindPanel = $state<SettingsCometMindPanel | undefined>();
 	let connectorPanel = $state<SettingsConnectorPanel | undefined>();
 	let memoryPanel = $state<SettingsMemoryPanel | undefined>();
 
 	const settingsController = createSettingsController({
-		getCometmindPanel: () => connectorPanel ?? cometmindPanel,
+		getCometmindPanel: () => connectorPanel,
 		getMemoryPanel: () => memoryPanel
 	});
 	const draft = $derived(settingsController.draft);
@@ -83,6 +82,11 @@
 			enabledModelCount
 		)
 	);
+
+	$effect(() => {
+		const settings = settingsStore.settings;
+		untrack(() => settingsController.followExternal(settings));
+	});
 
 	$effect(() => {
 		const { personas, personaId } = settingsStore.settings.app;
@@ -230,12 +234,7 @@
 				{:else}
 					<div class="settings-panel-stack">
 						<SettingsTabPersistence section="app" />
-						<SettingsCometMindPanel
-							bind:this={cometmindPanel}
-							bind:cometmind={draft.cometmind}
-							providers={draft.providers}
-							onPickWorkspace={settingsController.pickGatewayWorkspace}
-						/>
+						<SettingsCometMindPanel bind:cometmind={draft.cometmind} />
 						<SettingsAppearancePanel
 							bind:caretTrail={draft.appearance.caretTrail}
 							bind:terminal={draft.appearance.terminal}
