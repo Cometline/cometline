@@ -233,24 +233,69 @@ func (s *Service) Save(ctx context.Context, req SaveRequest) (Persona, error) {
 	return saved, err
 }
 
-// SaveFromAgent applies a profile change requested by Orb's agent. It cannot
-// edit Orb or touch avatars.
-func (s *Service) SaveFromAgent(ctx context.Context, id, name string, job *string, soul string) (Person, error) {
-	target := Slug(id)
+// Installed reports whether id is a roster member.
+func (s *Service) Installed(ctx context.Context, id string) bool {
+	err := s.store.View(ctx, func(r Reader) error {
+		_, _, err := member(r, id)
+		return err
+	})
+	return err == nil
+}
+
+// AgentChange is a profile change one persona's agent asks for. An empty
+// Name or Soul keeps the current value of an existing member.
+type AgentChange struct {
+	ID, Name, Soul string
+	Job            *string
+}
+
+// SaveFromAgent applies a change requested by the agent of caller, an
+// installed persona. Any member may create personas and edit itself or
+// others, except that only the permanent persona edits itself. Avatars are
+// out of reach. A replaced SOUL goes to history in the same transaction.
+func (s *Service) SaveFromAgent(ctx context.Context, caller string, c AgentChange) (Person, error) {
+	target := Slug(c.ID)
 	if target == "" {
-		target = Slug(name)
+		target = Slug(c.Name)
 	}
-	if b, _ := findBuiltin(target); target == "" || b.permanent {
-		return Person{}, invalid(DefaultID + " cannot be edited")
+	if target == "" {
+		return Person{}, invalid("a persona id or name is required")
 	}
-	size := len(target) + len(name) + len(soul)
-	if job != nil {
-		size += len(*job)
+	if b, _ := findBuiltin(target); b.permanent && caller != target {
+		return Person{}, invalid("only " + target + " can edit itself")
+	}
+	size := len(target) + len(c.Name) + len(c.Soul)
+	if c.Job != nil {
+		size += len(*c.Job)
 	}
 	if size > MaxAgentChangeBytes {
 		return Person{}, invalid("persona change exceeds the 1 MiB limit")
 	}
-	saved, err := s.Save(ctx, SaveRequest{ID: target, Name: name, Job: job, Soul: soul})
+	var saved Persona
+	err := s.update(ctx, func(tx Tx) (Change, error) {
+		_, profiles, err := member(tx, caller)
+		if errors.Is(err, ErrNotFound) {
+			return Change{}, notFound("only an installed persona can save a persona")
+		}
+		if err != nil {
+			return Change{}, err
+		}
+		req := SaveRequest{ID: target, Name: strings.TrimSpace(c.Name), Soul: strings.TrimSpace(c.Soul), Job: c.Job}
+		if current, ok := buildRoster(profiles).FindMember(target); ok {
+			live, _ := liveSoul(profiles, target)
+			if req.Name == "" {
+				req.Name = current.Name
+			}
+			if req.Soul == "" {
+				req.Soul = live
+			}
+			if err := s.keepSoul(tx, target, live, req.Soul); err != nil {
+				return Change{}, err
+			}
+		}
+		saved, err = s.save(tx, req)
+		return Change{PersonaID: saved.ID}, err
+	})
 	if err != nil {
 		return Person{}, err
 	}
@@ -340,7 +385,7 @@ func (s *Service) save(tx Tx, req SaveRequest) (Persona, error) {
 }
 
 func dropProfile(tx Tx, id string) error {
-	return errors.Join(tx.DeleteProfile(id), tx.DeleteAvatar(id), tx.DeleteProposal(id), tx.DeleteHistory(id))
+	return errors.Join(tx.DeleteProfile(id), tx.DeleteAvatar(id), tx.DeleteHistory(id))
 }
 
 // Reset restores a built-in's shipped profile and keeps its preferences.

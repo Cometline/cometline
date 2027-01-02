@@ -18,7 +18,6 @@
 	import SettingsPanelPersonaSection from './settings-panel/SettingsPanelPersonaSection.svelte';
 	import SettingsPanelPersonaDialogs from './settings-panel/SettingsPanelPersonaDialogs.svelte';
 	import { onMount, untrack } from 'svelte';
-	import { watchSoulReviews } from '../soul-reviews.svelte.js';
 	import { personaEditorBackend } from '../persona-editor-backend';
 	import { createSettingsController } from '../settings-controller.svelte';
 	import { createSettingsPanelApp } from '../settings-panel-app.svelte';
@@ -48,14 +47,7 @@
 
 	const personaEditor = createSettingsPanelPersonaEditor(personaEditorBackend);
 
-	onMount(() => {
-		const stopReviews = watchSoulReviews();
-		const stopEditor = personaEditor.watchExternalChanges();
-		return () => {
-			stopReviews();
-			stopEditor();
-		};
-	});
+	onMount(() => personaEditor.watchExternalChanges());
 
 	let filteredModels = $derived(
 		filterProviderModels(settingsController.selectedProvider, settingsController.modelSearch)

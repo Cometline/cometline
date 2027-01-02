@@ -1,7 +1,7 @@
 import * as client from '#lib/client/personas.js';
 import type { Persona } from '#lib/personas/roster.js';
 
-export type { PersonaSavePayload, SoulReview } from '#lib/client/personas.js';
+export type { PersonaSavePayload, SoulHistory } from '#lib/client/personas.js';
 
 type Failure = { ok: false; error: string };
 export type PersonaActionResult = { ok: true } | Failure;
@@ -41,11 +41,7 @@ export const personaApi = {
 		settle(() => client.deletePersona(id), done),
 	reset: (id: string): Promise<PersonaActionResult> =>
 		settle(() => client.resetPersona(id), done),
-	listSoulReviews: () => client.listSoulReviews(),
-	approveSoulProposal: (id: string): Promise<PersonaActionResult> =>
-		settle(() => client.approveSoulProposal(id), done),
-	rejectSoulProposal: (id: string): Promise<PersonaActionResult> =>
-		settle(() => client.rejectSoulProposal(id), done),
+	listSoulHistories: () => client.listSoulHistories(),
 	restoreSoulHistory: (id: string, entryId: string): Promise<PersonaActionResult> =>
 		settle(() => client.restoreSoulHistory(id, entryId), done)
 };

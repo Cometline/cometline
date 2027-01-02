@@ -19,21 +19,12 @@ export interface PersonaSavePayload {
 	requireExisting?: boolean;
 }
 
-export interface SoulProposal {
-	reason: string;
-	proposedAt: number;
-	currentContent: string;
-	proposedContent: string;
-	stale: boolean;
-	oversized: boolean;
-}
-
-/** One persona's pending SOUL proposal and earlier versions. */
-export interface SoulReview {
+/** One persona's earlier SOUL versions. */
+export interface SoulHistory {
 	personaId: string;
 	personaName: string;
-	proposal: SoulProposal | null;
-	history: { id: string; createdAt: number }[];
+	/** `proposed` marks a proposal left pending when SOUL proposals were retired. */
+	history: { id: string; createdAt: number; proposed: boolean }[];
 }
 
 type Model = NonNullable<PersonaPreferences['defaultModel']>;
@@ -212,31 +203,17 @@ export async function patchPersonaPreferences(
 	);
 }
 
-export async function listSoulReviews(): Promise<SoulReview[]> {
-	const { reviews } = await request(api.listSoulReviews());
-	return reviews.map((r) => ({
+export async function listSoulHistories(): Promise<SoulHistory[]> {
+	const { histories } = await request(api.listSoulHistories());
+	return histories.map((r) => ({
 		personaId: r.persona_id,
 		personaName: r.persona_name,
-		proposal: r.proposal
-			? {
-					reason: r.proposal.reason,
-					proposedAt: r.proposal.proposed_at,
-					currentContent: r.proposal.current_content,
-					proposedContent: r.proposal.proposed_content,
-					stale: r.proposal.stale,
-					oversized: r.proposal.oversized
-				}
-			: null,
-		history: r.history.map((h) => ({ id: h.id, createdAt: h.created_at }))
+		history: r.history.map((h) => ({
+			id: h.id,
+			createdAt: h.created_at,
+			proposed: h.proposed ?? false
+		}))
 	}));
-}
-
-export async function approveSoulProposal(id: string): Promise<void> {
-	await request(api.approveSoulProposal({ path: { id } }));
-}
-
-export async function rejectSoulProposal(id: string): Promise<void> {
-	await request(api.rejectSoulProposal({ path: { id } }));
 }
 
 export async function restoreSoulHistory(id: string, entryId: string): Promise<void> {

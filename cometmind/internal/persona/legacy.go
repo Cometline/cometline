@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -205,7 +206,6 @@ type legacyImport struct {
 	profiles    []Profile
 	avatars     map[string]Avatar
 	preferences map[string]Preferences
-	proposals   map[string]Proposal
 	history     map[string][]HistoryEntry
 }
 
@@ -244,7 +244,7 @@ func (s *Service) ImportLegacy(ctx context.Context, src LegacySource) error {
 }
 
 func (s *Service) readLegacy(src LegacySource) (legacyImport, error) {
-	out := legacyImport{avatars: map[string]Avatar{}, preferences: map[string]Preferences{}, proposals: map[string]Proposal{}, history: map[string][]HistoryEntry{}}
+	out := legacyImport{avatars: map[string]Avatar{}, preferences: map[string]Preferences{}, history: map[string][]HistoryEntry{}}
 	desktop, err := readLegacyDoc(filepath.Join(src.DataDir, "cometline-desktop.json"))
 	if err != nil {
 		return out, err
@@ -346,30 +346,10 @@ func (s *Service) readLegacy(src LegacySource) (legacyImport, error) {
 
 func (l *legacyImport) readReview(src LegacySource, id string) error {
 	dir := src.dir(id)
-	meta, hasMeta, err := readLegacyFile(filepath.Join(dir, "SOUL.proposal.json"))
-	if err != nil {
-		return err
-	}
-	if hasMeta {
-		var m struct {
-			Reason     string `json:"reason"`
-			ProposedAt int64  `json:"proposed_at"`
-			BaseHash   string `json:"base_hash"`
-		}
-		if json.Unmarshal(meta, &m) == nil && m.BaseHash != "" {
-			soul, ok, err := readLegacyFile(filepath.Join(dir, "SOUL.proposed.md"))
-			if err != nil {
-				return err
-			}
-			if ok {
-				l.proposals[id] = Proposal{Soul: string(soul), Reason: m.Reason, BaseHash: m.BaseHash, ProposedAt: m.ProposedAt}
-			}
-		}
-	}
 	historyDir := filepath.Join(dir, "history")
 	entries, err := os.ReadDir(historyDir)
 	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
-		return nil
+		return l.readProposal(dir, id)
 	}
 	if err != nil {
 		return err
@@ -389,6 +369,28 @@ func (l *legacyImport) readReview(src LegacySource, id string) error {
 		}
 		l.history[id] = append(l.history[id], HistoryEntry{ID: entryID, CreatedAt: info.ModTime().Unix(), Soul: string(soul)})
 	}
+	return l.readProposal(dir, id)
+}
+
+// readProposal keeps a pending proposal in history, where the user can
+// still apply it.
+func (l *legacyImport) readProposal(dir, id string) error {
+	meta, ok, err := readLegacyFile(filepath.Join(dir, "SOUL.proposal.json"))
+	if err != nil || !ok {
+		return err
+	}
+	var m struct {
+		ProposedAt int64  `json:"proposed_at"`
+		BaseHash   string `json:"base_hash"`
+	}
+	if json.Unmarshal(meta, &m) != nil || m.BaseHash == "" {
+		return nil
+	}
+	soul, ok, err := readLegacyFile(filepath.Join(dir, "SOUL.proposed.md"))
+	if err != nil || !ok {
+		return err
+	}
+	l.history[id] = append(l.history[id], HistoryEntry{ID: "proposal-" + strconv.FormatInt(m.ProposedAt, 10), CreatedAt: m.ProposedAt, Soul: string(soul), Proposed: true})
 	return nil
 }
 
@@ -429,17 +431,6 @@ func (l legacyImport) write(tx Tx) error {
 		}
 		if err := tx.PutPreferences(id, l.preferences[id]); err != nil {
 			return err
-		}
-	}
-	for _, id := range sortedKeys(l.proposals) {
-		_, ok, err := tx.Proposal(id)
-		if err != nil {
-			return err
-		}
-		if !ok {
-			if err := tx.PutProposal(id, l.proposals[id]); err != nil {
-				return err
-			}
 		}
 	}
 	for _, id := range sortedKeys(l.history) {

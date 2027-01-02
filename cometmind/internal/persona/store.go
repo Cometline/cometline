@@ -14,19 +14,13 @@ type Profile struct {
 	CreatedAt      int64
 }
 
-// Proposal is a pending SOUL edit.
-type Proposal struct {
-	Soul       string
-	Reason     string
-	BaseHash   string
-	ProposedAt int64
-}
-
 // HistoryEntry is an earlier SOUL. Soul is empty in listings.
 type HistoryEntry struct {
 	ID        string
 	CreatedAt int64
 	Soul      string
+	// Proposed marks a proposal left over from the retired review flow.
+	Proposed bool
 }
 
 // Store persists persona records. Implementations must run each Update
@@ -45,7 +39,6 @@ type Reader interface {
 	Profiles() ([]Profile, error)
 	Avatar(id string) (Avatar, bool, error)
 	Preferences() (map[string]Preferences, error)
-	Proposal(id string) (Proposal, bool, error)
 	// History lists earlier SOUL versions, newest first, without their text.
 	History(id string) ([]HistoryEntry, error)
 	HistoryEntry(id, entryID string) (HistoryEntry, bool, error)
@@ -63,8 +56,6 @@ type Tx interface {
 	DeleteAvatar(id string) error
 	PutPreferences(id string, p Preferences) error
 	DeletePreferences(id string) error
-	PutProposal(id string, p Proposal) error
-	DeleteProposal(id string) error
 	PutHistory(id string, e HistoryEntry) error
 	DeleteHistory(id string) error
 	SetState(key string, value int64) error

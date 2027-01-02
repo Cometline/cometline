@@ -109,17 +109,6 @@ func (t *sqlTx) PutPreferences(id string, p Preferences) error {
 
 func (t *sqlTx) DeletePreferences(id string) error { return t.q.DeletePersonaPreferences(t.ctx, id) }
 
-func (t *sqlTx) Proposal(id string) (Proposal, bool, error) {
-	r, err := t.q.GetPersonaSoulProposal(t.ctx, id)
-	return found(Proposal{Soul: r.Soul, Reason: r.Reason, BaseHash: r.BaseHash, ProposedAt: r.ProposedAt}, err)
-}
-
-func (t *sqlTx) PutProposal(id string, p Proposal) error {
-	return t.q.UpsertPersonaSoulProposal(t.ctx, db.UpsertPersonaSoulProposalParams{PersonaID: id, Soul: p.Soul, Reason: p.Reason, BaseHash: p.BaseHash, ProposedAt: p.ProposedAt})
-}
-
-func (t *sqlTx) DeleteProposal(id string) error { return t.q.DeletePersonaSoulProposal(t.ctx, id) }
-
 func (t *sqlTx) History(id string) ([]HistoryEntry, error) {
 	rows, err := t.q.ListPersonaSoulHistory(t.ctx, id)
 	if err != nil {
@@ -127,18 +116,22 @@ func (t *sqlTx) History(id string) ([]HistoryEntry, error) {
 	}
 	out := make([]HistoryEntry, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, HistoryEntry{ID: r.ID, CreatedAt: r.CreatedAt})
+		out = append(out, HistoryEntry{ID: r.ID, CreatedAt: r.CreatedAt, Proposed: r.Proposed != 0})
 	}
 	return out, nil
 }
 
 func (t *sqlTx) HistoryEntry(id, entryID string) (HistoryEntry, bool, error) {
 	r, err := t.q.GetPersonaSoulHistory(t.ctx, db.GetPersonaSoulHistoryParams{PersonaID: id, ID: entryID})
-	return found(HistoryEntry{ID: entryID, CreatedAt: r.CreatedAt, Soul: r.Soul}, err)
+	return found(HistoryEntry{ID: entryID, CreatedAt: r.CreatedAt, Soul: r.Soul, Proposed: r.Proposed != 0}, err)
 }
 
 func (t *sqlTx) PutHistory(id string, e HistoryEntry) error {
-	return t.q.UpsertPersonaSoulHistory(t.ctx, db.UpsertPersonaSoulHistoryParams{PersonaID: id, ID: e.ID, Soul: e.Soul, CreatedAt: e.CreatedAt})
+	var proposed int64
+	if e.Proposed {
+		proposed = 1
+	}
+	return t.q.UpsertPersonaSoulHistory(t.ctx, db.UpsertPersonaSoulHistoryParams{PersonaID: id, ID: e.ID, Soul: e.Soul, CreatedAt: e.CreatedAt, Proposed: proposed})
 }
 
 func (t *sqlTx) DeleteHistory(id string) error { return t.q.DeletePersonaSoulHistory(t.ctx, id) }

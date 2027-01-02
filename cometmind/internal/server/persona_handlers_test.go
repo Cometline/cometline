@@ -80,20 +80,16 @@ func TestPersonaAPI(t *testing.T) {
 	}
 	c.call("PATCH", "/personas/nova/preferences", `{"changes":{"glow":null},"expected":{"glow":null}}`, 409, "")
 
-	if _, err := svc.Propose(t.Context(), "nova", "two", "why"); err != nil {
+	if _, err := svc.SaveFromAgent(t.Context(), "nova", persona.AgentChange{ID: "nova", Soul: "two"}); err != nil {
 		t.Fatal(err)
 	}
-	c.call("GET", "/soul-reviews", "", 200, "SoulReviewList")
-	c.call("POST", "/personas/nova/soul-proposal/approval", "", 200, "Persona")
-	c.call("POST", "/personas/nova/soul-proposal/approval", "", 404, "")
 	var list struct {
-		Reviews []persona.Review `json:"reviews"`
+		Histories []persona.SoulHistory `json:"histories"`
 	}
-	if err := json.Unmarshal([]byte(c.call("GET", "/soul-reviews", "", 200, "SoulReviewList")), &list); err != nil {
+	if err := json.Unmarshal([]byte(c.call("GET", "/soul-histories", "", 200, "SoulHistoryList")), &list); err != nil {
 		t.Fatal(err)
 	}
-	c.call("POST", "/personas/nova/soul-history/"+list.Reviews[0].History[0].ID+"/restores", "", 200, "Persona")
-	c.call("DELETE", "/personas/nova/soul-proposal", "", 204, "")
+	c.call("POST", "/personas/nova/soul-history/"+list.Histories[0].History[0].ID+"/restores", "", 200, "Persona")
 	c.call("POST", "/personas/orb/resets", "", 204, "")
 	c.call("DELETE", "/personas/orb", "", 400, "")
 	c.call("DELETE", "/personas/nova", "", 204, "")

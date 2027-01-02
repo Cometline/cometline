@@ -14,10 +14,10 @@ Runtime settings (`providers`, `defaultProviderId`, `defaultModelId`, `cometmind
 - `~/.cometmind/cometline-settings.json`
 - Clients read and change them through `GET` and `PATCH /api/v1/settings`.
 
-Personas (roster, profiles, SOUL, avatars, preferences, SOUL proposals and history), owned by CometMind:
+Personas (roster, profiles, SOUL, avatars, preferences, SOUL history), owned by CometMind:
 
 - the `persona*` tables in `~/.cometmind/cometmind.db`
-- Clients use `/api/v1/personas` and `/api/v1/soul-reviews`.
+- Clients use `/api/v1/personas` and `/api/v1/soul-histories`.
 
 Client preferences (`appearance`, `shortcuts`, `app`, including `app.personaId`, the space this client has open):
 
@@ -48,13 +48,16 @@ Rule:
 
 `cometmind/internal/persona` holds every roster rule: membership, built-ins and
 their defaults, the installable catalog, avatar tokens, preferences, and SOUL
-review. The shipped SOUL text is embedded in the binary, so a headless runtime
+history. The shipped SOUL text is embedded in the binary, so a headless runtime
 has a working roster.
 
 - Persistence sits behind the `Store`, `Reader`, and `Tx` interfaces in `store.go`. `sqlite.go` is the only implementation. Each write is one transaction.
 - After a write, CometMind publishes the `personas_changed` event. `serve` also notices writes from other processes, such as a gateway.
 - Preference patches can carry the values the client expected. A mismatch is a conflict.
-- `save_persona` and `propose_soul_update` call the service directly. File tools and sandboxed commands cannot write `cometmind.db` and its journal files, `cometline-desktop.json`, or the old `personas/` directory.
+- `save_persona` calls the service directly. Every installed persona has it in its main chats. A persona can create others and edit itself or another persona. Only Orb edits Orb. The tool cannot delete personas, and Orb cannot be deleted at all.
+- Before `save_persona` replaces a SOUL, the previous text goes to SOUL history in the same transaction. Users restore earlier versions in Settings → Personas.
+- SOUL proposals are retired. A proposal that was still pending is kept in history, marked as proposed.
+- File tools and sandboxed commands cannot write `cometmind.db` and its journal files, `cometline-desktop.json`, or the old `personas/` directory.
 - Backups include personas because they include the database.
 - The TypeScript roster (`cometline/src/lib/personas/roster.ts`) only indexes what CometMind served. Its placeholder for the time before the first answer and its face vocabulary are checked against `cometmind/internal/persona/testdata/`.
 
@@ -68,10 +71,35 @@ Older releases kept personas in `cometline-desktop.json` and `~/.cometmind/perso
 On its first start, CometMind copies them into the database once:
 
 - It reads `cometline-desktop.json`, or the same keys in an old combined `cometline-settings.json`.
-- It copies profiles, SOUL text, avatars, preferences, pending proposals, and SOUL history. Old `appearance.heroComposer` and `heroComposerByPersona` values become per-persona glow.
+- It copies profiles, SOUL text, avatars, preferences, and SOUL history, with pending proposals kept in that history. Old `appearance.heroComposer` and `heroComposerByPersona` values become per-persona glow.
 - A recorded path that no longer exists falls back to the same file under the current data directory.
 - The copy and its completion mark commit together. A malformed document or a read error stops startup, and the next start tries again.
 - The source files stay in place. Electron keeps the old persona keys in `cometline-desktop.json` unchanged and hides them from windows. Those keys can still hold old Discord bot tokens.
+
+## Client Token
+
+Routes that change personas or runtime configuration, spend stored credentials, or start configured processes need `Authorization: Bearer <token>`. Without it they answer `401`. This keeps an agent with `run_command` from calling them directly.
+
+- Protected: every write under `/api/v1/personas`, `/settings`, `/gateways`, `/mcp`, and `/ollama`, plus memory and jobs settings, re-embedding, backup runs, and model lookups. `openapi.yaml` marks each one with the `clientToken` scheme.
+- `cometmind/internal/server/auth.go` is the one place that checks credentials. `Authenticator` decides who the caller is, and `requiresClient` decides which routes need one. Remote authentication belongs behind the same interface.
+- To protect another route, add it in `auth.go` and mark it in `openapi.yaml`. A test fails when the two disagree.
+
+Where the token comes from:
+
+- Desktop: Electron makes a new token on each launch and writes it to the sidecar over an inherited pipe (`--client-token-fd 3`). It stays in memory, and windows ask for it over IPC. An in-process restart carries it over another pipe. Child processes never inherit it.
+- Headless: `cometmind serve` keeps a token in `~/.cometmind/.private/client-token` (mode `0600`). `cometmind token` prints it and `cometmind token rotate` replaces it from the next start. Backups skip that directory.
+- `cometmind serve --client-token-stdin` reads a token of your choice from stdin and keeps it in memory only.
+- In a browser, paste the token into the setup wizard or Settings → App, or open the app with `#token=<token>`. The tab keeps it in `sessionStorage`.
+
+Agent file tools, the workspace file API, and the `run_command` guard on macOS and Linux refuse to read `.private`. On macOS, `git` and `rg` helpers also run under that guard while the directory exists.
+
+Limits:
+
+- Agents can still change runtime settings, including MCP servers, with `patch_settings` or by editing `cometline-settings.json`.
+- Coding harnesses and MCP servers run without the guard and can read the token file.
+- Windows, and Linux without Landlock, have no OS guard, so `run_command` can read the token file there. `--client-token-stdin` avoids the file.
+- The guard is best effort. A command that gets another program to act for it outside the guard, such as a git hook run through the workspace git API on Linux, can still reach the file.
+- All other routes, including chats and sessions, need no token.
 
 ## Secrets
 

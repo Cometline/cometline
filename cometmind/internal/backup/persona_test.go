@@ -25,7 +25,7 @@ func TestBackupRestoresPersonas(t *testing.T) {
 	if _, err := svc.Save(ctx, persona.SaveRequest{ID: "nova", Name: "Nova", Soul: "nova soul", AvatarDataURL: &image}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Propose(ctx, "nova", "next", "why"); err != nil {
+	if _, err := svc.SaveFromAgent(ctx, "nova", persona.AgentChange{ID: "nova", Soul: "next"}); err != nil {
 		t.Fatal(err)
 	}
 	res, err := (&Archiver{DB: conn}).Run(ctx, Config{DestinationDir: t.TempDir()})
@@ -61,13 +61,13 @@ func TestBackupRestoresPersonas(t *testing.T) {
 	}
 	defer back.Close()
 	got := persona.New(persona.NewSQLiteStore(back))
-	if soul, err := got.Prompt(ctx, "nova"); err != nil || soul != "nova soul" {
+	if soul, err := got.Prompt(ctx, "nova"); err != nil || soul != "next" {
 		t.Fatalf("soul = %q, %v", soul, err)
 	}
 	if a, err := got.Avatar(ctx, "nova"); err != nil || a.DataURL() != image {
 		t.Fatalf("avatar = %v", err)
 	}
-	if reviews, err := got.Reviews(ctx); err != nil || len(reviews) != 1 {
-		t.Fatalf("reviews = %v, %v", reviews, err)
+	if h, err := got.Histories(ctx); err != nil || len(h) != 1 {
+		t.Fatalf("histories = %v, %v", h, err)
 	}
 }

@@ -43,32 +43,17 @@ ON CONFLICT (persona_id) DO UPDATE SET preferences = excluded.preferences;
 -- name: DeletePersonaPreferences :exec
 DELETE FROM persona_preferences WHERE persona_id = ?;
 
--- name: GetPersonaSoulProposal :one
-SELECT soul, reason, base_hash, proposed_at FROM persona_soul_proposals WHERE persona_id = ?;
-
--- name: UpsertPersonaSoulProposal :exec
-INSERT INTO persona_soul_proposals (persona_id, soul, reason, base_hash, proposed_at)
-VALUES (?, ?, ?, ?, ?)
-ON CONFLICT (persona_id) DO UPDATE SET
-    soul = excluded.soul,
-    reason = excluded.reason,
-    base_hash = excluded.base_hash,
-    proposed_at = excluded.proposed_at;
-
--- name: DeletePersonaSoulProposal :exec
-DELETE FROM persona_soul_proposals WHERE persona_id = ?;
-
 -- name: ListPersonaSoulHistory :many
-SELECT id, created_at FROM persona_soul_history
+SELECT id, created_at, proposed FROM persona_soul_history
 WHERE persona_id = ?
 ORDER BY created_at DESC, id DESC;
 
 -- name: GetPersonaSoulHistory :one
-SELECT soul, created_at FROM persona_soul_history WHERE persona_id = ? AND id = ?;
+SELECT soul, created_at, proposed FROM persona_soul_history WHERE persona_id = ? AND id = ?;
 
 -- name: UpsertPersonaSoulHistory :exec
-INSERT INTO persona_soul_history (persona_id, id, soul, created_at)
-VALUES (?, ?, ?, ?)
+INSERT INTO persona_soul_history (persona_id, id, soul, created_at, proposed)
+VALUES (?, ?, ?, ?, ?)
 ON CONFLICT (persona_id, id) DO UPDATE SET
     soul = excluded.soul,
     created_at = excluded.created_at;

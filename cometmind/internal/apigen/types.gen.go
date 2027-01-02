@@ -2728,34 +2728,25 @@ type SkillReviewUpdatedEvent struct {
 	Type      string              `json:"type"`
 }
 
+// SoulHistory defines model for SoulHistory.
+type SoulHistory struct {
+	History     []SoulHistoryEntry `json:"history"`
+	PersonaId   string             `json:"persona_id"`
+	PersonaName string             `json:"persona_name"`
+}
+
 // SoulHistoryEntry defines model for SoulHistoryEntry.
 type SoulHistoryEntry struct {
 	CreatedAt int64  `json:"created_at"`
 	Id        string `json:"id"`
+
+	// Proposed True for a proposal left pending when SOUL proposals were retired.
+	Proposed *bool `json:"proposed,omitempty"`
 }
 
-// SoulProposal defines model for SoulProposal.
-type SoulProposal struct {
-	BaseHash        string `json:"base_hash"`
-	CurrentContent  string `json:"current_content"`
-	Oversized       bool   `json:"oversized"`
-	ProposedAt      int64  `json:"proposed_at"`
-	ProposedContent string `json:"proposed_content"`
-	Reason          string `json:"reason"`
-	Stale           bool   `json:"stale"`
-}
-
-// SoulReview defines model for SoulReview.
-type SoulReview struct {
-	History     []SoulHistoryEntry `json:"history"`
-	PersonaId   string             `json:"persona_id"`
-	PersonaName string             `json:"persona_name"`
-	Proposal    *SoulProposal      `json:"proposal,omitempty"`
-}
-
-// SoulReviewList defines model for SoulReviewList.
-type SoulReviewList struct {
-	Reviews []SoulReview `json:"reviews"`
+// SoulHistoryList defines model for SoulHistoryList.
+type SoulHistoryList struct {
+	Histories []SoulHistory `json:"histories"`
 }
 
 // SpaceSearchHit defines model for SpaceSearchHit.

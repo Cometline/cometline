@@ -22,6 +22,8 @@ make dev        # build sidecar + launch Electron dev app
 
 `make dev` builds CometMind and launches Electron. CometMind runs alongside the desktop app as a separate process called the sidecar.
 
+To use the UI in a browser, run `cometmind serve` and `pnpm run dev:vite` yourself, then open `http://127.0.0.1:5173/#token=<token>` with the output of `cometmind token`. Without the token, CometMind rejects changes to personas and settings.
+
 ## Command reference
 
 ### Root Makefile

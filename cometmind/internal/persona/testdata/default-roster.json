@@ -5,7 +5,7 @@
     {
       "id": "orb",
       "name": "Orb",
-      "job": "Keeps the roster, and hands work out only when another job matches",
+      "job": "Hands work out only when another job matches",
       "avatar_token": "f:circle:cobalt",
       "avatar_revision": "",
       "can_delete": false,
@@ -19,7 +19,7 @@
     {
       "id": "orb",
       "name": "Orb",
-      "job": "Keeps the roster, and hands work out only when another job matches",
+      "job": "Hands work out only when another job matches",
       "avatar_token": "f:circle:cobalt",
       "avatar_revision": "",
       "can_delete": false,

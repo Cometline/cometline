@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { deletePersona, listSoulReviews, patchPersonaPreferences, savePersona } from './personas';
+import { deletePersona, listSoulHistories, patchPersonaPreferences, savePersona } from './personas';
 
 function reply(response: () => Response) {
 	const requests: Request[] = [];
@@ -92,24 +92,23 @@ describe('persona client', () => {
 		expect(await requests[1]!.json()).toEqual({ changes: { discord } });
 	});
 
-	it('maps reviews and accepts empty replies', async () => {
+	it('maps SOUL history and accepts empty replies', async () => {
 		reply(() =>
 			Response.json({
-				reviews: [
+				histories: [
 					{
 						persona_id: 'orb',
 						persona_name: 'Orb',
-						history: [{ id: 'h', created_at: 1 }]
+						history: [{ id: 'h', created_at: 1, proposed: true }]
 					}
 				]
 			})
 		);
-		expect(await listSoulReviews()).toEqual([
+		expect(await listSoulHistories()).toEqual([
 			{
 				personaId: 'orb',
 				personaName: 'Orb',
-				proposal: null,
-				history: [{ id: 'h', createdAt: 1 }]
+				history: [{ id: 'h', createdAt: 1, proposed: true }]
 			}
 		]);
 		reply(() => new Response(null, { status: 204 }));

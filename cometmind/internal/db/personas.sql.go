@@ -45,15 +45,6 @@ func (q *Queries) DeletePersonaSoulHistory(ctx context.Context, personaID string
 	return err
 }
 
-const deletePersonaSoulProposal = `-- name: DeletePersonaSoulProposal :exec
-DELETE FROM persona_soul_proposals WHERE persona_id = ?
-`
-
-func (q *Queries) DeletePersonaSoulProposal(ctx context.Context, personaID string) error {
-	_, err := q.db.ExecContext(ctx, deletePersonaSoulProposal, personaID)
-	return err
-}
-
 const getPersonaAvatar = `-- name: GetPersonaAvatar :one
 SELECT media_type, revision, data FROM persona_avatars WHERE persona_id = ?
 `
@@ -72,7 +63,7 @@ func (q *Queries) GetPersonaAvatar(ctx context.Context, personaID string) (GetPe
 }
 
 const getPersonaSoulHistory = `-- name: GetPersonaSoulHistory :one
-SELECT soul, created_at FROM persona_soul_history WHERE persona_id = ? AND id = ?
+SELECT soul, created_at, proposed FROM persona_soul_history WHERE persona_id = ? AND id = ?
 `
 
 type GetPersonaSoulHistoryParams struct {
@@ -83,35 +74,13 @@ type GetPersonaSoulHistoryParams struct {
 type GetPersonaSoulHistoryRow struct {
 	Soul      string `json:"soul"`
 	CreatedAt int64  `json:"created_at"`
+	Proposed  int64  `json:"proposed"`
 }
 
 func (q *Queries) GetPersonaSoulHistory(ctx context.Context, arg GetPersonaSoulHistoryParams) (GetPersonaSoulHistoryRow, error) {
 	row := q.db.QueryRowContext(ctx, getPersonaSoulHistory, arg.PersonaID, arg.ID)
 	var i GetPersonaSoulHistoryRow
-	err := row.Scan(&i.Soul, &i.CreatedAt)
-	return i, err
-}
-
-const getPersonaSoulProposal = `-- name: GetPersonaSoulProposal :one
-SELECT soul, reason, base_hash, proposed_at FROM persona_soul_proposals WHERE persona_id = ?
-`
-
-type GetPersonaSoulProposalRow struct {
-	Soul       string `json:"soul"`
-	Reason     string `json:"reason"`
-	BaseHash   string `json:"base_hash"`
-	ProposedAt int64  `json:"proposed_at"`
-}
-
-func (q *Queries) GetPersonaSoulProposal(ctx context.Context, personaID string) (GetPersonaSoulProposalRow, error) {
-	row := q.db.QueryRowContext(ctx, getPersonaSoulProposal, personaID)
-	var i GetPersonaSoulProposalRow
-	err := row.Scan(
-		&i.Soul,
-		&i.Reason,
-		&i.BaseHash,
-		&i.ProposedAt,
-	)
+	err := row.Scan(&i.Soul, &i.CreatedAt, &i.Proposed)
 	return i, err
 }
 
@@ -154,7 +123,7 @@ func (q *Queries) ListPersonaPreferences(ctx context.Context) ([]PersonaPreferen
 }
 
 const listPersonaSoulHistory = `-- name: ListPersonaSoulHistory :many
-SELECT id, created_at FROM persona_soul_history
+SELECT id, created_at, proposed FROM persona_soul_history
 WHERE persona_id = ?
 ORDER BY created_at DESC, id DESC
 `
@@ -162,6 +131,7 @@ ORDER BY created_at DESC, id DESC
 type ListPersonaSoulHistoryRow struct {
 	ID        string `json:"id"`
 	CreatedAt int64  `json:"created_at"`
+	Proposed  int64  `json:"proposed"`
 }
 
 func (q *Queries) ListPersonaSoulHistory(ctx context.Context, personaID string) ([]ListPersonaSoulHistoryRow, error) {
@@ -173,7 +143,7 @@ func (q *Queries) ListPersonaSoulHistory(ctx context.Context, personaID string) 
 	items := []ListPersonaSoulHistoryRow{}
 	for rows.Next() {
 		var i ListPersonaSoulHistoryRow
-		if err := rows.Scan(&i.ID, &i.CreatedAt); err != nil {
+		if err := rows.Scan(&i.ID, &i.CreatedAt, &i.Proposed); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -327,8 +297,8 @@ func (q *Queries) UpsertPersonaPreferences(ctx context.Context, arg UpsertPerson
 }
 
 const upsertPersonaSoulHistory = `-- name: UpsertPersonaSoulHistory :exec
-INSERT INTO persona_soul_history (persona_id, id, soul, created_at)
-VALUES (?, ?, ?, ?)
+INSERT INTO persona_soul_history (persona_id, id, soul, created_at, proposed)
+VALUES (?, ?, ?, ?, ?)
 ON CONFLICT (persona_id, id) DO UPDATE SET
     soul = excluded.soul,
     created_at = excluded.created_at
@@ -339,6 +309,7 @@ type UpsertPersonaSoulHistoryParams struct {
 	ID        string `json:"id"`
 	Soul      string `json:"soul"`
 	CreatedAt int64  `json:"created_at"`
+	Proposed  int64  `json:"proposed"`
 }
 
 func (q *Queries) UpsertPersonaSoulHistory(ctx context.Context, arg UpsertPersonaSoulHistoryParams) error {
@@ -347,35 +318,7 @@ func (q *Queries) UpsertPersonaSoulHistory(ctx context.Context, arg UpsertPerson
 		arg.ID,
 		arg.Soul,
 		arg.CreatedAt,
-	)
-	return err
-}
-
-const upsertPersonaSoulProposal = `-- name: UpsertPersonaSoulProposal :exec
-INSERT INTO persona_soul_proposals (persona_id, soul, reason, base_hash, proposed_at)
-VALUES (?, ?, ?, ?, ?)
-ON CONFLICT (persona_id) DO UPDATE SET
-    soul = excluded.soul,
-    reason = excluded.reason,
-    base_hash = excluded.base_hash,
-    proposed_at = excluded.proposed_at
-`
-
-type UpsertPersonaSoulProposalParams struct {
-	PersonaID  string `json:"persona_id"`
-	Soul       string `json:"soul"`
-	Reason     string `json:"reason"`
-	BaseHash   string `json:"base_hash"`
-	ProposedAt int64  `json:"proposed_at"`
-}
-
-func (q *Queries) UpsertPersonaSoulProposal(ctx context.Context, arg UpsertPersonaSoulProposalParams) error {
-	_, err := q.db.ExecContext(ctx, upsertPersonaSoulProposal,
-		arg.PersonaID,
-		arg.Soul,
-		arg.Reason,
-		arg.BaseHash,
-		arg.ProposedAt,
+		arg.Proposed,
 	)
 	return err
 }

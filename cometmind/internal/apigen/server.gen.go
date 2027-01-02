@@ -184,12 +184,6 @@ type ServerInterface interface {
 	// Make an earlier SOUL version live again
 	// (POST /api/v1/personas/{id}/soul-history/{entryId}/restores)
 	RestoreSoulHistory(c *gin.Context, id string, entryId string)
-	// Discard the pending SOUL proposal
-	// (DELETE /api/v1/personas/{id}/soul-proposal)
-	RejectSoulProposal(c *gin.Context, id string)
-	// Make the pending SOUL proposal live
-	// (POST /api/v1/personas/{id}/soul-proposal/approval)
-	ApproveSoulProposal(c *gin.Context, id string)
 	// List the models a provider offers
 	// (POST /api/v1/providers/model-lookups)
 	FetchProviderModels(c *gin.Context)
@@ -295,9 +289,9 @@ type ServerInterface interface {
 	// Update one discovered Agent Skill SKILL.md in place
 	// (PUT /api/v1/skills/{name})
 	UpdateSkill(c *gin.Context, name string, params UpdateSkillParams)
-	// List pending SOUL proposals and history
-	// (GET /api/v1/soul-reviews)
-	ListSoulReviews(c *gin.Context)
+	// List SOUL history of installed personas
+	// (GET /api/v1/soul-histories)
+	ListSoulHistories(c *gin.Context)
 	// Search session titles and messages in one space
 	// (GET /api/v1/spaces/search)
 	SearchSpace(c *gin.Context, params SearchSpaceParams)
@@ -1683,60 +1677,6 @@ func (siw *ServerInterfaceWrapper) RestoreSoulHistory(c *gin.Context) {
 	siw.Handler.RestoreSoulHistory(c, id, entryId)
 }
 
-// RejectSoulProposal operation middleware
-func (siw *ServerInterfaceWrapper) RejectSoulProposal(c *gin.Context) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	c.Set(string(ClientTokenScopes), []string{})
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.RejectSoulProposal(c, id)
-}
-
-// ApproveSoulProposal operation middleware
-func (siw *ServerInterfaceWrapper) ApproveSoulProposal(c *gin.Context) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	c.Set(string(ClientTokenScopes), []string{})
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.ApproveSoulProposal(c, id)
-}
-
 // FetchProviderModels operation middleware
 func (siw *ServerInterfaceWrapper) FetchProviderModels(c *gin.Context) {
 
@@ -2670,8 +2610,8 @@ func (siw *ServerInterfaceWrapper) UpdateSkill(c *gin.Context) {
 	siw.Handler.UpdateSkill(c, name, params)
 }
 
-// ListSoulReviews operation middleware
-func (siw *ServerInterfaceWrapper) ListSoulReviews(c *gin.Context) {
+// ListSoulHistories operation middleware
+func (siw *ServerInterfaceWrapper) ListSoulHistories(c *gin.Context) {
 
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
@@ -2680,7 +2620,7 @@ func (siw *ServerInterfaceWrapper) ListSoulReviews(c *gin.Context) {
 		}
 	}
 
-	siw.Handler.ListSoulReviews(c)
+	siw.Handler.ListSoulHistories(c)
 }
 
 // SearchSpace operation middleware
@@ -3866,8 +3806,6 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/api/v1/personas/:id/resets", wrapper.ResetPersona)
 	router.GET(options.BaseURL+"/api/v1/personas/:id/soul", wrapper.GetPersonaSoul)
 	router.POST(options.BaseURL+"/api/v1/personas/:id/soul-history/:entryId/restores", wrapper.RestoreSoulHistory)
-	router.DELETE(options.BaseURL+"/api/v1/personas/:id/soul-proposal", wrapper.RejectSoulProposal)
-	router.POST(options.BaseURL+"/api/v1/personas/:id/soul-proposal/approval", wrapper.ApproveSoulProposal)
 	router.POST(options.BaseURL+"/api/v1/providers/model-lookups", wrapper.FetchProviderModels)
 	router.GET(options.BaseURL+"/api/v1/scheduled-jobs", wrapper.ListScheduledJobs)
 	router.POST(options.BaseURL+"/api/v1/scheduled-jobs", wrapper.CreateScheduledJob)
@@ -3903,7 +3841,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.DELETE(options.BaseURL+"/api/v1/skills/:name", wrapper.DeleteSkill)
 	router.GET(options.BaseURL+"/api/v1/skills/:name", wrapper.GetSkill)
 	router.PUT(options.BaseURL+"/api/v1/skills/:name", wrapper.UpdateSkill)
-	router.GET(options.BaseURL+"/api/v1/soul-reviews", wrapper.ListSoulReviews)
+	router.GET(options.BaseURL+"/api/v1/soul-histories", wrapper.ListSoulHistories)
 	router.GET(options.BaseURL+"/api/v1/spaces/search", wrapper.SearchSpace)
 	router.POST(options.BaseURL+"/api/v1/storage/backup/runs", wrapper.RunStorageBackup)
 	router.POST(options.BaseURL+"/api/v1/storage/retention/runs", wrapper.RunStorageRetention)
@@ -7288,184 +7226,6 @@ func (response RestoreSoulHistory500JSONResponse) VisitRestoreSoulHistoryRespons
 	return err
 }
 
-type RejectSoulProposalRequestObject struct {
-	Id string `json:"id"`
-}
-
-type RejectSoulProposalResponseObject interface {
-	VisitRejectSoulProposalResponse(w http.ResponseWriter) error
-}
-
-type RejectSoulProposal204Response struct {
-}
-
-func (response RejectSoulProposal204Response) VisitRejectSoulProposalResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type RejectSoulProposal400JSONResponse struct{ BadRequestJSONResponse }
-
-func (response RejectSoulProposal400JSONResponse) VisitRejectSoulProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RejectSoulProposal401JSONResponse struct{ UnauthorizedJSONResponse }
-
-func (response RejectSoulProposal401JSONResponse) VisitRejectSoulProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RejectSoulProposal404JSONResponse struct{ NotFoundJSONResponse }
-
-func (response RejectSoulProposal404JSONResponse) VisitRejectSoulProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RejectSoulProposal409JSONResponse struct{ ConflictJSONResponse }
-
-func (response RejectSoulProposal409JSONResponse) VisitRejectSoulProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RejectSoulProposal500JSONResponse struct{ InternalErrorJSONResponse }
-
-func (response RejectSoulProposal500JSONResponse) VisitRejectSoulProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ApproveSoulProposalRequestObject struct {
-	Id string `json:"id"`
-}
-
-type ApproveSoulProposalResponseObject interface {
-	VisitApproveSoulProposalResponse(w http.ResponseWriter) error
-}
-
-type ApproveSoulProposal200JSONResponse Persona
-
-func (response ApproveSoulProposal200JSONResponse) VisitApproveSoulProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ApproveSoulProposal400JSONResponse struct{ BadRequestJSONResponse }
-
-func (response ApproveSoulProposal400JSONResponse) VisitApproveSoulProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ApproveSoulProposal401JSONResponse struct{ UnauthorizedJSONResponse }
-
-func (response ApproveSoulProposal401JSONResponse) VisitApproveSoulProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ApproveSoulProposal404JSONResponse struct{ NotFoundJSONResponse }
-
-func (response ApproveSoulProposal404JSONResponse) VisitApproveSoulProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ApproveSoulProposal409JSONResponse struct{ ConflictJSONResponse }
-
-func (response ApproveSoulProposal409JSONResponse) VisitApproveSoulProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ApproveSoulProposal500JSONResponse struct{ InternalErrorJSONResponse }
-
-func (response ApproveSoulProposal500JSONResponse) VisitApproveSoulProposalResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type FetchProviderModelsRequestObject struct {
 	Body *FetchProviderModelsJSONRequestBody
 }
@@ -9472,16 +9232,16 @@ func (response UpdateSkill500JSONResponse) VisitUpdateSkillResponse(w http.Respo
 	return err
 }
 
-type ListSoulReviewsRequestObject struct {
+type ListSoulHistoriesRequestObject struct {
 }
 
-type ListSoulReviewsResponseObject interface {
-	VisitListSoulReviewsResponse(w http.ResponseWriter) error
+type ListSoulHistoriesResponseObject interface {
+	VisitListSoulHistoriesResponse(w http.ResponseWriter) error
 }
 
-type ListSoulReviews200JSONResponse SoulReviewList
+type ListSoulHistories200JSONResponse SoulHistoryList
 
-func (response ListSoulReviews200JSONResponse) VisitListSoulReviewsResponse(w http.ResponseWriter) error {
+func (response ListSoulHistories200JSONResponse) VisitListSoulHistoriesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -9493,9 +9253,9 @@ func (response ListSoulReviews200JSONResponse) VisitListSoulReviewsResponse(w ht
 	return err
 }
 
-type ListSoulReviews500JSONResponse struct{ InternalErrorJSONResponse }
+type ListSoulHistories500JSONResponse struct{ InternalErrorJSONResponse }
 
-func (response ListSoulReviews500JSONResponse) VisitListSoulReviewsResponse(w http.ResponseWriter) error {
+func (response ListSoulHistories500JSONResponse) VisitListSoulHistoriesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -11811,12 +11571,6 @@ type StrictServerInterface interface {
 	// Make an earlier SOUL version live again
 	// (POST /api/v1/personas/{id}/soul-history/{entryId}/restores)
 	RestoreSoulHistory(ctx context.Context, request RestoreSoulHistoryRequestObject) (RestoreSoulHistoryResponseObject, error)
-	// Discard the pending SOUL proposal
-	// (DELETE /api/v1/personas/{id}/soul-proposal)
-	RejectSoulProposal(ctx context.Context, request RejectSoulProposalRequestObject) (RejectSoulProposalResponseObject, error)
-	// Make the pending SOUL proposal live
-	// (POST /api/v1/personas/{id}/soul-proposal/approval)
-	ApproveSoulProposal(ctx context.Context, request ApproveSoulProposalRequestObject) (ApproveSoulProposalResponseObject, error)
 	// List the models a provider offers
 	// (POST /api/v1/providers/model-lookups)
 	FetchProviderModels(ctx context.Context, request FetchProviderModelsRequestObject) (FetchProviderModelsResponseObject, error)
@@ -11922,9 +11676,9 @@ type StrictServerInterface interface {
 	// Update one discovered Agent Skill SKILL.md in place
 	// (PUT /api/v1/skills/{name})
 	UpdateSkill(ctx context.Context, request UpdateSkillRequestObject) (UpdateSkillResponseObject, error)
-	// List pending SOUL proposals and history
-	// (GET /api/v1/soul-reviews)
-	ListSoulReviews(ctx context.Context, request ListSoulReviewsRequestObject) (ListSoulReviewsResponseObject, error)
+	// List SOUL history of installed personas
+	// (GET /api/v1/soul-histories)
+	ListSoulHistories(ctx context.Context, request ListSoulHistoriesRequestObject) (ListSoulHistoriesResponseObject, error)
 	// Search session titles and messages in one space
 	// (GET /api/v1/spaces/search)
 	SearchSpace(ctx context.Context, request SearchSpaceRequestObject) (SearchSpaceResponseObject, error)
@@ -13642,58 +13396,6 @@ func (sh *strictHandler) RestoreSoulHistory(ctx *gin.Context, id string, entryId
 	}
 }
 
-// RejectSoulProposal operation middleware
-func (sh *strictHandler) RejectSoulProposal(ctx *gin.Context, id string) {
-	var request RejectSoulProposalRequestObject
-
-	request.Id = id
-
-	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
-		return sh.ssi.RejectSoulProposal(ctx, request.(RejectSoulProposalRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RejectSoulProposal")
-	}
-
-	response, err := handler(ctx, request)
-
-	if err != nil {
-		sh.options.HandlerErrorFunc(ctx, err)
-	} else if validResponse, ok := response.(RejectSoulProposalResponseObject); ok {
-		if err := validResponse.VisitRejectSoulProposalResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ApproveSoulProposal operation middleware
-func (sh *strictHandler) ApproveSoulProposal(ctx *gin.Context, id string) {
-	var request ApproveSoulProposalRequestObject
-
-	request.Id = id
-
-	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
-		return sh.ssi.ApproveSoulProposal(ctx, request.(ApproveSoulProposalRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ApproveSoulProposal")
-	}
-
-	response, err := handler(ctx, request)
-
-	if err != nil {
-		sh.options.HandlerErrorFunc(ctx, err)
-	} else if validResponse, ok := response.(ApproveSoulProposalResponseObject); ok {
-		if err := validResponse.VisitApproveSoulProposalResponse(ctx.Writer); err != nil {
-			sh.options.ResponseErrorHandlerFunc(ctx, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // FetchProviderModels operation middleware
 func (sh *strictHandler) FetchProviderModels(ctx *gin.Context) {
 	var request FetchProviderModelsRequestObject
@@ -14687,23 +14389,23 @@ func (sh *strictHandler) UpdateSkill(ctx *gin.Context, name string, params Updat
 	}
 }
 
-// ListSoulReviews operation middleware
-func (sh *strictHandler) ListSoulReviews(ctx *gin.Context) {
-	var request ListSoulReviewsRequestObject
+// ListSoulHistories operation middleware
+func (sh *strictHandler) ListSoulHistories(ctx *gin.Context) {
+	var request ListSoulHistoriesRequestObject
 
 	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
-		return sh.ssi.ListSoulReviews(ctx, request.(ListSoulReviewsRequestObject))
+		return sh.ssi.ListSoulHistories(ctx, request.(ListSoulHistoriesRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListSoulReviews")
+		handler = middleware(handler, "ListSoulHistories")
 	}
 
 	response, err := handler(ctx, request)
 
 	if err != nil {
 		sh.options.HandlerErrorFunc(ctx, err)
-	} else if validResponse, ok := response.(ListSoulReviewsResponseObject); ok {
-		if err := validResponse.VisitListSoulReviewsResponse(ctx.Writer); err != nil {
+	} else if validResponse, ok := response.(ListSoulHistoriesResponseObject); ok {
+		if err := validResponse.VisitListSoulHistoriesResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

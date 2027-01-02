@@ -39,7 +39,7 @@ The **renderer** draws the interface and asks Electron’s main process for desk
 | ---------------------- | ----------------------------------------------------------------------------- |
 | Port/health constants  | `cometline/electron/src/domains/cometmind-lifecycle.ts`                       |
 | Resolve sidecar binary | `cometline/electron/src/domains/runtime.ts`                                   |
-| Spawn sidecar          | `cometmind serve --port … --watch-parent` in `domains/cometmind-lifecycle.ts` |
+| Spawn sidecar          | `cometmind serve --port … --watch-parent --client-token-fd 3` in `domains/cometmind-lifecycle.ts` |
 | Health polling (main)  | `cometline/electron/src/domains/cometmind-lifecycle.ts`                       |
 | Renderer boot          | `cometline/src/routes/+layout.svelte`                                         |
 | Runtime health store   | `cometline/src/lib/stores/runtime.svelte.ts`                                  |

@@ -9,7 +9,7 @@ import SettingsPanelPersonaSection from './SettingsPanelPersonaSection.svelte';
 vi.mock('#lib/client/personas.js', () => ({
 	getPersonaSoul: async () => 'sample soul',
 	getPersonaAvatar: async () => 'data:image/png;base64,YQ==',
-	listSoulReviews: async () => []
+	listSoulHistories: async () => []
 }));
 
 function makeEditor(installPersona = vi.fn()) {

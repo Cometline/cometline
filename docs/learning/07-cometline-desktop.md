@@ -97,12 +97,14 @@ When electron-builder packages the desktop app, it uses **extraResources** to in
 ### Start sequence
 
 ```text
-spawn(cometmind, ["serve", "--port", "7700", "--watch-parent"])
+spawn(cometmind, ["serve", "--port", "7700", "--watch-parent", "--client-token-fd", "3"])
   → poll GET /api/v1/health until 200
   → mark runtime as connected
 ```
 
 With `--watch-parent`, the sidecar exits if Electron’s main process stops. The flag takes no argument, so leave out the parent process id (the number the operating system assigns to Electron’s main process).
+
+Electron makes a new client token on each launch and writes it to the sidecar through file descriptor 3. Windows get the same token over IPC and send it when they change personas or settings.
 
 ### Stop sequence
 

@@ -118,22 +118,10 @@ func (a *App) handlePatchPersonaPreferences(c *gin.Context) {
 	})
 }
 
-func (a *App) handleListSoulReviews(c *gin.Context) {
+func (a *App) handleListSoulHistories(c *gin.Context) {
 	a.personaCall(c, func(ctx context.Context, s *persona.Service) (any, error) {
-		reviews, err := s.Reviews(ctx)
-		return gin.H{"reviews": reviews}, err
-	})
-}
-
-func (a *App) handleApproveSoulProposal(c *gin.Context) {
-	a.personaCall(c, func(ctx context.Context, s *persona.Service) (any, error) {
-		return s.Approve(ctx, c.Param("id"))
-	})
-}
-
-func (a *App) handleRejectSoulProposal(c *gin.Context) {
-	a.personaCall(c, func(ctx context.Context, s *persona.Service) (any, error) {
-		return nil, s.Reject(ctx, c.Param("id"))
+		histories, err := s.Histories(ctx)
+		return gin.H{"histories": histories}, err
 	})
 }
 

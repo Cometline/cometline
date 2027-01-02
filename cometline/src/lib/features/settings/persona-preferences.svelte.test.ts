@@ -12,7 +12,7 @@ import Section from './components/settings-panel/SettingsPanelPersonaSection.sve
 import Footer from './components/settings-panel/SettingsPanelFooter.svelte';
 import Nav from './components/settings-panel/SettingsPanelNav.svelte';
 
-const api = vi.hoisted(() => ({ getPersonaSoul: vi.fn(), listSoulReviews: vi.fn() }));
+const api = vi.hoisted(() => ({ getPersonaSoul: vi.fn(), listSoulHistories: vi.fn() }));
 vi.mock('#lib/client/personas.js', () => api);
 
 const souma = savedPersona({
@@ -45,7 +45,7 @@ function setup() {
 	const patchPersonaPreferences = vi.fn().mockResolvedValue(undefined);
 	const saveCustomPersona = vi.fn().mockResolvedValue({ ok: true, persona: souma });
 	api.getPersonaSoul.mockResolvedValue('test soul');
-	api.listSoulReviews.mockResolvedValue([]);
+	api.listSoulHistories.mockResolvedValue([]);
 	const editor = createSettingsPanelPersonaEditor({
 		getApp: () => app,
 		patchPersonaPreferences,

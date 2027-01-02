@@ -8,18 +8,12 @@
 	import { skillDraftsStore } from '#lib/stores/skill-drafts.svelte.js';
 	import { skillUpdatesStore } from '#lib/stores/skill-updates.svelte.js';
 	import { openSettings } from '#lib/actions/open-settings.js';
-	import { soulProposalPending } from '#lib/features/settings/soul-reviews.svelte.js';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 </script>
 
 <div class="sidebar-footer p-2">
 	<Tooltip label="Settings" action="openSettings">
-		<button
-			aria-label={soulProposalPending() ? 'Settings (SOUL proposal pending)' : 'Settings'}
-			class="nav-badge"
-			class:has-badge={soulProposalPending()}
-			onclick={openSettings}
-		>
+		<button aria-label="Settings" class="nav-badge" onclick={openSettings}>
 			<Settings size={16} stroke-width={1.8} />
 		</button>
 	</Tooltip>

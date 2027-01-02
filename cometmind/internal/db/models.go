@@ -181,14 +181,7 @@ type PersonaSoulHistory struct {
 	ID        string `json:"id"`
 	Soul      string `json:"soul"`
 	CreatedAt int64  `json:"created_at"`
-}
-
-type PersonaSoulProposal struct {
-	PersonaID  string `json:"persona_id"`
-	Soul       string `json:"soul"`
-	Reason     string `json:"reason"`
-	BaseHash   string `json:"base_hash"`
-	ProposedAt int64  `json:"proposed_at"`
+	Proposed  int64  `json:"proposed"`
 }
 
 type PersonaState struct {

@@ -468,19 +468,12 @@ CREATE TABLE persona_preferences (
     preferences TEXT NOT NULL DEFAULT '{}'
 );
 
-CREATE TABLE persona_soul_proposals (
-    persona_id  TEXT PRIMARY KEY,
-    soul        TEXT NOT NULL,
-    reason      TEXT NOT NULL,
-    base_hash   TEXT NOT NULL,
-    proposed_at INTEGER NOT NULL
-);
-
 CREATE TABLE persona_soul_history (
     persona_id TEXT NOT NULL,
     id         TEXT NOT NULL,
     soul       TEXT NOT NULL,
     created_at INTEGER NOT NULL,
+    proposed   INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (persona_id, id)
 );
 

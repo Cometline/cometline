@@ -55,7 +55,7 @@ export function placeholderRoster(): PersonaSnapshot {
 	const orb = placeholder(
 		DEFAULT_PERSONA_ID,
 		'Orb',
-		'Keeps the roster, and hands work out only when another job matches',
+		'Hands work out only when another job matches',
 		'f:circle:cobalt'
 	);
 	return {

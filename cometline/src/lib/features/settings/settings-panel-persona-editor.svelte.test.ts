@@ -120,7 +120,7 @@ describe('persona avatar editor', () => {
 		await editor.openBuiltinPersonaEditor('orb', 'Orb');
 		render(Dialogs, { props: { editor } });
 		expect(screen.getByLabelText('Job')).toHaveValue(
-			'Keeps the roster, and hands work out only when another job matches'
+			'Hands work out only when another job matches'
 		);
 	});
 

@@ -844,7 +844,7 @@ fieldset.settings-fields {
 	padding-top: var(--space-16);
 	border-top: 1px solid var(--border-soft);
 }
-.settings-section:is(.orb-soul-history, .orb-soul-review) {
+.settings-section.orb-soul-history {
 	margin-top: var(--space-1rem);
 }
 .settings-field.compact input {

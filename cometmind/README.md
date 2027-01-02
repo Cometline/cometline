@@ -39,8 +39,9 @@ internal/
   runtime/           shared composition root (config · DB · services · runner factory)
   turn/              turn lifecycle: lease, input, events, errors, per-session queue
   handoff/           persona handoffs: targets, hop limit, result delivery
-  persona/           roster, SOUL, avatars, preferences, SOUL review
+  persona/           roster, SOUL, avatars, preferences, SOUL history
   runtimesettings/   serves, patches, and applies runtime settings
+  clientauth/        client token for protected API routes
   discovery/         provider model lookup and Ollama management
   agent/runner.go    core agent loop (multi-step tool iteration, default 100 steps)
   agent/request.go   builds cometsdk.Request from session history + memory + skills
@@ -209,7 +210,7 @@ Skills are configured under `cometmind.skills` in `cometline-settings.json`:
 
 ### Personas
 
-`internal/persona` owns the roster and each persona's profile, SOUL, avatar, and preferences, stored in SQLite. Built-in SOUL text is embedded in the binary. Clients use `/api/v1/personas` and receive `personas_changed` events. On first start, CometMind imports personas that older desktop releases kept in `cometline-desktop.json` and `personas/`. `COMETMIND_SYSTEM_PROMPT_PATH` replaces every persona SOUL for that process. `cometmind.systemPromptPath` in a headless settings file supplies the SOUL of every persona without a saved profile.
+`internal/persona` owns the roster and each persona's profile, SOUL, avatar, and preferences, stored in SQLite. Built-in SOUL text is embedded in the binary. Clients use `/api/v1/personas` and receive `personas_changed` events. Every installed persona can use `save_persona` in its main chats to create personas and edit itself or others; replaced SOUL text is kept in history. On first start, CometMind imports personas that older desktop releases kept in `cometline-desktop.json` and `personas/`. `COMETMIND_SYSTEM_PROMPT_PATH` replaces every persona SOUL for that process. `cometmind.systemPromptPath` in a headless settings file supplies the SOUL of every persona without a saved profile.
 
 ### Discord gateway
 
@@ -226,6 +227,14 @@ Each persona has its own Discord settings under Cometline Settings → Personas 
 ## Local serve API
 
 Localhost-only HTTP + SSE, versioned under `/api/v1` (default `http://127.0.0.1:7700`). See `openapi.yaml` for the full spec.
+
+### Client token
+
+Writes to personas, settings, gateways, MCP, and Ollama, and a few related routes marked `clientToken` in `openapi.yaml`, need `Authorization: Bearer <token>`. The desktop app supplies its own token. A standalone `serve` stores one in `~/.cometmind/.private/client-token`; print it with `cometmind token`. `--client-token-stdin` reads a token from stdin instead. See `docs/SETTINGS_AND_PERSISTENCE.md` for details and limits.
+
+```bash
+curl -X POST -H "Authorization: Bearer $(cometmind token)" http://127.0.0.1:7700/api/v1/personas/orb/resets
+```
 
 ### Health & workspaces
 
@@ -347,6 +356,7 @@ Only one run is allowed per session at a time (`409 session_running` on duplicat
 | `cometmind model set <provider> <model>` | Set default model in settings |
 | `cometmind skills list\|show\|sync\|delete\|export` | Manage Agent Skills |
 | `cometmind gateway run --platform discord` | Start the Discord messaging gateway |
+| `cometmind token [rotate]` | Print or replace the client token of a standalone `serve` |
 | `cometmind settings reload` | Ask running `serve` and gateway processes to reload settings in place |
 | `cometmind process status|stop|restart` | Inspect or control long-lived CometMind processes |
 
@@ -441,7 +451,7 @@ SQLite schema for a fresh database is `internal/db/schema.sql`. Upgrades are the
 | `messages` | User, assistant, tool result, and system rows (multimodal content) |
 | `tool_calls` | Tool-call shells plus execution output and timing |
 | `session_media` | Gallery catalog; session/workspace FKs SET NULL on delete |
-| `personas`, `persona_*` | Persona profiles, SOUL, avatars, preferences, and SOUL review |
+| `personas`, `persona_*` | Persona profiles, SOUL, avatars, preferences, and SOUL history |
 | `gateway_sessions` | Maps external chat surfaces to CometMind sessions |
 | `memories` | Semantic memories with embeddings and lifecycle metadata |
 | `memory_events` | Audit log for memory changes |

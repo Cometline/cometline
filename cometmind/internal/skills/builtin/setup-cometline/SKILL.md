@@ -14,7 +14,7 @@ Use this skill when the user wants help configuring Cometline or CometMind. This
 3. Prefer the settings tools when the agent should inspect or change settings itself:
    - Runtime file: `~/.cometmind/cometline-settings.json` (providers, cometmind.*, defaults)
    - Desktop file: `~/.cometmind/cometline-desktop.json` (appearance, shortcuts, app preferences) — **Electron only**; never edit via tools or shell
-   - Personas, including each persona's model and Discord bot, live in the CometMind database. Use `save_persona` when available, or send the user to Settings -> Personas
+   - Personas, including each persona's model and Discord bot, live in the CometMind database. Use `save_persona` to create or edit a persona when the user asks and the tool is available, or send the user to Settings -> Personas
    - `list_settings` — editable paths, secret flags, and apply class (`reload` / `gateway` / `unsupported`)
    - `get_settings` — read the runtime settings file (or a dotted path subtree); secrets are redacted to `__REDACTED__` with `<field>_has_value`
    - `patch_settings` — deep-merge a JSON patch into the runtime settings file (mode `0600`), then auto-apply (in-place reload and/or gateway process restart)

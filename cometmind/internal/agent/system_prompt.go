@@ -33,6 +33,9 @@ func (r *Runner) buildSystemPrompt(s *turnState, contextSummary string, maxToken
 		if r.Registry != nil && !r.Registry.Has("handoff_space") {
 			block = strings.Replace(block, "search_space, read_space_session, and handoff_space", "search_space and read_space_session", 1)
 		}
+		if r.Registry != nil && r.Registry.Has("save_persona") {
+			block += " When the user asks, use save_persona to create a persona or edit yourself or another persona."
+		}
 		parts = append(parts, block)
 	}
 	if block := FormatAgentModePrompt(r.AgentMode); block != "" {

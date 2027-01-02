@@ -75,8 +75,8 @@ func TestImportLegacyOnce(t *testing.T) {
 	if p.DefaultModel.ModelID != "m" || p.Glow.PresetID != "blue" || p.Discord.BotToken != "tok" || !p.ModelImported {
 		t.Fatalf("prefs = %+v", p)
 	}
-	reviews := must[[]Review](t)(s.Reviews(ctx))
-	if len(reviews) != 1 || reviews[0].Proposal.Stale || len(reviews[0].History) != 1 {
+	reviews := must[[]SoulHistory](t)(s.Histories(ctx))
+	if len(reviews) != 1 || len(reviews[0].History) != 2 || reviews[0].History[1] != (HistoryItem{ID: "proposal-5", CreatedAt: 5, Proposed: true}) {
 		t.Fatalf("reviews = %+v", reviews)
 	}
 	if raw, _ := os.ReadFile(path); string(raw) != desktop {

@@ -274,18 +274,29 @@ func TestInstallRaceResetAndDelete(t *testing.T) {
 func TestSaveFromAgent(t *testing.T) {
 	ctx := t.Context()
 	s := newService(t)
-	_, err := s.SaveFromAgent(ctx, "Orb", "x", nil, "s")
-	wantErr(t, err, ErrInvalid, "orb cannot be edited")
-	_, err = s.SaveFromAgent(ctx, "", "kitty", nil, strings.Repeat("a", MaxAgentChangeBytes))
+	save := must[Person](t)
+	_, err := s.SaveFromAgent(ctx, "orb", AgentChange{Name: "kitty", Soul: strings.Repeat("a", MaxAgentChangeBytes)})
 	wantErr(t, err, ErrInvalid, "1 MiB")
+	_, err = s.SaveFromAgent(ctx, "souma", AgentChange{Name: "kitty", Soul: "s"})
+	wantErr(t, err, ErrNotFound, "installed")
 	must[Persona](t)(s.Save(ctx, SaveRequest{ID: "kitty", Name: "Kitty", Soul: "s", Job: ptr("j"), AvatarToken: ptr("✦")}))
-	got := must[Person](t)(s.SaveFromAgent(ctx, "", "Kitty", nil, "t"))
-	if got != (Person{ID: "kitty", Name: "Kitty", Job: "j"}) {
+	_, err = s.SaveFromAgent(ctx, "kitty", AgentChange{ID: "Orb", Soul: "s"})
+	wantErr(t, err, ErrInvalid, "only orb")
+	if got := save(s.SaveFromAgent(ctx, "orb", AgentChange{Name: "Kitty", Soul: "t"})); got != (Person{ID: "kitty", Name: "Kitty", Job: "j"}) {
 		t.Fatalf("got %+v", got)
+	}
+	if got := save(s.SaveFromAgent(ctx, "kitty", AgentChange{ID: "kitty", Job: ptr("k")})); got != (Person{ID: "kitty", Name: "Kitty", Job: "k"}) {
+		t.Fatalf("got %+v", got)
+	}
+	if soul := must[string](t)(s.Prompt(ctx, "kitty")); soul != "t" {
+		t.Fatalf("soul = %q", soul)
 	}
 	m, _ := must[Roster](t)(s.Roster(ctx)).FindMember("kitty")
 	if m.AvatarToken != "✦" {
 		t.Fatal("agent save changed the avatar")
+	}
+	if !s.Installed(ctx, "kitty") || s.Installed(ctx, "souma") {
+		t.Fatal("Installed mismatch")
 	}
 }
 
@@ -370,69 +381,43 @@ func TestLegacyModelImport(t *testing.T) {
 	}
 }
 
-func TestReview(t *testing.T) {
+func TestSoulHistory(t *testing.T) {
 	ctx := t.Context()
 	s := newService(t)
-	propose := must[Proposal](t)
-	reviews := func() []Review { return must[[]Review](t)(s.Reviews(ctx)) }
-	if len(reviews()) != 0 {
-		t.Fatal("unexpected reviews")
+	histories := func() []SoulHistory { return must[[]SoulHistory](t)(s.Histories(ctx)) }
+	save := func(id, soul string) {
+		must[Person](t)(s.SaveFromAgent(ctx, "orb", AgentChange{ID: id, Name: id, Soul: soul}))
 	}
-	_, err := s.Propose(ctx, "orb", strings.Repeat("a", MaxProposalBytes+1), "r")
-	wantErr(t, err, ErrProposalTooLarge, "size limit")
-	_, err = s.Propose(ctx, "orb", "x", strings.Repeat("r", 501))
-	wantErr(t, err, ErrInvalid, "too long")
-	_, err = s.Propose(ctx, "souma", "x", "r")
-	wantErr(t, err, ErrNotFound, "installed")
-
-	propose(s.Propose(ctx, "orb", "next soul", "tone"))
-	list := reviews()
-	if len(list) != 1 || list[0].Proposal.ProposedContent != "next soul" || list[0].Proposal.Stale {
-		t.Fatalf("reviews = %+v", list)
+	save("fresh", "one")
+	if len(histories()) != 0 {
+		t.Fatal("creating a persona wrote history")
 	}
-	var wg sync.WaitGroup
-	errs := make([]error, 2)
-	for i := range errs {
-		wg.Go(func() { _, errs[i] = s.Approve(ctx, "orb") })
-	}
-	wg.Wait()
-	if (errs[0] == nil) == (errs[1] == nil) {
-		t.Fatalf("approve twice: %v", errs)
-	}
+	save("orb", "next soul")
+	save("orb", " next soul\n")
 	orb, _ := must[Roster](t)(s.Roster(ctx)).FindMember("orb")
 	if !orb.Saved || orb.Job != builtins[0].job || orb.AvatarToken != "f:circle:cobalt" {
 		t.Fatalf("orb = %+v", orb)
 	}
-	list = reviews()
-	if list[0].Proposal != nil || len(list[0].History) != 1 {
-		t.Fatalf("reviews = %+v", list)
+	list := histories()
+	if len(list) != 1 || len(list[0].History) != 1 {
+		t.Fatalf("histories = %+v", list)
 	}
 	must[Persona](t)(s.Restore(ctx, "orb", list[0].History[0].ID))
 	if soul := must[string](t)(s.Prompt(ctx, "orb")); soul != strings.TrimSpace(builtins[0].soul()) {
 		t.Fatal("restore failed")
 	}
-	_, err = s.Restore(ctx, "orb", "../SOUL")
+	if len(histories()[0].History) != 2 {
+		t.Fatal("restore did not keep the replaced SOUL")
+	}
+	_, err := s.Restore(ctx, "orb", "../SOUL")
 	wantErr(t, err, ErrNotFound, "History entry")
 
-	kitty := must[Persona](t)(s.Save(ctx, SaveRequest{ID: "kitty", Name: "Kitty", Soul: "one", AvatarDataURL: ptr(image)}))
-	propose(s.Propose(ctx, "kitty", "two", "r"))
-	if got := must[Persona](t)(s.Approve(ctx, "kitty")); got != kitty {
-		t.Fatalf("approve changed the profile: %+v", got)
+	kitty := must[Persona](t)(s.Save(ctx, SaveRequest{ID: "kitty", Name: "kitty", Soul: "one", AvatarDataURL: ptr(image)}))
+	save("kitty", "two")
+	list = histories()
+	if got := must[Persona](t)(s.Restore(ctx, "kitty", list[len(list)-1].History[0].ID)); got != kitty {
+		t.Fatalf("restore changed the profile: %+v", got)
 	}
-	propose(s.Propose(ctx, "kitty", "three", "r"))
-	must[Persona](t)(s.Save(ctx, SaveRequest{ID: "kitty", Name: "Kitty", Soul: "edited"}))
-	_, err = s.Approve(ctx, "kitty")
-	wantErr(t, err, ErrConflict, "stale")
-	ok(t, s.Reject(ctx, "kitty"))
-	_, err = s.Approve(ctx, "kitty")
-	wantErr(t, err, ErrNotFound, "No pending")
-
-	live := must[string](t)(s.Soul(ctx, "kitty"))
-	ok(t, s.store.Update(ctx, func(tx Tx) error {
-		return tx.PutProposal("kitty", Proposal{Soul: strings.Repeat("a", MaxProposalBytes+1), BaseHash: hashText(live)})
-	}))
-	_, err = s.Approve(ctx, "kitty")
-	wantErr(t, err, ErrInvalid, "size limit")
 }
 
 func TestWatchReportsOtherWriters(t *testing.T) {

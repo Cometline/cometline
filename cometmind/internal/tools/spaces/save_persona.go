@@ -9,10 +9,11 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/tools/toolkit"
 )
 
-// Personas is the part of the persona module agents may use.
+// Personas is the part of the persona module agents may use. It offers no
+// way to delete a persona.
 type Personas interface {
-	SaveFromAgent(ctx context.Context, id, name string, job *string, soul string) (persona.Person, error)
-	Propose(ctx context.Context, id, soul, reason string) (persona.Proposal, error)
+	Installed(ctx context.Context, id string) bool
+	SaveFromAgent(ctx context.Context, caller string, change persona.AgentChange) (persona.Person, error)
 }
 
 const personasUnavailable = "personas are unavailable on this runtime"
@@ -26,15 +27,16 @@ type SavePersona struct {
 func (SavePersona) Spec() toolkit.ToolSpec {
 	return toolkit.ToolSpec{
 		Name: "save_persona",
-		Description: "Create or edit another persona. Only Orb may call this. " +
-			"Rejects a target id of orb. Does not delete a persona. " +
-			"Omit job to keep it or pass an empty string to clear it.",
+		Description: "Create a persona, or edit yourself or another persona. Changes apply at once, so use this when the user asks for it. " +
+			"Pass your own id to edit yourself. Only Orb can edit Orb. Does not delete a persona or change avatars. " +
+			"A new persona needs name and soul_markdown. When editing, omitted fields keep their values and an empty job clears it. " +
+			"soul_markdown replaces the whole SOUL; the previous one is kept in history for the user to restore.",
 		Parameters: json.RawMessage(`{"type":"object","properties":{
-			"id":{"type":"string"},
+			"id":{"type":"string","description":"Persona to edit. Omit to derive it from name."},
 			"name":{"type":"string","minLength":1},
 			"job":{"type":"string"},
 			"soul_markdown":{"type":"string","minLength":1}
-		},"required":["name","soul_markdown"],"additionalProperties":false}`),
+		},"additionalProperties":false}`),
 	}
 }
 
@@ -55,16 +57,15 @@ func (t SavePersona) Execute(ctx context.Context, input json.RawMessage) (toolki
 	if err != nil {
 		return toolkit.Result{Output: err.Error()}, nil
 	}
-	if caller.Persona() != persona.DefaultID {
-		return toolkit.Result{Output: "only orb can save a persona"}, nil
+	if !caller.IsChat() {
+		return toolkit.Result{Output: "only a persona's main chat can save a persona"}, nil
 	}
-	name := strings.TrimSpace(args.Name)
-	soul := strings.TrimSpace(args.SoulMarkdown)
-	if name == "" || soul == "" {
-		return toolkit.Result{Output: "name and soul_markdown are required"}, nil
+	change := persona.AgentChange{ID: strings.TrimSpace(args.ID), Name: strings.TrimSpace(args.Name), Job: args.Job, Soul: strings.TrimSpace(args.SoulMarkdown)}
+	if change.ID == "" && change.Name == "" {
+		return toolkit.Result{Output: "id or name is required"}, nil
 	}
 	if t.Personas == nil {
 		return toolkit.Result{Output: personasUnavailable}, nil
 	}
-	return result(t.Personas.SaveFromAgent(ctx, args.ID, name, args.Job, soul))
+	return result(t.Personas.SaveFromAgent(ctx, caller.Persona(), change))
 }

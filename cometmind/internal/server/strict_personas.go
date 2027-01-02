@@ -46,18 +46,8 @@ func (s *strictServer) PatchPersonaPreferences(ctx context.Context, _ apigen.Pat
 	return nil, nil
 }
 
-func (s *strictServer) ListSoulReviews(ctx context.Context, _ apigen.ListSoulReviewsRequestObject) (apigen.ListSoulReviewsResponseObject, error) {
-	delegateGin(ctx, s.app.handleListSoulReviews)
-	return nil, nil
-}
-
-func (s *strictServer) ApproveSoulProposal(ctx context.Context, _ apigen.ApproveSoulProposalRequestObject) (apigen.ApproveSoulProposalResponseObject, error) {
-	delegateGin(ctx, s.app.handleApproveSoulProposal)
-	return nil, nil
-}
-
-func (s *strictServer) RejectSoulProposal(ctx context.Context, _ apigen.RejectSoulProposalRequestObject) (apigen.RejectSoulProposalResponseObject, error) {
-	delegateGin(ctx, s.app.handleRejectSoulProposal)
+func (s *strictServer) ListSoulHistories(ctx context.Context, _ apigen.ListSoulHistoriesRequestObject) (apigen.ListSoulHistoriesResponseObject, error) {
+	delegateGin(ctx, s.app.handleListSoulHistories)
 	return nil, nil
 }
 

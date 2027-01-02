@@ -128,7 +128,7 @@ CometMind emits JSON SSE frames whose `type` field is the discriminator. The can
 | `memory_compaction_completed` | `before`, `after`, `trigger` | A manual or automatic memory compaction run finished |
 | `context_budget` | budget/usage fields | Context-window telemetry for the active turn |
 | `inbox_message_created`, `inbox_message_archived` | inbox message fields | Runtime-wide inbox lifecycle notification |
-| `personas_changed` | `persona_id?` | The persona roster, a profile, preferences, or a SOUL review changed |
+| `personas_changed` | `persona_id?` | The persona roster, a profile, preferences, or SOUL history changed |
 | `settings_changed` | `revision` | Runtime settings changed |
 | `assistant_image` | media identity and metadata | Persisted assistant image; chat uses the session-media URL while the session lives |
 | `turn_status`, `turn_recover` | `phase`, `message?` | Runtime status before visible output or recovered turn state |
@@ -166,7 +166,7 @@ The renderer treats this object as optional so browser dev mode still works.
 ```text
 Electron app ready
   -> load ~/.cometmind/cometline-desktop.json
-  -> spawn cometmind serve --port 7700 --watch-parent
+  -> spawn cometmind serve --port 7700 --watch-parent --client-token-fd 3
   -> CometMind seeds default settings on a fresh install, imports legacy personas once, and starts enabled gateways
   -> poll /api/v1/health
   -> create BrowserWindow
@@ -493,7 +493,7 @@ cometmind/
     +-- modelcatalog/  models.dev catalog, cache, and protocol metadata
     +-- modelcompat/   remembers model features a provider rejected
     +-- paths/         data dir, database path, and workspace resolution
-    +-- persona/       roster, SOUL, avatars, preferences, and SOUL review
+    +-- persona/       roster, SOUL, avatars, preferences, and SOUL history
     +-- process/       child-process trees and environment
     +-- processctl/    long-running serve and gateway process modes
     +-- provider/      config to comet-sdk provider factory
@@ -501,6 +501,7 @@ cometmind/
     +-- runstate/      session run ownership in SQLite
     +-- runtime/       composition root for config, DB, sessions, and providers
     +-- runtimesettings/ serves, patches, and applies runtime settings
+    +-- clientauth/    client token for protected API routes
     +-- scheduler/     one-shot and recurring job schedules
     +-- server/        HTTP/SSE API; the only importer of apigen
     +-- session/       domain service over sqlc queries
@@ -553,7 +554,7 @@ The SQLite schema is in `cometmind/internal/db/schema.sql`.
 |---|---|
 | `workspaces` | Absolute workspace roots, unique by path |
 | `sessions` | Conversations scoped by workspace and `persona_id`, with model/provider IDs and token usage JSON |
-| `personas`, `persona_*` | Persona profiles and SOUL text, avatars, preferences, SOUL proposals and history |
+| `personas`, `persona_*` | Persona profiles and SOUL text, avatars, preferences, SOUL history |
 | `messages` | User, assistant, tool result, and optional system rows |
 | `tool_calls` | Tool-call shells plus execution output/duration/exit code |
 | `session_media` | Gallery catalog; `session_id` / `workspace_id` SET NULL on owner delete; files live under `~/.cometmind/media/{storage_session_id}/` until manual deletion or detached-media retention expires |

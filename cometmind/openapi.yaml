@@ -3666,76 +3666,18 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
-  /api/v1/soul-reviews:
+  /api/v1/soul-histories:
     get:
       tags: [Personas]
-      summary: List pending SOUL proposals and history
-      operationId: listSoulReviews
+      summary: List SOUL history of installed personas
+      operationId: listSoulHistories
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SoulReviewList'
-        '500':
-          $ref: '#/components/responses/InternalError'
-
-  /api/v1/personas/{id}/soul-proposal/approval:
-    post:
-      security:
-        - clientToken: []
-      tags: [Personas]
-      summary: Make the pending SOUL proposal live
-      operationId: approveSoulProposal
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Persona'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/InternalError'
-
-  /api/v1/personas/{id}/soul-proposal:
-    delete:
-      security:
-        - clientToken: []
-      tags: [Personas]
-      summary: Discard the pending SOUL proposal
-      operationId: rejectSoulProposal
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '204':
-          description: Done
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
+                $ref: '#/components/schemas/SoulHistoryList'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -7309,27 +7251,6 @@ components:
         import_key:
           type: string
 
-    SoulProposal:
-      type: object
-      additionalProperties: false
-      required: [reason, proposed_at, base_hash, current_content, proposed_content, stale, oversized]
-      properties:
-        reason:
-          type: string
-        proposed_at:
-          type: integer
-          format: int64
-        base_hash:
-          type: string
-        current_content:
-          type: string
-        proposed_content:
-          type: string
-        stale:
-          type: boolean
-        oversized:
-          type: boolean
-
     SoulHistoryEntry:
       type: object
       additionalProperties: false
@@ -7340,8 +7261,11 @@ components:
         created_at:
           type: integer
           format: int64
+        proposed:
+          type: boolean
+          description: True for a proposal left pending when SOUL proposals were retired.
 
-    SoulReview:
+    SoulHistory:
       type: object
       additionalProperties: false
       required: [persona_id, persona_name, history]
@@ -7350,22 +7274,20 @@ components:
           type: string
         persona_name:
           type: string
-        proposal:
-          $ref: '#/components/schemas/SoulProposal'
         history:
           type: array
           items:
             $ref: '#/components/schemas/SoulHistoryEntry'
 
-    SoulReviewList:
+    SoulHistoryList:
       type: object
       additionalProperties: false
-      required: [reviews]
+      required: [histories]
       properties:
-        reviews:
+        histories:
           type: array
           items:
-            $ref: '#/components/schemas/SoulReview'
+            $ref: '#/components/schemas/SoulHistory'
 
     RuntimeSettingsDocument:
       type: object

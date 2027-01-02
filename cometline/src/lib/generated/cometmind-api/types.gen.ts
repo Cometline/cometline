@@ -1888,30 +1888,23 @@ export type PersonaPreferencePatch = {
     import_key?: string;
 };
 
-export type SoulProposal = {
-    reason: string;
-    proposed_at: number;
-    base_hash: string;
-    current_content: string;
-    proposed_content: string;
-    stale: boolean;
-    oversized: boolean;
-};
-
 export type SoulHistoryEntry = {
     id: string;
     created_at: number;
+    /**
+     * True for a proposal left pending when SOUL proposals were retired.
+     */
+    proposed?: boolean;
 };
 
-export type SoulReview = {
+export type SoulHistory = {
     persona_id: string;
     persona_name: string;
-    proposal?: SoulProposal;
     history: Array<SoulHistoryEntry>;
 };
 
-export type SoulReviewList = {
-    reviews: Array<SoulReview>;
+export type SoulHistoryList = {
+    histories: Array<SoulHistory>;
 };
 
 /**
@@ -6412,116 +6405,30 @@ export type PatchPersonaPreferencesResponses = {
 
 export type PatchPersonaPreferencesResponse = PatchPersonaPreferencesResponses[keyof PatchPersonaPreferencesResponses];
 
-export type ListSoulReviewsData = {
+export type ListSoulHistoriesData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/v1/soul-reviews';
+    url: '/api/v1/soul-histories';
 };
 
-export type ListSoulReviewsErrors = {
+export type ListSoulHistoriesErrors = {
     /**
      * Unexpected server error
      */
     500: ErrorResponse;
 };
 
-export type ListSoulReviewsError = ListSoulReviewsErrors[keyof ListSoulReviewsErrors];
+export type ListSoulHistoriesError = ListSoulHistoriesErrors[keyof ListSoulHistoriesErrors];
 
-export type ListSoulReviewsResponses = {
+export type ListSoulHistoriesResponses = {
     /**
      * OK
      */
-    200: SoulReviewList;
+    200: SoulHistoryList;
 };
 
-export type ListSoulReviewsResponse = ListSoulReviewsResponses[keyof ListSoulReviewsResponses];
-
-export type ApproveSoulProposalData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/personas/{id}/soul-proposal/approval';
-};
-
-export type ApproveSoulProposalErrors = {
-    /**
-     * Invalid request
-     */
-    400: ErrorResponse;
-    /**
-     * The client token is missing or wrong
-     */
-    401: ErrorResponse;
-    /**
-     * Resource not found
-     */
-    404: ErrorResponse;
-    /**
-     * State conflict
-     */
-    409: ErrorResponse;
-    /**
-     * Unexpected server error
-     */
-    500: ErrorResponse;
-};
-
-export type ApproveSoulProposalError = ApproveSoulProposalErrors[keyof ApproveSoulProposalErrors];
-
-export type ApproveSoulProposalResponses = {
-    /**
-     * OK
-     */
-    200: Persona;
-};
-
-export type ApproveSoulProposalResponse = ApproveSoulProposalResponses[keyof ApproveSoulProposalResponses];
-
-export type RejectSoulProposalData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/personas/{id}/soul-proposal';
-};
-
-export type RejectSoulProposalErrors = {
-    /**
-     * Invalid request
-     */
-    400: ErrorResponse;
-    /**
-     * The client token is missing or wrong
-     */
-    401: ErrorResponse;
-    /**
-     * Resource not found
-     */
-    404: ErrorResponse;
-    /**
-     * State conflict
-     */
-    409: ErrorResponse;
-    /**
-     * Unexpected server error
-     */
-    500: ErrorResponse;
-};
-
-export type RejectSoulProposalError = RejectSoulProposalErrors[keyof RejectSoulProposalErrors];
-
-export type RejectSoulProposalResponses = {
-    /**
-     * Done
-     */
-    204: void;
-};
-
-export type RejectSoulProposalResponse = RejectSoulProposalResponses[keyof RejectSoulProposalResponses];
+export type ListSoulHistoriesResponse = ListSoulHistoriesResponses[keyof ListSoulHistoriesResponses];
 
 export type RestoreSoulHistoryData = {
     body?: never;

@@ -1,7 +1,7 @@
 // Package persona owns who lives on a CometMind runtime: the roster, each
-// persona's profile, SOUL, avatar, and preferences, and the review of SOUL
-// proposals. The built-in personas and their shipped SOUL text are embedded,
-// so a headless runtime has a working roster.
+// persona's profile, SOUL, avatar, preferences, and SOUL history. The
+// built-in personas and their shipped SOUL text are embedded, so a headless
+// runtime has a working roster.
 //
 // Every write runs in one store transaction and then notifies subscribers.
 // Which space a client has open is that client's own choice and is not kept
@@ -14,19 +14,15 @@ import (
 )
 
 const (
-	// DefaultID is the permanent persona that keeps the roster.
+	// DefaultID is the permanent persona.
 	DefaultID = "orb"
 	// LegacyID owns sessions created before persona spaces existed.
 	LegacyID = "minako"
 
 	// MaxAvatarBytes bounds one uploaded avatar image.
 	MaxAvatarBytes = 20 << 20
-	// MaxProposalBytes bounds a proposed SOUL.
-	MaxProposalBytes = 16 << 10
 	// MaxAgentChangeBytes bounds a persona change made by an agent.
 	MaxAgentChangeBytes = 1 << 20
-
-	maxReasonRunes = 500
 )
 
 // Error kinds. Match them with errors.Is.
@@ -34,8 +30,6 @@ var (
 	ErrInvalid  = errors.New("invalid persona request")
 	ErrNotFound = errors.New("persona not found")
 	ErrConflict = errors.New("persona conflict")
-
-	ErrProposalTooLarge = invalid("proposed SOUL exceeds size limit")
 )
 
 // ruleError is a rejection whose message is shown to the user as written.

@@ -1,6 +1,6 @@
 const listeners = new Set<() => void>();
 
-/** Calls `listener` after the roster or a SOUL review changes. Returns a stop function. */
+/** Calls `listener` after the roster or SOUL history changes. Returns a stop function. */
 export function onPersonasChanged(listener: () => void): () => void {
 	listeners.add(listener);
 	return () => {

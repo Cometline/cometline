@@ -188,6 +188,7 @@ cometmind/
     ├── autonomy/           Job worker that can start work on its own
     ├── persona/            Roster, SOUL, avatars, and persona preferences
     ├── runtimesettings/    Serves, patches, and applies runtime settings
+    ├── clientauth/         Client token for protected API routes
     ├── settingsapply/      Chooses reload, gateway, or full restart; hides secrets
     ├── discovery/          Provider model lists and Ollama downloads
     ├── processctl/         Long-running modes: serve and gateway

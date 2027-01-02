@@ -22,7 +22,6 @@
 	import { memoryToastStore } from '#lib/stores/memory-toasts.svelte.js';
 	import { inboxStore } from '#lib/stores/inbox.svelte.js';
 	import { skillDraftsStore } from '#lib/stores/skill-drafts.svelte.js';
-	import { watchSoulReviews } from '#lib/features/settings/soul-reviews.svelte.js';
 	import { skillUpdatesStore } from '#lib/stores/skill-updates.svelte.js';
 	import { startJobNotificationPoller } from '#lib/features/jobs/job-notifications.js';
 	import {
@@ -196,7 +195,6 @@
 			refreshWorkspace(shellStore.workspacePath);
 		};
 		window.addEventListener('focus', refreshOnFocus);
-		const stopSoulReviews = isMiniRoute || isSettingsRoute ? undefined : watchSoulReviews();
 		let stopAwaitingRuntime = () => {};
 		let unmounted = false;
 		void settingsStore.load().then(() => {
@@ -225,7 +223,6 @@
 			stopAwaitingRuntime();
 			unsubscribeSettingsChanged?.();
 			unsubscribeWorkspaceChanged?.();
-			stopSoulReviews?.();
 			window.removeEventListener('focus', refreshOnFocus);
 		};
 	});

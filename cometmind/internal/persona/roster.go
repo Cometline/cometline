@@ -16,7 +16,7 @@ type builtin struct {
 }
 
 var builtins = []builtin{
-	{id: DefaultID, name: "Orb", job: "Keeps the roster, and hands work out only when another job matches", avatarToken: "f:circle:cobalt", permanent: true},
+	{id: DefaultID, name: "Orb", job: "Hands work out only when another job matches", avatarToken: "f:circle:cobalt", permanent: true},
 	{id: LegacyID, name: "Minako", avatarToken: "f:minako:cobalt"},
 	{id: "souma", name: "Souma", avatarToken: "f:souma:cobalt"},
 }
