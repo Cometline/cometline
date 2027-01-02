@@ -22,6 +22,9 @@ import { INVOKE_CHANNELS } from '../shared/ipc-channels.js';
 import { registerRuntimeIpcHandlers, type RuntimeIpcDependencies } from './runtime-ipc.js';
 import { createSettingsDomain } from './settings.js';
 
+const sender = { isDestroyed: () => false, mainFrame: {} };
+const event = { sender, senderFrame: sender.mainFrame };
+
 let home: string;
 let promptPath: string;
 let calls: string[];
@@ -71,7 +74,7 @@ function setup(environment: Record<string, string> = {}) {
 		cometMind,
 		shortcuts: { refreshGlobalShortcuts: record('shortcuts') },
 		applicationMenuTray: { configureApplicationMenu: record('menu') },
-		windows: { applyOpenAtLoginSetting: record('login') },
+		windows: { applyOpenAtLoginSetting: record('login'), isAppContents: () => true },
 		broadcastProviderSettingsChanged: record('broadcast')
 	};
 	registerRuntimeIpcHandlers(deps as unknown as RuntimeIpcDependencies);
@@ -80,7 +83,7 @@ function setup(environment: Record<string, string> = {}) {
 	const draft = () => normalizeSettings(settings.readProviderSettings());
 	const save = async (next: SettingsPatch, exception?: unknown) =>
 		(await handlers.get(INVOKE_CHANNELS.saveProviderSettings)!(
-			{},
+			event,
 			next,
 			exception
 		)) as SaveProviderSettingsResult;
