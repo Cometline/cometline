@@ -96,7 +96,7 @@ func Defaults() *Config {
 	return &Config{
 		DefaultProviderID: ProviderAnthropic,
 		DefaultModelID:    "claude-sonnet-4-5",
-		MaxSteps:          100,
+		MaxSteps:          500,
 		Skills:            SkillsConfig{Enabled: true, IncludeOpenCode: true, IncludeClaude: true},
 		Memory:            defaultMemoryConfig(),
 		Storage:           defaultStorageConfig(),

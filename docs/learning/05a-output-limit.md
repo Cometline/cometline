@@ -49,7 +49,7 @@ On most current models, reasoning and the answer count toward the same step limi
 - Claude 4.6, Claude 4.7, and Claude 5 (including Opus 5 and Opus 5.5) reject `budget_tokens`. Instead, **effort** (`low`, `medium`, `high`, …) guides how much reasoning the model does without setting a token count. The step limit still applies.
 - OpenAI and xAI have no separate field for thinking tokens. Reasoning counts toward the same 32,000-token cap.
 
-If the model spends the entire step on reasoning, the step ends with the finish reason `max_tokens`. CometMind can ask the model to continue for up to 8 extra steps, but only while the turn stays below `MaxSteps` (default 100). It can retry an incomplete tool call up to 4 times. CometMind uses these extra steps for recovery, not as part of a normal turn.
+If the model spends the entire step on reasoning, the step ends with the finish reason `max_tokens`. CometMind can ask the model to continue for up to 8 extra steps, but only while the turn stays below `MaxSteps` (default 500). It can retry an incomplete tool call up to 4 times. CometMind uses these extra steps for recovery, not as part of a normal turn.
 
 ## Context reserve
 
