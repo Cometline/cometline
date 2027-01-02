@@ -29,6 +29,8 @@ type RunnerOptions struct {
 	// hosted marks a runner built for the turn service, which can deliver
 	// handoff results.
 	hosted bool
+	// trustedGateway lets a gateway runner change personas.
+	trustedGateway bool
 }
 
 // RunnerFor returns an agent runner wired for a specific session and workspace
@@ -57,8 +59,10 @@ func (r *Runtime) RunnerForGateway(sess session.Session, workspacePath, platform
 }
 
 // RunnerForGatewayMode is RunnerForGateway with an explicit turn mode.
-func (r *Runtime) RunnerForGatewayMode(sess session.Session, workspacePath, platform, sourceChannelID string, mode session.AgentMode) (*agent.Runner, error) {
-	return r.runnerFor(sess, workspacePath, RunnerOptions{Platform: platform, SourceChannelID: sourceChannelID, AgentMode: mode})
+// allowlisted says the gateway admits only listed users; without that the
+// runner cannot change personas.
+func (r *Runtime) RunnerForGatewayMode(sess session.Session, workspacePath, platform, sourceChannelID string, mode session.AgentMode, allowlisted bool) (*agent.Runner, error) {
+	return r.runnerFor(sess, workspacePath, RunnerOptions{Platform: platform, SourceChannelID: sourceChannelID, AgentMode: mode, trustedGateway: allowlisted})
 }
 
 func (r *Runtime) sessionPrompt(sess session.Session, instructions string) (string, error) {
@@ -107,6 +111,9 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 			}
 		}
 		regOpts := r.toolRegistryOptions(skillRegistry, sess.ID, platform, opts.SourceChannelID, agentMode)
+		if platform != jobs.PlatformDesktop && !opts.trustedGateway {
+			regOpts.Personas = nil
+		}
 		if opts.hosted && r.handoffs != nil {
 			regOpts.Handoff = r.handoffs.Ask
 		}

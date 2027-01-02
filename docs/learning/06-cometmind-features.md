@@ -523,7 +523,7 @@ The target persona must be installed. A shipped SOUL is not enough. The call ret
 
 The Messaged card appears on the reply bubble rather than between the two messages. The first card shares a row with Copy. If several cards appear together, the app keeps the same 8px gap between them.
 
-Every installed persona can call `save_persona` in its main chats to create a persona or edit itself or another persona. Only `orb` can edit `orb`. The tool cannot delete personas. It saves the name, the SOUL, and the job description used for handoffs through `internal/persona`, and omitted fields keep their values. Changes apply at once. The replaced SOUL goes to history, where the user can restore it in Settings → Personas. If the job field is empty, leave it empty.
+Every installed persona can call `save_persona` in its main chats to create a persona or edit itself or another persona. Only `orb` can edit `orb`. In Discord the tool is offered only when the gateway has an allowed-users list. The tool cannot delete personas. It saves the name, the SOUL, and the job description used for handoffs through `internal/persona`, and omitted fields keep their values. Changes apply at once. The replaced SOUL goes to history, where the user can restore it in Settings → Personas. If the job field is empty, leave it empty.
 
 Orb's own job is one prompt sentence, not an internal role label: `Hands work out only when another job matches`. `internal/persona/roster.go` defines that sentence. A saved profile can replace Orb's display name and job. An empty persona id is still `minako`.
 

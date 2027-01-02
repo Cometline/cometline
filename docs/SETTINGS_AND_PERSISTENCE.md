@@ -54,7 +54,7 @@ has a working roster.
 - Persistence sits behind the `Store`, `Reader`, and `Tx` interfaces in `store.go`. `sqlite.go` is the only implementation. Each write is one transaction.
 - After a write, CometMind publishes the `personas_changed` event. `serve` also notices writes from other processes, such as a gateway.
 - Preference patches can carry the values the client expected. A mismatch is a conflict.
-- `save_persona` calls the service directly. Every installed persona has it in its main chats. A persona can create others and edit itself or another persona. Only Orb edits Orb. The tool cannot delete personas, and Orb cannot be deleted at all.
+- `save_persona` calls the service directly. Every installed persona has it in its main chats. Discord chats get it only when the gateway has an allowed-users list. A persona can create others and edit itself or another persona. Only Orb edits Orb. The tool cannot delete personas, and Orb cannot be deleted at all.
 - Before `save_persona` replaces a SOUL, the previous text goes to SOUL history in the same transaction. Users restore earlier versions in Settings → Personas.
 - SOUL proposals are retired. A proposal that was still pending is kept in history, marked as proposed.
 - File tools, the workspace file API, and sandboxed commands cannot write `cometmind.db` and its journal files, `cometline-desktop.json`, or the old `personas/` directory.

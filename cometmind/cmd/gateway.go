@@ -111,7 +111,8 @@ func runGateway(_ *cobra.Command, _ []string) error {
 }
 
 func newGatewayRouter(rt *runtime.Runtime, turns *gateway.TurnRunTracker) *gateway.Router {
-	return &gateway.Router{
+	var router *gateway.Router
+	router = &gateway.Router{
 		Sessions:     rt.Sessions,
 		Config:       rt.Config,
 		Jobs:         rt.Jobs,
@@ -129,10 +130,11 @@ func newGatewayRouter(rt *runtime.Runtime, turns *gateway.TurnRunTracker) *gatew
 				if msg.ThreadID != "" {
 					channelID = msg.ThreadID
 				}
-				return rt.RunnerForGatewayMode(sess, workspacePath, jobs.PlatformDiscord, channelID, mode)
+				return rt.RunnerForGatewayMode(sess, workspacePath, jobs.PlatformDiscord, channelID, mode, router.Allowlisted(msg))
 			},
 		},
 	}
+	return router
 }
 
 // scopeGatewayToPersona gives the router one persona's Discord settings. Only
