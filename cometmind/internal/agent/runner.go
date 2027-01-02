@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"sync"
 	"time"
 
 	cometsdk "github.com/Cometline/cometline/comet-sdk"
@@ -45,8 +44,6 @@ type Runner struct {
 	// Compactor performs rolling context compaction on long sessions. Nil disables it.
 	Compactor *ContextCompactor
 
-	// Events publishes background results after the turn SSE channel has closed.
-	Events interface{ Publish(event.Event) }
 	// HandoffResults returns unread persona handoff results for this session.
 	// Empty means the turn can finish. A non-empty block is one more step.
 	HandoffResults func(sessionID string) string
@@ -54,17 +51,9 @@ type Runner struct {
 	// whether a not-yet-popped item is waiting. Nil means no queue.
 	ConsumeSteer ConsumeSteerFunc
 	HasSteer     HasSteerFunc
-	// ReviewChild runs the hidden turn-review fork. Nil skips the fork.
-	ReviewChild ReviewChild
-	// reviewMu keeps one review child running. A later eligible turn replaces
-	// the single pending job instead of starting another child.
-	reviewMu      sync.Mutex
-	reviewRunning bool
-	reviewPending *turnReviewJob
-	// SkillUsed records a successful load_skill for the curator.
-	SkillUsed func(name string)
-	// ReviewNow overrides the clock used for skill-review cooldown. Nil uses time.Now.
-	ReviewNow func() time.Time
+	// OnTurnFinished is told the session ID after a turn completes normally.
+	// It is called inline and must not block. Nil disables it.
+	OnTurnFinished func(sessionID string)
 }
 
 // Run streams CometMind-native events on ch until the turn completes or ctx is cancelled.

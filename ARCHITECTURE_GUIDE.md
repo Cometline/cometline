@@ -466,6 +466,7 @@ cometmind/
     +-- filelist/      workspace file listing for the API
     +-- gateway/       Discord gateway and inbound routing
     +-- generation/    provider image and video API calls
+    +-- hiddenchild/   lifecycle of throwaway background agent sessions
     +-- id/            ULID generation
     +-- inbox/         durable user notices
     +-- inboxworker/   background internalization of inbox replies
@@ -491,6 +492,7 @@ cometmind/
     +-- sqlite/        opens SQLite and applies pragmas
     +-- subagent/      in-process subagent control
     +-- tools/         tool registry (composition root); families must not import it
+    +-- turnreview/    post-turn skill and wiki review, one at a time per process
     +-- usage/         token-usage and cost aggregation
     +-- wakeup/        coalesced signals for background workers
     +-- wiki/          workspace wiki files and links
@@ -520,6 +522,8 @@ The loop in `Run` performs these steps:
 9. Continue until stop or `MaxSteps`.
 
 The runner always emits a terminal `done` event through `defer`.
+
+After a completed turn the runner calls `OnTurnFinished`. `internal/runtime` wires that to one shared `turnreview.Service`, which counts turns, runs at most one skill or wiki review at a time, and stops with `Runtime.Close`.
 
 ## Session And Data Model
 
