@@ -16,7 +16,7 @@ import type { RuntimeReloadOutcome } from '#lib/electron-api.js';
 import type { MemorySettings } from '#lib/client/cometmind.js';
 import { lookupModelCatalog, putMemorySettings } from '#lib/client/cometmind.js';
 import { runStorageRetentionAndSyncSessions } from '#lib/retention/storage-retention-sync.js';
-import { DEFAULT_PERSONA_ID } from '#lib/personas/builtins.js';
+import { createPersonaRoster } from '#lib/personas/roster.js';
 import type {
 	PersonaPreferences,
 	PersonaPreferenceChanges,
@@ -224,11 +224,7 @@ function createSettingsStore() {
 		try {
 			do {
 				rescan = false;
-				const ids = new Set([
-					DEFAULT_PERSONA_ID,
-					...settings.app.personas.custom.map((row) => row.id)
-				]);
-				for (const id of ids) {
+				for (const { id } of createPersonaRoster(settings.app.personas.custom).members) {
 					const key = 'cometline:default-model:' + id;
 					const importKey = localStorage.getItem(key);
 					if (!importKey) continue;

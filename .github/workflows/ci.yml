@@ -54,6 +54,7 @@ jobs:
               - *shared
               - cometline/**
               - cometmind/openapi.yaml
+              - cometmind/internal/config/testdata/**
               - cometmind/internal/settingsapply/testdata/**
             codegen:
               - *shared

@@ -7,7 +7,7 @@ import {
 	parseAndNormalizeSettings,
 	validateSettings
 } from '../../../src/lib/features/settings/schema.js';
-import { BUILTIN_PERSONAS } from '../../../src/lib/personas/builtins.js';
+import { createPersonaRoster } from '../../../src/lib/personas/roster.js';
 import type { ProviderSettings } from '../../../src/lib/types.js';
 import type {
 	ComposerHistoryEntry,
@@ -343,7 +343,7 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 	) {
 		const { runtime, desktop, source } = snapshot;
 		const split = splitSettingsDocument(next as unknown as JsonRecord);
-		const personas = [...BUILTIN_PERSONAS, ...(next.app.personas?.custom ?? [])];
+		const personas = createPersonaRoster(next.app.personas?.custom).spaces;
 		const paths = Object.fromEntries(
 			personas.map(({ id }) => [id, dependencies.resolveSystemPromptPath(id, next)])
 		);

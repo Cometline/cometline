@@ -2,7 +2,7 @@ import type {
 	MemoryChangeWire,
 	MemoryCompactionCompletedEvent
 } from '#lib/generated/cometmind-api/index.js';
-import { DEFAULT_PERSONA_ID } from '#lib/personas/builtins.js';
+import { DEFAULT_PERSONA_ID } from '#lib/personas/roster.js';
 import { foreground } from './foreground.svelte.js';
 
 export type MemoryToastAction = MemoryChangeWire['action'] | 'compact';

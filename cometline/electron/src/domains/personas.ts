@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { App, BrowserWindow, Tray } from 'electron';
 
-import { ORB_JOB } from '../../../src/lib/personas/builtins.js';
+import {
+	builtinSoulFilename,
+	createPersonaRoster,
+	DEFAULT_PERSONA_ID,
+	isBuiltinPersonaId
+} from '../../../src/lib/personas/roster.js';
 import type { CustomPersona, ProviderSettings } from '../../../src/lib/types.js';
 import {
 	PERSONA_AVATAR_MAX_BYTES,
@@ -33,7 +38,6 @@ type PersonaPath = Pick<
 >;
 type NativeImageService = Pick<typeof import('electron').nativeImage, 'createFromPath'>;
 
-const BUILTIN_PERSONA_IDS = new Set(['orb', 'minako', 'souma']);
 const PERSONA_IMAGE_MIME_BY_EXT: Record<string, string> = {
 	'.png': 'image/png',
 	'.jpg': 'image/jpeg',
@@ -93,7 +97,7 @@ export function nextCustomPersonaId(
 	now: () => number = Date.now
 ) {
 	const existing = new Set([
-		...BUILTIN_PERSONA_IDS,
+		...createPersonaRoster().spaces.map((persona) => persona.id),
 		...existingPersonas.map((persona) => persona.id)
 	]);
 	const base = normalizePersonaSlug(requestedId) || normalizePersonaSlug(name) || 'persona';
@@ -108,10 +112,6 @@ export function nextCustomPersonaId(
 export function createPersonas(dependencies: PersonaDependencies) {
 	const { app, fs, nativeImage, path } = dependencies;
 	const now = dependencies.now ?? Date.now;
-
-	function isBuiltinPersonaId(personaId: unknown) {
-		return BUILTIN_PERSONA_IDS.has(String(personaId || ''));
-	}
 
 	function expandHomePath(filePath: unknown) {
 		const clean = String(filePath || '').trim();
@@ -138,12 +138,6 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		const directory = path.resolve(root, slug);
 		if (directory !== root && directory.startsWith(root + path.sep)) return directory;
 		return '';
-	}
-
-	function builtinSoulFilename(personaId: unknown) {
-		if (personaId === 'souma') return 'SOUL_MAN.md';
-		if (personaId === 'orb') return 'SOUL_ORB.md';
-		return 'SOUL.md';
 	}
 
 	function resolveBuiltinSoulPath(personaId: unknown = 'minako') {
@@ -182,19 +176,13 @@ export function createPersonas(dependencies: PersonaDependencies) {
 			.filter((persona): persona is CustomPersona => Boolean(persona));
 	}
 
-	function builtinPersonaLabel(personaId: unknown) {
-		if (personaId === 'orb') return 'Orb';
-		return personaId === 'souma' ? 'Souma' : 'Minako';
-	}
-
 	function personaDisplayName(
 		personaId: unknown,
 		settings: unknown = dependencies.getSettings()
 	) {
 		const override = findCustomPersona(settings, personaId);
-		if (override?.name) return override.name;
-		if (isBuiltinPersonaId(personaId)) return builtinPersonaLabel(personaId);
-		return '';
+		const roster = createPersonaRoster(override ? [override] : []);
+		return roster.findSpace(override?.id ?? personaId)?.name ?? '';
 	}
 
 	function findCustomPersona(settings: unknown, personaId: unknown) {
@@ -202,17 +190,22 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		return customPersonasFromSettings(settings).find((persona) => persona.id === id) ?? null;
 	}
 
+	// Saved rows match by slug, and callers keep the id exactly as requested.
+	function isAddressableSpace(settings: unknown, requested: string) {
+		const row = findCustomPersona(settings, requested);
+		return Boolean(createPersonaRoster(row ? [row] : []).findSpace(row?.id ?? requested));
+	}
+
 	function readSavedPersonaId(saved: unknown) {
 		const settings = saved as ProviderSettings | undefined;
 		const requested = String(settings?.app?.personaId || '').trim();
-		if (isBuiltinPersonaId(requested) || findCustomPersona(saved, requested)) return requested;
-		return 'orb';
+		return isAddressableSpace(saved, requested) ? requested : DEFAULT_PERSONA_ID;
 	}
 
 	function resolveNextPersonaId(settings: Partial<ProviderSettings>, current: ProviderSettings) {
 		const merged = { app: { ...(current.app ?? {}), ...(settings.app ?? {}) } };
 		const requested = String(settings.app?.personaId || '').trim();
-		if (isBuiltinPersonaId(requested) || findCustomPersona(merged, requested)) return requested;
+		if (isAddressableSpace(merged, requested)) return requested;
 		return readSavedPersonaId(current);
 	}
 
@@ -452,7 +445,8 @@ export function createPersonas(dependencies: PersonaDependencies) {
 				name,
 				avatarPath: imagePath || (avatarToken ? '' : (existing?.avatarPath ?? '')),
 				avatarToken,
-				job: job ?? (existing ? (existing.job ?? '') : id === 'orb' ? ORB_JOB : ''),
+				job:
+					job ?? createPersonaRoster(existing ? [existing] : []).findSpace(id)?.job ?? '',
 				soulPath,
 				createdAt: existing?.createdAt ?? now()
 			};
@@ -499,13 +493,13 @@ export function createPersonas(dependencies: PersonaDependencies) {
 	async function deleteCustomPersona(id: unknown): Promise<DeleteCustomPersonaResult> {
 		const cleanId = normalizePersonaSlug(id);
 		if (!cleanId) return { ok: false, error: 'Invalid persona id.' };
-		if (cleanId === 'orb') {
-			return { ok: false, error: 'Orb cannot be deleted.' };
-		}
 		const settings = dependencies.getSettings();
 		const roster = settings.app.personas;
-		if (!roster?.custom.some((row) => row.id === cleanId))
-			return { ok: false, error: 'Persona not found.' };
+		const member = createPersonaRoster(roster?.custom).findMember(cleanId);
+		if (!member) return { ok: false, error: 'Persona not found.' };
+		if (!member.canDelete) {
+			return { ok: false, error: 'Orb cannot be deleted.' };
+		}
 		const personas = { ...roster, custom: roster.custom.filter((row) => row.id !== cleanId) };
 		if (roster.preferences) {
 			personas.preferences = { ...roster.preferences };
@@ -514,7 +508,10 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		const saved = dependencies.writeSettings({
 			app: {
 				...settings.app,
-				personaId: settings.app.personaId === cleanId ? 'orb' : settings.app.personaId,
+				personaId:
+					settings.app.personaId === cleanId
+						? DEFAULT_PERSONA_ID
+						: settings.app.personaId,
 				personas
 			}
 		});
