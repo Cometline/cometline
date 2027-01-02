@@ -1,0 +1,234 @@
+[
+  {
+    "name": "no saved rows",
+    "saved": [],
+    "members": [
+      {
+        "id": "orb",
+        "name": "Orb",
+        "job": "Keeps the roster, and hands work out only when another job matches"
+      }
+    ]
+  },
+  {
+    "name": "saved rows follow orb in saved order",
+    "saved": [
+      {
+        "id": "nova",
+        "name": "Nova",
+        "avatarPath": "",
+        "avatarToken": "",
+        "soulPath": "/personas/nova/SOUL.md",
+        "createdAt": 1,
+        "job": "Review diffs"
+      },
+      {
+        "id": "souma",
+        "name": "Souma",
+        "avatarPath": "",
+        "avatarToken": "",
+        "soulPath": "/personas/souma/SOUL.md",
+        "createdAt": 1
+      },
+      {
+        "id": "minako",
+        "name": "Minako",
+        "avatarPath": "",
+        "avatarToken": "",
+        "soulPath": "/personas/minako/SOUL.md",
+        "createdAt": 1,
+        "job": "Repo work"
+      }
+    ],
+    "members": [
+      {
+        "id": "orb",
+        "name": "Orb",
+        "job": "Keeps the roster, and hands work out only when another job matches"
+      },
+      {
+        "id": "nova",
+        "name": "Nova",
+        "job": "Review diffs"
+      },
+      {
+        "id": "souma",
+        "name": "Souma",
+        "job": ""
+      },
+      {
+        "id": "minako",
+        "name": "Minako",
+        "job": "Repo work"
+      }
+    ]
+  },
+  {
+    "name": "orb override stays first",
+    "saved": [
+      {
+        "id": "kitty",
+        "name": "Kitty",
+        "avatarPath": "",
+        "avatarToken": "",
+        "soulPath": "/personas/kitty/SOUL.md",
+        "createdAt": 1,
+        "job": "Merge a green PR"
+      },
+      {
+        "id": "orb",
+        "name": "Boss",
+        "avatarPath": "",
+        "avatarToken": "",
+        "soulPath": "/personas/orb/SOUL.md",
+        "createdAt": 1,
+        "job": "Daily chat"
+      }
+    ],
+    "members": [
+      {
+        "id": "orb",
+        "name": "Boss",
+        "job": "Daily chat"
+      },
+      {
+        "id": "kitty",
+        "name": "Kitty",
+        "job": "Merge a green PR"
+      }
+    ]
+  },
+  {
+    "name": "cleared orb job stays empty",
+    "saved": [
+      {
+        "id": "orb",
+        "name": "Orb",
+        "avatarPath": "",
+        "avatarToken": "",
+        "soulPath": "/personas/orb/SOUL.md",
+        "createdAt": 1,
+        "job": ""
+      }
+    ],
+    "members": [
+      {
+        "id": "orb",
+        "name": "Orb",
+        "job": ""
+      }
+    ]
+  },
+  {
+    "name": "orb override without a job has an empty job",
+    "saved": [
+      {
+        "id": "orb",
+        "name": "Orb",
+        "avatarPath": "",
+        "avatarToken": "",
+        "soulPath": "/personas/orb/SOUL.md",
+        "createdAt": 1
+      }
+    ],
+    "members": [
+      {
+        "id": "orb",
+        "name": "Orb",
+        "job": ""
+      }
+    ]
+  },
+  {
+    "name": "renamed catalog persona keeps its id",
+    "saved": [
+      {
+        "id": "souma",
+        "name": "Ren",
+        "avatarPath": "",
+        "avatarToken": "f:souma:cobalt",
+        "soulPath": "/personas/souma/SOUL.md",
+        "createdAt": 1
+      }
+    ],
+    "members": [
+      {
+        "id": "orb",
+        "name": "Orb",
+        "job": "Keeps the roster, and hands work out only when another job matches"
+      },
+      {
+        "id": "souma",
+        "name": "Ren",
+        "job": ""
+      }
+    ]
+  },
+  {
+    "name": "ids and names are trimmed",
+    "saved": [
+      {
+        "id": " nova ",
+        "name": "  Nova  ",
+        "avatarPath": "",
+        "avatarToken": "",
+        "soulPath": "/personas/nova/SOUL.md",
+        "createdAt": 1,
+        "job": "Notes"
+      }
+    ],
+    "members": [
+      {
+        "id": "orb",
+        "name": "Orb",
+        "job": "Keeps the roster, and hands work out only when another job matches"
+      },
+      {
+        "id": "nova",
+        "name": "Nova",
+        "job": "Notes"
+      }
+    ]
+  },
+  {
+    "name": "rows without an id or name are skipped",
+    "saved": [
+      {
+        "id": "",
+        "name": "Ghost",
+        "avatarPath": "",
+        "avatarToken": "",
+        "soulPath": "/personas/x/SOUL.md",
+        "createdAt": 1
+      },
+      {
+        "id": "blank",
+        "name": "  ",
+        "avatarPath": "",
+        "avatarToken": "",
+        "soulPath": "/personas/blank/SOUL.md",
+        "createdAt": 1
+      },
+      {
+        "id": "nova",
+        "name": "Nova",
+        "avatarPath": "",
+        "avatarToken": "",
+        "soulPath": "/personas/nova/SOUL.md",
+        "createdAt": 1
+      }
+    ],
+    "members": [
+      {
+        "id": "orb",
+        "name": "Orb",
+        "job": "Keeps the roster, and hands work out only when another job matches"
+      },
+      {
+        "id": "nova",
+        "name": "Nova",
+        "job": ""
+      }
+    ]
+  }
+]
