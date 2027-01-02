@@ -1,21 +1,17 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import Composer from '#lib/features/composer/components/Composer.svelte';
 	import HeroComposerFrame from '#lib/features/composer/components/HeroComposerFrame.svelte';
 	import ChatThread from '#lib/features/chat/components/ChatThread.svelte';
 	import FirstTurnFlight from '#lib/features/chat/components/FirstTurnFlight.svelte';
 	import UserBubbleFlight from '#lib/features/chat/components/UserBubbleFlight.svelte';
-	import {
-		createConversationController,
-		refreshConversationSession
-	} from '#lib/features/chat/conversation-controller.js';
-	import type { QueuedMessage } from '#lib/actions/chat-turn-queue.js';
 	import { sessionStore } from '#lib/stores/session.svelte.js';
-	import { chatStore } from '#lib/stores/chat.svelte.js';
+	import { chatStore, sessionTurns } from '#lib/stores/chat.svelte.js';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
-	import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+	import type { ChatTurnPayload } from '#lib/types.js';
 	import { startJobInSession } from '#lib/features/jobs/start-job-in-chat.js';
-	import { enqueueSessionPrompt, type JobResource } from '#lib/client/cometmind.js';
+	import type { JobResource } from '#lib/client/cometmind.js';
 	import { createChatViewController } from '#lib/features/chat/chat-view-controller.svelte.js';
 	import { createChatViewFlight } from '#lib/features/chat/chat-view-flight.svelte.js';
 	import {
@@ -23,7 +19,6 @@
 		type ChatViewComposerHandle
 	} from '#lib/features/chat/chat-view-activation.svelte.js';
 	import { createSessionPhase } from '#lib/features/chat/session-phase.svelte.js';
-	import { contextCompactionStore } from '#lib/features/chat/context-compaction.svelte.js';
 	import { TURN_STATUS_LABELS } from '#lib/features/chat/turn-status.js';
 	import MiniTitlebar from '#lib/features/chat/components/chat-view/MiniTitlebar.svelte';
 	import ChatEmptyRegion from '#lib/features/chat/components/chat-view/ChatEmptyRegion.svelte';
@@ -43,42 +38,14 @@
 		getFirstTurnFlight: () => firstTurnFlight
 	});
 
-	const conversation = createConversationController({
-		getSessionId: () => sessionId,
-		send: (sid, payload, opts) => chatStore.send(sid, payload, opts),
-		admitQueued: (sid, payload) =>
-			enqueueSessionPrompt(sid, {
-				text: payload.text,
-				display_text: payload.displayText,
-				images: payload.images?.map((image) => ({
-					media_type: image.media_type,
-					data: image.data
-				})),
-				file_paths: payload.filePaths,
-				web_contexts: payload.webContexts,
-				reasoning_effort: payload.reasoningEffort,
-				agent_mode: payload.agentMode
-			}),
-		refreshSession: (sid) => refreshConversationSession(sid),
-		onQueueChange: syncQueueState,
-		onAwaitingFirstAssistantChange: (value) => {
-			phase.setAwaitingFirstAssistant(value);
-		},
-		onTurnRejected: (sid, payload) => activation.restoreRejectedTurn(sid, payload),
-		flight: { onUserMessageFlight: flight.onUserMessageFlight }
-	});
-
 	let chatHome = $state<HTMLDivElement | null>(null);
 	let userBubbleFlight = $state<UserBubbleFlight>();
 	let firstTurnFlight = $state<FirstTurnFlight>();
-	let queuedCount = $state(0);
-	let queuedMessages = $state<QueuedMessage[]>([]);
+	let queuedMessages = $derived(sessionTurns.queued(sessionId));
 
 	const phase = createSessionPhase({
 		getSessionId: () => sessionId,
-		abortFlights: () => flight.abortFlights(),
-		syncQueueState: () => syncQueueState(),
-		syncComposerPhase: (opts) => conversation.syncComposerPhase(opts)
+		abortFlights: () => flight.abortFlights()
 	});
 
 	let hasVisibleConversation = $derived(phase.hasVisibleConversation);
@@ -94,36 +61,32 @@
 		getFirstTurnActive: () => phase.firstTurnActive,
 		getFirstTurnFlightDone: () => phase.firstTurnFlightDone,
 		getAwaitingFirstAssistant: () => phase.awaitingFirstAssistant,
-		getForceDocked: () => compact,
-		enqueue: (payload) => {
-			void conversation.enqueue(payload);
-		},
-		cancelTurn: () => conversation.cancel()
+		getForceDocked: () => compact
 	});
 
 	let composerVariant = $derived(chatView.composerVariant);
 	let heroLayout = $derived(chatView.heroLayout);
 	let sessionRunActive = $derived(chatView.sessionRunActive);
-	let compacting = $derived(
-		contextCompactionStore.isCompacting(sessionId) ||
-			Boolean(sessionStore.sessions.find((session) => session.id === sessionId)?.compacting)
+	let activityLabel = $derived(
+		sessionTurns.isCompacting(sessionId) ? TURN_STATUS_LABELS.compacting_context : ''
 	);
-	let activityLabel = $derived(compacting ? TURN_STATUS_LABELS.compacting_context : '');
 
 	let composerRef = $state<ChatViewComposerHandle | null>(null);
 
 	const activation = createChatViewActivation({
 		getSessionId: () => sessionId,
 		getComposer: () => composerRef,
-		bindSession: () => conversation.bindSession(),
-		syncSessionFromStore: () => chatView.syncSessionFromStore(),
-		onMount: () => conversation.onMount()
+		syncSessionFromStore: () => chatView.syncSessionFromStore()
 	});
 
-	function syncQueueState() {
-		queuedCount = conversation.pendingCount;
-		queuedMessages = [...conversation.pendingMessages];
-	}
+	onMount(() =>
+		sessionTurns.attachView({
+			getSessionId: () => sessionId,
+			playFirstTurn: flight.playFirstTurn,
+			endFirstTurn: () => phase.setAwaitingFirstAssistant(false),
+			restoreDraft: activation.restoreDraft
+		})
+	);
 
 	$effect(() => {
 		void sessionStore.sessions;
@@ -154,10 +117,6 @@
 
 	function stop() {
 		chatView.stop();
-	}
-
-	function removeQueuedMessage(id: string) {
-		conversation.removeQueued(id);
 	}
 
 	function onWindowFocus() {
@@ -233,19 +192,16 @@
 				bind:this={composerRef}
 				onSend={submit}
 				onStop={stop}
-				onRemoveQueued={removeQueuedMessage}
+				onRemoveQueued={(id) => sessionTurns.removeQueued(sessionId, id)}
 				onModelChange={chatView.onModelChange}
 				onWorkspaceChanged={() => chatStore.loadTranscript(sessionId)}
-				onTranscriptCleared={() => {
-					conversation.clearQueue();
-					syncQueueState();
-				}}
-				onCompact={() => conversation.compact()}
+				onTranscriptCleared={() => sessionTurns.clearQueue(sessionId)}
+				onCompact={() => sessionTurns.compact(sessionId)}
 				{activityLabel}
 				{sessionId}
 				disabled={!chatView.canSend}
 				streaming={sessionRunActive}
-				{queuedCount}
+				queuedCount={queuedMessages.length}
 				{queuedMessages}
 				variant={composerVariant}
 			/>

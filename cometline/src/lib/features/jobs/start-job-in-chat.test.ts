@@ -1,16 +1,16 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import type { JobResource } from '#lib/client/cometmind.js';
 
-const { claimJob, forkSession, goto, shellStore, sessionStore } = vi.hoisted(() => ({
+const { claimJob, forkSession, goto, shellStore, sessionStore, sessionTurns } = vi.hoisted(() => ({
 	claimJob: vi.fn(),
 	forkSession: vi.fn(),
 	goto: vi.fn(),
 	shellStore: { workspacePath: '/session/ws', commitActiveWorkspace: vi.fn() },
 	sessionStore: {
 		current: { id: 'sess-1' },
-		appendSession: vi.fn(),
-		queuePendingMessage: vi.fn()
-	}
+		appendSession: vi.fn()
+	},
+	sessionTurns: { defer: vi.fn() }
 }));
 
 vi.mock('$app/navigation', () => ({ goto }));
@@ -21,6 +21,7 @@ vi.mock('#lib/client/cometmind.js', () => ({
 	createSession: vi.fn()
 }));
 vi.mock('#lib/stores/shell.svelte.js', () => ({ shellStore }));
+vi.mock('#lib/stores/chat.svelte.js', () => ({ sessionTurns }));
 vi.mock('#lib/stores/session.svelte.js', () => ({ sessionStore }));
 vi.mock('#lib/stores/model.svelte.js', () => ({ modelStore: { selected: null } }));
 vi.mock('#lib/features/jobs/format-job-label.js', () => ({
@@ -66,7 +67,10 @@ describe('startJobInSession', () => {
 			sendTurn
 		);
 		expect(forkSession).toHaveBeenCalledWith('sess-1', '/other/ws');
-		expect(sessionStore.queuePendingMessage).toHaveBeenCalled();
+		expect(sessionTurns.defer).toHaveBeenCalledWith('sess-2', {
+			text: 'work on Fix auth',
+			displayText: '/job Fix auth'
+		});
 		expect(goto).toHaveBeenCalledWith('/session/sess-2');
 		expect(sendTurn).not.toHaveBeenCalled();
 	});

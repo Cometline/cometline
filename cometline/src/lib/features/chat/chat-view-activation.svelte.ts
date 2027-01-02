@@ -1,8 +1,9 @@
 import { tick } from 'svelte';
+import { sessionTurns } from '#lib/stores/chat.svelte.js';
 import { shellStore } from '#lib/stores/shell.svelte.js';
 import { composerHistoryStore } from '#lib/stores/composer-history.svelte.js';
 import { shouldApplyComposerFocus } from '#lib/features/chat/composer-focus.js';
-import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+import { bindSessionPhase } from '#lib/features/chat/session-phase.svelte.js';
 import type { PendingUnsentDraft } from '#lib/features/composer/composer-history.js';
 
 export interface ChatViewComposerHandle {
@@ -13,22 +14,15 @@ export interface ChatViewComposerHandle {
 export function createChatViewActivation(deps: {
 	getSessionId: () => string;
 	getComposer: () => ChatViewComposerHandle | null;
-	bindSession: () => void;
 	syncSessionFromStore: () => void;
-	onMount: () => void;
 }) {
 	const composerFocusRequest = $derived(shellStore.composerFocusRequest);
 	let lastAppliedComposerFocusId = $state(0);
 	let activatedSessionId = $state<string | null>(null);
 	let activationRun = 0;
 
-	function restoreRejectedTurn(rejectedSessionId: string, payload: ChatTurnPayload) {
-		const draft: PendingUnsentDraft = {
-			text: payload.displayText ?? payload.text,
-			images: payload.images
-		};
-		composerHistoryStore.stashUnsent(rejectedSessionId, draft);
-		if (rejectedSessionId === deps.getSessionId()) deps.getComposer()?.restoreDraft(draft);
+	function restoreDraft(draft: PendingUnsentDraft) {
+		deps.getComposer()?.restoreDraft(draft);
 	}
 
 	async function activateSession(id: string, run: number) {
@@ -36,7 +30,7 @@ export function createChatViewActivation(deps: {
 		if (activationRun !== run || deps.getSessionId() !== id) return;
 		const pendingDraft = composerHistoryStore.getPending(id);
 		if (pendingDraft) deps.getComposer()?.restoreDraft(pendingDraft);
-		deps.onMount();
+		sessionTurns.activate(id);
 		if (shellStore.focusedPane !== 'chat') return;
 		if (composerFocusRequest.sessionId !== id) {
 			shellStore.requestComposerFocus(id);
@@ -50,7 +44,7 @@ export function createChatViewActivation(deps: {
 		if (activatedSessionId === sessionId) return;
 		activatedSessionId = sessionId;
 		const run = ++activationRun;
-		deps.bindSession();
+		bindSessionPhase(sessionId);
 		deps.syncSessionFromStore();
 		void activateSession(sessionId, run);
 	}
@@ -70,5 +64,5 @@ export function createChatViewActivation(deps: {
 		deps.getComposer()?.focus();
 	}
 
-	return { restoreRejectedTurn, activate, applyComposerFocusRequest };
+	return { restoreDraft, activate, applyComposerFocusRequest };
 }

@@ -1,9 +1,11 @@
 import type {
+	AgentMode,
 	ImageAttachment,
 	MediaAttachment,
 	MemoryWire,
 	MessageContextRef,
-	TokenUsage
+	TokenUsage,
+	WebContext
 } from '#lib/generated/cometmind-api/index.js';
 
 export type {
@@ -21,6 +23,7 @@ export type {
 	TranscriptItem,
 	TranscriptResponse,
 	UpdateSessionRequest,
+	WebContext,
 	Workspace
 } from '#lib/generated/cometmind-api/index.js';
 export type {
@@ -238,3 +241,17 @@ export type ChatItem =
 			summary?: string;
 			pending?: boolean;
 	  };
+
+export interface ChatTurnPayload {
+	text: string;
+	displayText?: string;
+	images?: ImageAttachment[];
+	filePaths?: string[];
+	webContexts?: WebContext[];
+	reasoningEffort?: string;
+	agentMode?: AgentMode;
+}
+
+export interface QueuedMessage extends ChatTurnPayload {
+	id: string;
+}

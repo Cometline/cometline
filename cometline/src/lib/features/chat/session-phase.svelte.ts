@@ -6,12 +6,48 @@ import { shellStore } from '#lib/stores/shell.svelte.js';
 export interface SessionPhaseDeps {
 	getSessionId: () => string;
 	abortFlights: () => void;
-	syncQueueState: () => void;
-	syncComposerPhase: (opts: {
+}
+
+export function bindSessionPhase(sessionId: string) {
+	chatStore.bindSession(sessionId);
+	// Remount-equivalent: empty sessions center (hero), sessions with
+	// content/in-flight dock. Do not dock solely because isLoading — that
+	// leaves the composer stuck docked after /change → empty fork.
+	if (chatStore.hasCachedConversationTurns(sessionId) || chatStore.hasInFlightTurn(sessionId)) {
+		shellStore.dockComposer();
+	} else {
+		shellStore.centerComposer();
+	}
+}
+
+export function syncComposerPhase(
+	sessionId: string,
+	opts: {
 		hasVisibleConversation: boolean;
 		firstTurnActive: boolean;
 		awaitingFirstAssistant: boolean;
-	}) => void;
+	}
+) {
+	const { hasVisibleConversation, firstTurnActive, awaitingFirstAssistant } = opts;
+	if (chatStore.sessionID !== sessionId) return;
+	if (firstTurnActive) return;
+
+	const empty = !chatStore.hasCachedConversationTurns(sessionId);
+	// Soft /change into an empty fork (status-only system note counts as empty):
+	// mid-switch visibility flags must not dock after we just centered —
+	// emptiness wins until real user/assistant content or first-turn prepare.
+	if (empty && !awaitingFirstAssistant) {
+		shellStore.centerComposer();
+		return;
+	}
+
+	if (hasVisibleConversation) {
+		shellStore.dockComposer();
+	} else if (!awaitingFirstAssistant) {
+		// Keep hero/EmptyChatState while an empty transcript loads — do not
+		// wait for !isLoading (that used to leave a docked composer stuck).
+		shellStore.centerComposer();
+	}
 }
 
 function hasTurns(list: readonly ChatItem[]) {
@@ -53,7 +89,7 @@ export function createSessionPhase(deps: SessionPhaseDeps) {
 		const visible = hasVisibleConversation;
 		const active = firstTurnActive;
 		const awaiting = awaitingFirstAssistant;
-		deps.syncComposerPhase({
+		syncComposerPhase(deps.getSessionId(), {
 			hasVisibleConversation: visible,
 			firstTurnActive: active,
 			awaitingFirstAssistant: awaiting
@@ -80,7 +116,6 @@ export function createSessionPhase(deps: SessionPhaseDeps) {
 			} else {
 				snapshotSynced = false;
 			}
-			deps.syncQueueState();
 		});
 	}
 
