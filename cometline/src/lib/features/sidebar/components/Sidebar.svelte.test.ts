@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { rosterWith } from '#lib/personas/roster.test-helper.js';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '#lib/types.js';
@@ -53,9 +54,7 @@ const footerLabels = ['Settings', 'Jobs', 'Skills', 'Gallery', 'Usage', 'Inbox']
 const custom = {
 	id: 'nova',
 	name: 'Nova',
-	avatarPath: '',
 	avatarToken: '✦',
-	soulPath: '/nova',
 	createdAt: 0
 };
 
@@ -75,7 +74,7 @@ afterEach(() => {
 	vi.clearAllMocks();
 	vi.unstubAllGlobals();
 	settingsStore.settings.app.personaId = 'orb';
-	settingsStore.settings.app.personas.custom = [];
+	settingsStore.settings.app.personas = rosterWith([]);
 	sessions.length = 0;
 	shellStore.resetWorkspacePaths();
 	for (const id of unreadSessionOutputStore.unreadSessionIds) unreadSessionOutputStore.remove(id);
@@ -83,7 +82,7 @@ afterEach(() => {
 
 describe('sidebar space picker', () => {
 	it('lists every space above the footer divider, with the active avatar selected', () => {
-		settingsStore.settings.app.personas.custom = [custom];
+		settingsStore.settings.app.personas = rosterWith([custom]);
 		const { container, getByRole, getAllByRole } = render(Sidebar, { collapsed: false });
 		const group = getByRole('radiogroup', { name: 'Spaces' });
 		const orb = getByRole('radio', { name: 'Orb', checked: true });
@@ -103,10 +102,10 @@ describe('sidebar space picker', () => {
 	});
 
 	it('moves between listed spaces with the keyboard and switches on click', async () => {
-		settingsStore.settings.app.personas.custom = [
+		settingsStore.settings.app.personas = rosterWith([
 			custom,
 			{ ...custom, id: 'souma', name: 'Souma' }
-		];
+		]);
 		sessions.push(session('n1', 'Stargazing', 'nova'));
 		const { getByRole, getByText } = render(Sidebar);
 		const orb = getByRole('radio', { name: 'Orb', checked: true });
@@ -124,7 +123,9 @@ describe('sidebar space picker', () => {
 	});
 
 	it('shows a notify dot on a space avatar when that space has an unread session', () => {
-		settingsStore.settings.app.personas.custom = [{ ...custom, id: 'souma', name: 'Souma' }];
+		settingsStore.settings.app.personas = rosterWith([
+			{ ...custom, id: 'souma', name: 'Souma' }
+		]);
 		sessions.push(session('s1', 'review', 'souma'));
 		unreadSessionOutputStore.rememberSessions(sessions);
 		unreadSessionOutputStore.markUnread('s1', 'souma');
@@ -227,7 +228,9 @@ describe('sidebar spaces', () => {
 	});
 
 	it('shows the next space shortcut on the neighbor avatar', async () => {
-		settingsStore.settings.app.personas.custom = [{ ...custom, id: 'souma', name: 'Souma' }];
+		settingsStore.settings.app.personas = rosterWith([
+			{ ...custom, id: 'souma', name: 'Souma' }
+		]);
 		sessions.push(session('m1', 'morning', 'orb'), session('s1', 'review', 'souma'));
 		const { getByRole } = render(Sidebar);
 		const souma = getByRole('radio', { name: 'Souma' });

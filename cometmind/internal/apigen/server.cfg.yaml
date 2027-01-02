@@ -14,6 +14,7 @@ output-options:
     - postSessionMessage
     - streamSessionEvents
     - streamRuntimeEvents
+    - pullOllamaModel
     # Byte-range media streams (http.ServeContent) and zip attachments
     - getSessionMedia
     - getMediaContent

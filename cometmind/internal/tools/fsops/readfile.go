@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Cometline/cometline/cometmind/internal/paths"
+
 	"github.com/Cometline/cometline/cometmind/internal/tools/toolkit"
 )
 
@@ -72,7 +74,7 @@ func (r ReadFile) Execute(ctx context.Context, input json.RawMessage) (Result, e
 			info.Size(), readFileMaxInputBytes,
 		)}, nil
 	}
-	b, err := os.ReadFile(p)
+	b, err := paths.ReadFile(p)
 	if err != nil {
 		return Result{OK: false, Output: err.Error()}, nil
 	}

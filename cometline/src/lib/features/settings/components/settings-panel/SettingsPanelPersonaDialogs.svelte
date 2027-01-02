@@ -2,6 +2,8 @@
 	import SettingsField from '../SettingsField.svelte';
 	import SettingsSection from '../SettingsSection.svelte';
 	import SettingsButton from '../SettingsButton.svelte';
+	import SecretInput from '../SecretInput.svelte';
+	import { isStoredSecret } from '#lib/stored-secret.js';
 	import HeroGlowSection from '../appearance/HeroGlowSection.svelte';
 	import SettingsMemoryLibrary from '../memory/SettingsMemoryLibrary.svelte';
 	import { createSettingsMemoryPanel } from '../../settings-memory-panel.svelte.js';
@@ -307,7 +309,7 @@
 						<div class="settings-row-copy">
 							<span class="settings-row-label">Run Discord gateway</span>
 							<p class="settings-row-hint">
-								Start this persona's Discord bot while this app is running.
+								Start this persona's Discord bot while CometMind is running.
 							</p>
 						</div>
 						<SettingsToggle
@@ -320,19 +322,27 @@
 						/>
 					</div>
 					<p class="settings-field-hint">
-						Status: {discord.enabled ? 'Enabled' : 'Stopped'}
+						Status: {editor.gatewayStatus || (discord.enabled ? 'Enabled' : 'Stopped')}
 					</p>
 					<SettingsField label="Bot Token">
-						<input
-							type="password"
-							value={discord.botToken}
-							oninput={(e) =>
-								editor.preferences.editDiscord({ botToken: e.currentTarget.value })}
-							placeholder="Paste from Discord Developer Portal"
-							spellcheck="false"
-							autocomplete="off"
-						/>
+						{#key editor.personaEditorId}
+							<SecretInput
+								value={discord.botToken}
+								onchange={(botToken) =>
+									editor.preferences.editDiscord({ botToken })}
+								placeholder="Paste from Discord Developer Portal"
+							/>
+						{/key}
 					</SettingsField>
+					{#if isStoredSecret(discord.botToken)}
+						<div>
+							<SettingsButton
+								variant="link"
+								onclick={() => editor.preferences.editDiscord({ botToken: '' })}
+								>Remove saved token</SettingsButton
+							>
+						</div>
+					{/if}
 					<SettingsField label="Default provider">
 						<select
 							value={discord.providerId}

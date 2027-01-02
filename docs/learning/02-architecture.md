@@ -54,11 +54,11 @@ Desktop user
 
 Electron main
   → spawns cometmind sidecar binary
-  → persists cometline-settings.json + cometline-desktop.json (split on write)
+  → persists cometline-desktop.json (desktop-only preferences)
   → exposes OS capabilities via preload IPC
 ```
 
-Electron’s main process starts the sidecar and saves settings in two files. Before the page loads, a preload script makes selected system features available to the renderer through IPC.
+Electron’s main process starts the sidecar and saves desktop preferences. CometMind saves runtime settings and personas. Before the page loads, a preload script makes selected system features available to the renderer through IPC.
 
 **Rule:** `cometline` can use REST/SSE for CometMind calls and Electron IPC for desktop features. It must not run a second copy of the agent logic.
 
@@ -127,6 +127,7 @@ You can follow work that the main agent gives to a **subagent**. A general subag
 | `memory_compaction_completed`                                  | Memory compaction finished. This often arrives on `/events`. |
 | `context_budget`                                               | A measured report of context-window space                    |
 | `inbox_message_created` / `inbox_message_archived`            | Notices for the whole runtime when an inbox message is created or archived |
+| `personas_changed` / `settings_changed` | Personas or runtime settings changed, so clients reload them |
 | `assistant_image`                                              | Saved assistant media. The app loads it from a session-media URL. |
 | `turn_status`                                                  | Status before the reply. Examples: loading memories, contacting the model, and others. |
 | `turn_recover`                                                 | Recovers a partial stream after a failure in the middle of a turn |
@@ -148,14 +149,11 @@ For example, when you sign in to a protected MCP server, the desktop app asks Co
 
 | Method                                         | Purpose                                |
 | ---------------------------------------------- | -------------------------------------- |
-| `getProviderSettings` / `saveProviderSettings` | Read and save settings. The save step merges data, then splits it into the two JSON files. |
-| `fetchProviderModels`                          | Load the model list from the provider API |
-| Codex / xAI auth helpers                       | Sign in with a subscription session    |
+| `getDesktopSettings` / `saveDesktopSettings`   | Read and save desktop-only preferences |
 | `getWorkspacePath` / `setWorkspacePath`        | Get or set the workspace path          |
 | `restartCometMind`                             | Full sidecar restart. This is rare.    |
 | `checkForUpdates` / `installUpdate`            | Check for an update, or install one    |
 | MCP OAuth                                      | CometMind `POST /api/v1/mcp/servers/{id}/oauth-flows` |
-| `readCursorMcpConfig`                          | Import an MCP config in Cursor's format |
 | `notifyJob`                                    | Desktop notices when jobs change       |
 
 The renderer treats `electronAPI` as optional. Browser-only dev mode still works without it.
@@ -187,10 +185,16 @@ cometmind/
     ├── jobs/               Saved jobs, leases (short worker locks), events, settings
     ├── scheduler/          One-shot (run once) and cron (repeated schedule) jobs
     ├── autonomy/           Job worker that can start work on its own
-    ├── settingsapply/      Chooses reload, gateway, or full restart
+    ├── persona/            Roster, SOUL, avatars, and persona preferences
+    ├── runtimesettings/    Serves, patches, and applies runtime settings
+    ├── clientauth/         Client token for protected API routes
+    ├── providerauth/       Codex and xAI sign-in flows
+    ├── settingsapply/      Chooses reload, gateway, or full restart; hides secrets
+    ├── discovery/          Provider model lists and Ollama downloads
     ├── processctl/         Long-running modes: serve and gateway
     ├── retention/          Storage cleanup and delete-by-age
     ├── gateway/            Discord gateway now, and other gateways later
+    ├── gatewaysup/         Starts and stops each persona’s gateway
     └── event/              SSE event types
 ```
 
@@ -232,14 +236,14 @@ cometline/
 │       └── domains/
 │           ├── runtime.ts      Main-process composition root
 │           ├── runtime-ipc.ts  IPC handler composition
-│           ├── settings.ts     Settings load and save
+│           ├── settings.ts     Desktop preferences load and save
 │           └── cometmind-lifecycle.ts  Sidecar start, run, and stop
 └── src/
     ├── routes/         SvelteKit pages (/ , /session/[id], /jobs, /skill-drafts, /mini, /settings)
     ├── lib/
-    │   ├── client/     cometmind.ts HTTP/SSE client (the only API door)
+    │   ├── client/     HTTP/SSE clients (the only API door)
     │   ├── features/   chat, composer, gallery, inbox, jobs, onboarding, settings, shell, sidebar, skills, usage, workspace
-    │   ├── personas/   face token, action table, gaze, and builtin people
+    │   ├── personas/   face token, action table, gaze, and the roster view
     │   ├── actions/    switch-space.ts (space switch; the mini window uses the same helper)
     │   ├── components/ Shared UI primitives only
     │   ├── stores/     chat, session, settings, model, shell, runtime, memory-toasts
@@ -278,7 +282,7 @@ Find the feature you want to add in the left column, then start with the files o
 | New API endpoint  | `openapi.yaml` → strict-server method → `make generate`. Hand-register only excluded SSE and downloads |
 | New SSE event     | `event/event.go` + `openapi.yaml` → reducer and/or runtime toasts + contract tests                       |
 | DB schema change  | `schema.sql` + next file in `internal/db/migrations/` → pinned sqlc (`TestMigrationsFromV1MatchFreshSchema`) |
-| Settings field    | `settings/schema.ts` + settings panel module + Electron split path                                       |
+| Settings field    | `settings/schema.ts` + settings panel module + `runtimesettings/defaults.json` + `internal/config`                                       |
 | Jobs behavior     | `internal/jobs` / `scheduler` / `autonomy` + OpenAPI + `/jobs` UI                                        |
 | MCP behavior      | `internal/mcp` + settings MCP panel + CometMind OAuth endpoint (Electron does not run MCP OAuth)         |
 | Coding harness    | `internal/acp` + Settings → Coding task delegation                                                       |

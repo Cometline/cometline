@@ -102,7 +102,7 @@ To follow this path in the code, start with `Runner.Run` in `cometmind/internal/
 | `~/.cometmind/cometline-settings.json`  | Runtime settings: providers and CometMind config. The agent may edit this file. |
 | `~/.cometmind/cometline-desktop.json`   | Desktop UI only: appearance, shortcuts, and `app.personaId` (the open space) |
 | `~/.cometmind/cometline-workspace.json` | The selected workspace path |
-| `~/.cometmind/cometmind.db`             | Sessions, messages, tool calls, and memories (SQLite) |
+| `~/.cometmind/cometmind.db`             | Sessions, messages, tool calls, memories, and personas (SQLite) |
 | `~/.cometmind/logs/cometline.log`       | Log for the CometMind process that the desktop app starts |
 | `~/.cometmind/skills/`                  | Global Agent Skills (`SKILL.md` files) |
 | `~/.cometmind/cstack/`                  | Cstack workflow files: playbooks, principles, skills, and agents. |
@@ -114,7 +114,7 @@ To follow this path in the code, start with `Runner.Run` in `cometmind/internal/
 
 ## Mental model: three processes at runtime
 
-1. **Electron main** starts CometMind as a helper process, or *sidecar*. It also saves settings and sets up inter-process communication (IPC) so the app window can request desktop features. See `cometline/electron/src/main.ts` and `domains/runtime.ts`.
+1. **Electron main** starts CometMind as a helper process, or *sidecar*. It also saves desktop preferences and sets up inter-process communication (IPC) so the app window can request desktop features. See `cometline/electron/src/main.ts` and `domains/runtime.ts`.
 2. **CometMind** (`cometmind serve`) runs the agent loop, stores data in SQLite, and serves the HTTP API on port 7700.
 3. **The SvelteKit renderer** (`cometline/src/`) draws the chat window. It sends requests to CometMind with `fetch` and receives updates over SSE.
 

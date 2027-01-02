@@ -39,6 +39,11 @@ internal/
   runtime/           shared composition root (config · DB · services · runner factory)
   turn/              turn lifecycle: lease, input, events, errors, per-session queue
   handoff/           persona handoffs: targets, hop limit, result delivery
+  persona/           roster, SOUL, avatars, preferences, SOUL history
+  runtimesettings/   serves, patches, and applies runtime settings
+  clientauth/        client token for protected API routes
+  providerauth/      Codex and xAI sign-in flows
+  discovery/         provider model lookup and Ollama management
   agent/runner.go    core agent loop (multi-step tool iteration, default 500 steps)
   agent/request.go   builds cometsdk.Request from session history + memory + skills
   agent/contextwindow.go context budget and transcript compaction helpers
@@ -53,6 +58,7 @@ internal/
   acp/               Coding-harness CLI runner for delegate_coding_task (OpenCode by default)
   mcp/               stdio/http MCP manager plus OAuth login/token refresh
   gateway/           messaging adapters (Discord today)
+  gatewaysup/        supervises per-persona gateways for serve
   provider/          builds a comet-sdk provider from config/session (Anthropic, OpenAI-compatible, Codex, xAI)
   config/            cometline-settings.json loading + COMETMIND_* env overrides
   db/                sqlc-generated querier + schema.sql + queries/*.sql
@@ -203,6 +209,10 @@ Skills are configured under `cometmind.skills` in `cometline-settings.json`:
 { "cometmind": { "skills": { "enabled": true, "roots": [], "includeOpenCode": true, "includeClaude": true } } }
 ```
 
+### Personas
+
+`internal/persona` owns the roster and each persona's profile, SOUL, avatar, and preferences, stored in SQLite. Built-in SOUL text is embedded in the binary. The first `serve` on a new profile installs Minako and Souma beside Orb. Clients use `/api/v1/personas` and receive `personas_changed` events. Every installed persona can use `save_persona` in its main chats to create personas and edit itself or others; replaced SOUL text is kept in history. On first start, CometMind imports personas that older desktop releases kept in `cometline-desktop.json` and `personas/`. `COMETMIND_SYSTEM_PROMPT_PATH` replaces every persona SOUL for that process. `cometmind.systemPromptPath` in a headless settings file supplies the SOUL of every persona without a saved SOUL. Desktop installs ignore it.
+
 ### Discord gateway
 
 CometMind can run as a Hermes-style messaging gateway. Discord is the first supported platform.
@@ -213,11 +223,29 @@ go run . gateway run --platform discord
 
 Features: allowlisted users/channels, `@mention` gating, per-thread sessions, typing indicators, reply chunking, `/thread` and `/create-skill` slash commands.
 
-Discord configuration is managed through Cometline Settings → CometMind → Discord or the shared `cometmind.gateway.discord` JSON settings subtree.
+Each persona has its own Discord settings under Cometline Settings → Personas → Agent. `cometmind serve` starts a `gateway run --persona <id>` child for every enabled one, restarts it when its settings change or it crashes (with bounded backoff), and stops it at shutdown. `GET /api/v1/gateways` reports status. A standalone `gateway run` without `--persona` reads the shared `cometmind.gateway.discord` JSON settings subtree.
 
 ## Local serve API
 
 Localhost-only HTTP + SSE, versioned under `/api/v1` (default `http://127.0.0.1:7700`). See `openapi.yaml` for the full spec.
+
+### Client token
+
+Writes to personas, settings, gateways, MCP, and Ollama, and a few related routes marked `clientToken` in `openapi.yaml`, need `Authorization: Bearer <token>`. The desktop app supplies its own token. A standalone `serve` stores one in `~/.cometmind/.private/client-token`; print it with `cometmind token`. `--client-token-stdin` reads a token from stdin instead. See `docs/SETTINGS_AND_PERSISTENCE.md` for details and limits.
+
+```bash
+curl -X POST -H "Authorization: Bearer $(cometmind token)" http://127.0.0.1:7700/api/v1/personas/orb/resets
+```
+
+### Subscription sign-in
+
+| Method & Path | Purpose |
+|---|---|
+| `GET /api/v1/provider-auth/{provider}` | Whether `codex` or `xai` is signed in |
+| `POST /api/v1/provider-auth/{provider}/flows` | Start a `browser` or `device` sign-in |
+| `GET /api/v1/provider-auth/{provider}/flows/{flowId}` | Poll the flow |
+| `POST /api/v1/provider-auth/{provider}/flows/{flowId}/cancellation` | Cancel the flow |
+| `POST /api/v1/provider-auth/{provider}/flows/{flowId}/redirect` | Finish a browser flow with a pasted redirect URL |
 
 ### Health & workspaces
 
@@ -339,6 +367,7 @@ Only one run is allowed per session at a time (`409 session_running` on duplicat
 | `cometmind model set <provider> <model>` | Set default model in settings |
 | `cometmind skills list\|show\|sync\|delete\|export` | Manage Agent Skills |
 | `cometmind gateway run --platform discord` | Start the Discord messaging gateway |
+| `cometmind token [rotate]` | Print or replace the client token of a standalone `serve` |
 | `cometmind settings reload` | Ask running `serve` and gateway processes to reload settings in place |
 | `cometmind process status|stop|restart` | Inspect or control long-lived CometMind processes |
 
@@ -356,7 +385,7 @@ cometmind session list --all --json                 # machine-readable output
 
 ## Configuration
 
-Settings live at `~/.cometmind/cometline-settings.json` (shared with Cometline). The SQLite database is at `~/.cometmind/cometmind.db`.
+Settings live at `~/.cometmind/cometline-settings.json`. Clients read them with `GET /api/v1/settings` and change them with `PATCH /api/v1/settings`, which applies the change and emits `settings_changed`. The API never returns secrets; `GET /api/v1/settings/export` redacts them too, while `cometmind settings export` includes them. The SQLite database is at `~/.cometmind/cometmind.db`.
 
 Set `COMETMIND_DATA_DIR` to relocate the settings file, database, MCP OAuth tokens, and process metadata into a different directory for container or managed-service deployments.
 
@@ -364,14 +393,14 @@ Runtime apply semantics:
 
 - `cometmind settings reload` re-reads the settings file and applies changes in place for new work. Providers, ACP, skills, memory, storage, MCP, jobs, autonomy, and scheduler settings all reload this way (see `internal/settingsapply/classify.go`).
 - Changes under `cometmind.gateway` (including the Discord token) recycle only the gateway process(es).
-- Bind host or port changes and fresh environment variable values still require a process restart.
-- `cometmind process restart` stops the target process and relaunches it using its recorded command arguments. It waits up to 10 seconds for a clean exit before force-killing, then re-execs the same binary with the same flags.
+- `logLevel`, bind host, or port changes made through the API restart `serve` in place. Fresh environment variable values still require a manual restart.
+- `cometmind process restart` stops a running target process and relaunches the current binary with the target's recorded flags, after checking them. It waits up to 10 seconds for a clean exit before force-killing. Processes started by a launcher, such as the desktop sidecar, must be restarted from there.
 
-If `cometline-settings.json` is missing, `cometmind init` or the first `Load()` writes a minimal JSON template. CometMind does not read `config.toml`.
+If `cometline-settings.json` is missing, `serve` writes the full default document, and `cometmind init` or the first `Load()` elsewhere writes a minimal JSON template. CometMind does not read `config.toml`.
 
-Environment overrides use the `COMETMIND_` prefix (dots become underscores). Provider API keys fall back to `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `COMETMIND_API_KEY`.
+Environment overrides use the `COMETMIND_` prefix (dots become underscores). Provider API keys fall back to `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `COMETMIND_API_KEY`. `COMETMIND_BASE_URL`, `COMETMIND_MODEL`, and `COMETMIND_API_KEY` also override the default provider entry for that process.
 
-Example JSON shape (Cometline writes the full file from Settings):
+Example JSON shape (CometMind writes the full file when Settings saves):
 
 ```json
 {
@@ -391,7 +420,7 @@ Example JSON shape (Cometline writes the full file from Settings):
   "defaultProviderId": "my-gateway",
   "defaultModelId": "gpt-4o",
   "cometmind": {
-    "systemPromptPath": "/path/to/SOUL.md",
+    "logLevel": "error",
     "memory": { "embedding": { "providerId": "", "model": "" } },
     "storage": {
       "retentionDays": 90,
@@ -403,7 +432,7 @@ Example JSON shape (Cometline writes the full file from Settings):
 }
 ```
 
-The Discord gateway reads `cometmind.gateway.discord`:
+A standalone Discord gateway reads `cometmind.gateway.discord`:
 
 ```json
 {
@@ -422,8 +451,6 @@ The Discord gateway reads `cometmind.gateway.discord`:
 }
 ```
 
-When Cometline is running, Settings writes `~/.cometmind/cometline-settings.json`; CometMind reads that same file on startup.
-
 ## Database
 
 SQLite schema for a fresh database is `internal/db/schema.sql`. Upgrades are the files in `internal/db/migrations/`. Tables include:
@@ -435,6 +462,7 @@ SQLite schema for a fresh database is `internal/db/schema.sql`. Upgrades are the
 | `messages` | User, assistant, tool result, and system rows (multimodal content) |
 | `tool_calls` | Tool-call shells plus execution output and timing |
 | `session_media` | Gallery catalog; session/workspace FKs SET NULL on delete |
+| `personas`, `persona_*` | Persona profiles, SOUL, avatars, preferences, and SOUL history |
 | `gateway_sessions` | Maps external chat surfaces to CometMind sessions |
 | `memories` | Semantic memories with embeddings and lifecycle metadata |
 | `memory_events` | Audit log for memory changes |

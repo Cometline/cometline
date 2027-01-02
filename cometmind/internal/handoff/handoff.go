@@ -15,9 +15,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/handoff/contract"
 	"github.com/Cometline/cometline/cometmind/internal/id"
+	"github.com/Cometline/cometline/cometmind/internal/persona"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/turn"
 )
@@ -56,6 +56,8 @@ func IsInvalid(err error) bool {
 type Deps struct {
 	Sessions *session.Service
 	Turns    *turn.Service
+	// People lists installed personas. Nil lists only Orb.
+	People func() []persona.Person
 	// Supervisor tracks deliveries so shutdown can wait for them. Optional.
 	Supervisor turn.Supervisor
 }
@@ -64,6 +66,7 @@ type Deps struct {
 type Service struct {
 	sessions *session.Service
 	turns    *turn.Service
+	people   func() []persona.Person
 	spawn    func(parent context.Context, fn func(context.Context)) bool
 
 	mu      sync.Mutex
@@ -76,12 +79,16 @@ func New(deps Deps) *Service {
 	s := &Service{
 		sessions: deps.Sessions,
 		turns:    deps.Turns,
+		people:   deps.People,
 		pending:  make(map[string][]*pending),
 		chats:    make(map[chatKey]string),
 		spawn: func(parent context.Context, fn func(context.Context)) bool {
 			go fn(parent)
 			return true
 		},
+	}
+	if s.people == nil {
+		s.people = persona.DefaultPeople
 	}
 	if deps.Supervisor != nil {
 		s.spawn = deps.Supervisor.Go
@@ -161,7 +168,7 @@ func (s *Service) check(ctx context.Context, from session.Session, req Request) 
 	if req.ToPersonaID == from.Persona() {
 		return errSameSpace
 	}
-	if !slices.ContainsFunc(config.People(), func(p config.Person) bool { return p.ID == req.ToPersonaID }) {
+	if !slices.ContainsFunc(s.people(), func(p persona.Person) bool { return p.ID == req.ToPersonaID }) {
 		return errUnknownSpace
 	}
 	for _, fileID := range req.FileIDs {
@@ -200,7 +207,7 @@ func (s *Service) accept(from, target session.Session, req Request, d *dialogue)
 	s.pending[p.callerID] = append(s.pending[p.callerID], p)
 	s.mu.Unlock()
 
-	wait, err := s.submit(p, target, question(from, req, d))
+	wait, err := s.submit(p, target, question(s.personName(from.Persona()), req, d))
 	if err != nil {
 		s.forget(p)
 		return Card{}, err
@@ -237,4 +244,13 @@ func (s *Service) forget(p *pending) {
 		return
 	}
 	s.pending[p.callerID] = kept
+}
+
+func (s *Service) personName(id string) string {
+	for _, p := range s.people() {
+		if p.ID == id {
+			return p.Name
+		}
+	}
+	return id
 }

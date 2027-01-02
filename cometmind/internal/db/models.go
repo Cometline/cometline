@@ -154,6 +154,41 @@ type ModelCapabilityNegative struct {
 	ExpiresAt  int64  `json:"expires_at"`
 }
 
+type Persona struct {
+	ID          string `json:"id"`
+	Position    int64  `json:"position"`
+	Name        string `json:"name"`
+	Job         string `json:"job"`
+	AvatarToken string `json:"avatar_token"`
+	Soul        string `json:"soul"`
+	CreatedAt   int64  `json:"created_at"`
+}
+
+type PersonaAvatar struct {
+	PersonaID string `json:"persona_id"`
+	MediaType string `json:"media_type"`
+	Revision  string `json:"revision"`
+	Data      []byte `json:"data"`
+}
+
+type PersonaPreference struct {
+	PersonaID   string `json:"persona_id"`
+	Preferences string `json:"preferences"`
+}
+
+type PersonaSoulHistory struct {
+	PersonaID string `json:"persona_id"`
+	ID        string `json:"id"`
+	Soul      string `json:"soul"`
+	CreatedAt int64  `json:"created_at"`
+	Proposed  int64  `json:"proposed"`
+}
+
+type PersonaState struct {
+	Key   string `json:"key"`
+	Value int64  `json:"value"`
+}
+
 type ScheduledJob struct {
 	ID               string         `json:"id"`
 	Description      string         `json:"description"`

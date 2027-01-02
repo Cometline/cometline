@@ -1,6 +1,8 @@
 export interface BootInputs {
 	connectionReady: boolean;
 	settingsLoaded: boolean;
+	/** The setup wizard copies runtime settings when it opens. */
+	runtimeLoaded: boolean;
 	introOpen: boolean;
 	setupOpen: boolean;
 	setupDismissed: boolean;
@@ -48,6 +50,7 @@ export function createBootController(deps: BootDeps) {
 
 		if (
 			input.settingsLoaded &&
+			input.runtimeLoaded &&
 			!input.introOpen &&
 			!input.setupOpen &&
 			!input.setupDismissed &&

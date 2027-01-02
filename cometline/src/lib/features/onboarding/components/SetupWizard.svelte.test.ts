@@ -5,7 +5,9 @@ import { switchSpace } from '#lib/actions/switch-space.js';
 import { defaultSettings } from '#lib/features/settings/schema.js';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { shellStore } from '#lib/stores/shell.svelte.js';
-import type { CustomPersona, ProviderSettings } from '#lib/types.js';
+import { rosterWith, savedPersona, type SavedRow } from '#lib/personas/roster.test-helper.js';
+import type { PersonaSavePayload } from '#lib/client/personas.js';
+import type { ProviderSettings } from '#lib/types.js';
 import SetupWizard from './SetupWizard.svelte';
 
 vi.mock('#lib/client/cometmind.js', async (importOriginal) => {
@@ -22,45 +24,54 @@ vi.mock('#lib/stores/runtime.svelte.js', () => ({
 	connectionState: { status: 'ready', reconnect: vi.fn() }
 }));
 
-const starter = (id: string, name: string): CustomPersona => ({
-	id,
-	name,
-	avatarPath: '',
-	avatarToken: `f:${id}:cobalt`,
-	job: '',
-	soulPath: `/personas/${id}/SOUL.md`,
-	createdAt: 1
-});
+const api = vi.hoisted(() => ({
+	getPersonaSoul: vi.fn(),
+	savePersona: vi.fn(),
+	deletePersona: vi.fn(),
+	fetchProviderModels: vi.fn()
+}));
+vi.mock('#lib/client/personas.js', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	getPersonaSoul: api.getPersonaSoul,
+	savePersona: api.savePersona,
+	deletePersona: api.deletePersona
+}));
+vi.mock('#lib/client/settings.js', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	fetchProviderModels: api.fetchProviderModels
+}));
+
+const starter = (id: string, name: string): SavedRow => ({ id, name });
 
 let stored: ProviderSettings;
-const setRows = (custom: CustomPersona[]) => {
-	stored = { ...stored, app: { ...stored.app, personas: { custom } } };
+let rows: SavedRow[] = [];
+const setRows = (next: SavedRow[]) => {
+	rows = next;
+	stored = { ...stored, app: { ...stored.app, personas: rosterWith(rows) } };
 };
 
-function install(custom: CustomPersona[], hasCompletedSetup = false) {
+function install(initial: SavedRow[], hasCompletedSetup = false, apiKey = '') {
 	stored = defaultSettings();
 	stored.app.hasCompletedSetup = hasCompletedSetup;
-	setRows(custom);
+	for (const p of stored.providers) if (p.id === 'openai') p.apiKey = apiKey;
+	setRows(initial);
 	settingsStore.apply(stored);
-	const api = {
-		getProviderSettings: async () => stored,
-		readBuiltinSoul: async () => ({ ok: true, content: 'soul' }),
-		fetchProviderModels: vi.fn(async () => ({
-			models: ['gpt-a', 'gpt-b', 'text-embedding-3-small']
-		})),
-		saveCustomPersona: vi.fn(async (payload: Partial<CustomPersona>) => {
-			const rows = stored.app.personas.custom;
-			const old = rows.find((row) => row.id === payload.id);
-			const persona = { ...(old ?? starter(payload.id!, payload.name!)), job: payload.job };
-			setRows(old ? rows.map((row) => (row === old ? persona : row)) : [...rows, persona]);
-			return { ok: true, persona };
-		}),
-		deleteCustomPersona: vi.fn(async (id: string) => {
-			setRows(stored.app.personas.custom.filter((row) => row.id !== id));
-			return { ok: true };
-		})
-	};
-	vi.stubGlobal('electronAPI', api);
+	api.getPersonaSoul.mockReset().mockResolvedValue('soul');
+	api.fetchProviderModels
+		.mockReset()
+		.mockResolvedValue(['gpt-a', 'gpt-b', 'text-embedding-3-small']);
+	api.savePersona.mockReset().mockImplementation(async (payload: PersonaSavePayload) => {
+		const row = { id: payload.id!, name: payload.name, job: payload.job };
+		setRows(
+			rows.some((r) => r.id === row.id)
+				? rows.map((r) => (r.id === row.id ? row : r))
+				: [...rows, row]
+		);
+		return savedPersona(row);
+	});
+	api.deletePersona.mockReset().mockImplementation(async (id: string) => {
+		setRows(rows.filter((r) => r.id !== id));
+	});
 	return api;
 }
 
@@ -74,6 +85,9 @@ beforeEach(() => {
 		return { settings: stored, action: 'restart' };
 	});
 	vi.spyOn(settingsStore, 'savePreferences').mockResolvedValue();
+	vi.spyOn(settingsStore, 'refreshPersonas').mockImplementation(async () => {
+		settingsStore.apply(stored);
+	});
 });
 
 afterEach(() => {
@@ -84,6 +98,21 @@ afterEach(() => {
 });
 
 describe('SetupWizard', () => {
+	it('waits for the roster before offering the team', async () => {
+		settingsStore.apply(defaultSettings());
+		let arrive = () => {};
+		vi.mocked(settingsStore.refreshPersonas).mockImplementationOnce(
+			() => new Promise<void>((resolve) => (arrive = resolve))
+		);
+		render(SetupWizard);
+		expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+		install([starter('minako', 'Minako')]);
+		arrive();
+		expect(await screen.findByRole('switch', { name: 'Keep Minako on the team' })).toBeTruthy();
+		await click('Next');
+		expect(screen.getByRole('dialog', { name: 'Choose your providers' })).toBeTruthy();
+	});
+
 	it('sets up a team, a provider, models, and memory', async () => {
 		const api = install([starter('minako', 'Minako'), starter('souma', 'Souma')]);
 		render(SetupWizard);
@@ -122,10 +151,10 @@ describe('SetupWizard', () => {
 		await click('Save & connect');
 		await screen.findByRole('button', { name: 'Start chatting with Minako' });
 
-		expect(api.saveCustomPersona).toHaveBeenCalledExactlyOnceWith(
+		expect(api.savePersona).toHaveBeenCalledExactlyOnceWith(
 			expect.objectContaining({ id: 'minako', job: 'Writing', requireExisting: true })
 		);
-		expect(api.deleteCustomPersona).toHaveBeenCalledExactlyOnceWith('souma');
+		expect(api.deletePersona).toHaveBeenCalledExactlyOnceWith('souma');
 		const [saved, options] = vi.mocked(settingsStore.save).mock.calls[0]!;
 		expect(saved.defaultModelId).toBe('gpt-b');
 		expect(saved.providers.find((p) => p.id === 'openai')?.enabledModels).toEqual([
@@ -133,6 +162,7 @@ describe('SetupWizard', () => {
 			'gpt-b',
 			'text-embedding-3-small'
 		]);
+		expect(options?.base).toBeDefined();
 		expect(options?.memory?.embedding.model).toBe('text-embedding-3-small');
 		expect(switchSpace).toHaveBeenCalledWith('minako');
 		expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
@@ -163,14 +193,36 @@ describe('SetupWizard', () => {
 		expect(settingsStore.savePreferences).toHaveBeenCalledWith({
 			hasDismissedSetupWizard: true
 		});
-		expect(api.saveCustomPersona).not.toHaveBeenCalled();
+		expect(api.savePersona).not.toHaveBeenCalled();
 	});
 
-	it('works without the desktop app', async () => {
-		settingsStore.apply(defaultSettings());
+	it('installs a persona added on a later run', async () => {
+		install([starter('minako', 'Minako')], true, '__REDACTED__');
 		render(SetupWizard);
-		expect(screen.queryByRole('switch')).toBeNull();
+		await fireEvent.click(screen.getByRole('switch', { name: 'Keep Souma on the team' }));
 		await click('Next');
-		expect(screen.getByRole('dialog', { name: 'Choose your providers' })).toBeTruthy();
+		await click('Next');
+		const key = screen.getByPlaceholderText<HTMLInputElement>('Saved. Type to replace.');
+		expect(key.value).toBe('');
+		await click('Next');
+		await fireEvent.click(await screen.findByRole('button', { name: /gpt-a/ }));
+		expect(api.fetchProviderModels).toHaveBeenCalledWith(
+			expect.objectContaining({ apiKey: '__REDACTED__' })
+		);
+		await click('Next');
+		await screen.findByLabelText('Embedding model');
+		await click('Skip for now');
+		await click('Save & connect');
+		await waitFor(() =>
+			expect(api.savePersona).toHaveBeenCalledExactlyOnceWith(
+				expect.objectContaining({ id: 'souma', installOnly: true, soulMarkdown: 'soul' })
+			)
+		);
+	});
+
+	it('keeps custom personas on the team', () => {
+		install([starter('nova', 'Nova')]);
+		render(SetupWizard);
+		expect(screen.queryByRole('switch', { name: 'Keep Nova on the team' })).toBeNull();
 	});
 });

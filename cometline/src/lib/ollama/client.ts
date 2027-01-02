@@ -1,3 +1,4 @@
+import * as runtime from '#lib/client/settings.js';
 import { OLLAMA_DEFAULT_NATIVE_BASE, OLLAMA_DOWNLOAD_URL } from './catalog';
 
 export type OllamaHealthResult = {
@@ -24,29 +25,23 @@ export type OllamaPullProgress = {
 	done?: boolean;
 };
 
-function api() {
-	return typeof window !== 'undefined' ? window.electronAPI : undefined;
-}
+type WireModel = { name: string; size?: number; digest?: string; modified_at?: string };
+
+const installed = (models: WireModel[] = []): OllamaInstalledModel[] =>
+	models.map(({ modified_at, ...model }) => ({ ...model, modifiedAt: modified_at }));
+
+const listeners = new Set<(payload: OllamaPullProgress) => void>();
 
 export async function checkOllamaHealth(
 	baseURL = OLLAMA_DEFAULT_NATIVE_BASE
 ): Promise<OllamaHealthResult> {
-	const fn = api()?.checkOllamaHealth;
-	if (!fn) {
-		return {
-			ok: false,
-			state: 'missing',
-			baseURL,
-			error: 'Ollama health checks require the desktop app'
-		};
-	}
-	return fn(baseURL);
+	const { base_url, ...health } = await runtime.getOllamaHealth(baseURL);
+	return { ...health, baseURL: base_url };
 }
 
 export async function listOllamaModels(baseURL = OLLAMA_DEFAULT_NATIVE_BASE) {
-	const fn = api()?.listOllamaModels;
-	if (!fn) throw new Error('Ollama model listing requires the desktop app');
-	return fn(baseURL);
+	const list = await runtime.listOllamaModels(baseURL);
+	return { baseURL: list.base_url, models: installed(list.models) };
 }
 
 export async function pullOllamaModel(payload: {
@@ -54,29 +49,34 @@ export async function pullOllamaModel(payload: {
 	catalogId?: string;
 	modelName?: string;
 }) {
-	const fn = api()?.pullOllamaModel;
-	if (!fn) throw new Error('Ollama pull requires the desktop app');
-	return fn({
-		baseURL: payload.baseURL || OLLAMA_DEFAULT_NATIVE_BASE,
-		catalogId: payload.catalogId,
-		modelName: payload.modelName
-	});
+	const result = await runtime.pullOllamaModel(
+		{
+			base_url: payload.baseURL || OLLAMA_DEFAULT_NATIVE_BASE,
+			catalog_id: payload.catalogId,
+			model: payload.modelName
+		},
+		({ model = '', status = '', total, completed, percent, done }) => {
+			for (const listener of listeners) {
+				listener({ model, status, total, completed, percent, done });
+			}
+		}
+	);
+	return { model: result.model ?? '', models: installed(result.models) };
 }
 
 export async function cancelOllamaPull() {
-	const fn = api()?.cancelOllamaPull;
-	if (!fn) return { ok: false, cancelled: false };
-	return fn();
+	return runtime.cancelOllamaPull();
 }
 
 export function onOllamaPullProgress(callback: (payload: OllamaPullProgress) => void) {
-	const fn = api()?.onOllamaPullProgress;
-	if (!fn) return () => {};
-	return fn(callback);
+	listeners.add(callback);
+	return () => {
+		listeners.delete(callback);
+	};
 }
 
 export async function openOllamaDownloadPage() {
-	const open = api()?.openExternal;
+	const open = typeof window !== 'undefined' ? window.electronAPI?.openExternal : undefined;
 	if (!open) {
 		window.open(OLLAMA_DOWNLOAD_URL, '_blank', 'noopener,noreferrer');
 		return;

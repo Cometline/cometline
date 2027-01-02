@@ -36,7 +36,7 @@ Desktop user
 
 Electron main process
   -> spawns cometmind sidecar binary
-  -> persists desktop provider settings
+  -> persists desktop-only preferences
   -> exposes OS/native capabilities over preload IPC
 ```
 
@@ -47,7 +47,7 @@ The rule that explains most boundaries: `cometline` is the UI shell, `cometmind`
 | Module | Runtime | Owns | Must Not Own |
 |---|---|---|---|
 | `comet-sdk` | Go library | Provider-normalized requests, streaming events, retries, tool-call assembly, typed errors | Agent loops, tools, persistence, sessions |
-| `cometmind` | Go binary/library packages | Agent loop, SQLite persistence, workspace/session/job model, local HTTP/SSE API, CLI, built-in tools, MCP, coding-harness CLI delegation, Discord | Desktop windowing, renderer state, direct UI transitions |
+| `cometmind` | Go binary/library packages | Agent loop, SQLite persistence, runtime settings, personas, workspace/session/job model, local HTTP/SSE API, CLI, built-in tools, MCP, coding-harness CLI delegation, Discord | Desktop windowing, renderer state, direct UI transitions |
 | `cometline` | Electron main + SvelteKit renderer | Native shell, sidecar lifecycle, settings UI, chat/jobs/file rendering, animations, update flow | Tool execution, provider request construction, database writes |
 
 ## Tech Stack By Concern
@@ -75,6 +75,11 @@ The authoritative local backend surface is under `/api/v1`, registered by `comet
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/v1/health` | Sidecar liveness used by Electron and renderer polling |
+| `GET` / `PATCH` | `/api/v1/settings` | Read redacted runtime settings, or merge a patch that CometMind applies itself |
+| `GET` / `POST` | `/api/v1/personas` | Read the roster, or create or edit a persona |
+| `PATCH` | `/api/v1/personas/{id}/preferences` | Change one persona's model, glow, or Discord settings |
+| `GET` | `/api/v1/gateways` | Status of the supervised Discord gateways |
+| `POST` | `/api/v1/providers/model-lookups` | List a provider's models using a typed or stored key |
 | `POST` | `/api/v1/workspaces` | Register or ensure an absolute workspace path |
 | `GET` | `/api/v1/workspaces/files` | List previewable files in a workspace |
 | `GET` / `PUT` | `/api/v1/workspaces/files/content` | Read or write previewable workspace file content |
@@ -101,7 +106,7 @@ The authoritative local backend surface is under `/api/v1`, registered by `comet
 | `PUT` | `/api/v1/jobs/{id}/completion` | Mark a job complete |
 | `GET` / `POST` | `/api/v1/scheduled-jobs` | List or create deferred/recurring jobs |
 
-The renderer client for these endpoints is `cometline/src/lib/client/cometmind.ts`.
+The renderer clients for these endpoints live in `cometline/src/lib/client/`: `cometmind.ts`, `personas.ts`, and `settings.ts`.
 
 ### SSE Event Contract
 
@@ -123,6 +128,8 @@ CometMind emits JSON SSE frames whose `type` field is the discriminator. The can
 | `memory_compaction_completed` | `before`, `after`, `trigger` | A manual or automatic memory compaction run finished |
 | `context_budget` | budget/usage fields | Context-window telemetry for the active turn |
 | `inbox_message_created`, `inbox_message_archived` | inbox message fields | Runtime-wide inbox lifecycle notification |
+| `personas_changed` | `persona_id?` | The persona roster, a profile, preferences, or SOUL history changed |
+| `settings_changed` | `revision` | Runtime settings changed |
 | `assistant_image` | media identity and metadata | Persisted assistant image; chat uses the session-media URL while the session lives |
 | `turn_status`, `turn_recover` | `phase`, `message?` | Runtime status before visible output or recovered turn state |
 | `error` | `type`, `message`, `code?` | Runtime/model/tool error |
@@ -142,9 +149,8 @@ The only renderer-to-native bridge is `window.electronAPI`, exposed in
 | `getWorkspacePath()` | Return env, stored, or default workspace path |
 | `selectWorkspacePath()` | Open a native directory picker |
 | `setWorkspacePath(path)` | Persist chosen workspace path |
-| `getProviderSettings()` | Read settings plus env overrides |
-| `fetchProviderModels(config)` | Query provider model list from Electron main |
-| `saveProviderSettings(settings)` | Persist split JSON settings and apply reload/restart behavior classified by the Electron runtime |
+| `getDesktopSettings()` | Read desktop-only preferences |
+| `saveDesktopSettings(patch)` | Persist desktop-only preferences and apply shortcuts and login item |
 | `setSidebarOpen(payload)` | Animate native macOS traffic light position |
 | `getFullScreen()` / `onFullScreenChange(cb)` | Sync fullscreen state |
 | `getAppVersion()` | Read app version |
@@ -158,8 +164,9 @@ The renderer treats this object as optional so browser dev mode still works.
 
 ```text
 Electron app ready
-  -> ensure ~/.cometmind/cometline-settings.json exists from desktop provider settings
-  -> spawn cometmind serve --port 7700 --watch-parent
+  -> load ~/.cometmind/cometline-desktop.json
+  -> spawn cometmind serve --port 7700 --watch-parent --client-token-fd 3
+  -> CometMind seeds default settings on a fresh install, imports legacy personas once, and starts enabled gateways
   -> poll /api/v1/health
   -> create BrowserWindow
   -> load Vite dev server or app://bundle production URL
@@ -172,7 +179,7 @@ Key references:
 |---|---|
 | Port and health constants | `cometline/electron/src/domains/runtime.ts` |
 | Resolve sidecar binary | `cometline/electron/src/domains/runtime.ts` |
-| Ensure shared JSON settings file exists | `cometline/electron/src/domains/settings.ts` helpers |
+| Seed default settings | `cometmind/internal/runtime/settings.go` |
 | Spawn sidecar | `cometline/electron/src/domains/runtime.ts` |
 | Health polling | `cometline/electron/src/domains/runtime.ts` |
 | App ready sequence | `cometline/electron/src/domains/runtime.ts` |
@@ -259,13 +266,13 @@ Key references:
 ```text
 Settings modal save
   -> renderer normalizes draft
-  -> renderer sends full settings blob over IPC
-  -> Electron normalizes settings and native side effects
-  -> writes ~/.cometmind/cometline-settings.json
-  -> Electron diffs stored and new settings to choose reload, restart, or gateway sync
-  -> refreshes shortcuts, login item, Discord gateway, and settings-change broadcasts
-  -> CometMind either reloads safe settings in place or restarts for process/runtime-required changes
-  -> renderer reconnects or continues polling depending on apply mode
+  -> renderer diffs the draft against the settings it started from
+  -> client preferences go to Electron IPC, or localStorage in a browser
+  -> runtime changes go to PATCH /api/v1/settings
+  -> CometMind merges the patch, keeps omitted secrets, and validates
+  -> CometMind chooses reload, restart, or gateway restart and writes ~/.cometmind/cometline-settings.json
+  -> CometMind performs that action and publishes settings_changed
+  -> renderer waits for a restarting CometMind and shows the outcome
 ```
 
 Key references:
@@ -276,8 +283,9 @@ Key references:
 | Pending-save snapshots | `cometline/src/lib/features/settings/pending-settings.ts` |
 | Settings draft and save flow | `cometline/src/lib/features/settings/settings-controller.svelte.ts` |
 | Renderer persistence | `cometline/src/lib/stores/settings.svelte.ts` |
-| Electron save and apply | `cometline/electron/src/domains/settings-apply.ts` |
-| Electron settings read/write and native side effects | `cometline/electron/src/domains/runtime.ts` |
+| Patch building | `cometline/src/lib/features/settings/settings-patch.ts` |
+| Merge, classify, and apply | `cometmind/internal/runtimesettings/`, `cometmind/internal/settingsapply/` |
+| Desktop preferences and native side effects | `cometline/electron/src/domains/settings.ts`, `settings-apply.ts` |
 | CometMind config load/reload | `cometmind/internal/config/`, `cometmind/internal/runtime/runtime.go` |
 
 ### Flow 6: Packaging
@@ -465,9 +473,11 @@ cometmind/
     +-- config/        JSON settings, env overrides, API key resolution
     +-- contract/      OpenAPI and SSE contract tests
     +-- db/            schema.sql, numbered SQL migrations, generated sqlc
+    +-- discovery/     provider model lookup and Ollama management
     +-- event/         SSE event union and JSON wire format
     +-- filelist/      workspace file listing for the API
     +-- gateway/       Discord gateway and inbound routing
+    +-- gatewaysup/    supervises per-persona gateway processes for serve
     +-- generation/    provider image and video API calls
     +-- handoff/       persona handoffs on top of the turn lifecycle
     +-- hiddenchild/   lifecycle of throwaway background agent sessions
@@ -482,16 +492,20 @@ cometmind/
     +-- modelcatalog/  models.dev catalog, cache, and protocol metadata
     +-- modelcompat/   remembers model features a provider rejected
     +-- paths/         data dir, database path, and workspace resolution
+    +-- persona/       roster, SOUL, avatars, preferences, and SOUL history
     +-- process/       child-process trees and environment
     +-- processctl/    long-running serve and gateway process modes
     +-- provider/      config to comet-sdk provider factory
     +-- retention/     storage cleanup and delete-by-age
     +-- runstate/      session run ownership in SQLite
     +-- runtime/       composition root for config, DB, sessions, and providers
+    +-- runtimesettings/ serves, patches, and applies runtime settings
+    +-- clientauth/    client token for protected API routes
+    +-- providerauth/  Codex and xAI sign-in flows
     +-- scheduler/     one-shot and recurring job schedules
     +-- server/        HTTP/SSE API; the only importer of apigen
     +-- session/       domain service over sqlc queries
-    +-- settingsapply/ classifies a settings diff as reload, recycle, or restart
+    +-- settingsapply/ classifies, merges, and redacts settings documents
     +-- skills/        Agent Skill discovery and drafts
     +-- sqlite/        opens SQLite and applies pragmas
     +-- subagent/      in-process subagent control
@@ -507,6 +521,8 @@ cometmind/
 ## Runtime Composition
 
 `internal/runtime` is the shared composition root. `runtime.New` loads config, opens SQLite, applies schema/migrations, and constructs shared services. `RunnerFor` wires a session-specific SDK provider, session service, and workspace-scoped tool registry into an `agent.Runner`.
+
+`internal/persona` owns every persona rule and stores records behind a `Store` interface. `internal/runtimesettings` owns the runtime settings document and serializes writes and applies from clients and agent tools. Only `serve` starts the gateway supervisor.
 
 This keeps CLI and HTTP server thin. Each surface asks runtime for services rather than duplicating setup logic.
 
@@ -538,6 +554,7 @@ The SQLite schema is in `cometmind/internal/db/schema.sql`.
 |---|---|
 | `workspaces` | Absolute workspace roots, unique by path |
 | `sessions` | Conversations scoped by workspace and `persona_id`, with model/provider IDs and token usage JSON |
+| `personas`, `persona_*` | Persona profiles and SOUL text, avatars, preferences, SOUL history |
 | `messages` | User, assistant, tool result, and optional system rows |
 | `tool_calls` | Tool-call shells plus execution output/duration/exit code |
 | `session_media` | Gallery catalog; `session_id` / `workspace_id` SET NULL on owner delete; files live under `~/.cometmind/media/{storage_session_id}/` until manual deletion or detached-media retention expires |
@@ -556,7 +573,7 @@ A fresh database is built from `schema.sql`. Upgrades are the embedded files in 
 
 ## HTTP/SSE Server
 
-The server is a Gin app built by `server.New` in `cometmind/internal/server/server.go`. It takes explicit dependencies in `server.Deps`, including the `turn.Service` that the runtime owns. Routes come from the generated Gin strict server in `cometmind/internal/apigen` (`server.gen.go`). Hand-registered exclusions in `internal/server/routes.go` are `postSessionMessage`, `streamSessionEvents`, `streamRuntimeEvents`, `getSessionMedia`, `getMediaContent`, and `exportSkill`. The spec documents two error shapes, and both remain: `{error:{code,message}}` (`ErrorResponse`) and `{"error":"string"}` (`SimpleErrorResponse`). depguard does not exempt `cmd/session.go` or `internal/session/wire.go`.
+The server is a Gin app built by `server.New` in `cometmind/internal/server/server.go`. It takes explicit dependencies in `server.Deps`, including the `turn.Service` that the runtime owns. Routes come from the generated Gin strict server in `cometmind/internal/apigen` (`server.gen.go`). Hand-registered exclusions in `internal/server/routes.go` are `postSessionMessage`, `streamSessionEvents`, `streamRuntimeEvents`, `getSessionMedia`, `getMediaContent`, `exportSkill`, and `pullOllamaModel`. The spec documents two error shapes, and both remain: `{error:{code,message}}` (`ErrorResponse`) and `{"error":"string"}` (`SimpleErrorResponse`). depguard does not exempt `cmd/session.go` or `internal/session/wire.go`.
 
 `handlePostMessage` is the critical endpoint in `cometmind/internal/server/messages.go`. It validates input, loads the session and workspace, and submits the message to `turn.Service`. When a turn is admitted it sets SSE headers, writes every event with `writeSSE`, and flushes.
 
@@ -671,14 +688,13 @@ Feature code lives under `cometline/src/lib/features/`. `src/lib/components/` ke
 |---|---|
 | App lifecycle, sidecar assembly, and native-domain wiring | `electron/src/domains/runtime.ts` |
 | Sidecar binary resolution and start/stop | `electron/src/domains/cometmind-lifecycle.ts` |
-| Settings paths, normalization, persistence, workspace recents | `electron/src/domains/settings.ts` / `settings-domain.ts` |
+| Desktop preferences, persistence, workspace recents | `electron/src/domains/settings.ts` / `settings-domain.ts` |
 | IPC registration | `electron/src/domains/ipc.ts` / `runtime-ipc.ts` |
 | Windows, chrome, mini windows, macOS hide-on-close | `electron/src/domains/windows.ts` / `window-chrome.ts` |
-| Provider authentication/model discovery | `electron/src/domains/provider-auth.ts` / `services/ollama.ts` |
 | Packaged bundle protocol and updater | `electron/src/domains/app-protocol.ts` / `auto-updater.ts` |
 | Screen-capture bridge and permissions | `electron/src/domains/screen-capture.ts` / `media-permissions.ts` |
 | Debounced workspace filesystem watching | `electron/src/domains/workspace-watcher.ts` |
-| Native terminal and persona integrations | `electron/src/domains/terminal.ts` / `personas.ts` |
+| Native terminal | `electron/src/domains/terminal.ts` |
 
 The sidecar stop path waits for process exit before resolving so port 7700 and the SQLite WAL lock are released before a restart (`cometline/electron/src/domains/cometmind-lifecycle.ts`).
 
@@ -732,7 +748,7 @@ The frontend contract types are in `cometline/src/lib/types.ts`.
 | Type | Source | Mirrors |
 |---|---|---|
 | `Session` | `cometline/src/lib/types.ts` | CometMind session resource |
-| `ProviderConfig` | `cometline/src/lib/types.ts` | Electron settings provider entry |
+| `ProviderConfig` | `cometline/src/lib/types.ts` | Provider entry in runtime settings |
 | `ProviderSettings` | `cometline/src/lib/types.ts` | Merged Settings UI shape |
 | `TranscriptItem` | `cometline/src/lib/types.ts` | `GET /sessions/{id}/messages` items |
 | `StreamEvent` | `cometline/src/lib/types.ts` | CometMind SSE frames |
@@ -770,17 +786,19 @@ Important reducer rules:
 
 ## Settings And Model Discovery
 
-Provider and CometMind runtime settings live in `~/.cometmind/cometline-settings.json`; appearance, shortcuts, app, and persona state live in `~/.cometmind/cometline-desktop.json`. Electron merges them for the UI and splits them on save. Both files are written with `0600` permissions.
+CometMind owns provider and runtime settings in `~/.cometmind/cometline-settings.json` and personas in its database. Appearance, shortcuts, and app preferences, including the open space, belong to the client: `~/.cometmind/cometline-desktop.json` in Electron and `localStorage` in a browser. The renderer joins them for display. Both files are written with `0600` permissions. See `docs/SETTINGS_AND_PERSISTENCE.md`.
 
-Model discovery is owned by Electron main, not the renderer:
+Secrets are write-only for clients, so model discovery runs in `cometmind/internal/discovery`:
 
 | Method | Behavior |
 |---|---|
-| `opencode-go` | Return hardcoded model list |
 | `anthropic` | `GET {baseURL}/v1/models` with `x-api-key` |
-| `openai` / `openai-compatible` | `GET {baseURL}/models` with bearer auth |
+| `openai` / `openai-compatible` | `GET {baseURL}/v1/models` with bearer auth |
+| `opencode-go` | `GET {baseURL}/v1/models` without a key |
+| `codex` / `xai` | Uses the subscription session stored on the host |
+| `ollama` | Lists installed models; `/api/v1/ollama/*` also checks health and pulls models |
 
-The current architecture doc calls this an MVP gap: long term, provider/model config should move to CometMind-owned endpoints.
+`cometmind/internal/providerauth` runs Codex and xAI sign-in behind `/api/v1/provider-auth`.
 
 ## Packaging
 
@@ -795,6 +813,7 @@ Electron-builder includes the sidecar as an extra resource (`cometline/package.j
 | Renderer never imports Node APIs directly | Electron security boundary collapses |
 | Native access goes through preload IPC | Main/renderer responsibilities blur |
 | Chat/session data comes from CometMind REST/SSE | Renderer state becomes an alternate source of truth |
+| Stored secrets never reach a client | Any client of the API can read credentials |
 | Sidecar restart waits for process exit | Port 7700 or SQLite WAL lock can remain held |
 | `app://bundle` must serve SPA fallback in production | Reloading `/session/{id}` in packaged app breaks |
 | Stream event reducer must publish new item references | Svelte may not render live token updates |
@@ -811,9 +830,9 @@ Electron-builder includes the sidecar as an extra resource (`cometline/package.j
 | Change chat streaming UI | `cometline/src/lib/reducers/chat.ts`, `features/chat/` | CometMind event contract and reducer tests |
 | Change persistence schema | `cometmind/internal/db/schema.sql`, `internal/db/migrations/` | Pinned sqlc regeneration, session service, server transcript tests |
 | Add a REST endpoint | `cometmind/openapi.yaml`, `internal/apigen`, `internal/server` | Renderer client if UI needs it |
-| Change provider settings UX | `cometline/src/lib/stores/settings.svelte.ts`, settings panels, `electron/src/domains/settings.ts` | JSON split/merge and runtime reload/restart classification |
+| Change provider settings UX | `cometline/src/lib/stores/settings.svelte.ts`, settings panels, `cometmind/internal/runtimesettings/` | Patch merging and runtime reload/restart classification |
 | Change packaging/release | `cometline/package.json`, `.github/workflows`, `electron/src/domains/runtime.ts` | Sidecar `extraResources`, update flow |
-| Improve secrets storage | `electron/src/domains/settings.ts` and future CometMind config endpoints | OS keychain design, renderer redaction |
+| Improve secrets storage | `cometmind/internal/runtimesettings/`, `cometmind/internal/settingsapply/client.go` | OS keychain design, redaction coverage |
 
 # Verification Commands
 

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { rosterWith } from '#lib/personas/roster.test-helper.js';
 import { cleanup, render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import ComposerPersonaMenu from './ComposerPersonaMenu.svelte';
@@ -8,7 +9,7 @@ import { settingsStore } from '#lib/stores/settings.svelte.js';
 afterEach(() => {
 	cleanup();
 	settingsStore.settings.app.personaId = 'orb';
-	settingsStore.settings.app.personas.custom = [];
+	settingsStore.settings.app.personas = rosterWith([]);
 });
 
 describe('ComposerPersonaMenu', () => {
@@ -17,16 +18,14 @@ describe('ComposerPersonaMenu', () => {
 			getInput: () => null,
 			getMenuRef: () => null
 		});
-		settingsStore.settings.app.personas.custom = [
+		settingsStore.settings.app.personas = rosterWith([
 			{
 				id: 'souma',
 				name: 'Souma',
-				avatarPath: '',
 				avatarToken: '',
-				soulPath: '/souma.md',
 				createdAt: 0
 			}
-		];
+		]);
 		personas.onPersonaQuery({ query: 'sou', active: true });
 		const { getByRole, queryByText } = render(ComposerPersonaMenu, { personas });
 		expect(getByRole('listbox', { name: 'People' })).toBeTruthy();

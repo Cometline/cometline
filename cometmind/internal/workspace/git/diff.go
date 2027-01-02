@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Cometline/cometline/cometmind/internal/paths"
+
 	"github.com/Cometline/cometline/cometmind/internal/tools/sandbox"
 )
 
@@ -130,7 +132,7 @@ func untrackedDiff(ctx context.Context, workspace, relPath, gitPath string) (Dif
 	out, err := runGitAllowExit1(ctx, workspace, "diff", "--no-index", "--", "/dev/null", gitPath)
 	if err != nil {
 		// Fallback: synthesize a minimal new-file unified diff.
-		data, readErr := os.ReadFile(abs)
+		data, readErr := paths.ReadFile(abs)
 		if readErr != nil {
 			return DiffResult{}, readErr
 		}

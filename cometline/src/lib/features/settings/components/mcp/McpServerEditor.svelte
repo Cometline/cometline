@@ -126,7 +126,10 @@
 	{/if}
 
 	{#if server.transport === 'stdio'}
-		<SettingsField label="Environment variables" note="One KEY=value per line.">
+		<SettingsField
+			label="Environment variables"
+			note="One KEY=value per line. Saved values show as __REDACTED__; leave that to keep them."
+		>
 			<textarea
 				value={controller.envTexts[server.id] ?? ''}
 				oninput={(e) => {
@@ -142,7 +145,7 @@
 	{:else}
 		<SettingsField
 			label="Headers"
-			note="One KEY=value per line. Use Authorization=Bearer … for token auth. A key whose name matches the URL's query parameter is moved into the URL automatically."
+			note="One KEY=value per line. Use Authorization=Bearer … for token auth. A key whose name matches the URL's query parameter is moved into the URL automatically. Saved values show as __REDACTED__; leave that to keep them."
 		>
 			<textarea
 				value={controller.headerTexts[server.id] ?? ''}

@@ -9,9 +9,14 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
+
+	"github.com/Cometline/cometline/cometmind/internal/runtimesettings"
+
+	"github.com/Cometline/cometline/cometmind/internal/gatewaysup"
+
+	"github.com/Cometline/cometline/cometmind/internal/persona"
 
 	cometsdk "github.com/Cometline/cometline/comet-sdk"
 	"github.com/Cometline/cometline/cometmind/internal/acp"
@@ -62,6 +67,11 @@ type Runtime struct {
 	Jobs             *jobs.Service
 	Inbox            *inbox.Service
 	Curator          *skillcurator.Service
+	Personas         *persona.Service
+	options          Options
+	usedBefore       bool
+	Settings         *runtimesettings.Service
+	restart          func()
 	Scheduler        *scheduler.Service
 	jobSettings      jobs.Settings
 	jobSettingsMu    sync.RWMutex
@@ -83,6 +93,7 @@ type Runtime struct {
 	backupChanged    chan struct{}
 	turns            *turn.Service
 	handoffs         *handoff.Service
+	gateways         *gatewaysup.Supervisor
 	autonomyWorker   *autonomy.Worker
 	inboxWorker      *inboxworker.Worker
 	workers          *supervisor
@@ -90,13 +101,31 @@ type Runtime struct {
 	closeErr         error
 }
 
-// New builds a Runtime from the environment and filesystem.
-func New(ctx context.Context) (*Runtime, error) {
+// Options adjust how a Runtime starts.
+type Options struct {
+	// Desktop marks a runtime hosted by the desktop app, where personas own
+	// every SOUL and cometmind.systemPromptPath is ignored.
+	Desktop bool
+}
+
+func (o Options) loadConfig() (*config.Config, error) {
 	cfg, err := config.Load()
+	if err == nil && o.Desktop {
+		cfg.StoredPromptPath = ""
+	}
+	return cfg, err
+}
+
+// New builds a Runtime from the environment and filesystem.
+func New(ctx context.Context) (*Runtime, error) { return NewWithOptions(ctx, Options{}) }
+
+// NewWithOptions is New adjusted by opts.
+func NewWithOptions(ctx context.Context, opts Options) (*Runtime, error) {
+	cfg, err := opts.loadConfig()
 	if err != nil {
 		return nil, fmt.Errorf("load config: %w", err)
 	}
-	systemPrompt, err := loadSystemPrompt(cfg.SystemPromptPath)
+	systemPrompt, err := configuredPrompt(cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -115,6 +144,7 @@ func New(ctx context.Context) (*Runtime, error) {
 	sessions.SetUsageRecorder(usageSvc)
 	r := &Runtime{
 		Config:           cfg,
+		options:          opts,
 		DB:               sqlDB,
 		Sessions:         sessions,
 		Usage:            usageSvc,
@@ -144,6 +174,16 @@ func New(ctx context.Context) (*Runtime, error) {
 	r.Jobs = jobs.NewService(sqlDB, r.jobSettingsSnapshot, notifier)
 	r.Inbox = inbox.NewService(sqlDB)
 	r.Curator = skillcurator.New(sqlDB)
+	if err := r.openSettings(); err != nil {
+		r.cancelPack()
+		_ = sqlDB.Close()
+		return nil, err
+	}
+	if err := r.openPersonas(ctx); err != nil {
+		r.cancelPack()
+		_ = sqlDB.Close()
+		return nil, err
+	}
 	r.turnReview = r.newTurnReview()
 	r.Scheduler = scheduler.NewService(sqlDB)
 	if cfg.MemoryRuntimeEnabled() {
@@ -196,12 +236,19 @@ func (r *Runtime) registerSkillSynthesis(notifier *jobs.Notifier) {
 	notifier.Register(&skillSynthesisNotifier{provider: p, model: model, memory: r.Memory, usage: r.Usage, sessions: r.Sessions, workers: r.workers})
 }
 
+func configuredPrompt(cfg *config.Config) (string, error) {
+	if cfg.SystemPromptPath != "" {
+		return loadSystemPrompt(cfg.SystemPromptPath)
+	}
+	return loadSystemPrompt(cfg.StoredPromptPath)
+}
+
 func loadSystemPrompt(path string) (string, error) {
 	path = strings.TrimSpace(path)
 	if path == "" {
 		return "", nil
 	}
-	raw, err := os.ReadFile(path)
+	raw, err := paths.ReadFile(path)
 	if err != nil {
 		return "", fmt.Errorf("read system prompt %q: %w", path, err)
 	}
@@ -248,6 +295,9 @@ func (r *Runtime) Close() error {
 			r.cancelPack()
 			<-r.packFetch
 		}
+		if r.gateways != nil {
+			r.gateways.Close()
+		}
 		r.workers.Stop()
 		if r.mcpMgr != nil {
 			_ = r.mcpMgr.Close()
@@ -267,11 +317,11 @@ func (r *Runtime) Reload(ctx context.Context) error {
 	r.reloadMu.Lock()
 	defer r.reloadMu.Unlock()
 
-	cfg, err := config.Load()
+	cfg, err := r.options.loadConfig()
 	if err != nil {
 		return fmt.Errorf("reload config: %w", err)
 	}
-	systemPrompt, err := loadSystemPrompt(cfg.SystemPromptPath)
+	systemPrompt, err := configuredPrompt(cfg)
 	if err != nil {
 		return err
 	}
@@ -289,6 +339,7 @@ func (r *Runtime) Reload(ctx context.Context) error {
 	}
 	*r.Config = *cfg
 	r.SystemPrompt = systemPrompt
+	r.syncFallbackSoul()
 	r.SetJobSettings(cfg.JobsSettings())
 	if r.autonomyWorker != nil {
 		r.autonomyWorker.UpdateConfig(
@@ -306,6 +357,11 @@ func (r *Runtime) Reload(ctx context.Context) error {
 	}
 	wakeup.Signal(r.retentionChanged)
 	wakeup.Signal(r.backupChanged)
+	if r.gateways != nil {
+		if err := r.gateways.Reload(ctx); err != nil {
+			logging.L().Warn("gateway.reload_failed", zap.Error(err))
+		}
+	}
 	logging.L().Info("runtime.reloaded")
 	return nil
 }

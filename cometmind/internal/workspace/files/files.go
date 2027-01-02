@@ -2,9 +2,10 @@ package files
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 
 	gitignore "github.com/sabhiram/go-gitignore"
 
@@ -81,7 +82,7 @@ func listIndex(ctx context.Context, root string, opts ListOptions) (Result, erro
 }
 
 func loadGitignore(root string) *gitignore.GitIgnore {
-	data, err := os.ReadFile(filepath.Join(root, ".gitignore"))
+	data, err := paths.ReadFile(filepath.Join(root, ".gitignore"))
 	if err != nil {
 		return nil
 	}

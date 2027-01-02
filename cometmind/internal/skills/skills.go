@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Cometline/cometline/cometmind/internal/paths"
+
 	"gopkg.in/yaml.v3"
 )
 
@@ -150,7 +152,7 @@ func ReadSkill(dir string) (Skill, error) {
 	if err != nil {
 		return Skill{}, err
 	}
-	raw, err := os.ReadFile(filepath.Join(resolved, "SKILL.md"))
+	raw, err := paths.ReadFile(filepath.Join(resolved, "SKILL.md"))
 	if err != nil {
 		return Skill{}, err
 	}
@@ -214,7 +216,7 @@ func (r Registry) SkillMarkdown(name string) (Skill, string, error) {
 	if !ok {
 		return Skill{}, "", fmt.Errorf("unknown skill: %s", name)
 	}
-	raw, err := os.ReadFile(filepath.Join(skill.Path, "SKILL.md"))
+	raw, err := paths.ReadFile(filepath.Join(skill.Path, "SKILL.md"))
 	if err != nil {
 		return Skill{}, "", err
 	}
@@ -239,7 +241,7 @@ func (r Registry) ReadSkillFile(name, rel string) (Skill, string, error) {
 	if !strings.HasPrefix(resolved, skill.Path+string(os.PathSeparator)) && resolved != skill.Path {
 		return Skill{}, "", fmt.Errorf("skill file path escapes the skill")
 	}
-	raw, err := os.ReadFile(resolved)
+	raw, err := paths.ReadFile(resolved)
 	if err != nil {
 		return Skill{}, "", err
 	}

@@ -1,0 +1,31 @@
+{
+	"comment": "Shared by internal/persona and cometline/src/lib/personas/roster.test.ts. Each token maps to its stored form; an empty string rejects it. Each seed maps to its default face shape.",
+	"tokens": {
+		"": "",
+		"🌙": "🌙",
+		"  ✦ ": "✦",
+		"a/b": "",
+		"abcdefghijklmnopq": "",
+		"f:circle:cobalt": "f:circle:cobalt",
+		"f:circle:slate": "",
+		"f:minako:cobalt": "f:minako:cobalt",
+		"f:souma:happy:pine": "f:souma:happy:pine",
+		"f:pebble:curio": "f:pebble:curious",
+		"f:pebble:calm:slate": "f:pebble:curious",
+		"f:octopus:listen:orb": "f:octopus:listen:orb",
+		"f:jellyfish:wow": "f:jellyfish:wow",
+		"f:orb:happy": "",
+		"f:nope:nope": "",
+		"f:circle:happy:nope": "",
+		"f:circle:happy:pine:x": "",
+		"f:circle": ""
+	},
+	"seeds": {
+		"": "circle",
+		"nova": "capsule",
+		"kitty": "square",
+		"my-persona-2": "ghost",
+		"reviewer": "pentagon",
+		"ünïcode": "hexagon"
+	}
+}

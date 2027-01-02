@@ -39,6 +39,7 @@ func (r *Runtime) EnableHandoffs(ctx context.Context) *handoff.Service {
 		r.handoffs = handoff.New(handoff.Deps{
 			Sessions:   r.Sessions,
 			Turns:      r.StartTurns(ctx),
+			People:     r.people,
 			Supervisor: r.workers,
 		})
 	}

@@ -1,14 +1,19 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
-import type { PersonaDiscordGateway } from '../../../src/lib/types.js';
-import type { RuntimeReloadOutcome } from '../shared/api.js';
+import type { Writable } from 'node:stream';
 import type { RuntimeContext } from './runtime-context.js';
 
 const COMETMIND_PORT = 7700;
 const HEALTH_URL = `http://127.0.0.1:${COMETMIND_PORT}/api/v1/health`;
+/** Descriptor the sidecar reads its client token from. */
+const CLIENT_TOKEN_FD = 3;
+/** Exit code of `cometmind serve` when another process holds the port. */
+const EXIT_PORT_IN_USE = 98;
+const PORT_RETRIES = 5;
+const PORT_RETRY_MS = 500;
 const MAX_RETRIES = 50;
 const POLL_MS = 100;
 const RESPAWN_BASE_MS = 500;
@@ -19,34 +24,28 @@ const LOG_BACKUP_COUNT = 1;
 const LOG_ROTATE_CHECK_BYTES = 512 * 1024;
 const PROCESS_STOP_GRACE_MS = 6000;
 const PROCESS_STOP_FORCE_WAIT_MS = 2000;
-const GATEWAY_PID_FILE = 'gateway-discord.pid';
 
 export interface CometMindLifecycleDeps {
 	context: RuntimeContext;
 	resolveBinary(): string;
-	providerEnv(): NodeJS.ProcessEnv;
+	environment(): NodeJS.ProcessEnv;
 	getLogPath(): string;
-	getGatewayLogPath(): string;
-}
-
-/** The per-persona Discord settings that decide which gateways run. */
-export interface DiscordGatewaySettings {
-	app: {
-		personas: {
-			preferences?: Record<string, { discord?: PersonaDiscordGateway }>;
-		};
-	};
+	/** Tells CometMind that this launch created the desktop settings file. */
+	createdDesktopSettings?(): boolean;
+	/** Called when another process holds the port. The sidecar stays down until `start`. */
+	onPortInUse?(): void;
+	portRetryMs?: number;
 }
 
 export interface CometMindLifecycle {
+	/** Authorizes this launch's windows to change runtime configuration. */
+	readonly clientToken: string;
 	installCliShim(): void;
 	start(): void;
 	stop(): Promise<void>;
-	reload(): Promise<RuntimeReloadOutcome>;
 	waitForHealth(): Promise<boolean>;
-	/** Runs exactly the gateways enabled in settings; stops every other one. */
-	syncDiscordGateway(settings: DiscordGatewaySettings): Promise<void>;
-	isGatewayRunning(): boolean;
+	/** Whether another process holds the port, so answers there are not ours. */
+	portInUse(): boolean;
 	terminateForExit(): void;
 }
 
@@ -94,40 +93,14 @@ function createRotatingLogWriter(logPath: string) {
 	};
 }
 
-function gatewayPidPath() {
-	return path.join(os.homedir(), '.cometmind', GATEWAY_PID_FILE);
-}
-
-function readPidFile(pidPath: string): number | null {
-	try {
-		const raw = fs.readFileSync(pidPath, 'utf8').trim();
-		const pid = Number.parseInt(raw, 10);
-		if (!Number.isFinite(pid) || pid <= 0) return null;
-		return pid;
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-		console.warn(`Failed to read pid file ${pidPath}:`, error);
-		return null;
-	}
-}
-
-function signalPid(pid: number, signal: NodeJS.Signals) {
-	try {
-		globalThis.process.kill(pid, signal);
-	} catch (error) {
-		const code = (error as NodeJS.ErrnoException).code;
-		if (code === 'ESRCH') return;
-		console.warn(`Failed to signal pid ${pid} with ${signal}:`, error);
-	}
-}
-
 export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMindLifecycle {
+	// Kept in memory only, so agent shell commands cannot read it.
+	const clientToken = randomBytes(32).toString('hex');
 	let process: ChildProcess | null = null;
-	const gatewayProcesses = new Map<string, ChildProcess>();
-	const gatewayConfigs = new Map<string, PersonaDiscordGateway>();
 	let respawnTimer: NodeJS.Timeout | null = null;
 	let respawnAttempts = 0;
-	let syncGatewayChain: Promise<void> = Promise.resolve();
+	let portInUse = false;
+	let portRetries = 0;
 
 	function cliBinDirs() {
 		const home = os.homedir();
@@ -180,8 +153,8 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 	}
 
 	function environment() {
-		const providerEnv = deps.providerEnv();
-		return { ...providerEnv, PATH: pathWithCliBins(providerEnv.PATH) };
+		const env = deps.environment();
+		return { ...env, PATH: pathWithCliBins(env.PATH) };
 	}
 
 	function isRunning() {
@@ -211,6 +184,30 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 
 	function start() {
 		if (isRunning()) return;
+		if (respawnTimer) clearTimeout(respawnTimer);
+		respawnTimer = null;
+		portRetries = 0;
+		launch();
+	}
+
+	/** A sidecar from an earlier launch may still be releasing the port. */
+	function portTaken() {
+		if (deps.context.shouldSuppressSidecarRespawn()) return;
+		if (portRetries < PORT_RETRIES) {
+			portRetries += 1;
+			respawnTimer = setTimeout(() => {
+				respawnTimer = null;
+				if (!deps.context.shouldSuppressSidecarRespawn() && !isRunning()) launch();
+			}, deps.portRetryMs ?? PORT_RETRY_MS);
+			return;
+		}
+		portInUse = true;
+		console.error(`Port ${COMETMIND_PORT} is held by another process`);
+		deps.onPortInUse?.();
+	}
+
+	function launch() {
+		portInUse = false;
 		if (process && process.exitCode !== null) process = null;
 		const binary = deps.resolveBinary();
 		if (!fs.existsSync(binary)) {
@@ -218,11 +215,24 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 			return;
 		}
 		const logStream = createRotatingLogWriter(deps.getLogPath());
-		const child = spawn(binary, ['serve', '--port', String(COMETMIND_PORT), '--watch-parent'], {
-			stdio: ['ignore', 'pipe', 'pipe'],
-			env: environment()
-		});
+		const child = spawn(
+			binary,
+			[
+				'serve',
+				'--port',
+				String(COMETMIND_PORT),
+				'--watch-parent',
+				'--client-token-fd',
+				String(CLIENT_TOKEN_FD),
+				...(deps.createdDesktopSettings?.() ? ['--created-desktop-settings'] : [])
+			],
+			{ stdio: ['ignore', 'pipe', 'pipe', 'pipe'], env: environment() }
+		);
 		process = child;
+		const tokenPipe = child.stdio[CLIENT_TOKEN_FD] as Writable | null;
+		// A sidecar that died early is reported by its exit handler.
+		tokenPipe?.on('error', () => {});
+		tokenPipe?.end(`${clientToken}\n`);
 		child.stdout?.on('data', (data: Buffer) => logStream.write(data));
 		child.stderr?.on('data', (data: Buffer) => logStream.write(data));
 		child.on('exit', (code) => {
@@ -230,6 +240,11 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 			logStream.end();
 			if (process === child) {
 				process = null;
+				if (code === EXIT_PORT_IN_USE) {
+					portTaken();
+					return;
+				}
+				portRetries = 0;
 				scheduleRespawn(`exit code ${code}`);
 			}
 		});
@@ -243,36 +258,8 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 		});
 	}
 
-	function runCommand(args: string[]) {
-		const binary = deps.resolveBinary();
-		if (!fs.existsSync(binary))
-			return Promise.reject(new Error(`CometMind binary not found: ${binary}`));
-		return new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
-			const child = spawn(binary, args, {
-				stdio: ['ignore', 'pipe', 'pipe'],
-				env: environment()
-			});
-			let stdout = '';
-			let stderr = '';
-			child.stdout?.on('data', (data: Buffer) => (stdout += String(data)));
-			child.stderr?.on('data', (data: Buffer) => (stderr += String(data)));
-			child.on('error', reject);
-			child.on('exit', (code) => {
-				if (code === 0) return resolve({ stdout, stderr });
-				reject(
-					new Error(
-						stderr.trim() ||
-							stdout.trim() ||
-							`CometMind ${args.join(' ')} exited with code ${code}`
-					)
-				);
-			});
-		});
-	}
-
-	function stopProcess(proc: ChildProcess | null, clear: () => void) {
+	function stopProcess(proc: ChildProcess | null) {
 		if (!proc) return Promise.resolve();
-		clear();
 		return new Promise<void>((resolve) => {
 			let settled = false;
 			let forceTimer: NodeJS.Timeout | null = null;
@@ -308,71 +295,15 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 		respawnAttempts = 0;
 		const current = process;
 		process = null;
-		return stopProcess(current, () => undefined);
-	}
-
-	function startGateway(personaId: string, discord: PersonaDiscordGateway) {
-		if (gatewayProcesses.has(personaId)) return;
-		if (!String(discord.botToken ?? '').trim() && !globalThis.process.env.DISCORD_BOT_TOKEN) {
-			console.error('Discord gateway: bot token is not configured');
-			return;
-		}
-		const binary = deps.resolveBinary();
-		if (!fs.existsSync(binary)) {
-			console.error(`CometMind binary not found: ${binary}`);
-			return;
-		}
-		const logStream = createRotatingLogWriter(deps.getGatewayLogPath());
-		const child = spawn(
-			binary,
-			[
-				'gateway',
-				'run',
-				'--platform',
-				'discord',
-				'--persona',
-				personaId,
-				'--serve-url',
-				`http://127.0.0.1:${COMETMIND_PORT}`,
-				'--watch-parent'
-			],
-			{
-				stdio: ['ignore', 'pipe', 'pipe'],
-				env: environment()
-			}
-		);
-		gatewayProcesses.set(personaId, child);
-		gatewayConfigs.set(personaId, discord);
-		child.stdout?.on('data', (data: Buffer) => logStream.write(data));
-		child.stderr?.on('data', (data: Buffer) => logStream.write(data));
-		child.on('exit', (code) => {
-			console.log(`Discord gateway exited with code ${code}`);
-			logStream.end();
-			// Only clear if this exit belongs to the currently tracked child.
-			// A delayed exit from a previous gateway must not wipe a newer spawn.
-			if (gatewayProcesses.get(personaId) === child) gatewayProcesses.delete(personaId);
-		});
-		child.on('error', (error) => {
-			console.error('Discord gateway spawn error:', error);
-			logStream.end();
-			if (gatewayProcesses.get(personaId) === child) gatewayProcesses.delete(personaId);
-		});
-	}
-
-	async function stopGateway(personaId?: string) {
-		const ids = personaId ? [personaId] : [...gatewayProcesses.keys()];
-		for (const id of ids) {
-			const current = gatewayProcesses.get(id) ?? null;
-			gatewayProcesses.delete(id);
-			await stopProcess(current, () => undefined);
-		}
+		return stopProcess(current);
 	}
 
 	async function waitForHealth() {
 		for (let i = 0; i < MAX_RETRIES; i += 1) {
+			if (portInUse) return false;
 			try {
 				if ((await fetch(HEALTH_URL, { signal: AbortSignal.timeout(1000) })).ok)
-					return true;
+					return !portInUse;
 			} catch {
 				/* ignore */
 			}
@@ -382,6 +313,7 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 	}
 
 	return {
+		clientToken,
 		installCliShim() {
 			if (globalThis.process.platform === 'win32') return;
 			let binary = deps.resolveBinary();
@@ -412,65 +344,14 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 		},
 		start,
 		stop,
-		async reload() {
-			if (!isRunning()) {
-				start();
-				return { action: 'restart', healthy: await waitForHealth() };
-			}
-			try {
-				await runCommand(['settings', 'reload']);
-				const healthy = await waitForHealth();
-				if (!healthy) throw new Error('CometMind did not report healthy after reload');
-				return { action: 'reload', healthy: true };
-			} catch (error) {
-				console.warn('CometMind reload failed, falling back to restart:', error);
-				await stop();
-				start();
-				return {
-					action: 'restart-fallback',
-					healthy: await waitForHealth(),
-					error: error instanceof Error ? error.message : String(error)
-				};
-			}
-		},
 		waitForHealth,
-		async syncDiscordGateway(settings) {
-			const run = async () => {
-				const wanted = new Map<string, PersonaDiscordGateway>();
-				for (const [personaId, { discord }] of Object.entries(
-					settings.app?.personas?.preferences ?? {}
-				)) {
-					if (discord?.enabled) wanted.set(personaId, discord);
-				}
-				// A gateway reads its config once at startup, so changed config needs a restart.
-				for (const personaId of [...gatewayProcesses.keys()]) {
-					if (!isDeepStrictEqual(wanted.get(personaId), gatewayConfigs.get(personaId))) {
-						gatewayConfigs.delete(personaId);
-						await stopGateway(personaId);
-					}
-				}
-				for (const [personaId, discord] of wanted) startGateway(personaId, discord);
-			};
-			const next = syncGatewayChain.then(run, run);
-			syncGatewayChain = next.then(
-				() => undefined,
-				() => undefined
-			);
-			return next;
-		},
-		isGatewayRunning: () => gatewayProcesses.size > 0,
+		portInUse: () => portInUse,
 		terminateForExit() {
-			for (const child of [...gatewayProcesses.values(), process]) {
-				try {
-					child?.kill('SIGTERM');
-				} catch {
-					/* ignore */
-				}
+			try {
+				process?.kill('SIGTERM');
+			} catch {
 				/* ignore */
 			}
-			gatewayProcesses.clear();
-			const pid = readPidFile(gatewayPidPath());
-			if (pid != null) signalPid(pid, 'SIGTERM');
 		}
 	};
 }

@@ -41,13 +41,30 @@ func TestOnlyHostedTurnsOfferHandoff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gateway, err := rt.RunnerForGatewayMode(sess, ws.Path, "discord", "c1", session.AgentModeAuto)
+	gateway, err := rt.RunnerForGatewayMode(sess, ws.Path, "discord", "c1", session.AgentModeAuto, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for name, r := range map[string]*agent.Runner{"cli": cli, "gateway": gateway, "inbox": hosted(turn.Inbox)} {
 		if r.Registry.Has("handoff_space") {
 			t.Fatalf("%s runner offers handoff_space", name)
+		}
+	}
+}
+
+func TestGatewayOffersSavePersonaOnlyWithAllowlist(t *testing.T) {
+	rt, ws := modelRuntime(t, func(*http.Request, string) string { return stopStream })
+	sess := dueSession(t, rt, ws, "seed")
+	if _, err := rt.Personas.Install(t.Context(), sess.Persona()); err != nil {
+		t.Fatal(err)
+	}
+	for _, allowlisted := range []bool{false, true} {
+		r, err := rt.RunnerForGatewayMode(sess, ws.Path, "discord", "c1", session.AgentModeAuto, allowlisted)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.Registry.Has("save_persona") != allowlisted {
+			t.Errorf("allowlisted=%v: save_persona = %v", allowlisted, !allowlisted)
 		}
 	}
 }

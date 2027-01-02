@@ -43,6 +43,7 @@ export function createSetupWizardController() {
 	// Draft built from current settings so the wizard edits don't leak if
 	// the user cancels.
 	const initialDraft = cloneCurrentSettings();
+	let base = cloneCurrentSettings();
 	const initialSelectedIds = initialSelectedProviderIds(initialDraft.providers);
 	const initialDefaultId = initialDefaultProviderId(
 		initialDraft.defaultProviderId,
@@ -92,9 +93,11 @@ export function createSetupWizardController() {
 	);
 	const stepIndex = $derived(STEP_ORDER.indexOf(step));
 	const blocker = $derived(
-		step === 'embedding' && memory.pullingPrivateMemory
-			? 'Wait for the download or cancel it.'
-			: stepBlocker(step, selectedProviders, providerIsConnected)
+		step === 'personas' && personas.loading
+			? 'Loading your team…'
+			: step === 'embedding' && memory.pullingPrivateMemory
+				? 'Wait for the download or cancel it.'
+				: stepBlocker(step, selectedProviders, providerIsConnected)
 	);
 	const memoryLabel = $derived(
 		memory.keptEmbedding
@@ -310,11 +313,19 @@ export function createSetupWizardController() {
 				memoryPayload,
 				!memoryPayload
 			);
+			// Diff providers against what the draft began with, so edits made elsewhere survive.
 			await settingsStore.save(finalDraft, {
 				exception: 'setup-wizard',
+				base: {
+					...latest,
+					providers: base.providers,
+					defaultProviderId: base.defaultProviderId,
+					defaultModelId: base.defaultModelId
+				},
 				memory: memoryPayload
 			});
 			draft = cloneCurrentSettings();
+			base = cloneCurrentSettings();
 			await settingsStore.savePreferences({ hasCompletedSetup: true });
 			connecting = true;
 			connectionState.reconnect();

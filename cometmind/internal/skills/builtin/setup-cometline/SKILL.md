@@ -10,17 +10,18 @@ Use this skill when the user wants help configuring Cometline or CometMind. This
 ## Workflow
 
 1. Identify what the user wants to configure before changing anything. If the request is ambiguous, ask one focused question.
-2. Prefer the Settings UI for user-facing configuration instructions. Mention exact sections such as Settings -> Providers, Settings -> CometMind -> Skills, Settings -> CometMind -> Coding task delegation, Settings -> CometMind -> Discord, or Settings -> CometMind -> Storage.
+2. Prefer the Settings UI for user-facing configuration instructions. Mention exact sections such as Settings -> Providers, Settings -> CometMind -> Skills, Settings -> CometMind -> Coding task delegation, Settings -> Personas -> Agent, or Settings -> CometMind -> Storage.
 3. Prefer the settings tools when the agent should inspect or change settings itself:
    - Runtime file: `~/.cometmind/cometline-settings.json` (providers, cometmind.*, defaults)
-   - Desktop file: `~/.cometmind/cometline-desktop.json` (appearance, shortcuts, app/persona) — **Electron only**; never edit via tools or shell
+   - Desktop file: `~/.cometmind/cometline-desktop.json` (appearance, shortcuts, app preferences) — **Electron only**; never edit via tools or shell
+   - Personas, including each persona's model and Discord bot, live in the CometMind database. Use `save_persona` to create or edit a persona when the user asks and the tool is available, or send the user to Settings -> Personas
    - `list_settings` — editable paths, secret flags, and apply class (`reload` / `gateway` / `unsupported`)
    - `get_settings` — read the runtime settings file (or a dotted path subtree); secrets are redacted to `__REDACTED__` with `<field>_has_value`
    - `patch_settings` — deep-merge a JSON patch into the runtime settings file (mode `0600`), then auto-apply (in-place reload and/or gateway process restart)
-   - Rejected via tools: `appearance`, `shortcuts`, `app`, `systemPromptPath`, host/port — tell the user to use the Settings UI
+   - Rejected via tools: `appearance`, `shortcuts`, `app`, `personas`, `systemPromptPath`, host/port — tell the user to use the Settings UI
    - When patching secrets, send a new string to set the key, or `__REDACTED__` / `***` to keep the previous value. Never ask the user to paste secrets into chat when a safer path exists.
-4. CLI fallbacks remain available (`cometmind settings path|show|export|import|reload`, `cometmind process status|stop|restart`) when tools are unavailable. If `cometmind` is not found, try `~/.cometmind/bin/cometmind`.
-5. After changes, almost all runtime fields hot-reload without killing the current chat turn. Changes under `cometmind.gateway` recycle **gateway process(es) only**. Full main-sidecar restart is reserved for true process-level bind changes (host/port) via the Settings UI.
+4. CLI fallbacks remain available (`cometmind settings path|show|export|import|reload`, `cometmind process status`) when tools are unavailable. Never stop or restart the CometMind process from a shell; ask the user to do that. If `cometmind` is not found, try `~/.cometmind/bin/cometmind`.
+5. After changes, almost all runtime fields hot-reload without killing the current chat turn. Changes under `cometmind.gateway` recycle **gateway process(es) only**. Full main-sidecar restart is reserved for process-level changes such as the log level, made in the Settings UI.
 
 ## Provider Setup
 
@@ -38,7 +39,7 @@ Coding-harness delegation is configured under Settings -> CometMind -> Coding ta
 
 ## Discord Gateway
 
-Discord gateway configuration lives under Settings -> CometMind -> Discord. Confirm the bot token environment variable name, workspace path, allowed user IDs, and mention requirements. Do not ask the user to paste bot tokens into chat unless there is no safer option. Agent `patch_settings` on `cometmind.gateway` restarts gateway process(es) only — the main CometMind serve process (and the current chat turn) stays up.
+Each persona's Discord bot is configured under Settings -> Personas -> Agent. CometMind starts, restarts, and stops these bots itself. Confirm the workspace path, allowed user IDs, and mention requirements, and have the user enter the bot token there. `patch_settings` cannot change per-persona settings. `cometmind.gateway.discord` only configures a standalone `cometmind gateway run` started without `--persona`; patching it restarts gateway processes while the current chat turn stays up.
 
 ## Memory And Storage
 

@@ -45,15 +45,6 @@ func SettingsPath() (string, error) {
 	return filepath.Join(d, "cometline-settings.json"), nil
 }
 
-// DesktopSettingsPath returns ~/.cometmind/cometline-desktop.json (Electron-only UI state).
-func DesktopSettingsPath() (string, error) {
-	d, err := DataDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(d, "cometline-desktop.json"), nil
-}
-
 // DBPath returns ~/.cometmind/cometmind.db.
 func DBPath() (string, error) {
 	d, err := DataDir()

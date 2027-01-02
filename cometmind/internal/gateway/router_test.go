@@ -965,3 +965,15 @@ func gatewayTestConfig(workspacePath string) *config.Config {
 		}},
 	}
 }
+
+func TestAllowlisted(t *testing.T) {
+	r := &Router{Config: &config.Config{}}
+	msg := InboundMessage{UserID: "user-1"}
+	if r.Allowlisted(msg) {
+		t.Error("open gateway counted as allowlisted")
+	}
+	r.PersonaConfig = &config.DiscordGatewayConfig{AllowedUsers: []string{"user-1"}}
+	if !r.Allowlisted(msg) || r.Allowlisted(InboundMessage{UserID: "user-2"}) {
+		t.Error("allowlist mismatch")
+	}
+}

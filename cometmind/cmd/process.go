@@ -68,7 +68,7 @@ var processStopCmd = &cobra.Command{
 var processRestartCmd = &cobra.Command{
 	Use:   "restart [serve|gateway-discord]",
 	Short: "Restart running CometMind processes",
-	Long:  "Stops the target process and relaunches it using its recorded command arguments.",
+	Long:  "Stops the running target process and relaunches this binary with the target's recorded flags.",
 	RunE: func(_ *cobra.Command, args []string) error {
 		modes, err := processctl.TargetModes(args)
 		if err != nil {
@@ -80,7 +80,7 @@ var processRestartCmd = &cobra.Command{
 			if err != nil {
 				return err
 			}
-			if !state.Running && !state.Present {
+			if !state.Running {
 				continue
 			}
 			if err := processctl.Restart(mode, 10*time.Second); err != nil {

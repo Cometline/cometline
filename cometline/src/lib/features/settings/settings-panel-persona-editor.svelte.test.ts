@@ -1,33 +1,41 @@
 // @vitest-environment jsdom
+import { rosterWith, savedPersona } from '#lib/personas/roster.test-helper.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { createSettingsPanelPersonaEditor } from './settings-panel-persona-editor.svelte';
 import Dialogs from './components/settings-panel/SettingsPanelPersonaDialogs.svelte';
+import { defaultSettings } from './schema';
 import { resolveAvatarToken } from '#lib/personas/face-token.js';
 
 import * as cometmind from '#lib/client/cometmind.js';
 
-const ren = {
+const api = vi.hoisted(() => ({
+	getPersonaSoul: vi.fn(),
+	getPersonaAvatar: vi.fn(),
+	installPersona: vi.fn()
+}));
+vi.mock('#lib/client/personas.js', () => api);
+
+const ren = savedPersona({
 	id: 'souma',
 	name: 'Ren',
-	avatarPath: '',
 	avatarToken: 'f:circle:curious:berry',
-	soulPath: '/soul',
 	createdAt: 1
-};
+});
 
 function setup() {
 	const saveCustomPersona = vi.fn().mockResolvedValue({ ok: true, persona: ren });
 	const deleteCustomPersona = vi.fn().mockResolvedValue({ ok: true });
 	const editor = createSettingsPanelPersonaEditor({ saveCustomPersona, deleteCustomPersona });
-	vi.stubGlobal('electronAPI', {
-		listCustomPersonas: async () => [ren],
-		readBuiltinSoul: async () => ({ ok: true, content: 'SOUL' })
-	});
+	api.getPersonaSoul.mockResolvedValue('SOUL');
+	api.getPersonaAvatar.mockRejectedValue(new Error('none'));
 	return { editor, saveCustomPersona, deleteCustomPersona };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.unstubAllGlobals();
+	for (const mock of Object.values(api)) mock.mockReset();
+});
 
 describe('persona avatar editor', () => {
 	it('toggles the Discord mention requirement independently of the gateway', async () => {
@@ -49,10 +57,7 @@ describe('persona avatar editor', () => {
 	});
 
 	it('opens Orb on his current face when nothing has been saved', async () => {
-		const editor = createSettingsPanelPersonaEditor({
-			saveCustomPersona: vi.fn(),
-			deleteCustomPersona: vi.fn()
-		});
+		const { editor } = setup();
 		await editor.openBuiltinPersonaEditor('orb', 'Orb');
 		expect(editor.personaEditorAvatarMode).toBe('face');
 		expect(resolveAvatarToken(editor.personaEditorAvatarToken, 'orb')).toMatchObject({
@@ -63,16 +68,17 @@ describe('persona avatar editor', () => {
 	});
 
 	it('paints a saved Orb shape instead of the shipped circle', async () => {
-		const editor = createSettingsPanelPersonaEditor({
-			saveCustomPersona: vi.fn(),
-			deleteCustomPersona: vi.fn()
-		});
-		await editor.openBuiltinPersonaEditor('orb', 'Orb', {
-			...ren,
-			id: 'orb',
-			name: 'Orb',
-			avatarToken: 'f:pebble:curious:cobalt'
-		});
+		const { editor } = setup();
+		await editor.openBuiltinPersonaEditor(
+			'orb',
+			'Orb',
+			savedPersona({
+				...ren,
+				id: 'orb',
+				name: 'Orb',
+				avatarToken: 'f:pebble:curious:cobalt'
+			})
+		);
 		expect(resolveAvatarToken(editor.personaEditorAvatarToken, 'orb')).toMatchObject({
 			shape: 'pebble',
 			color: 'cobalt'
@@ -98,6 +104,7 @@ describe('persona avatar editor', () => {
 		expect(editor.personaEditorAvatarToken).not.toBe('f:cloud:curious:berry');
 		await fireEvent.click(button('Undo'));
 		await fireEvent.click(button('Save persona'));
+		await vi.waitFor(() => expect(editor.personaEditorBusy).toBe(false));
 		expect(saveCustomPersona).toHaveBeenCalledWith(
 			expect.objectContaining({
 				id: 'souma',
@@ -113,48 +120,42 @@ describe('persona avatar editor', () => {
 		await editor.openBuiltinPersonaEditor('orb', 'Orb');
 		render(Dialogs, { props: { editor } });
 		expect(screen.getByLabelText('Job')).toHaveValue(
-			'Keeps the roster, and hands work out only when another job matches'
+			'Hands work out only when another job matches'
 		);
 	});
 
 	it('shows an empty job in Edit and saves what you type', async () => {
 		const { editor, saveCustomPersona } = setup();
-		await editor.openPersonaEditorForEdit({
-			id: 'minako',
-			name: 'Minako',
-			avatarPath: '/tmp/minako.png',
-			avatarToken: '',
-			soulPath: '/tmp/SOUL.md',
-			createdAt: 1
-		});
+		api.getPersonaAvatar.mockResolvedValue('data:image/png;base64,YQ==');
+		await editor.openPersonaEditorForEdit(
+			savedPersona({
+				id: 'minako',
+				name: 'Minako',
+				avatarRevision: 'r1',
+				avatarToken: '',
+				createdAt: 1
+			})
+		);
 		render(Dialogs, { props: { editor } });
 		const job = screen.getByLabelText('Job');
 		expect(job).toHaveValue('');
 		await fireEvent.input(job, { target: { value: 'Review diffs' } });
 		await fireEvent.click(screen.getByRole('button', { name: 'Save persona' }));
+		await vi.waitFor(() => expect(editor.personaEditorBusy).toBe(false));
 		expect(saveCustomPersona).toHaveBeenCalledWith(
 			expect.objectContaining({ id: 'minako', job: 'Review diffs' })
 		);
 	});
 
-	it.each(['minako', 'souma'] as const)(
-		'installs %s with a cobalt token instead of a PNG',
-		async (id) => {
-			const { editor, saveCustomPersona } = setup();
-			await editor.installCatalogPersona(id, id, 'SOUL');
-			expect(saveCustomPersona).toHaveBeenCalledWith({
-				id,
-				name: id,
-				installOnly: true,
-				soulMarkdown: 'SOUL',
-				avatarToken: `f:${id}:cobalt`
-			});
-		}
-	);
-	it('shows the catalog save error instead of leaving the add button in place', async () => {
+	it('installs a catalog persona through CometMind and shows its error', async () => {
 		const { editor } = setup();
-		await editor.installCatalogPersona('minako', 'Minako', '');
-		expect(editor.personaEditorError).toBe('SOUL content cannot be empty.');
+		api.installPersona.mockResolvedValueOnce(ren);
+		await editor.installCatalogPersona('souma');
+		expect(api.installPersona).toHaveBeenCalledWith('souma');
+		expect(editor.personaEditorError).toBe('');
+		api.installPersona.mockRejectedValueOnce(new Error('Persona already installed.'));
+		await editor.installCatalogPersona('souma');
+		expect(editor.personaEditorError).toBe('Persona already installed.');
 	});
 
 	it('refuses orb removal without deleting sessions', async () => {
@@ -188,7 +189,6 @@ describe('persona avatar editor', () => {
 			saveCustomPersona: vi.fn(),
 			deleteCustomPersona
 		});
-		vi.stubGlobal('electronAPI', { listCustomPersonas: async () => [] });
 
 		await editor.removeCustomPersona('minako');
 
@@ -257,14 +257,53 @@ describe('persona avatar editor', () => {
 	});
 });
 
+describe('persona gateway', () => {
+	it('shows the gateway status and keeps a stored bot token hidden', async () => {
+		setup();
+		const app = defaultSettings().app;
+		app.personas = rosterWith([], {
+			orb: {
+				discord: {
+					enabled: true,
+					botToken: '__REDACTED__',
+					botTokenEnv: '',
+					providerId: '',
+					modelId: '',
+					allowedUsers: [],
+					allowedChannels: [],
+					requireMention: true,
+					workspacePath: ''
+				}
+			}
+		});
+		const editor = createSettingsPanelPersonaEditor({
+			getApp: () => app,
+			saveCustomPersona: vi.fn(),
+			deleteCustomPersona: vi.fn(),
+			gatewayStatus: async () => 'Running'
+		});
+		await editor.openBuiltinPersonaEditor('orb', 'Orb');
+		render(Dialogs, { props: { editor } });
+		await fireEvent.click(screen.getByRole('tab', { name: 'Agent' }));
+		expect(await screen.findByText('Status: Running')).toBeTruthy();
+		const token = screen.getByLabelText('Bot Token');
+		expect(token).toHaveValue('');
+		await fireEvent.input(token, { target: { value: 'next' } });
+		expect(editor.preferences.discord.botToken).toBe('next');
+		await fireEvent.input(token, { target: { value: '' } });
+		expect(editor.preferences.discord.botToken).toBe('__REDACTED__');
+		expect(editor.preferences.dirty).toBe(false);
+		await fireEvent.click(screen.getByRole('button', { name: 'Remove saved token' }));
+		expect(editor.preferences.discord.botToken).toBe('');
+		expect(screen.queryByRole('button', { name: 'Remove saved token' })).toBeNull();
+	});
+});
+
 describe('persona soul editor freshness', () => {
 	it('blocks save when the live SOUL changed underneath the editor', async () => {
 		const { editor, saveCustomPersona } = setup();
 		let soul = 'initial';
-		vi.stubGlobal('electronAPI', {
-			listCustomPersonas: async () => [ren],
-			readBuiltinSoul: async () => ({ ok: true, content: soul })
-		});
+		api.getPersonaSoul.mockImplementation(async () => soul);
 		await editor.openBuiltinPersonaEditor('orb', 'Orb');
 		soul = 'approved elsewhere';
 		await editor.submitPersonaEditor();

@@ -41,7 +41,7 @@ func readSessionEnv(sessionID string) (map[string]string, bool) {
 	if err != nil {
 		return nil, false
 	}
-	data, err := os.ReadFile(file)
+	data, err := paths.ReadFile(file)
 	if err != nil {
 		return nil, false
 	}

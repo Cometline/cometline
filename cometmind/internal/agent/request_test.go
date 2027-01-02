@@ -1,10 +1,10 @@
 package agent
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Cometline/cometline/cometmind/internal/persona"
 
 	cometsdk "github.com/Cometline/cometline/comet-sdk"
 	"github.com/Cometline/cometline/cometmind/internal/session"
@@ -195,15 +195,11 @@ func TestBuildSystemPrompt_AppendsAgentModeLast(t *testing.T) {
 }
 
 func TestBuildSystemPrompt_IncludesPeopleRoster(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("COMETMIND_DATA_DIR", dir)
-	desktop := []byte(`{"app":{"personas":{"custom":[{"id":"nova","name":"Nova"},{"id":"minako","name":"Mina"}]}}}`)
-	if err := os.WriteFile(filepath.Join(dir, "cometline-desktop.json"), desktop, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	r := &Runner{SystemPrompt: "base"}
+	r := &Runner{SystemPrompt: "base", People: func() []persona.Person {
+		return append(persona.DefaultPeople(), persona.Person{ID: "nova", Name: "Nova"}, persona.Person{ID: "minako", Name: "Mina"})
+	}}
 	got := r.buildSystemPrompt(&turnState{sess: session.Session{PersonaID: "orb"}}, "", 0)
-	for _, want := range []string{"Orb (orb): Keeps the roster", "— you", "Mina (minako)", "Nova (nova)", "chat titles"} {
+	for _, want := range []string{"Orb (orb): Hands work out", "— you", "Mina (minako)", "Nova (nova)", "chat titles"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q in:\n%s", want, got)
 		}
@@ -211,15 +207,11 @@ func TestBuildSystemPrompt_IncludesPeopleRoster(t *testing.T) {
 }
 
 func TestBuildSystemPrompt_PrintsJobAndHidesEmptyJob(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("COMETMIND_DATA_DIR", dir)
-	desktop := []byte(`{"app":{"personas":{"custom":[{"id":"kitty","name":"Kitty","job":"merge a green PR"},{"id":"nova","name":"Nova","job":"  "}]}}}`)
-	if err := os.WriteFile(filepath.Join(dir, "cometline-desktop.json"), desktop, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	r := &Runner{SystemPrompt: "base"}
+	r := &Runner{SystemPrompt: "base", People: func() []persona.Person {
+		return append(persona.DefaultPeople(), persona.Person{ID: "kitty", Name: "Kitty", Job: "merge a green PR"}, persona.Person{ID: "nova", Name: "Nova", Job: "  "})
+	}}
 	got := r.buildSystemPrompt(&turnState{sess: session.Session{PersonaID: "orb"}}, "", 0)
-	for _, want := range []string{"Kitty (kitty): merge a green PR", "Nova (nova)", "Orb (orb): Keeps the roster", "— you", "hands work out by job", "back to Orb"} {
+	for _, want := range []string{"Kitty (kitty): merge a green PR", "Nova (nova)", "Orb (orb): Hands work out", "— you", "hands work out by job", "back to Orb"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q in:\n%s", want, got)
 		}

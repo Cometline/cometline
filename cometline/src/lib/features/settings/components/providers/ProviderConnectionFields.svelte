@@ -1,6 +1,8 @@
 <script lang="ts">
 	import SettingsField from '../SettingsField.svelte';
 	import SettingsButton from '../SettingsButton.svelte';
+	import SecretInput from '../SecretInput.svelte';
+	import { isStoredSecret } from '#lib/stored-secret.js';
 	import { LogIn, LoaderCircle, RefreshCw } from '@lucide/svelte';
 	import type { ProviderConfig, ProviderMethod } from '#lib/types.js';
 	import { isFixedBuiltinProvider } from '#lib/features/settings/schema.js';
@@ -93,15 +95,24 @@
 	{/if}
 
 	{#if methodNeedsApiKey(provider.method)}
-		<SettingsField label="API Key">
-			<input
-				value={provider.apiKey}
-				oninput={(e) => onUpdate({ apiKey: e.currentTarget.value })}
-				type="password"
-				placeholder="sk-..."
-				spellcheck="false"
-			/>
-		</SettingsField>
+		<div class="secret-field">
+			<SettingsField label="API Key">
+				{#key provider.id}
+					<SecretInput
+						value={provider.apiKey}
+						onchange={(apiKey) => onUpdate({ apiKey })}
+						placeholder="sk-..."
+					/>
+				{/key}
+			</SettingsField>
+			{#if isStoredSecret(provider.apiKey)}
+				<div>
+					<SettingsButton variant="link" onclick={() => onUpdate({ apiKey: '' })}
+						>Remove saved key</SettingsButton
+					>
+				</div>
+			{/if}
+		</div>
 	{:else if provider.method === 'codex'}
 		<div class="field-note">
 			<span>Authentication</span>
@@ -118,18 +129,12 @@
 				</p>
 			{/if}
 			<div class="inline-actions">
-				<SettingsButton
-					onclick={onStartCodexLogin}
-					disabled={startingCodexLogin || !window.electronAPI?.startCodexLogin}
-				>
+				<SettingsButton onclick={onStartCodexLogin} disabled={startingCodexLogin}>
 					{#if startingCodexLogin}<span class="spin"><LoaderCircle size={14} /></span
 						>{:else}<LogIn size={14} />{/if}
 					Sign in with ChatGPT
 				</SettingsButton>
-				<SettingsButton
-					onclick={onRefreshCodexAuth}
-					disabled={checkingCodexAuth || !window.electronAPI?.getCodexAuthStatus}
-				>
+				<SettingsButton onclick={onRefreshCodexAuth} disabled={checkingCodexAuth}>
 					{#if checkingCodexAuth}<span class="spin"><LoaderCircle size={14} /></span
 						>{:else}<RefreshCw size={14} />{/if}
 					Check session
@@ -151,18 +156,12 @@
 				</p>
 			{/if}
 			<div class="inline-actions">
-				<SettingsButton
-					onclick={onStartXaiLogin}
-					disabled={startingXaiLogin || !window.electronAPI?.startXaiLogin}
-				>
+				<SettingsButton onclick={onStartXaiLogin} disabled={startingXaiLogin}>
 					{#if startingXaiLogin}<span class="spin"><LoaderCircle size={14} /></span
 						>{:else}<LogIn size={14} />{/if}
 					Sign in with Grok
 				</SettingsButton>
-				<SettingsButton
-					onclick={onRefreshXaiAuth}
-					disabled={checkingXaiAuth || !window.electronAPI?.getXaiAuthStatus}
-				>
+				<SettingsButton onclick={onRefreshXaiAuth} disabled={checkingXaiAuth}>
 					{#if checkingXaiAuth}<span class="spin"><LoaderCircle size={14} /></span
 						>{:else}<RefreshCw size={14} />{/if}
 					Check session
@@ -173,6 +172,12 @@
 </div>
 
 <style>
+	.secret-field {
+		display: grid;
+		align-content: start;
+		gap: var(--space-4);
+	}
+
 	.form-grid {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));

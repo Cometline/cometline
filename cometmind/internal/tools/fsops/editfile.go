@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Cometline/cometline/cometmind/internal/paths"
+
 	"github.com/Cometline/cometline/cometmind/internal/tools/diffartifact"
 	"github.com/Cometline/cometline/cometmind/internal/tools/toolkit"
 )
@@ -69,7 +71,7 @@ func (e EditFile) Execute(ctx context.Context, input json.RawMessage) (Result, e
 	release := e.Workspace.LockFile(abs)
 	defer release()
 
-	raw, err := os.ReadFile(abs)
+	raw, err := paths.ReadFile(abs)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return Result{OK: false, Output: "file does not exist; use write_file to create new files"}, nil

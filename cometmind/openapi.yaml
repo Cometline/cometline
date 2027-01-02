@@ -5,8 +5,8 @@ info:
   description: |
     Minimal local HTTP + SSE surface for CometMind Phase 0.
 
-    v1 is localhost-only, has no app-layer auth, keeps `/api/v1` path versioning,
-    and exposes only the first serve slice endpoints.
+    v1 is localhost-only and keeps `/api/v1` path versioning. Operations that
+    change runtime configuration require the client token.
 servers:
   - url: http://127.0.0.1:7700
     description: Default local bind address
@@ -23,6 +23,8 @@ tags:
   - name: Storage
   - name: Inbox
   - name: Usage
+  - name: Settings
+  - name: Personas
 paths:
   /api/v1/health:
     get:
@@ -2215,6 +2217,8 @@ paths:
 
   /api/v1/mcp/servers/{id}/connection-tests:
     post:
+      security:
+        - clientToken: []
       tags: [MCP]
       summary: Test connect to one MCP server without persisting
       operationId: testMcpServer
@@ -2225,6 +2229,8 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Connection succeeded
           content:
@@ -2244,6 +2250,8 @@ paths:
 
   /api/v1/mcp/servers/{id}/reconnection-runs:
     post:
+      security:
+        - clientToken: []
       tags: [MCP]
       summary: Disconnect and reconnect one MCP server
       operationId: reconnectMcpServer
@@ -2254,6 +2262,8 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Reconnected
           content:
@@ -2273,10 +2283,14 @@ paths:
 
   /api/v1/mcp/recovery-runs:
     post:
+      security:
+        - clientToken: []
       tags: [MCP]
       summary: Reconnect MCP servers left in a transient error after wake
       operationId: recoverMcpAfterWake
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '202':
           description: Recovery started in the background
           content:
@@ -2292,6 +2306,8 @@ paths:
 
   /api/v1/mcp/servers/{id}/oauth-flows:
     post:
+      security:
+        - clientToken: []
       tags: [MCP]
       summary: Run interactive OAuth (discovery, DCR, browser authorization) for one MCP server
       description: >-
@@ -2309,6 +2325,8 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: OAuth completed and server reconnected
           content:
@@ -2440,6 +2458,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
     put:
+      security:
+        - clientToken: []
       tags: [Memory]
       summary: Update memory settings
       operationId: putMemorySettings
@@ -2450,6 +2470,8 @@ paths:
             schema:
               $ref: '#/components/schemas/MemorySettings'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Updated settings
           content:
@@ -2463,6 +2485,8 @@ paths:
 
   /api/v1/memories/reembed-preview:
     post:
+      security:
+        - clientToken: []
       tags: [Memory]
       summary: Preview embedding model migration
       operationId: previewMemoryReembed
@@ -2473,6 +2497,8 @@ paths:
             schema:
               $ref: '#/components/schemas/MemoryEmbeddingSettings'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Migration preview
           content:
@@ -2511,6 +2537,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
     post:
+      security:
+        - clientToken: []
       tags: [Memory]
       summary: Start embedding model migration
       operationId: startMemoryReembed
@@ -2521,6 +2549,8 @@ paths:
             schema:
               $ref: '#/components/schemas/MemoryReembedRequest'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Started or completed job
           content:
@@ -2540,10 +2570,14 @@ paths:
 
   /api/v1/memories/reembed-jobs/current/cancellation:
     post:
+      security:
+        - clientToken: []
       tags: [Memory]
       summary: Cancel the active embedding migration
       operationId: cancelMemoryReembed
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Cancelled or current job
           content:
@@ -2651,6 +2685,8 @@ paths:
 
   /api/v1/storage/backup/runs:
     post:
+      security:
+        - clientToken: []
       tags: [Storage]
       summary: Run CometMind data backup
       description: |
@@ -2659,6 +2695,8 @@ paths:
         Requires `cometmind.storage.backup.destinationDir` to be set.
       operationId: runStorageBackup
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Backup result
           content:
@@ -2748,6 +2786,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
     put:
+      security:
+        - clientToken: []
       tags: [Jobs]
       summary: Update job notification settings
       operationId: putJobSettings
@@ -2758,6 +2798,8 @@ paths:
             schema:
               $ref: '#/components/schemas/JobSettings'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Updated settings
           content:
@@ -3404,7 +3446,716 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/v1/personas:
+    get:
+      tags: [Personas]
+      summary: List the persona roster and preferences
+      operationId: listPersonas
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonaRoster'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      security:
+        - clientToken: []
+      tags: [Personas]
+      summary: Create or edit a persona profile
+      operationId: savePersona
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavePersonaRequest'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Persona'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/personas/{id}:
+    delete:
+      security:
+        - clientToken: []
+      tags: [Personas]
+      summary: Delete an installed persona and its stored state
+      operationId: deletePersona
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '204':
+          description: Done
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/personas/{id}/installation:
+    post:
+      security:
+        - clientToken: []
+      tags: [Personas]
+      summary: Install a catalog persona with its shipped profile
+      operationId: installPersona
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Persona'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/personas/{id}/resets:
+    post:
+      security:
+        - clientToken: []
+      tags: [Personas]
+      summary: Restore the shipped profile of a built-in persona
+      operationId: resetPersona
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '204':
+          description: Done
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/personas/{id}/soul:
+    get:
+      tags: [Personas]
+      summary: Read the live SOUL of a space
+      operationId: getPersonaSoul
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonaSoul'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/personas/{id}/avatar:
+    get:
+      tags: [Personas]
+      summary: Read an uploaded avatar image
+      operationId: getPersonaAvatar
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonaAvatar'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/personas/{id}/preferences:
+    patch:
+      security:
+        - clientToken: []
+      tags: [Personas]
+      summary: Change some preferences of an installed persona
+      operationId: patchPersonaPreferences
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonaPreferencePatch'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonaRoster'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/soul-histories:
+    get:
+      tags: [Personas]
+      summary: List SOUL history of installed personas
+      operationId: listSoulHistories
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SoulHistoryList'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/personas/{id}/soul-history/{entryId}/restores:
+    post:
+      security:
+        - clientToken: []
+      tags: [Personas]
+      summary: Make an earlier SOUL version live again
+      operationId: restoreSoulHistory
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: entryId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Persona'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/settings:
+    get:
+      tags: [Settings]
+      summary: Read runtime settings with secrets redacted
+      operationId: getRuntimeSettings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuntimeSettingsSnapshot'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      security:
+        - clientToken: []
+      tags: [Settings]
+      summary: Merge a patch into runtime settings and apply it
+      description: >-
+        Writes and applies run one at a time. CometMind decides whether to reload, restart gateways, or restart itself. After a restart outcome the server goes away briefly and returns on the same address.
+      operationId: patchRuntimeSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchRuntimeSettingsRequest'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuntimeSettingsResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/settings/export:
+    get:
+      tags: [Settings]
+      summary: Export runtime settings without secrets
+      description: >-
+        Secrets are replaced by __REDACTED__. Use `cometmind settings export` on the host for a copy that includes them.
+      operationId: exportRuntimeSettings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuntimeSettingsExport'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/settings/import:
+    post:
+      security:
+        - clientToken: []
+      tags: [Settings]
+      summary: Replace runtime settings with an exported document
+      description: >-
+        Omitted or redacted secrets keep their stored values, or stay unset when none is stored. Client-only keys are ignored.
+      operationId: importRuntimeSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuntimeSettingsExport'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuntimeSettingsResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/settings/mcp/cursor-imports:
+    post:
+      security:
+        - clientToken: []
+      tags: [Settings]
+      summary: Read MCP servers from the Cursor config on the runtime host
+      description: >-
+        Nothing is saved. Secret values come back redacted and are filled in when the client saves these servers with their importToken. Ids of stored servers are never reused.
+      operationId: previewCursorMcpImport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CursorMcpImportRequest'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CursorMcpImportResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/gateways:
+    get:
+      tags: [Settings]
+      summary: List the Discord gateways CometMind supervises
+      operationId: listGateways
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayList'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/providers/model-lookups:
+    post:
+      security:
+        - clientToken: []
+      tags: [Models]
+      summary: List the models a provider offers
+      description: >-
+        Also serves as a connection test. Error messages starting with "Failed to reach" or a 408, 429, or 5xx status may succeed on retry.
+      operationId: fetchProviderModels
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FetchProviderModelsRequest'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FetchProviderModelsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/provider-auth/{provider}:
+    get:
+      security:
+        - clientToken: []
+      tags: [Models]
+      summary: Report whether a subscription provider is signed in
+      description: >-
+        provider is codex or xai. No route under provider-auth returns tokens.
+      operationId: getProviderAuthStatus
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderAuthStatus'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/provider-auth/{provider}/flows:
+    post:
+      security:
+        - clientToken: []
+      tags: [Models]
+      summary: Start an interactive sign-in
+      description: >-
+        Replaces any earlier flow of the same provider. Poll the flow until it leaves pending.
+      operationId: startProviderAuthFlow
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartProviderAuthFlowRequest'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderAuthFlow'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '502':
+          $ref: '#/components/responses/InternalError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/provider-auth/{provider}/flows/{flowId}:
+    get:
+      security:
+        - clientToken: []
+      tags: [Models]
+      summary: Poll a sign-in flow
+      operationId: getProviderAuthFlow
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: flowId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderAuthFlow'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/provider-auth/{provider}/flows/{flowId}/cancellation:
+    post:
+      security:
+        - clientToken: []
+      tags: [Models]
+      summary: Cancel a sign-in flow
+      operationId: cancelProviderAuthFlow
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: flowId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderAuthFlow'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/provider-auth/{provider}/flows/{flowId}/redirect:
+    post:
+      security:
+        - clientToken: []
+      tags: [Models]
+      summary: Finish a browser flow with a pasted redirect URL
+      description: >-
+        For browsers that cannot reach the callback listener on the CometMind host. The OAuth state must match the flow.
+      operationId: submitProviderAuthRedirect
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: flowId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitProviderAuthRedirectRequest'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderAuthFlow'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/ollama/health:
+    get:
+      tags: [Models]
+      summary: Check a local Ollama daemon
+      operationId: getOllamaHealth
+      parameters:
+        - name: base_url
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OllamaHealth'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/ollama/models:
+    get:
+      tags: [Models]
+      summary: List installed Ollama models
+      operationId: listOllamaModels
+      parameters:
+        - name: base_url
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OllamaModelList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/ollama/pulls:
+    post:
+      security:
+        - clientToken: []
+      tags: [Models]
+      summary: Download an Ollama model
+      description: >-
+        Streams progress as SSE frames. The last frame has type result or error.
+        Closing the stream cancels the download.
+      operationId: pullOllamaModel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OllamaPullRequest'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: Progress stream
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/OllamaPullEvent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/ollama/pulls/current/cancellation:
+    post:
+      security:
+        - clientToken: []
+      tags: [Models]
+      summary: Cancel the running Ollama download
+      operationId: cancelOllamaPull
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OllamaPullCancellation'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
+  securitySchemes:
+    clientToken:
+      type: http
+      scheme: bearer
+      description: >-
+        Client token supplied by the launcher of `cometmind serve`, or printed by `cometmind token`.
   parameters:
     SessionId:
       name: id
@@ -3422,6 +4173,12 @@ components:
       description: If provided, the requested session or gallery item must belong to this space.
 
   responses:
+    Unauthorized:
+      description: The client token is missing or wrong
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     BadRequest:
       description: Invalid request
       content:
@@ -3474,6 +4231,68 @@ components:
               message: unexpected server error
 
   schemas:
+    ProviderAuthStatus:
+      type: object
+      additionalProperties: false
+      required: [provider, authenticated]
+      properties:
+        provider:
+          type: string
+        authenticated:
+          type: boolean
+        account_id:
+          type: string
+        message:
+          type: string
+          description: Why the provider is not signed in.
+
+    StartProviderAuthFlowRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        method:
+          type: string
+          enum: [browser, device]
+          description: Defaults to browser for codex and device for xai.
+
+    SubmitProviderAuthRedirectRequest:
+      type: object
+      additionalProperties: false
+      required: [redirect_url]
+      properties:
+        redirect_url:
+          type: string
+
+    ProviderAuthFlow:
+      type: object
+      additionalProperties: false
+      required: [id, provider, method, status, url, callback_listening, expires_at]
+      properties:
+        id:
+          type: string
+        provider:
+          type: string
+        method:
+          type: string
+          enum: [browser, device]
+        status:
+          type: string
+          enum: [pending, succeeded, failed, cancelled]
+        url:
+          type: string
+          description: Page the user opens to sign in.
+        user_code:
+          type: string
+          description: Code the user enters in a device flow.
+        callback_listening:
+          type: boolean
+          description: Whether the CometMind host catches the browser redirect itself.
+        expires_at:
+          type: integer
+          format: int64
+        error:
+          type: string
+
     HealthResponse:
       type: object
       additionalProperties: false
@@ -5333,6 +6152,28 @@ components:
         session_id:
           type: string
 
+    PersonasChangedEvent:
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type:
+          type: string
+          const: personas_changed
+        persona_id:
+          type: string
+
+    SettingsChangedEvent:
+      type: object
+      additionalProperties: false
+      required: [type, revision]
+      properties:
+        type:
+          type: string
+          const: settings_changed
+        revision:
+          type: string
+
     IngestSessionEventRequest:
       type: object
       additionalProperties: false
@@ -5381,6 +6222,8 @@ components:
         - $ref: '#/components/schemas/ErrorEvent'
         - $ref: '#/components/schemas/DoneEvent'
         - $ref: '#/components/schemas/QueuePoppedEvent'
+        - $ref: '#/components/schemas/SettingsChangedEvent'
+        - $ref: '#/components/schemas/PersonasChangedEvent'
       discriminator:
         propertyName: type
         mapping:
@@ -5413,6 +6256,8 @@ components:
           error: '#/components/schemas/ErrorEvent'
           done: '#/components/schemas/DoneEvent'
           queue_popped: '#/components/schemas/QueuePoppedEvent'
+          settings_changed: '#/components/schemas/SettingsChangedEvent'
+          personas_changed: '#/components/schemas/PersonasChangedEvent'
 
     MemoryResource:
       type: object
@@ -6429,3 +7274,495 @@ components:
           type: integer
         offset:
           type: integer
+
+    Persona:
+      type: object
+      additionalProperties: false
+      description: >-
+        One persona with defaults applied. avatar_token is empty when an uploaded image is used; avatar_revision changes with that image.
+      required: [id, name, job, avatar_token, avatar_revision, can_delete, can_reset, can_install, saved, created_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        job:
+          type: string
+        avatar_token:
+          type: string
+        avatar_revision:
+          type: string
+        can_delete:
+          type: boolean
+        can_reset:
+          type: boolean
+        can_install:
+          type: boolean
+        builtin:
+          type: boolean
+          description: True for personas that ship with CometMind.
+        saved:
+          type: boolean
+        created_at:
+          type: integer
+          format: int64
+
+    PersonaRoster:
+      type: object
+      additionalProperties: false
+      description: >-
+        members are the installed personas in display order. spaces adds built-ins that are not installed but may own sessions. Secrets are replaced by the sentinel __REDACTED__.
+      required: [revision, default_id, members, spaces, preferences]
+      properties:
+        revision:
+          type: integer
+          format: int64
+        default_id:
+          type: string
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/Persona'
+        spaces:
+          type: array
+          items:
+            $ref: '#/components/schemas/Persona'
+        preferences:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PersonaPreferences'
+
+    SavePersonaRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omit id to derive one from name. Omitted optional fields keep their stored values. expected_job rejects the save with 409 when the stored job differs.
+      required: [name, soul]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        soul:
+          type: string
+        job:
+          type: string
+        expected_job:
+          type: string
+        avatar_token:
+          type: string
+        avatar_data_url:
+          type: string
+        install_only:
+          type: boolean
+        require_existing:
+          type: boolean
+
+    PersonaSoul:
+      type: object
+      additionalProperties: false
+      required: [content]
+      properties:
+        content:
+          type: string
+
+    PersonaAvatar:
+      type: object
+      additionalProperties: false
+      required: [data_url, revision]
+      properties:
+        data_url:
+          type: string
+        revision:
+          type: string
+
+    PersonaModel:
+      type: object
+      additionalProperties: false
+      required: [provider_id, model_id]
+      properties:
+        provider_id:
+          type: string
+        model_id:
+          type: string
+
+    PersonaGlowColors:
+      type: object
+      additionalProperties: false
+      required: [glow_color, ring_color]
+      properties:
+        glow_color:
+          type: string
+        ring_color:
+          type: string
+
+    PersonaGlow:
+      type: object
+      additionalProperties: false
+      required: [preset_id, glow_color, ring_color]
+      properties:
+        preset_id:
+          type: string
+          enum: [clay,blue,rose,custom]
+        glow_color:
+          type: string
+        ring_color:
+          type: string
+        custom_preset:
+          $ref: '#/components/schemas/PersonaGlowColors'
+
+    PersonaDiscord:
+      type: object
+      additionalProperties: false
+      description: >-
+        bot_token is write-only. Responses carry __REDACTED__ when one is stored. In a patch, an omitted or sentinel value keeps the stored token and an empty string clears it.
+      required: [enabled, bot_token_env, provider_id, model_id, allowed_users, allowed_channels, require_mention, workspace_path]
+      properties:
+        enabled:
+          type: boolean
+        bot_token:
+          type: string
+        bot_token_env:
+          type: string
+        provider_id:
+          type: string
+        model_id:
+          type: string
+        allowed_users:
+          type: array
+          items:
+            type: string
+        allowed_channels:
+          type: array
+          items:
+            type: string
+        require_mention:
+          type: boolean
+        workspace_path:
+          type: string
+
+    PersonaPreferences:
+      type: object
+      additionalProperties: false
+      properties:
+        default_model:
+          $ref: '#/components/schemas/PersonaModel'
+        glow:
+          $ref: '#/components/schemas/PersonaGlow'
+        discord:
+          $ref: '#/components/schemas/PersonaDiscord'
+        legacy_model_id:
+          type: string
+        model_imported:
+          type: boolean
+
+    PersonaPreferenceChanges:
+      type: object
+      additionalProperties: false
+      description: >-
+        An absent field is untouched. null clears the field.
+      properties:
+        default_model:
+          oneOf:
+            - $ref: '#/components/schemas/PersonaModel'
+            - type: 'null'
+          x-go-type: any
+        glow:
+          oneOf:
+            - $ref: '#/components/schemas/PersonaGlow'
+            - type: 'null'
+          x-go-type: any
+        discord:
+          oneOf:
+            - $ref: '#/components/schemas/PersonaDiscord'
+            - type: 'null'
+          x-go-type: any
+
+    PersonaPreferencePatch:
+      type: object
+      additionalProperties: false
+      description: >-
+        expected rejects the patch with 409 when a changed field no longer matches. import_key marks a one-time import of a model choice a client kept locally.
+      required: [changes]
+      properties:
+        changes:
+          $ref: '#/components/schemas/PersonaPreferenceChanges'
+        expected:
+          $ref: '#/components/schemas/PersonaPreferenceChanges'
+        import_key:
+          type: string
+
+    SoulHistoryEntry:
+      type: object
+      additionalProperties: false
+      required: [id, created_at]
+      properties:
+        id:
+          type: string
+        created_at:
+          type: integer
+          format: int64
+        proposed:
+          type: boolean
+          description: True for a proposal left pending when SOUL proposals were retired.
+
+    SoulHistory:
+      type: object
+      additionalProperties: false
+      required: [persona_id, persona_name, history]
+      properties:
+        persona_id:
+          type: string
+        persona_name:
+          type: string
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/SoulHistoryEntry'
+
+    SoulHistoryList:
+      type: object
+      additionalProperties: false
+      required: [histories]
+      properties:
+        histories:
+          type: array
+          items:
+            $ref: '#/components/schemas/SoulHistory'
+
+    RuntimeSettingsDocument:
+      type: object
+      additionalProperties: true
+      description: >-
+        The runtime settings document: providers, defaultProviderId, defaultModelId,
+        and cometmind.*. Keys keep the camelCase names of cometline-settings.json.
+        Secrets (API keys, tokens, MCP env and header values) are write-only. A
+        stored secret reads as __REDACTED__ and an unset one as "". On write, an
+        omitted or __REDACTED__ secret keeps the stored value and "" clears it.
+
+    RuntimeSettingsSnapshot:
+      type: object
+      additionalProperties: false
+      required: [settings, revision]
+      properties:
+        settings:
+          $ref: '#/components/schemas/RuntimeSettingsDocument'
+        revision:
+          type: string
+
+    PatchRuntimeSettingsRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        patch is a JSON merge patch (RFC 7386). providers and cometmind.mcp.servers also accept an object keyed by id, which merges into single items and removes items set to null. base_revision rejects the patch with 409 if settings changed since. exception setup-wizard always restarts. A redacted secret with no stored value is rejected.
+      required: [patch]
+      properties:
+        patch:
+          $ref: '#/components/schemas/RuntimeSettingsDocument'
+        base_revision:
+          type: string
+        exception:
+          type: string
+          enum: [setup-wizard]
+
+    RuntimeApplyOutcome:
+      type: object
+      additionalProperties: false
+      required: [action, healthy]
+      properties:
+        action:
+          type: string
+          enum: [reload,restart,restart-fallback,gateway]
+        healthy:
+          type: boolean
+        error:
+          type: string
+
+    RuntimeSettingsResult:
+      type: object
+      additionalProperties: false
+      required: [settings, revision, action]
+      properties:
+        settings:
+          $ref: '#/components/schemas/RuntimeSettingsDocument'
+        revision:
+          type: string
+        action:
+          type: string
+          enum: [none,reload,restart,gateway]
+        reload:
+          $ref: '#/components/schemas/RuntimeApplyOutcome'
+
+    RuntimeSettingsExport:
+      type: object
+      additionalProperties: false
+      required: [settings]
+      properties:
+        settings:
+          $ref: '#/components/schemas/RuntimeSettingsDocument'
+
+    CursorMcpImportRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        existing_ids:
+          type: array
+          items:
+            type: string
+
+    CursorMcpImportResponse:
+      type: object
+      additionalProperties: false
+      description: >-
+        MCP server entries in the settings document shape, each with an importToken to send back when saving.
+      required: [servers]
+      properties:
+        servers:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+
+    GatewayStatus:
+      type: object
+      additionalProperties: false
+      required: [persona_id, running]
+      properties:
+        persona_id:
+          type: string
+        running:
+          type: boolean
+        error:
+          type: string
+
+    GatewayList:
+      type: object
+      additionalProperties: false
+      required: [gateways]
+      properties:
+        gateways:
+          type: array
+          items:
+            $ref: '#/components/schemas/GatewayStatus'
+
+    FetchProviderModelsRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        An omitted or __REDACTED__ api_key uses the key stored for provider_id, provided method and base_url match the stored ones.
+      required: [method]
+      properties:
+        provider_id:
+          type: string
+        method:
+          type: string
+        base_url:
+          type: string
+        api_key:
+          type: string
+
+    FetchProviderModelsResponse:
+      type: object
+      additionalProperties: false
+      required: [models]
+      properties:
+        models:
+          type: array
+          items:
+            type: string
+
+    OllamaHealth:
+      type: object
+      additionalProperties: false
+      required: [ok, state, base_url]
+      properties:
+        ok:
+          type: boolean
+        state:
+          type: string
+          enum: [healthy,missing,unreachable]
+        base_url:
+          type: string
+        version:
+          type: string
+        error:
+          type: string
+
+    OllamaModel:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+        size:
+          type: integer
+          format: int64
+        digest:
+          type: string
+        modified_at:
+          type: string
+
+    OllamaModelList:
+      type: object
+      additionalProperties: false
+      required: [base_url, models]
+      properties:
+        base_url:
+          type: string
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/OllamaModel'
+
+    OllamaPullRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Give catalog_id or model.
+      properties:
+        base_url:
+          type: string
+        catalog_id:
+          type: string
+        model:
+          type: string
+
+    OllamaPullEvent:
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [progress,result,error]
+        model:
+          type: string
+        status:
+          type: string
+        total:
+          type: integer
+          format: int64
+        completed:
+          type: integer
+          format: int64
+        percent:
+          type: integer
+        done:
+          type: boolean
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/OllamaModel'
+        error:
+          type: string
+
+    OllamaPullCancellation:
+      type: object
+      additionalProperties: false
+      required: [cancelled]
+      properties:
+        cancelled:
+          type: boolean
+        model:
+          type: string

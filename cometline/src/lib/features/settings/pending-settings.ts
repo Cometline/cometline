@@ -24,7 +24,6 @@ const OWNERSHIP = {
 	app: { owner: 'untracked', except: { miniWindowInactivityTimeoutMinutes: 'app' } },
 	cometmind: {
 		each: {
-			systemPromptPath: 'app',
 			logLevel: 'app',
 			titleProviderId: 'models',
 			titleModelId: 'models',
@@ -118,6 +117,6 @@ export const SECTION_PERSISTENCE_HINTS: Record<
 	app: {
 		pending: 'Runtime, skills, appearance, session storage, and mini window timeout',
 		instant: 'Open at login, screen capture preference',
-		action: 'Export, import, workspace, and updates'
+		action: 'Backups, workspace, and updates'
 	}
 };

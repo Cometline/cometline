@@ -77,8 +77,8 @@
 
 <p class="settings-field-hint">
 	{#if personas.canWrite && personas.team.length > 1}
-		Give a teammate a job and {keeper} will hand over work that matches it. You can also ask
-		{keeper} to create a new persona.
+		Give a teammate a job and {keeper} will hand over work that matches it. You can also ask any teammate
+		to create a new persona.
 	{/if}
 	Change names, faces, SOUL prompts, and per-persona models later in Settings → Personas.
 </p>

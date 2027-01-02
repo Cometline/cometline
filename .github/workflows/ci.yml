@@ -55,7 +55,8 @@ jobs:
               - cometline/**
               - cometmind/openapi.yaml
               - cometmind/internal/config/testdata/**
-              - cometmind/internal/settingsapply/testdata/**
+              - cometmind/internal/persona/testdata/**
+              - cometmind/internal/runtimesettings/defaults.json
             codegen:
               - *shared
               - cometmind/openapi.yaml

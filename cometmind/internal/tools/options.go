@@ -66,6 +66,10 @@ type RegistryOptions struct {
 	Todos              *interact.TodoStore
 	Questions          *interact.Gate
 	SpaceSessions      spaces.Reader
+	Personas           spaces.Personas
 	// Handoff enables handoff_space. Nil where handoff is unavailable.
 	Handoff spaces.HandoffFunc
 }
+
+// Personas is the persona access granted to agent tools.
+type Personas = spaces.Personas

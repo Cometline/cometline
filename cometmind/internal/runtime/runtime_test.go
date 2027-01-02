@@ -2,13 +2,14 @@ package runtime
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Cometline/cometline/cometmind/internal/persona"
 
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/session"
@@ -194,51 +195,29 @@ func TestRuntimeNewDoesNotRequireAPIKey(t *testing.T) {
 	}
 }
 
-func TestRuntimeReloadUpdatesSystemPromptFromSettings(t *testing.T) {
+func TestRuntimeIgnoresStampedSystemPromptPath(t *testing.T) {
 	ctx := context.Background()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("COMETMIND_SYSTEM_PROMPT_PATH", "")
 	t.Setenv("ANTHROPIC_API_KEY", "test-key")
-
-	soulA := filepath.Join(home, "SOUL_A.md")
-	soulB := filepath.Join(home, "SOUL_B.md")
-	if err := os.WriteFile(soulA, []byte("persona A soul\n"), 0o600); err != nil {
-		t.Fatalf("write soul A: %v", err)
-	}
-	if err := os.WriteFile(soulB, []byte("persona B soul\n"), 0o600); err != nil {
-		t.Fatalf("write soul B: %v", err)
-	}
 
 	settingsPath := filepath.Join(home, ".cometmind", "cometline-settings.json")
 	if err := os.MkdirAll(filepath.Dir(settingsPath), 0o700); err != nil {
 		t.Fatalf("mkdir settings dir: %v", err)
 	}
-	writeSettings := func(promptPath string) {
-		t.Helper()
-		body := []byte(`{"providers":[{"id":"anthropic","name":"Anthropic","method":"anthropic","enabled":true,"apiKey":"test-key","selectedModel":"claude-sonnet-4-5","models":["claude-sonnet-4-5"],"enabledModels":["claude-sonnet-4-5"]}],"defaultProviderId":"anthropic","defaultModelId":"claude-sonnet-4-5","cometmind":{"systemPromptPath":"` + promptPath + `"}}`)
-		if err := os.WriteFile(settingsPath, body, 0o600); err != nil {
-			t.Fatalf("write settings: %v", err)
-		}
+	body := []byte(`{"providers":[{"id":"anthropic","name":"Anthropic","method":"anthropic","enabled":true,"apiKey":"test-key","selectedModel":"claude-sonnet-4-5","models":["claude-sonnet-4-5"],"enabledModels":["claude-sonnet-4-5"]}],"defaultProviderId":"anthropic","defaultModelId":"claude-sonnet-4-5","cometmind":{"systemPromptPath":"/gone/Cometline.app/SOUL.md"}}`)
+	if err := os.WriteFile(settingsPath, body, 0o600); err != nil {
+		t.Fatalf("write settings: %v", err)
 	}
-	writeSettings(soulA)
-
+	if err := os.WriteFile(filepath.Join(filepath.Dir(settingsPath), "cometline-desktop.json"), []byte(`{"appearance":{}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	rt, err := New(ctx)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
 	defer rt.Close()
-	if rt.SystemPrompt != "persona A soul" {
-		t.Fatalf("SystemPrompt = %q, want persona A soul", rt.SystemPrompt)
-	}
-
-	writeSettings(soulB)
-	if err := rt.Reload(ctx); err != nil {
-		t.Fatalf("Reload() error = %v", err)
-	}
-	if rt.SystemPrompt != "persona B soul" {
-		t.Fatalf("after Reload SystemPrompt = %q, want persona B soul", rt.SystemPrompt)
-	}
-
 	ws, err := rt.WorkspaceForCommand(ctx, t.TempDir())
 	if err != nil {
 		t.Fatalf("WorkspaceForCommand() error = %v", err)
@@ -251,8 +230,9 @@ func TestRuntimeReloadUpdatesSystemPromptFromSettings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RunnerFor() error = %v", err)
 	}
-	if runner.SystemPrompt != "persona B soul" {
-		t.Fatalf("runner.SystemPrompt = %q, want persona B soul", runner.SystemPrompt)
+	want, err := rt.Personas.Prompt(ctx, sess.PersonaID)
+	if err != nil || want == "" || runner.SystemPrompt != want {
+		t.Fatalf("runner.SystemPrompt = %q, want the shipped SOUL (%v)", runner.SystemPrompt, err)
 	}
 }
 
@@ -268,28 +248,15 @@ func TestRunnerUsesOwningSpacePromptPerRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer rt.Close()
-	paths := map[string]string{}
-	for _, id := range []string{"minako", "souma", "nova"} {
-		paths[id] = filepath.Join(dir, id+".md")
-		if err := os.WriteFile(paths[id], []byte(id+" soul"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	save := func(foreground string) {
+	save := func(id, soul string) {
 		t.Helper()
-		data, err := json.Marshal(map[string]any{
-			"app":               map[string]string{"personaId": foreground},
-			"systemPromptPath":  paths[foreground],
-			"systemPromptPaths": paths,
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, "cometline-desktop.json"), data, 0o600); err != nil {
+		if _, err := rt.Personas.Save(ctx, persona.SaveRequest{ID: id, Name: id, Soul: soul}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	save("minako")
+	for _, id := range []string{"minako", "souma", "nova"} {
+		save(id, id+" soul")
+	}
 	ws, err := rt.WorkspaceForCommand(ctx, dir)
 	if err != nil {
 		t.Fatal(err)
@@ -302,11 +269,7 @@ func TestRunnerUsesOwningSpacePromptPerRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	paths["nova"] = filepath.Join(dir, "edited.md")
-	if err := os.WriteFile(paths["nova"], []byte("edited nova soul"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	save("souma")
+	save("nova", "edited nova soul")
 	next, err := rt.RunnerForInbox(sess, dir, nil, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -412,5 +375,88 @@ func TestRuntimeProviderForSessionUsesMultiProviderEntry(t *testing.T) {
 	_, err = rt.ProviderForSession(sess)
 	if err != nil {
 		t.Fatalf("ProviderForSession() error = %v", err)
+	}
+}
+func TestRuntimeReloadUpdatesSystemPromptFromSettings(t *testing.T) {
+	ctx := context.Background()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("ANTHROPIC_API_KEY", "test-key")
+
+	soulA := filepath.Join(home, "SOUL_A.md")
+	soulB := filepath.Join(home, "SOUL_B.md")
+	if err := os.WriteFile(soulA, []byte("persona A soul\n"), 0o600); err != nil {
+		t.Fatalf("write soul A: %v", err)
+	}
+	if err := os.WriteFile(soulB, []byte("persona B soul\n"), 0o600); err != nil {
+		t.Fatalf("write soul B: %v", err)
+	}
+
+	settingsPath := filepath.Join(home, ".cometmind", "cometline-settings.json")
+	if err := os.MkdirAll(filepath.Dir(settingsPath), 0o700); err != nil {
+		t.Fatalf("mkdir settings dir: %v", err)
+	}
+	writeSettings := func(promptPath string) {
+		t.Helper()
+		body := []byte(`{"providers":[{"id":"anthropic","name":"Anthropic","method":"anthropic","enabled":true,"apiKey":"test-key","selectedModel":"claude-sonnet-4-5","models":["claude-sonnet-4-5"],"enabledModels":["claude-sonnet-4-5"]}],"defaultProviderId":"anthropic","defaultModelId":"claude-sonnet-4-5","cometmind":{"systemPromptPath":"` + promptPath + `"}}`)
+		if err := os.WriteFile(settingsPath, body, 0o600); err != nil {
+			t.Fatalf("write settings: %v", err)
+		}
+	}
+	writeSettings(soulA)
+
+	rt, err := New(ctx)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	defer rt.Close()
+	if rt.SystemPrompt != "persona A soul" {
+		t.Fatalf("SystemPrompt = %q, want persona A soul", rt.SystemPrompt)
+	}
+
+	writeSettings(soulB)
+	if err := rt.Reload(ctx); err != nil {
+		t.Fatalf("Reload() error = %v", err)
+	}
+	if rt.SystemPrompt != "persona B soul" {
+		t.Fatalf("after Reload SystemPrompt = %q, want persona B soul", rt.SystemPrompt)
+	}
+
+	ws, err := rt.WorkspaceForCommand(ctx, t.TempDir())
+	if err != nil {
+		t.Fatalf("WorkspaceForCommand() error = %v", err)
+	}
+	sess, err := rt.Sessions.NewSession(ctx, ws.ID, rt.Config.DefaultModelID, rt.Config.DefaultProviderID)
+	if err != nil {
+		t.Fatalf("NewSession() error = %v", err)
+	}
+	runner, err := rt.RunnerFor(sess, ws.Path)
+	if err != nil {
+		t.Fatalf("RunnerFor() error = %v", err)
+	}
+	if runner.SystemPrompt != "persona B soul" {
+		t.Fatalf("runner.SystemPrompt = %q, want persona B soul", runner.SystemPrompt)
+	}
+	if _, err := rt.Personas.SaveFromAgent(ctx, "orb", persona.AgentChange{ID: "orb", Name: "Orby"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := rt.soulFor("orb"); err != nil || got != "persona B soul" {
+		t.Fatalf("renamed persona prompt = %q, %v", got, err)
+	}
+	writeSettings(soulA)
+	if err := rt.Reload(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := rt.soulFor("orb"); err != nil || got != "persona A soul" {
+		t.Fatalf("renamed persona prompt after reload = %q, %v", got, err)
+	}
+	if cfg, err := (Options{Desktop: true}).loadConfig(); err != nil || cfg.StoredPromptPath != "" {
+		t.Fatalf("desktop runtime kept the stored prompt path (%v)", err)
+	}
+	if _, err := rt.Personas.Save(ctx, persona.SaveRequest{ID: "orb", Name: "Orb", Soul: "saved soul"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := rt.soulFor("orb"); err != nil || got != "saved soul" {
+		t.Fatalf("saved persona prompt = %q, %v", got, err)
 	}
 }

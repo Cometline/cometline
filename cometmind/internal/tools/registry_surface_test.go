@@ -44,7 +44,6 @@ func TestDefaultRegistryCoversFamilySpecs(t *testing.T) {
 		"spawn_general_agent": {}, "wait_subagents": {}, "delegate_coding_task": {},
 		"update_todos": {}, "ask_user": {},
 		"search_space": {}, "read_space_session": {}, "handoff_space": {}, "save_persona": {},
-		"propose_soul_update": {},
 	}
 
 	for name := range specNames {

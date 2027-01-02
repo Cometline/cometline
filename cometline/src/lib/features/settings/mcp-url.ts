@@ -1,4 +1,5 @@
 import type { MCPServerConfig } from '#lib/cometmind-settings.js';
+import { isStoredSecret } from '#lib/stored-secret.js';
 
 const API_KEY_HEADER = /^(?:[a-z0-9]+_)*(?:api[_-]?key|api[_-]?token|access[_-]?token|token|key)$/i;
 
@@ -128,7 +129,10 @@ export function normalizeHttpConnection(
 			continue;
 		}
 
-		const foldable = !hasQuery && looksLikeApiKeyHeader(cleanName);
+		// Only CometMind knows a stored value, so it stays a header. CometMind
+		// redacts the value of a key moved into the URL.
+		const foldable =
+			!hasQuery && !isStoredSecret(cleanValue) && looksLikeApiKeyHeader(cleanName);
 		if (foldable) {
 			const folded = appendQueryParam(nextUrl, cleanName, cleanValue);
 			if (folded !== nextUrl) {

@@ -105,7 +105,7 @@ func UpdateDefaultModel(providerID, modelID string) error {
 	if err != nil {
 		return err
 	}
-	data, err := os.ReadFile(settingsPath)
+	data, err := paths.ReadFile(settingsPath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return fmt.Errorf("settings file does not exist at %s", settingsPath)
@@ -164,7 +164,7 @@ func readCometlineSettingsJSON() (cometlineSettingsJSON, error) {
 	if err != nil {
 		return cometlineSettingsJSON{}, err
 	}
-	data, err := os.ReadFile(settingsPath)
+	data, err := paths.ReadFile(settingsPath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return cometlineSettingsJSON{}, fmt.Errorf("settings file does not exist at %s", settingsPath)

@@ -89,7 +89,7 @@ func personaRouter(t *testing.T, rt *runtime.Runtime, id string) (*gateway.Route
 	runner := &recordingRunner{}
 	router.Runner = runner
 	router.SetReplyHandler(func(context.Context, gateway.OutboundMessage) error { return nil })
-	if err := scopeGatewayToPersona(router, id); err != nil {
+	if err := scopeGatewayToPersona(context.Background(), rt, router, id); err != nil {
 		t.Fatal(err)
 	}
 	return router, runner
@@ -191,7 +191,7 @@ func TestPersonaGatewayDefaultsWorkspace(t *testing.T) {
 	if router, _ := personaRouter(t, rt, "kitty"); router.DiscordConfig().WorkspacePath != filepath.Join(home, "Cometline") {
 		t.Fatalf("workspace = %q, want ~/Cometline", router.DiscordConfig().WorkspacePath)
 	}
-	if err := scopeGatewayToPersona(newGatewayRouter(rt, nil), "missing"); err == nil {
+	if err := scopeGatewayToPersona(context.Background(), rt, newGatewayRouter(rt, nil), "missing"); err == nil {
 		t.Fatal("expected an error for an unknown persona")
 	}
 }

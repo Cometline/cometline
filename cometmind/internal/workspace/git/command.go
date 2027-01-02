@@ -72,17 +72,20 @@ func branchInfo(ctx context.Context, workspace string) (branch, upstream string)
 	return branch, upstream
 }
 
+// gitCommand avoids interactive prompts and locale-dependent noise. Hooks
+// and filters from repository config run under the agent guard.
+func gitCommand(ctx context.Context, dir string, args []string) (*exec.Cmd, error) {
+	env := append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "LC_ALL=C")
+	return process.GuardedCommand(ctx, dir, env, "git", args...)
+}
+
 func runGit(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, DefaultTimeout)
 	defer cancel()
-	cmd := process.CommandContext(ctx, "git", args...)
-	cmd.Dir = dir
-	// Avoid interactive prompts and locale-dependent noise.
-	cmd.Env = append(os.Environ(),
-		"GIT_TERMINAL_PROMPT=0",
-		"GIT_OPTIONAL_LOCKS=0",
-		"LC_ALL=C",
-	)
+	cmd, err := gitCommand(ctx, dir, args)
+	if err != nil {
+		return nil, err
+	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -103,17 +106,14 @@ func runGit(ctx context.Context, dir string, args ...string) ([]byte, error) {
 func runGitAllowExit1(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, DefaultTimeout)
 	defer cancel()
-	cmd := process.CommandContext(ctx, "git", args...)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(),
-		"GIT_TERMINAL_PROMPT=0",
-		"GIT_OPTIONAL_LOCKS=0",
-		"LC_ALL=C",
-	)
+	cmd, err := gitCommand(ctx, dir, args)
+	if err != nil {
+		return nil, err
+	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	err := cmd.Run()
+	err = cmd.Run()
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("git %s: timeout", strings.Join(args, " "))

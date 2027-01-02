@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cometline/cometline/cometmind/internal/paths"
+
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/gateway"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
@@ -294,7 +296,7 @@ func (a *Adapter) Deliver(ctx context.Context, msg gateway.OutboundMessage) erro
 		if strings.TrimSpace(img.Path) == "" {
 			continue
 		}
-		data, err := os.ReadFile(img.Path)
+		data, err := paths.ReadFileNoFollow(img.Path)
 		if err != nil {
 			return err
 		}

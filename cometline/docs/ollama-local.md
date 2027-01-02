@@ -50,4 +50,4 @@ Changing the embedding model starts a cancellable background re-embed when exist
 
 ## Advanced custom pull
 
-Settings → Ollama Local → advanced custom pull accepts a validated `model:tag` and streams progress through Electron main. Arbitrary URLs and shell commands are rejected.
+Settings → Ollama Local → advanced custom pull accepts a validated `model:tag` and streams progress through CometMind (`POST /api/v1/ollama/pulls`). Arbitrary URLs and shell commands are rejected.

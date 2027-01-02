@@ -29,6 +29,8 @@ type RunnerOptions struct {
 	// hosted marks a runner built for the turn service, which can deliver
 	// handoff results.
 	hosted bool
+	// trustedGateway lets a gateway runner change personas.
+	trustedGateway bool
 }
 
 // RunnerFor returns an agent runner wired for a specific session and workspace
@@ -57,16 +59,14 @@ func (r *Runtime) RunnerForGateway(sess session.Session, workspacePath, platform
 }
 
 // RunnerForGatewayMode is RunnerForGateway with an explicit turn mode.
-func (r *Runtime) RunnerForGatewayMode(sess session.Session, workspacePath, platform, sourceChannelID string, mode session.AgentMode) (*agent.Runner, error) {
-	return r.runnerFor(sess, workspacePath, RunnerOptions{Platform: platform, SourceChannelID: sourceChannelID, AgentMode: mode})
+// allowlisted says the gateway admits only listed users; without that the
+// runner cannot change personas.
+func (r *Runtime) RunnerForGatewayMode(sess session.Session, workspacePath, platform, sourceChannelID string, mode session.AgentMode, allowlisted bool) (*agent.Runner, error) {
+	return r.runnerFor(sess, workspacePath, RunnerOptions{Platform: platform, SourceChannelID: sourceChannelID, AgentMode: mode, trustedGateway: allowlisted})
 }
 
 func (r *Runtime) sessionPrompt(sess session.Session, instructions string) (string, error) {
-	path, err := r.Config.SystemPromptPathForSpace(sess.PersonaID)
-	if err != nil {
-		return "", err
-	}
-	soul, err := loadSystemPrompt(path)
+	soul, err := r.soulFor(sess.PersonaID)
 	if err != nil {
 		return "", err
 	}
@@ -111,6 +111,9 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 			}
 		}
 		regOpts := r.toolRegistryOptions(skillRegistry, sess.ID, platform, opts.SourceChannelID, agentMode)
+		if platform != jobs.PlatformDesktop && !opts.trustedGateway {
+			regOpts.Personas = nil
+		}
 		if opts.hosted && r.handoffs != nil {
 			regOpts.Handoff = r.handoffs.Ask
 		}
@@ -126,6 +129,7 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 		Jobs:                 r.Jobs,
 		MaxSteps:             maxSteps,
 		SystemPrompt:         prompt,
+		People:               r.people,
 		AgentMode:            agentMode,
 		SkillIndex:           skillIndexForMode(skillRegistry, agentMode),
 		SubagentOrchestrator: r.subagentOrchestratorForRunner(opts.Subagent),
@@ -193,6 +197,7 @@ func (r *Runtime) toolRegistryOptions(skillRegistry skills.Registry, sessionID, 
 		MemoryEvents:       r.Events,
 		SessionID:          sessionID,
 		SpaceSessions:      r.Sessions,
+		Personas:           r.personaTools(),
 		JobPlatform:        platform,
 		JobSourceChannelID: sourceChannelID,
 		AgentMode:          mode,
@@ -200,7 +205,7 @@ func (r *Runtime) toolRegistryOptions(skillRegistry skills.Registry, sessionID, 
 		BrowserSearchToken: os.Getenv("COMETLINE_BROWSER_SEARCH_TOKEN"),
 		ScreenCaptureURL:   os.Getenv("COMETLINE_SCREEN_CAPTURE_URL"),
 		ScreenCaptureToken: os.Getenv("COMETLINE_SCREEN_CAPTURE_TOKEN"),
-		SettingsRuntime:    r,
+		SettingsRuntime:    r.settingsTools(),
 		RunnerFactory: func(child session.Session, workspaceRoot string, maxSteps int, mode tools.SubagentMode) (tools.AgentLoopRunner, error) {
 			return r.SubagentRunnerFor(child, workspaceRoot, maxSteps, mode)
 		},
@@ -228,6 +233,7 @@ func (r *Runtime) runHiddenChild(ctx context.Context, child session.Session, reg
 		Registry:     registry,
 		MaxSteps:     maxSteps,
 		SystemPrompt: prompt,
+		People:       r.people,
 	}
 	return runRunnerQuiet(ctx, runner, session.AgentTurnFromSession(child))
 }
@@ -267,6 +273,7 @@ func (r *Runtime) RunnerForInbox(sess session.Session, workspacePath string, reg
 		Jobs:         r.Jobs,
 		MaxSteps:     maxSteps,
 		SystemPrompt: prompt,
+		People:       r.people,
 		SkillIndex:   r.SkillsForWorkspace(workspacePath).PromptIndex(),
 		JobIndex:     tools.JobPromptIndex(workspacePath, jobs.PlatformDesktop),
 		MemorySem:    r.memorySem,

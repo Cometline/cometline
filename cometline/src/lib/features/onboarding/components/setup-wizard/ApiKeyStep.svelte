@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { CircleCheck, ExternalLink, LoaderCircle, LogIn, RefreshCw } from '@lucide/svelte';
+	import SecretInput from '#lib/features/settings/components/SecretInput.svelte';
 	import SettingsButton from '#lib/features/settings/components/SettingsButton.svelte';
 	import SettingsField from '#lib/features/settings/components/SettingsField.svelte';
 	import OllamaRuntimeStatus from '#lib/features/settings/components/providers/OllamaRuntimeStatus.svelte';
@@ -41,7 +42,6 @@
 	status: { authenticated: boolean; error?: string } | undefined,
 	starting: boolean,
 	checking: boolean,
-	available: boolean,
 	start: () => Promise<void>,
 	refresh: () => Promise<void>
 )}
@@ -51,8 +51,6 @@
 				<CircleCheck size={15} /> Signed in with {service}.
 			{:else if starting}
 				Finish signing in with {service} in your browser.
-			{:else if !available}
-				{service} sign-in is only available in the desktop app.
 			{:else}
 				{status?.error ?? 'Not signed in yet.'}
 			{/if}
@@ -61,12 +59,12 @@
 			<SettingsButton
 				variant={status?.authenticated ? 'secondary' : 'primary'}
 				onclick={start}
-				disabled={starting || !available}
+				disabled={starting}
 			>
 				{#if starting}<LoaderCircle size={14} class="spin" />{:else}<LogIn size={14} />{/if}
 				{status?.authenticated ? 'Sign in again' : `Sign in with ${service}`}
 			</SettingsButton>
-			<SettingsButton onclick={refresh} disabled={checking || !available}>
+			<SettingsButton onclick={refresh} disabled={checking}>
 				{#if checking}<LoaderCircle size={14} class="spin" />{:else}<RefreshCw
 						size={14}
 					/>{/if}
@@ -99,28 +97,26 @@
 	{#if provider.method === 'codex'}
 		<StepIntro>
 			Use your ChatGPT Plus or Pro subscription. You sign in through the browser, and
-			Cometline keeps the session on this computer. No API key needed.
+			CometMind keeps the session on its host. No API key needed.
 		</StepIntro>
 		{@render signIn(
 			'ChatGPT',
 			auth.codexAuthStatus,
 			auth.startingCodexLogin,
 			auth.checkingCodexAuth,
-			Boolean(window.electronAPI?.startCodexLogin),
 			auth.startCodexLogin,
 			auth.refreshCodexAuthStatus
 		)}
 	{:else if provider.method === 'xai'}
 		<StepIntro>
 			Use your SuperGrok or X Premium subscription. You sign in through the browser, and
-			Cometline keeps the session on this computer. No API key needed.
+			CometMind keeps the session on its host. No API key needed.
 		</StepIntro>
 		{@render signIn(
 			'Grok',
 			auth.xaiAuthStatus,
 			auth.startingXaiLogin,
 			auth.checkingXaiAuth,
-			Boolean(window.electronAPI?.startXaiLogin),
 			auth.startXaiLogin,
 			auth.refreshXaiAuthStatus
 		)}
@@ -163,16 +159,15 @@
 			{/if}
 			<SettingsField label="API key">
 				<div class="setup-wizard-inline">
-					<input
-						type={wizard.showApiKey ? 'text' : 'password'}
-						placeholder="Paste your API key"
-						spellcheck="false"
-						autocomplete="off"
-						value={provider.apiKey}
-						oninput={(e) =>
-							wizard.patchProvider(provider.id, { apiKey: e.currentTarget.value })}
-						onkeydown={advanceOnEnter}
-					/>
+					{#key provider.id}
+						<SecretInput
+							type={wizard.showApiKey ? 'text' : 'password'}
+							placeholder="Paste your API key"
+							value={provider.apiKey}
+							onchange={(apiKey) => wizard.patchProvider(provider.id, { apiKey })}
+							onkeydown={advanceOnEnter}
+						/>
+					{/key}
 					<SettingsButton onclick={wizard.toggleShowApiKey}>
 						{wizard.showApiKey ? 'Hide' : 'Show'}
 					</SettingsButton>

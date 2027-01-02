@@ -10,6 +10,10 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+const (
+	ClientTokenScopes clientTokenContextKey = "clientToken.Scopes"
+)
+
 // Defines values for AgentMode.
 const (
 	Auto   AgentMode = "auto"
@@ -658,6 +662,129 @@ func (e ModelCatalogLookupEntryLimitSource) Valid() bool {
 	}
 }
 
+// Defines values for OllamaHealthState.
+const (
+	Healthy     OllamaHealthState = "healthy"
+	Missing     OllamaHealthState = "missing"
+	Unreachable OllamaHealthState = "unreachable"
+)
+
+// Valid indicates whether the value is a known member of the OllamaHealthState enum.
+func (e OllamaHealthState) Valid() bool {
+	switch e {
+	case Healthy:
+		return true
+	case Missing:
+		return true
+	case Unreachable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OllamaPullEventType.
+const (
+	OllamaPullEventTypeError    OllamaPullEventType = "error"
+	OllamaPullEventTypeProgress OllamaPullEventType = "progress"
+	OllamaPullEventTypeResult   OllamaPullEventType = "result"
+)
+
+// Valid indicates whether the value is a known member of the OllamaPullEventType enum.
+func (e OllamaPullEventType) Valid() bool {
+	switch e {
+	case OllamaPullEventTypeError:
+		return true
+	case OllamaPullEventTypeProgress:
+		return true
+	case OllamaPullEventTypeResult:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PatchRuntimeSettingsRequestException.
+const (
+	SetupWizard PatchRuntimeSettingsRequestException = "setup-wizard"
+)
+
+// Valid indicates whether the value is a known member of the PatchRuntimeSettingsRequestException enum.
+func (e PatchRuntimeSettingsRequestException) Valid() bool {
+	switch e {
+	case SetupWizard:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PersonaGlowPresetId.
+const (
+	Blue   PersonaGlowPresetId = "blue"
+	Clay   PersonaGlowPresetId = "clay"
+	Custom PersonaGlowPresetId = "custom"
+	Rose   PersonaGlowPresetId = "rose"
+)
+
+// Valid indicates whether the value is a known member of the PersonaGlowPresetId enum.
+func (e PersonaGlowPresetId) Valid() bool {
+	switch e {
+	case Blue:
+		return true
+	case Clay:
+		return true
+	case Custom:
+		return true
+	case Rose:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderAuthFlowMethod.
+const (
+	ProviderAuthFlowMethodBrowser ProviderAuthFlowMethod = "browser"
+	ProviderAuthFlowMethodDevice  ProviderAuthFlowMethod = "device"
+)
+
+// Valid indicates whether the value is a known member of the ProviderAuthFlowMethod enum.
+func (e ProviderAuthFlowMethod) Valid() bool {
+	switch e {
+	case ProviderAuthFlowMethodBrowser:
+		return true
+	case ProviderAuthFlowMethodDevice:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderAuthFlowStatus.
+const (
+	ProviderAuthFlowStatusCancelled ProviderAuthFlowStatus = "cancelled"
+	ProviderAuthFlowStatusFailed    ProviderAuthFlowStatus = "failed"
+	ProviderAuthFlowStatusPending   ProviderAuthFlowStatus = "pending"
+	ProviderAuthFlowStatusSucceeded ProviderAuthFlowStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the ProviderAuthFlowStatus enum.
+func (e ProviderAuthFlowStatus) Valid() bool {
+	switch e {
+	case ProviderAuthFlowStatusCancelled:
+		return true
+	case ProviderAuthFlowStatusFailed:
+		return true
+	case ProviderAuthFlowStatusPending:
+		return true
+	case ProviderAuthFlowStatusSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QueuePoppedEventSource.
 const (
 	QueuePoppedEventSourceHandoff QueuePoppedEventSource = "handoff"
@@ -688,6 +815,54 @@ func (e RunLifecycleEventType) Valid() bool {
 	case RunFinished:
 		return true
 	case RunStarted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RuntimeApplyOutcomeAction.
+const (
+	RuntimeApplyOutcomeActionGateway         RuntimeApplyOutcomeAction = "gateway"
+	RuntimeApplyOutcomeActionReload          RuntimeApplyOutcomeAction = "reload"
+	RuntimeApplyOutcomeActionRestart         RuntimeApplyOutcomeAction = "restart"
+	RuntimeApplyOutcomeActionRestartFallback RuntimeApplyOutcomeAction = "restart-fallback"
+)
+
+// Valid indicates whether the value is a known member of the RuntimeApplyOutcomeAction enum.
+func (e RuntimeApplyOutcomeAction) Valid() bool {
+	switch e {
+	case RuntimeApplyOutcomeActionGateway:
+		return true
+	case RuntimeApplyOutcomeActionReload:
+		return true
+	case RuntimeApplyOutcomeActionRestart:
+		return true
+	case RuntimeApplyOutcomeActionRestartFallback:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RuntimeSettingsResultAction.
+const (
+	RuntimeSettingsResultActionGateway RuntimeSettingsResultAction = "gateway"
+	RuntimeSettingsResultActionNone    RuntimeSettingsResultAction = "none"
+	RuntimeSettingsResultActionReload  RuntimeSettingsResultAction = "reload"
+	RuntimeSettingsResultActionRestart RuntimeSettingsResultAction = "restart"
+)
+
+// Valid indicates whether the value is a known member of the RuntimeSettingsResultAction enum.
+func (e RuntimeSettingsResultAction) Valid() bool {
+	switch e {
+	case RuntimeSettingsResultActionGateway:
+		return true
+	case RuntimeSettingsResultActionNone:
+		return true
+	case RuntimeSettingsResultActionReload:
+		return true
+	case RuntimeSettingsResultActionRestart:
 		return true
 	default:
 		return false
@@ -735,25 +910,25 @@ func (e ScheduledJobResourceSourcePlatform) Valid() bool {
 
 // Defines values for SessionDelegationStatus.
 const (
-	SessionDelegationStatusCancelled SessionDelegationStatus = "cancelled"
-	SessionDelegationStatusCompleted SessionDelegationStatus = "completed"
-	SessionDelegationStatusFailed    SessionDelegationStatus = "failed"
-	SessionDelegationStatusPending   SessionDelegationStatus = "pending"
-	SessionDelegationStatusRunning   SessionDelegationStatus = "running"
+	Cancelled SessionDelegationStatus = "cancelled"
+	Completed SessionDelegationStatus = "completed"
+	Failed    SessionDelegationStatus = "failed"
+	Pending   SessionDelegationStatus = "pending"
+	Running   SessionDelegationStatus = "running"
 )
 
 // Valid indicates whether the value is a known member of the SessionDelegationStatus enum.
 func (e SessionDelegationStatus) Valid() bool {
 	switch e {
-	case SessionDelegationStatusCancelled:
+	case Cancelled:
 		return true
-	case SessionDelegationStatusCompleted:
+	case Completed:
 		return true
-	case SessionDelegationStatusFailed:
+	case Failed:
 		return true
-	case SessionDelegationStatusPending:
+	case Pending:
 		return true
-	case SessionDelegationStatusRunning:
+	case Running:
 		return true
 	default:
 		return false
@@ -777,16 +952,16 @@ func (e SessionGatewayPlatform) Valid() bool {
 
 // Defines values for SessionOrigin.
 const (
-	Autonomy SessionOrigin = "autonomy"
-	User     SessionOrigin = "user"
+	SessionOriginAutonomy SessionOrigin = "autonomy"
+	SessionOriginUser     SessionOrigin = "user"
 )
 
 // Valid indicates whether the value is a known member of the SessionOrigin enum.
 func (e SessionOrigin) Valid() bool {
 	switch e {
-	case Autonomy:
+	case SessionOriginAutonomy:
 		return true
-	case User:
+	case SessionOriginUser:
 		return true
 	default:
 		return false
@@ -877,6 +1052,24 @@ func (e SkillReviewChangeAction) Valid() bool {
 	case Created:
 		return true
 	case Updated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StartProviderAuthFlowRequestMethod.
+const (
+	StartProviderAuthFlowRequestMethodBrowser StartProviderAuthFlowRequestMethod = "browser"
+	StartProviderAuthFlowRequestMethodDevice  StartProviderAuthFlowRequestMethod = "device"
+)
+
+// Valid indicates whether the value is a known member of the StartProviderAuthFlowRequestMethod enum.
+func (e StartProviderAuthFlowRequestMethod) Valid() bool {
+	switch e {
+	case StartProviderAuthFlowRequestMethodBrowser:
+		return true
+	case StartProviderAuthFlowRequestMethodDevice:
 		return true
 	default:
 		return false
@@ -1412,6 +1605,16 @@ type CreateWorkspaceRequest struct {
 	WorkspacePath string `json:"workspace_path"`
 }
 
+// CursorMcpImportRequest defines model for CursorMcpImportRequest.
+type CursorMcpImportRequest struct {
+	ExistingIds *[]string `json:"existing_ids,omitempty"`
+}
+
+// CursorMcpImportResponse MCP server entries in the settings document shape, each with an importToken to send back when saving.
+type CursorMcpImportResponse struct {
+	Servers []map[string]interface{} `json:"servers"`
+}
+
 // DoneEvent defines model for DoneEvent.
 type DoneEvent struct {
 	Type string `json:"type"`
@@ -1432,10 +1635,35 @@ type ErrorResponse struct {
 	} `json:"error"`
 }
 
+// FetchProviderModelsRequest An omitted or __REDACTED__ api_key uses the key stored for provider_id, provided method and base_url match the stored ones.
+type FetchProviderModelsRequest struct {
+	ApiKey     *string `json:"api_key,omitempty"`
+	BaseUrl    *string `json:"base_url,omitempty"`
+	Method     string  `json:"method"`
+	ProviderId *string `json:"provider_id,omitempty"`
+}
+
+// FetchProviderModelsResponse defines model for FetchProviderModelsResponse.
+type FetchProviderModelsResponse struct {
+	Models []string `json:"models"`
+}
+
 // ForkSessionRequest defines model for ForkSessionRequest.
 type ForkSessionRequest struct {
 	// WorkspacePath Absolute filesystem path for the forked session's workspace root.
 	WorkspacePath string `json:"workspace_path"`
+}
+
+// GatewayList defines model for GatewayList.
+type GatewayList struct {
+	Gateways []GatewayStatus `json:"gateways"`
+}
+
+// GatewayStatus defines model for GatewayStatus.
+type GatewayStatus struct {
+	Error     *string `json:"error,omitempty"`
+	PersonaId string  `json:"persona_id"`
+	Running   bool    `json:"running"`
 }
 
 // HandoffCard defines model for HandoffCard.
@@ -2009,6 +2237,180 @@ type ModelCatalogLookupResponse struct {
 	Models []ModelCatalogLookupEntry `json:"models"`
 }
 
+// OllamaHealth defines model for OllamaHealth.
+type OllamaHealth struct {
+	BaseUrl string            `json:"base_url"`
+	Error   *string           `json:"error,omitempty"`
+	Ok      bool              `json:"ok"`
+	State   OllamaHealthState `json:"state"`
+	Version *string           `json:"version,omitempty"`
+}
+
+// OllamaHealthState defines model for OllamaHealth.State.
+type OllamaHealthState string
+
+// OllamaModel defines model for OllamaModel.
+type OllamaModel struct {
+	Digest     *string `json:"digest,omitempty"`
+	ModifiedAt *string `json:"modified_at,omitempty"`
+	Name       string  `json:"name"`
+	Size       *int64  `json:"size,omitempty"`
+}
+
+// OllamaModelList defines model for OllamaModelList.
+type OllamaModelList struct {
+	BaseUrl string        `json:"base_url"`
+	Models  []OllamaModel `json:"models"`
+}
+
+// OllamaPullCancellation defines model for OllamaPullCancellation.
+type OllamaPullCancellation struct {
+	Cancelled bool    `json:"cancelled"`
+	Model     *string `json:"model,omitempty"`
+}
+
+// OllamaPullEvent defines model for OllamaPullEvent.
+type OllamaPullEvent struct {
+	Completed *int64              `json:"completed,omitempty"`
+	Done      *bool               `json:"done,omitempty"`
+	Error     *string             `json:"error,omitempty"`
+	Model     *string             `json:"model,omitempty"`
+	Models    *[]OllamaModel      `json:"models,omitempty"`
+	Percent   *int                `json:"percent,omitempty"`
+	Status    *string             `json:"status,omitempty"`
+	Total     *int64              `json:"total,omitempty"`
+	Type      OllamaPullEventType `json:"type"`
+}
+
+// OllamaPullEventType defines model for OllamaPullEvent.Type.
+type OllamaPullEventType string
+
+// OllamaPullRequest Give catalog_id or model.
+type OllamaPullRequest struct {
+	BaseUrl   *string `json:"base_url,omitempty"`
+	CatalogId *string `json:"catalog_id,omitempty"`
+	Model     *string `json:"model,omitempty"`
+}
+
+// PatchRuntimeSettingsRequest patch is a JSON merge patch (RFC 7386). providers and cometmind.mcp.servers also accept an object keyed by id, which merges into single items and removes items set to null. base_revision rejects the patch with 409 if settings changed since. exception setup-wizard always restarts. A redacted secret with no stored value is rejected.
+type PatchRuntimeSettingsRequest struct {
+	BaseRevision *string                               `json:"base_revision,omitempty"`
+	Exception    *PatchRuntimeSettingsRequestException `json:"exception,omitempty"`
+
+	// Patch The runtime settings document: providers, defaultProviderId, defaultModelId, and cometmind.*. Keys keep the camelCase names of cometline-settings.json. Secrets (API keys, tokens, MCP env and header values) are write-only. A stored secret reads as __REDACTED__ and an unset one as "". On write, an omitted or __REDACTED__ secret keeps the stored value and "" clears it.
+	Patch RuntimeSettingsDocument `json:"patch"`
+}
+
+// PatchRuntimeSettingsRequestException defines model for PatchRuntimeSettingsRequest.Exception.
+type PatchRuntimeSettingsRequestException string
+
+// Persona One persona with defaults applied. avatar_token is empty when an uploaded image is used; avatar_revision changes with that image.
+type Persona struct {
+	AvatarRevision string `json:"avatar_revision"`
+	AvatarToken    string `json:"avatar_token"`
+
+	// Builtin True for personas that ship with CometMind.
+	Builtin    *bool  `json:"builtin,omitempty"`
+	CanDelete  bool   `json:"can_delete"`
+	CanInstall bool   `json:"can_install"`
+	CanReset   bool   `json:"can_reset"`
+	CreatedAt  int64  `json:"created_at"`
+	Id         string `json:"id"`
+	Job        string `json:"job"`
+	Name       string `json:"name"`
+	Saved      bool   `json:"saved"`
+}
+
+// PersonaAvatar defines model for PersonaAvatar.
+type PersonaAvatar struct {
+	DataUrl  string `json:"data_url"`
+	Revision string `json:"revision"`
+}
+
+// PersonaDiscord bot_token is write-only. Responses carry __REDACTED__ when one is stored. In a patch, an omitted or sentinel value keeps the stored token and an empty string clears it.
+type PersonaDiscord struct {
+	AllowedChannels []string `json:"allowed_channels"`
+	AllowedUsers    []string `json:"allowed_users"`
+	BotToken        *string  `json:"bot_token,omitempty"`
+	BotTokenEnv     string   `json:"bot_token_env"`
+	Enabled         bool     `json:"enabled"`
+	ModelId         string   `json:"model_id"`
+	ProviderId      string   `json:"provider_id"`
+	RequireMention  bool     `json:"require_mention"`
+	WorkspacePath   string   `json:"workspace_path"`
+}
+
+// PersonaGlow defines model for PersonaGlow.
+type PersonaGlow struct {
+	CustomPreset *PersonaGlowColors  `json:"custom_preset,omitempty"`
+	GlowColor    string              `json:"glow_color"`
+	PresetId     PersonaGlowPresetId `json:"preset_id"`
+	RingColor    string              `json:"ring_color"`
+}
+
+// PersonaGlowPresetId defines model for PersonaGlow.PresetId.
+type PersonaGlowPresetId string
+
+// PersonaGlowColors defines model for PersonaGlowColors.
+type PersonaGlowColors struct {
+	GlowColor string `json:"glow_color"`
+	RingColor string `json:"ring_color"`
+}
+
+// PersonaModel defines model for PersonaModel.
+type PersonaModel struct {
+	ModelId    string `json:"model_id"`
+	ProviderId string `json:"provider_id"`
+}
+
+// PersonaPreferenceChanges An absent field is untouched. null clears the field.
+type PersonaPreferenceChanges struct {
+	DefaultModel *any `json:"default_model,omitempty"`
+	Discord      *any `json:"discord,omitempty"`
+	Glow         *any `json:"glow,omitempty"`
+}
+
+// PersonaPreferencePatch expected rejects the patch with 409 when a changed field no longer matches. import_key marks a one-time import of a model choice a client kept locally.
+type PersonaPreferencePatch struct {
+	// Changes An absent field is untouched. null clears the field.
+	Changes PersonaPreferenceChanges `json:"changes"`
+
+	// Expected An absent field is untouched. null clears the field.
+	Expected  *PersonaPreferenceChanges `json:"expected,omitempty"`
+	ImportKey *string                   `json:"import_key,omitempty"`
+}
+
+// PersonaPreferences defines model for PersonaPreferences.
+type PersonaPreferences struct {
+	DefaultModel *PersonaModel `json:"default_model,omitempty"`
+
+	// Discord bot_token is write-only. Responses carry __REDACTED__ when one is stored. In a patch, an omitted or sentinel value keeps the stored token and an empty string clears it.
+	Discord       *PersonaDiscord `json:"discord,omitempty"`
+	Glow          *PersonaGlow    `json:"glow,omitempty"`
+	LegacyModelId *string         `json:"legacy_model_id,omitempty"`
+	ModelImported *bool           `json:"model_imported,omitempty"`
+}
+
+// PersonaRoster members are the installed personas in display order. spaces adds built-ins that are not installed but may own sessions. Secrets are replaced by the sentinel __REDACTED__.
+type PersonaRoster struct {
+	DefaultId   string                        `json:"default_id"`
+	Members     []Persona                     `json:"members"`
+	Preferences map[string]PersonaPreferences `json:"preferences"`
+	Revision    int64                         `json:"revision"`
+	Spaces      []Persona                     `json:"spaces"`
+}
+
+// PersonaSoul defines model for PersonaSoul.
+type PersonaSoul struct {
+	Content string `json:"content"`
+}
+
+// PersonasChangedEvent defines model for PersonasChangedEvent.
+type PersonasChangedEvent struct {
+	PersonaId *string `json:"persona_id,omitempty"`
+	Type      string  `json:"type"`
+}
+
 // PostMessageRequest defines model for PostMessageRequest.
 type PostMessageRequest struct {
 	// AgentMode Optional per-turn agent mode override. When omitted, the session's
@@ -2042,6 +2444,40 @@ type PostMessageRequest struct {
 	// captured in the in-app workspace panel since the previous message. File
 	// contexts may use empty content for path-only viewing references.
 	WebContexts *[]WebContext `json:"web_contexts,omitempty"`
+}
+
+// ProviderAuthFlow defines model for ProviderAuthFlow.
+type ProviderAuthFlow struct {
+	// CallbackListening Whether the CometMind host catches the browser redirect itself.
+	CallbackListening bool                   `json:"callback_listening"`
+	Error             *string                `json:"error,omitempty"`
+	ExpiresAt         int64                  `json:"expires_at"`
+	Id                string                 `json:"id"`
+	Method            ProviderAuthFlowMethod `json:"method"`
+	Provider          string                 `json:"provider"`
+	Status            ProviderAuthFlowStatus `json:"status"`
+
+	// Url Page the user opens to sign in.
+	Url string `json:"url"`
+
+	// UserCode Code the user enters in a device flow.
+	UserCode *string `json:"user_code,omitempty"`
+}
+
+// ProviderAuthFlowMethod defines model for ProviderAuthFlow.Method.
+type ProviderAuthFlowMethod string
+
+// ProviderAuthFlowStatus defines model for ProviderAuthFlow.Status.
+type ProviderAuthFlowStatus string
+
+// ProviderAuthStatus defines model for ProviderAuthStatus.
+type ProviderAuthStatus struct {
+	AccountId     *string `json:"account_id,omitempty"`
+	Authenticated bool    `json:"authenticated"`
+
+	// Message Why the provider is not signed in.
+	Message  *string `json:"message,omitempty"`
+	Provider string  `json:"provider"`
 }
 
 // PruneWorkspacesResponse defines model for PruneWorkspacesResponse.
@@ -2118,6 +2554,59 @@ type RunStorageRetentionResponse struct {
 	Status             string `json:"status"`
 	SubagentsDeleted   int    `json:"subagents_deleted"`
 	Vacuumed           bool   `json:"vacuumed"`
+}
+
+// RuntimeApplyOutcome defines model for RuntimeApplyOutcome.
+type RuntimeApplyOutcome struct {
+	Action  RuntimeApplyOutcomeAction `json:"action"`
+	Error   *string                   `json:"error,omitempty"`
+	Healthy bool                      `json:"healthy"`
+}
+
+// RuntimeApplyOutcomeAction defines model for RuntimeApplyOutcome.Action.
+type RuntimeApplyOutcomeAction string
+
+// RuntimeSettingsDocument The runtime settings document: providers, defaultProviderId, defaultModelId, and cometmind.*. Keys keep the camelCase names of cometline-settings.json. Secrets (API keys, tokens, MCP env and header values) are write-only. A stored secret reads as __REDACTED__ and an unset one as "". On write, an omitted or __REDACTED__ secret keeps the stored value and "" clears it.
+type RuntimeSettingsDocument map[string]interface{}
+
+// RuntimeSettingsExport defines model for RuntimeSettingsExport.
+type RuntimeSettingsExport struct {
+	// Settings The runtime settings document: providers, defaultProviderId, defaultModelId, and cometmind.*. Keys keep the camelCase names of cometline-settings.json. Secrets (API keys, tokens, MCP env and header values) are write-only. A stored secret reads as __REDACTED__ and an unset one as "". On write, an omitted or __REDACTED__ secret keeps the stored value and "" clears it.
+	Settings RuntimeSettingsDocument `json:"settings"`
+}
+
+// RuntimeSettingsResult defines model for RuntimeSettingsResult.
+type RuntimeSettingsResult struct {
+	Action   RuntimeSettingsResultAction `json:"action"`
+	Reload   *RuntimeApplyOutcome        `json:"reload,omitempty"`
+	Revision string                      `json:"revision"`
+
+	// Settings The runtime settings document: providers, defaultProviderId, defaultModelId, and cometmind.*. Keys keep the camelCase names of cometline-settings.json. Secrets (API keys, tokens, MCP env and header values) are write-only. A stored secret reads as __REDACTED__ and an unset one as "". On write, an omitted or __REDACTED__ secret keeps the stored value and "" clears it.
+	Settings RuntimeSettingsDocument `json:"settings"`
+}
+
+// RuntimeSettingsResultAction defines model for RuntimeSettingsResult.Action.
+type RuntimeSettingsResultAction string
+
+// RuntimeSettingsSnapshot defines model for RuntimeSettingsSnapshot.
+type RuntimeSettingsSnapshot struct {
+	Revision string `json:"revision"`
+
+	// Settings The runtime settings document: providers, defaultProviderId, defaultModelId, and cometmind.*. Keys keep the camelCase names of cometline-settings.json. Secrets (API keys, tokens, MCP env and header values) are write-only. A stored secret reads as __REDACTED__ and an unset one as "". On write, an omitted or __REDACTED__ secret keeps the stored value and "" clears it.
+	Settings RuntimeSettingsDocument `json:"settings"`
+}
+
+// SavePersonaRequest Omit id to derive one from name. Omitted optional fields keep their stored values. expected_job rejects the save with 409 when the stored job differs.
+type SavePersonaRequest struct {
+	AvatarDataUrl   *string `json:"avatar_data_url,omitempty"`
+	AvatarToken     *string `json:"avatar_token,omitempty"`
+	ExpectedJob     *string `json:"expected_job,omitempty"`
+	Id              *string `json:"id,omitempty"`
+	InstallOnly     *bool   `json:"install_only,omitempty"`
+	Job             *string `json:"job,omitempty"`
+	Name            string  `json:"name"`
+	RequireExisting *bool   `json:"require_existing,omitempty"`
+	Soul            string  `json:"soul"`
 }
 
 // ScheduledJobResource defines model for ScheduledJobResource.
@@ -2242,6 +2731,12 @@ type SessionListResponse struct {
 	Sessions []Session `json:"sessions"`
 }
 
+// SettingsChangedEvent defines model for SettingsChangedEvent.
+type SettingsChangedEvent struct {
+	Revision string `json:"revision"`
+	Type     string `json:"type"`
+}
+
 // SimpleErrorResponse defines model for SimpleErrorResponse.
 type SimpleErrorResponse struct {
 	Error string `json:"error"`
@@ -2330,6 +2825,27 @@ type SkillReviewUpdatedEvent struct {
 	Type      string              `json:"type"`
 }
 
+// SoulHistory defines model for SoulHistory.
+type SoulHistory struct {
+	History     []SoulHistoryEntry `json:"history"`
+	PersonaId   string             `json:"persona_id"`
+	PersonaName string             `json:"persona_name"`
+}
+
+// SoulHistoryEntry defines model for SoulHistoryEntry.
+type SoulHistoryEntry struct {
+	CreatedAt int64  `json:"created_at"`
+	Id        string `json:"id"`
+
+	// Proposed True for a proposal left pending when SOUL proposals were retired.
+	Proposed *bool `json:"proposed,omitempty"`
+}
+
+// SoulHistoryList defines model for SoulHistoryList.
+type SoulHistoryList struct {
+	Histories []SoulHistory `json:"histories"`
+}
+
 // SpaceSearchHit defines model for SpaceSearchHit.
 type SpaceSearchHit struct {
 	Excerpt   string `json:"excerpt"`
@@ -2341,6 +2857,15 @@ type SpaceSearchHit struct {
 type SpaceSearchResponse struct {
 	Hits []SpaceSearchHit `json:"hits"`
 }
+
+// StartProviderAuthFlowRequest defines model for StartProviderAuthFlowRequest.
+type StartProviderAuthFlowRequest struct {
+	// Method Defaults to browser for codex and device for xai.
+	Method *StartProviderAuthFlowRequestMethod `json:"method,omitempty"`
+}
+
+// StartProviderAuthFlowRequestMethod Defaults to browser for codex and device for xai.
+type StartProviderAuthFlowRequestMethod string
 
 // StatusResponse defines model for StatusResponse.
 type StatusResponse struct {
@@ -2380,6 +2905,11 @@ type SubagentStartedEvent struct {
 	ChildSessionId string `json:"child_session_id"`
 	Purpose        string `json:"purpose"`
 	Type           string `json:"type"`
+}
+
+// SubmitProviderAuthRedirectRequest defines model for SubmitProviderAuthRedirectRequest.
+type SubmitProviderAuthRedirectRequest struct {
+	RedirectUrl string `json:"redirect_url"`
 }
 
 // SyncSkillsResponse defines model for SyncSkillsResponse.
@@ -3029,6 +3559,12 @@ type InternalError = ErrorResponse
 // NotFound defines model for NotFound.
 type NotFound = ErrorResponse
 
+// Unauthorized defines model for Unauthorized.
+type Unauthorized = ErrorResponse
+
+// clientTokenContextKey is the context key for clientToken security scheme
+type clientTokenContextKey string
+
 // ListInboxMessagesParams defines parameters for ListInboxMessages.
 type ListInboxMessagesParams struct {
 	Status *ListInboxMessagesParamsStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -3092,6 +3628,16 @@ type ListMemoriesParams struct {
 type DeleteMemoryParams struct {
 	// PersonaId Restrict deletion to memories owned by this space.
 	PersonaId *string `form:"persona_id,omitempty" json:"persona_id,omitempty"`
+}
+
+// GetOllamaHealthParams defines parameters for GetOllamaHealth.
+type GetOllamaHealthParams struct {
+	BaseUrl *string `form:"base_url,omitempty" json:"base_url,omitempty"`
+}
+
+// ListOllamaModelsParams defines parameters for ListOllamaModels.
+type ListOllamaModelsParams struct {
+	BaseUrl *string `form:"base_url,omitempty" json:"base_url,omitempty"`
 }
 
 // ListScheduledJobsParams defines parameters for ListScheduledJobs.
@@ -3448,6 +3994,24 @@ type PutMemorySettingsJSONRequestBody = MemorySettings
 // LookupModelCatalogJSONRequestBody defines body for LookupModelCatalog for application/json ContentType.
 type LookupModelCatalogJSONRequestBody = ModelCatalogLookupRequest
 
+// PullOllamaModelJSONRequestBody defines body for PullOllamaModel for application/json ContentType.
+type PullOllamaModelJSONRequestBody = OllamaPullRequest
+
+// SavePersonaJSONRequestBody defines body for SavePersona for application/json ContentType.
+type SavePersonaJSONRequestBody = SavePersonaRequest
+
+// PatchPersonaPreferencesJSONRequestBody defines body for PatchPersonaPreferences for application/json ContentType.
+type PatchPersonaPreferencesJSONRequestBody = PersonaPreferencePatch
+
+// StartProviderAuthFlowJSONRequestBody defines body for StartProviderAuthFlow for application/json ContentType.
+type StartProviderAuthFlowJSONRequestBody = StartProviderAuthFlowRequest
+
+// SubmitProviderAuthRedirectJSONRequestBody defines body for SubmitProviderAuthRedirect for application/json ContentType.
+type SubmitProviderAuthRedirectJSONRequestBody = SubmitProviderAuthRedirectRequest
+
+// FetchProviderModelsJSONRequestBody defines body for FetchProviderModels for application/json ContentType.
+type FetchProviderModelsJSONRequestBody = FetchProviderModelsRequest
+
 // CreateScheduledJobJSONRequestBody defines body for CreateScheduledJob for application/json ContentType.
 type CreateScheduledJobJSONRequestBody = CreateScheduledJobRequest
 
@@ -3471,6 +4035,15 @@ type CreateHandoffJSONRequestBody = CreateHandoffRequest
 
 // PostSessionMessageJSONRequestBody defines body for PostSessionMessage for application/json ContentType.
 type PostSessionMessageJSONRequestBody = PostMessageRequest
+
+// PatchRuntimeSettingsJSONRequestBody defines body for PatchRuntimeSettings for application/json ContentType.
+type PatchRuntimeSettingsJSONRequestBody = PatchRuntimeSettingsRequest
+
+// ImportRuntimeSettingsJSONRequestBody defines body for ImportRuntimeSettings for application/json ContentType.
+type ImportRuntimeSettingsJSONRequestBody = RuntimeSettingsExport
+
+// PreviewCursorMcpImportJSONRequestBody defines body for PreviewCursorMcpImport for application/json ContentType.
+type PreviewCursorMcpImportJSONRequestBody = CursorMcpImportRequest
 
 // UpdateSkillDraftJSONRequestBody defines body for UpdateSkillDraft for application/json ContentType.
 type UpdateSkillDraftJSONRequestBody = UpdateSkillDraftRequest
@@ -4257,6 +4830,58 @@ func (t *StreamEvent) MergeQueuePoppedEvent(v QueuePoppedEvent) error {
 	return err
 }
 
+// AsSettingsChangedEvent returns the union data inside the StreamEvent as a SettingsChangedEvent
+func (t StreamEvent) AsSettingsChangedEvent() (SettingsChangedEvent, error) {
+	var body SettingsChangedEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSettingsChangedEvent overwrites any union data inside the StreamEvent as the provided SettingsChangedEvent
+func (t *StreamEvent) FromSettingsChangedEvent(v SettingsChangedEvent) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeSettingsChangedEvent performs a merge with any union data inside the StreamEvent, using the provided SettingsChangedEvent
+func (t *StreamEvent) MergeSettingsChangedEvent(v SettingsChangedEvent) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPersonasChangedEvent returns the union data inside the StreamEvent as a PersonasChangedEvent
+func (t StreamEvent) AsPersonasChangedEvent() (PersonasChangedEvent, error) {
+	var body PersonasChangedEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPersonasChangedEvent overwrites any union data inside the StreamEvent as the provided PersonasChangedEvent
+func (t *StreamEvent) FromPersonasChangedEvent(v PersonasChangedEvent) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePersonasChangedEvent performs a merge with any union data inside the StreamEvent, using the provided PersonasChangedEvent
+func (t *StreamEvent) MergePersonasChangedEvent(v PersonasChangedEvent) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t StreamEvent) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"type"`
@@ -4291,6 +4916,8 @@ func (t StreamEvent) ValueByDiscriminator() (interface{}, error) {
 		return t.AsMemoryInjectedEvent()
 	case "memory_updated":
 		return t.AsMemoryUpdatedEvent()
+	case "personas_changed":
+		return t.AsPersonasChangedEvent()
 	case "queue_popped":
 		return t.AsQueuePoppedEvent()
 	case "reasoning_delta":
@@ -4303,6 +4930,8 @@ func (t StreamEvent) ValueByDiscriminator() (interface{}, error) {
 		return t.AsRunLifecycleEvent()
 	case "session_cleared":
 		return t.AsSessionClearedEvent()
+	case "settings_changed":
+		return t.AsSettingsChangedEvent()
 	case "skill_curator_deleted":
 		return t.AsSkillCuratorDeletedEvent()
 	case "skill_curator_merged":

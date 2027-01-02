@@ -15,7 +15,7 @@ Use the map below to find the source file for your change. Some tools generate c
 cometmind/openapi.yaml          → TS client + Go types
 cometmind/internal/db/schema.sql → sqlc Go queries
 cometmind/internal/event/event.go → SSE wire format (mirrored in openapi.yaml)
-cometline/src/lib/features/settings/schema.ts → generated JSON schema for Electron validation
+cometline/src/lib/features/settings/schema.ts → must match cometmind/internal/runtimesettings/defaults.json
 ```
 
 **Rule:** Edit the source and run the generator. The next run will overwrite any changes you make directly to a generated file.
@@ -77,7 +77,7 @@ Each SSE event arrives as a JSON object. The receiver uses the `type` field to t
 
 **Context and memory:** `context_budget`, `memory_injected`, `memory_updated`, `memory_compaction_completed`
 
-**Runtime notifications:** `inbox_message_created`, `inbox_message_archived`
+**Runtime notifications:** `inbox_message_created`, `inbox_message_archived`, `personas_changed`, `settings_changed`
 
 **Media:** `assistant_image`
 
@@ -175,16 +175,17 @@ When you add an IPC method, declare it in the shared type, expose it to the rend
 
 The UI edits settings as one object. In `cometline/src/lib/features/settings/schema.ts`, Zod checks this object and converts its values to the format the app expects.
 
-When Electron saves the settings, it splits them between two files:
+Each part has one owner:
 
-- `~/.cometmind/cometline-settings.json` holds runtime settings, including providers and `cometmind.*`.
-- `~/.cometmind/cometline-desktop.json` holds `appearance`, `shortcuts`, and `app`.
+- CometMind keeps runtime settings, including providers and `cometmind.*`, in `~/.cometmind/cometline-settings.json`. Clients use `GET` and `PATCH /api/v1/settings`.
+- CometMind keeps personas in its database. Clients use `/api/v1/personas`.
+- The client keeps `appearance`, `shortcuts`, and `app`. Electron stores them in `~/.cometmind/cometline-desktop.json`.
 
-On save, `electron/src/domains/settings.ts` imports the hand-written TypeScript schema to check and normalize values. Electron doesn't generate a separate settings schema file. The helpers in `electron/src/domains/settings-domain.ts` split and merge the settings and write each file atomically. If a write fails, the old file stays intact.
+The OpenAPI spec describes the runtime settings document as an open object. `cometmind/internal/runtimesettings/defaults.json` holds the defaults, and `schema.test.ts` checks that they match the TypeScript defaults. Electron imports the same TypeScript schema for desktop preferences.
 
-`cometmind/internal/settingsapply` decides how to apply a change, and the Electron helpers follow the same rules. Prefer a reload when possible. Some changes require stopping and starting the gateway (a gateway recycle). A full restart is mainly for host or port changes.
+`cometmind/internal/settingsapply` decides how to apply a change. Prefer a reload when possible. Some changes require stopping and starting the gateway (a gateway recycle). A full restart is for process-level changes such as the log level.
 
-When you add a settings field, update the TypeScript schema and the Electron settings domains together, especially if the field affects when the app reloads or restarts. See [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md).
+When you add a settings field, update the TypeScript schema, the Go defaults, and `internal/config` together, especially if the field affects when the app reloads or restarts. See [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md).
 
 ---
 
@@ -233,7 +234,7 @@ If a change works in one module but fails in another, check whether they still u
 | `schema.sql` changed, but sqlc was not run                          | Compile errors in session                   | Run the pinned sqlc command above                                                                                             |
 | New SSE event exists in Go only                                     | The reducer ignores the events              | Add a reducer case and a TS type                                                                                              |
 | The migration is missing                                            | The database breaks for existing users      | Add the next `internal/db/migrations/NNNN_description.sql`                                                                    |
-| The settings schema changed, but the Electron settings domain was not updated | Electron save and normalize behavior no longer matches | Update `src/lib/features/settings/schema.ts` and the relevant `electron/src/domains/{settings,settings-domain,runtime-ipc}.ts` modules |
+| The settings schema changed, but the Go defaults did not | `schema.test.ts` fails, or the runtime ignores the field | Update `src/lib/features/settings/schema.ts`, `cometmind/internal/runtimesettings/defaults.json`, and `internal/config` |
 | A generated file was edited by hand                                  | The next generate overwrites that edit      | Edit the source only                                                                                                          |
 
 ---

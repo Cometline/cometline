@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 )
 
 // snapshotFS is a copy of Cometline/cometline-cstack: manifest.json, the files
@@ -163,7 +165,7 @@ func installPack(root string, p pack, source string, state packState) (packState
 		target := filepath.Join(stage, filepath.FromSlash(rel))
 		upstream := target + upstreamSuffix
 		want := hash(body)
-		current, err := os.ReadFile(target)
+		current, err := paths.ReadFile(target)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 		case err != nil:
@@ -290,7 +292,7 @@ func copyTree(src, dst string) error {
 			}
 			return os.Symlink(link, target)
 		case info.Mode().IsRegular():
-			raw, err := os.ReadFile(p)
+			raw, err := paths.ReadFileNoFollow(p)
 			if err != nil {
 				return err
 			}
@@ -302,7 +304,7 @@ func copyTree(src, dst string) error {
 
 func readState(root string) packState {
 	var state packState
-	raw, err := os.ReadFile(filepath.Join(root, stateFile))
+	raw, err := paths.ReadFile(filepath.Join(root, stateFile))
 	if err != nil {
 		return state
 	}

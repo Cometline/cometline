@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Cometline/cometline/comet-sdk/internal/oauth"
 )
 
 const (
@@ -194,20 +196,8 @@ func refreshToken(ctx context.Context, client *http.Client, refresh string) (tok
 }
 
 func writeAuthFile(path string, auth authFile) error {
-	data, err := json.MarshalIndent(auth, "", "  ")
-	if err != nil {
-		return fmt.Errorf("xai: marshal auth file: %w", err)
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return fmt.Errorf("xai: create auth directory: %w", err)
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil {
-		return fmt.Errorf("xai: write refreshed auth file: %w", err)
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
-		return fmt.Errorf("xai: replace refreshed auth file: %w", err)
+	if err := oauth.WriteFile(path, auth); err != nil {
+		return fmt.Errorf("xai: write auth file: %w", err)
 	}
 	return nil
 }

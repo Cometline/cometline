@@ -277,7 +277,7 @@
 			<div class="intro-loading" aria-label="Loading introduction"></div>
 		{/if}
 	{/if}
-	{#if shellStore.setupOpen}
+	{#if shellStore.setupOpen && settingsStore.runtimeLoaded}
 		<SetupWizard />
 	{/if}
 </div>

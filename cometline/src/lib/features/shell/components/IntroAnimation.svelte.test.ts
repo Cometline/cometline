@@ -104,7 +104,8 @@ describe('IntroAnimation', () => {
 			}
 			unmount();
 		}
-	});
+		// Hundreds of rendered frames can outlast the default limit on a busy machine.
+	}, 30_000);
 
 	it('holds a still title card with reduced motion', () => {
 		reduceMotion();

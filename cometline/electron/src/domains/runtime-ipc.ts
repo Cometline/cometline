@@ -1,9 +1,7 @@
 import type { App, IpcMainEvent, IpcMainInvokeEvent, Shell } from 'electron';
 
-import type { ProviderConfig, ProviderSettings } from '../../../src/lib/types.js';
 import type { SettingsFileResult } from '../shared/api.js';
 import { EVENT_CHANNELS } from '../shared/ipc-channels.js';
-import type { createOllamaService } from '../services/ollama.js';
 import type { createAutoUpdater } from './auto-updater.js';
 import type { createCometMindLifecycle } from './cometmind-lifecycle.js';
 import { registerIpcHandlers, type IpcHandlers } from './ipc.js';
@@ -13,12 +11,13 @@ import {
 	openScreenCaptureSettings,
 	requestScreenCaptureAccess
 } from './media-permissions.js';
-import type { createPersonas } from './personas.js';
 import type { createPdfPreviewRegistry } from './pdf-preview.js';
-import type { createProviderAuth } from './provider-auth.js';
 import type { ShellWindowContext } from './runtime-context.js';
-import type { SettingsPatch } from '../../../src/lib/features/settings/settings-apply.js';
-import { createSettingsSaver } from './settings-apply.js';
+import type {
+	DesktopPatch,
+	DesktopSettings
+} from '../../../src/lib/features/settings/settings-patch.js';
+import { saveDesktopSettings } from './settings-apply.js';
 import type { createSettingsDomain } from './settings.js';
 import type { createShortcutCoordinator } from './shortcuts.js';
 import type { createTerminalManager, TerminalCreateInput } from './terminal.js';
@@ -30,9 +29,6 @@ import type { createWorkspaceWatcher } from './workspace-watcher.js';
 type SettingsDomain = ReturnType<typeof createSettingsDomain>;
 type Windows = ReturnType<typeof createWindows>;
 type Terminals = ReturnType<typeof createTerminalManager>;
-type Personas = ReturnType<typeof createPersonas>;
-type ProviderAuth = ReturnType<typeof createProviderAuth>;
-type OllamaService = ReturnType<typeof createOllamaService>;
 type CometMindLifecycle = ReturnType<typeof createCometMindLifecycle>;
 type AutoUpdater = ReturnType<typeof createAutoUpdater>;
 type Shortcuts = ReturnType<typeof createShortcutCoordinator>;
@@ -57,16 +53,13 @@ export interface RuntimeIpcDependencies {
 	windows: Windows;
 	terminals: Terminals;
 	settings: SettingsDomain;
-	personas: Personas;
-	providerAuth: ProviderAuth;
-	ollama: OllamaService;
 	cometMind: CometMindLifecycle;
 	updater: AutoUpdater;
 	shortcuts: Pick<Shortcuts, 'refreshGlobalShortcuts'>;
 	applicationMenuTray: { configureApplicationMenu(): void };
 	windowChrome: Pick<WindowChrome, 'animateWindowButtons'>;
 	workspaceWatcher: WorkspaceWatcher;
-	broadcastProviderSettingsChanged(settings: ProviderSettings): void;
+	broadcastDesktopSettingsChanged(settings: DesktopSettings): void;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -75,17 +68,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function record(value: unknown): Record<string, unknown> {
 	return isRecord(value) ? value : {};
-}
-
-function providerModelConfig(
-	value: unknown
-): Pick<ProviderConfig, 'method' | 'baseURL' | 'apiKey'> {
-	const config = record(value);
-	return {
-		method: String(config.method || '') as ProviderConfig['method'],
-		baseURL: String(config.baseURL || ''),
-		apiKey: String(config.apiKey || '')
-	};
 }
 
 function terminalInput(value: unknown): TerminalCreateInput {
@@ -99,7 +81,6 @@ function terminalInput(value: unknown): TerminalCreateInput {
 }
 
 export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies) {
-	const saveSettings = createSettingsSaver(dependencies);
 	const handlers = {
 		notifyJob: (_event: IpcMainEvent, payload: unknown) => {
 			const notification = record(payload);
@@ -110,6 +91,7 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 				body: typeof notification.body === 'string' ? notification.body : ''
 			}).show();
 		},
+		getClientToken: () => dependencies.cometMind.clientToken,
 		restartCometMind: async () => {
 			await dependencies.cometMind.stop();
 			dependencies.cometMind.start();
@@ -181,54 +163,9 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			dependencies.terminals.requireInput(event, sessionId);
 			return dependencies.terminals.terminate(sessionId as string, true);
 		},
-		patchPersonaPreferences: (_event: IpcMainInvokeEvent, payload: unknown) =>
-			dependencies.personas.patchPersonaPreferences(payload),
-		selectSpace: (_event: IpcMainInvokeEvent, id: unknown) =>
-			dependencies.personas.selectSpace(id),
-		listCustomPersonas: () => dependencies.personas.listCustomPersonas(),
-		readPersonaAvatar: (_event: IpcMainInvokeEvent, id: unknown) =>
-			dependencies.personas.readPersonaAvatar(id),
-		readBuiltinSoul: (_event: IpcMainInvokeEvent, personaId: unknown) =>
-			dependencies.personas.readPersonaSoul(personaId),
-		resetBuiltinPersona: (_event: IpcMainInvokeEvent, id: unknown) =>
-			dependencies.personas.resetBuiltinPersona(id),
-		listSoulReviews: () => dependencies.personas.listSoulReviews(),
-		approveSoulProposal: (_event: IpcMainInvokeEvent, personaId: unknown) =>
-			dependencies.personas.approveSoulProposal(personaId),
-		rejectSoulProposal: (_event: IpcMainInvokeEvent, personaId: unknown) =>
-			dependencies.personas.rejectSoulProposal(personaId),
-		restoreSoulHistory: (_event: IpcMainInvokeEvent, personaId: unknown, entryId: unknown) =>
-			dependencies.personas.restoreSoulHistory(personaId, entryId),
-		saveCustomPersona: (_event: IpcMainInvokeEvent, payload: unknown) =>
-			dependencies.personas.saveCustomPersona(record(payload)),
-		deleteCustomPersona: (_event: IpcMainInvokeEvent, id: unknown) =>
-			dependencies.personas.deleteCustomPersona(id),
-		getProviderSettings: () => dependencies.settings.readProviderSettings(),
-		getCodexAuthStatus: () => dependencies.providerAuth.getCodexAuthStatus(),
-		startCodexLogin: () => dependencies.providerAuth.startCodexLogin(),
-		getXaiAuthStatus: () => dependencies.providerAuth.getXaiAuthStatus(),
-		startXaiLogin: () => dependencies.providerAuth.startXaiLogin(),
-		readCursorMcpConfig: () => dependencies.providerAuth.readCursorMcpConfig(),
-		fetchProviderModels: (_event: IpcMainInvokeEvent, config: unknown) =>
-			dependencies.providerAuth.fetchProviderModels(providerModelConfig(config)),
-		checkOllamaHealth: (_event: IpcMainInvokeEvent, baseURL: unknown) =>
-			dependencies.ollama.checkHealth(baseURL),
-		listOllamaModels: (_event: IpcMainInvokeEvent, baseURL: unknown) =>
-			dependencies.ollama.listModels(baseURL),
-		pullOllamaModel: (_event: IpcMainInvokeEvent, payload: unknown = {}) => {
-			const input = record(payload);
-			return dependencies.ollama.pullModel({
-				baseURL: input.baseURL,
-				catalogId: input.catalogId,
-				modelName: input.modelName
-			});
-		},
-		cancelOllamaPull: () => dependencies.ollama.cancelPull(),
-		saveProviderSettings: (
-			_event: IpcMainInvokeEvent,
-			settings: unknown,
-			exception?: unknown
-		) => saveSettings(record(settings) as SettingsPatch, exception),
+		getDesktopSettings: () => dependencies.settings.readDesktopSettings(),
+		saveDesktopSettings: (_event: IpcMainInvokeEvent, patch: unknown) =>
+			saveDesktopSettings(dependencies, record(patch) as DesktopPatch),
 		openSettingsWindow: async () => {
 			await dependencies.windows.showSettingsWindow();
 			return true;
@@ -240,27 +177,11 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 		getMiniWindowState: () => dependencies.settings.readMiniWindowState(),
 		saveMiniWindowState: (_event: IpcMainInvokeEvent, state: unknown) =>
 			dependencies.settings.writeMiniWindowState(record(state)),
-		getDiscordGatewayStatus: () => ({
-			running: dependencies.cometMind.isGatewayRunning(),
-			enabled: Boolean(
-				dependencies.settings.readProviderSettings().cometmind?.gateway?.discord?.enabled
-			)
-		}),
-		setDiscordGatewayEnabled: async (_event: IpcMainInvokeEvent, enabled: unknown) => {
-			const settings = dependencies.settings.readProviderSettings();
-			settings.cometmind.gateway.discord.enabled = Boolean(enabled);
-			const saved = dependencies.settings.writeProviderSettings(settings);
-			await dependencies.personas.syncGateways();
-			return {
-				running: dependencies.cometMind.isGatewayRunning(),
-				enabled: Boolean(saved.cometmind?.gateway?.discord?.enabled)
-			};
-		},
 		loadComposerHistory: () => dependencies.settings.loadComposerHistoryEntries(),
 		appendComposerHistory: (_event: IpcMainInvokeEvent, entry: unknown) =>
 			dependencies.settings.appendComposerHistoryEntry(entry),
 		getOpenAtLogin: () => {
-			const settings = dependencies.settings.readProviderSettings();
+			const settings = dependencies.settings.readDesktopSettings();
 			try {
 				return dependencies.windows.readLoginItemState();
 			} catch {
@@ -268,9 +189,9 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			}
 		},
 		setOpenAtLogin: (_event: IpcMainInvokeEvent, openAtLogin: unknown) => {
-			const settings = dependencies.settings.readProviderSettings();
-			settings.app = { ...settings.app, openAtLogin: Boolean(openAtLogin) };
-			const saved = dependencies.settings.writeProviderSettings(settings);
+			const saved = dependencies.settings.writeDesktopSettings({
+				app: { openAtLogin: Boolean(openAtLogin) }
+			});
 			const result = dependencies.windows.applyOpenAtLoginSetting(saved.app.openAtLogin);
 			return {
 				openAtLogin: result.openAtLogin ?? saved.app.openAtLogin,
@@ -282,13 +203,13 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			};
 		},
 		getScreenCaptureAccess: () => {
-			const settings = dependencies.settings.readProviderSettings();
+			const settings = dependencies.settings.readDesktopSettings();
 			return getScreenCaptureAccess(Boolean(settings.app?.screenCapturePreferred));
 		},
 		setScreenCapturePreferred: async (_event: IpcMainInvokeEvent, preferred: unknown) => {
-			const settings = dependencies.settings.readProviderSettings();
-			settings.app = { ...settings.app, screenCapturePreferred: Boolean(preferred) };
-			const saved = dependencies.settings.writeProviderSettings(settings);
+			const saved = dependencies.settings.writeDesktopSettings({
+				app: { screenCapturePreferred: Boolean(preferred) }
+			});
 			return requestScreenCaptureAccess(Boolean(saved.app?.screenCapturePreferred));
 		},
 		openScreenCaptureSettings: async () => openScreenCaptureSettings(),

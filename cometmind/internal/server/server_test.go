@@ -5,9 +5,12 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Cometline/cometline/cometmind/internal/persona"
 
 	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/config"
@@ -42,8 +45,19 @@ func newTestServer(db *sql.DB, deps Deps, newRunner RunnerFactory) (*gin.Engine,
 		Events:   deps.Events,
 		Config:   deps.Config,
 	}, newRunner)
+	if deps.Personas == nil {
+		deps.Personas = persona.New(persona.NewSQLiteStore(db))
+		if dir := os.Getenv("COMETMIND_DATA_DIR"); dir != "" {
+			if err := deps.Personas.ImportLegacy(context.Background(), persona.LegacySource{DataDir: dir, Home: dir}); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if deps.Handoffs == nil {
-		deps.Handoffs = handoff.New(handoff.Deps{Sessions: deps.Sessions, Turns: deps.Turns})
+		deps.Handoffs = handoff.New(handoff.Deps{Sessions: deps.Sessions, Turns: deps.Turns, People: deps.Personas.People})
+	}
+	if deps.Auth == nil {
+		deps.Auth = trustAll{}
 	}
 	return New(deps)
 }

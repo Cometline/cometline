@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 )
 
 // Draft is a proposed Agent Skill that is not discoverable until promoted.
@@ -81,7 +83,7 @@ func ReadDraft(name string) (Draft, error) {
 	if resolved != rootResolved && !strings.HasPrefix(resolved, rootResolved+string(os.PathSeparator)) {
 		return Draft{}, fmt.Errorf("draft path escapes draft root")
 	}
-	raw, err := os.ReadFile(filepath.Join(resolved, "SKILL.md"))
+	raw, err := paths.ReadFile(filepath.Join(resolved, "SKILL.md"))
 	if err != nil {
 		return Draft{}, err
 	}
@@ -102,7 +104,7 @@ func DraftMarkdown(name string) (Draft, string, error) {
 	if err != nil {
 		return Draft{}, "", err
 	}
-	raw, err := os.ReadFile(filepath.Join(draft.Path, "SKILL.md"))
+	raw, err := paths.ReadFile(filepath.Join(draft.Path, "SKILL.md"))
 	if err != nil {
 		return Draft{}, "", err
 	}

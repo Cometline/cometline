@@ -161,6 +161,12 @@ func (r *Router) Allowed(msg InboundMessage) bool {
 	return r.allowed(msg)
 }
 
+// Allowlisted reports whether this gateway admits only listed users and
+// msg comes from one of them.
+func (r *Router) Allowlisted(msg InboundMessage) bool {
+	return msg.UserID != "" && contains(r.DiscordConfig().AllowedUsers, msg.UserID)
+}
+
 func (r *Router) allowed(msg InboundMessage) bool {
 	return r.blockReason(msg) == ""
 }

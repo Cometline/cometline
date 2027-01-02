@@ -6,7 +6,6 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/turn"
@@ -42,8 +41,7 @@ func outcome(reply string, err error) result {
 	return result{status: statusCompleted, reply: reply}
 }
 
-func question(from session.Session, req Request, d *dialogue) turn.Message {
-	name := config.PersonName(from.Persona())
+func question(name string, req Request, d *dialogue) turn.Message {
 	text := name + " asks: " + req.Text
 	if len(req.FileIDs) > 0 {
 		text += "\n\nAttached file IDs: " + strings.Join(req.FileIDs, ", ")

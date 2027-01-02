@@ -19,25 +19,27 @@ sequenceDiagram
     participant S as CometMind sidecar
     participant R as SvelteKit renderer
 
-    E->>E: Ensure cometline-settings.json
+    E->>E: Load cometline-desktop.json
     E->>S: spawn cometmind serve --port 7700
+    S->>S: Ensure cometline-settings.json, start gateways
     loop until healthy
         E->>S: GET /api/v1/health
     end
     E->>R: Create BrowserWindow, load app
     R->>S: Health polling
-    R->>E: getProviderSettings (IPC)
+    R->>E: getDesktopSettings (IPC)
+    R->>S: GET /api/v1/settings and /api/v1/personas
     R->>S: Register/list workspace sessions
     R->>R: Start retention sync + job notification poller
 ```
 
-The **renderer** draws the interface and asks Electron’s main process for provider settings through inter-process communication (**IPC**). It also checks the sidecar’s health and looks for new job notifications at regular intervals.
+The **renderer** draws the interface and asks Electron’s main process for desktop preferences through inter-process communication (**IPC**). It loads provider settings and personas from CometMind. It also checks the sidecar’s health and looks for new job notifications at regular intervals.
 
 | Step                   | Source                                                                        |
 | ---------------------- | ----------------------------------------------------------------------------- |
 | Port/health constants  | `cometline/electron/src/domains/cometmind-lifecycle.ts`                       |
 | Resolve sidecar binary | `cometline/electron/src/domains/runtime.ts`                                   |
-| Spawn sidecar          | `cometmind serve --port … --watch-parent` in `domains/cometmind-lifecycle.ts` |
+| Spawn sidecar          | `cometmind serve --port … --watch-parent --client-token-fd 3` in `domains/cometmind-lifecycle.ts` |
 | Health polling (main)  | `cometline/electron/src/domains/cometmind-lifecycle.ts`                       |
 | Renderer boot          | `cometline/src/routes/+layout.svelte`                                         |
 | Runtime health store   | `cometline/src/lib/stores/runtime.svelte.ts`                                  |
@@ -247,24 +249,25 @@ The renderer listens separately to the **runtime event stream** (`GET /api/v1/ev
 ```text
 SettingsPanel Save
   → settings panel controller syncs draft fields
-  → settingsStore.save() / persistSettings() (renderer)
-  → optional PUT /api/v1/memories/settings or /jobs/settings
-  → electronAPI.saveProviderSettings (IPC)
-  → Electron normalizes full settings blob
-  → split write: cometline-settings.json + cometline-desktop.json
-  → applies native side effects (shortcuts, login item, icon)
+  → settingsStore.save() compares the draft with its starting point
+  → desktop changes: electronAPI.saveDesktopSettings (IPC)
+       → write cometline-desktop.json, apply shortcuts and login item
+  → runtime changes: PATCH /api/v1/settings
+  → runtimesettings merges the patch and writes cometline-settings.json
   → classify via settingsapply:
        reload → Runtime.Reload (most runtime changes)
-       gateway → recycle Discord gateway only
-       restart → full serve restart (mainly host/port)
-  → renderer reconnects only when a full restart was requested
+       gateway → recycle Discord gateways only
+       restart → serve restarts itself (logLevel, host/port)
+  → settings_changed event to every client
+  → renderer waits for CometMind only after a full restart
+  → optional PUT /api/v1/memories/settings
 ```
 
 When you save most settings, CometMind loads the changes without stopping the process. This **in-place reload** covers providers, memory, MCP connections, storage cleanup, and ACP settings for external coding programs such as OpenCode, Claude, and Codex (see Flow 10).
 
 CometMind can also check saved jobs and bring their records back into agreement during a reload. Changes to autonomy settings take effect the same way. These settings control whether jobs can start without a new user message.
 
-Changing a gateway token or environment variable restarts only the gateway process. Changing the host or port that CometMind listens on requires a full sidecar restart. See [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md).
+Changing a gateway token or environment variable restarts only the gateway process. Changing the log level, or the host or port that CometMind listens on, requires a full restart. See [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md).
 
 To see how the app puts settings into a standard format, follow GitNexus processes `proc_53_save` through `proc_55_save` to `normalizeCometMindSettings` in `settings/schema.ts`.
 
@@ -384,7 +387,7 @@ Discord message arrives
   → stream response back to Discord channel/thread
 ```
 
-The gateway maps each Discord thread to its own CometMind session. Start the gateway with:
+The gateway maps each Discord thread to its own CometMind session. `cometmind serve` starts one gateway for each persona that enabled Discord. You can also start a standalone gateway with:
 
 ```bash
 cometmind gateway run --platform discord
@@ -476,7 +479,7 @@ Startup calls `cstack.Root`, then `cstack.EnsurePack` in the background with a c
 
 ## Flow 16: Switch persona space
 
-When you switch **spaces**, you switch to another persona’s chats, jobs, and memories rather than choosing a project folder. The desktop app saves the open space in `app.personaId` in `cometline-desktop.json`. The built-in IDs are `orb`, `minako`, and `souma`. A new profile starts with all three and opens `orb`, but a session created without a persona still stores `minako`.
+When you switch **spaces**, you switch to another persona’s chats, jobs, and memories rather than choosing a project folder. CometMind stores the personas. Each client remembers its own open space in `app.personaId`: `cometline-desktop.json` in the desktop app, `localStorage` in a browser. The built-in IDs are `orb`, `minako`, and `souma`. A new profile starts with all three and opens `orb`, but a session created without a persona still stores `minako`.
 
 ```text
 sidebar radio, or previousSpace / nextSpace
@@ -489,7 +492,7 @@ switchSpace(id)                         secondary window uses the same helper
         +-- otherwise --> GET /api/v1/sessions?all=true&persona_id={id}
         |
         v
-selectSpace IPC writes app.personaId only
+settingsStore.selectSpace writes app.personaId only
         |
         v
 session list and face follow that space
@@ -500,13 +503,13 @@ session list and face follow that space
         +-- not the open space, and idle --> sleep
 ```
 
-Click a space or use `previousSpace` and `nextSpace` (Command-Option-Left and Command-Option-Right by default). The shortcuts follow the order in `listPersonaChoices` and stop at either end. The app no longer supports swiping between spaces.
+Click a space or use `previousSpace` and `nextSpace` (Command-Option-Left and Command-Option-Right by default). The shortcuts follow the order of `personaRoster.members` and stop at either end. The app no longer supports swiping between spaces.
 
 Back and Forward (`sessionVisitHistory`) use different shortcuts. They follow one shared history stack across all spaces and store the last visit under `cometline:last-active-session-id`. If you return to a chat in another space, the app switches spaces for you.
 
 A running session keeps the persona it was created with. Changing `app.personaId` does not move that run.
 
-`search_space` and `read_space_session` stay in the calling space. `handoff_space` asks another persona. The HTTP path is `POST /api/v1/sessions/{id}/handoffs`. The call returns when the other persona has the question (`session_id`, `status: pending`). It does not wait for the reply. A persona that is not installed is rejected, even if a leftover prompt path would still load. The Messaged card sits on the reply bubble, not between the two bubbles. Several cards share one gap. The new chat's title is the question, not "New Chat". The reply comes back in a later run on the caller's session. It does not copy the transcript. Owned files can be named in `file_ids`. A later handoff in the same turn can continue `target_session_id`, including asking back. A turn stops after six hops.
+`search_space` and `read_space_session` stay in the calling space. `handoff_space` asks another persona. The HTTP path is `POST /api/v1/sessions/{id}/handoffs`. The call returns when the other persona has the question (`session_id`, `status: pending`). It does not wait for the reply. A persona that is not installed is rejected. The Messaged card sits on the reply bubble, not between the two bubbles. Several cards share one gap. The new chat's title is the question, not "New Chat". The reply comes back in a later run on the caller's session. It does not copy the transcript. Owned files can be named in `file_ids`. A later handoff in the same turn can continue `target_session_id`, including asking back. A turn stops after six hops.
 
 ---
 

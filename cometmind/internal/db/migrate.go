@@ -166,6 +166,15 @@ func EnsureSchema(ctx context.Context, conn *sql.DB) error {
 	return nil
 }
 
+// SchemaCurrent reports whether the database needs no migration.
+func SchemaCurrent(ctx context.Context, conn *sql.DB) (bool, error) {
+	var v int
+	if err := conn.QueryRowContext(ctx, "PRAGMA user_version").Scan(&v); err != nil {
+		return false, fmt.Errorf("read user_version: %w", err)
+	}
+	return v == schemaVersion, nil
+}
+
 func applyMigration(ctx context.Context, conn *sql.DB, m migration) error {
 	if applied := skipIfApplied[m.version]; applied != nil {
 		ok, err := applied(ctx, conn)

@@ -57,7 +57,7 @@ func (l ListDir) Execute(ctx context.Context, input json.RawMessage) (Result, er
 		if strings.HasPrefix(name, ".") {
 			continue
 		}
-		if paths.IsTerminalEnvPath(filepath.Join(p, name)) {
+		if paths.IsPrivatePath(filepath.Join(p, name)) {
 			continue
 		}
 		if e.IsDir() {
