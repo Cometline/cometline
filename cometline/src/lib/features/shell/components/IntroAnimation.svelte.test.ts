@@ -90,6 +90,23 @@ describe('IntroAnimation', () => {
 		expect(target).toBeVisible();
 	});
 
+	it('keeps each face spring running across frames and replays', () => {
+		for (let run = 0; run < 2; run += 1) {
+			const { container, unmount } = render(IntroAnimation);
+			advance(500);
+			for (let i = 0; i < 200; i += 1) advance(16);
+			for (const body of container.querySelectorAll('g.body > g')) {
+				const scale = body.getAttribute('transform')!.match(/scale\((\S+) (\S+)\)/)!;
+				for (const value of scale.slice(1).map(Number)) {
+					expect(value).toBeGreaterThan(0.6);
+					expect(value).toBeLessThan(1.4);
+				}
+			}
+			unmount();
+		}
+		// Hundreds of rendered frames can outlast the default limit on a busy machine.
+	}, 30_000);
+
 	it('holds a still title card with reduced motion', () => {
 		reduceMotion();
 		const { container } = render(IntroAnimation);

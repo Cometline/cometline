@@ -339,7 +339,11 @@ func (s *Service) Install(ctx context.Context, id string) (Persona, error) {
 	if !ok {
 		return Persona{}, notFound("Persona is not in the catalog.")
 	}
-	return s.Save(ctx, SaveRequest{ID: b.id, Name: b.name, Soul: b.soul(), AvatarToken: &b.avatarToken, InstallOnly: true})
+	return s.Save(ctx, installRequest(b))
+}
+
+func installRequest(b builtin) SaveRequest {
+	return SaveRequest{ID: b.id, Name: b.name, Soul: b.soul(), AvatarToken: &b.avatarToken, InstallOnly: true}
 }
 
 func (s *Service) save(tx Tx, req SaveRequest) (Persona, error) {

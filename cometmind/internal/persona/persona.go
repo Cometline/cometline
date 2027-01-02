@@ -61,6 +61,8 @@ type Persona struct {
 	CanDelete      bool   `json:"can_delete"`
 	CanReset       bool   `json:"can_reset"`
 	CanInstall     bool   `json:"can_install"`
+	// Builtin marks a persona that ships with CometMind.
+	Builtin bool `json:"builtin,omitempty"`
 	// Saved reports whether the user stored a profile for this persona.
 	Saved bool `json:"saved"`
 	// CreatedAt is when the stored profile was created, in Unix milliseconds.

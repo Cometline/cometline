@@ -67,6 +67,7 @@ func complete(id string, saved *Profile) Persona {
 		CanDelete:   member && !b.permanent,
 		CanReset:    b.permanent,
 		CanInstall:  builtinKnown && !member,
+		Builtin:     builtinKnown,
 	}
 	if !builtinKnown {
 		p.Name = id

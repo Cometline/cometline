@@ -13,12 +13,19 @@ import {
 } from '#lib/client/cometmind.js';
 import type { ProviderConfig, ProviderSettings } from '#lib/types.js';
 import { OLLAMA_DEFAULT_NATIVE_BASE } from '#lib/ollama/catalog.js';
-import { checkOllamaHealth, pullOllamaModel, type OllamaHealthResult } from '#lib/ollama/client.js';
 import {
+	cancelOllamaPull,
+	checkOllamaHealth,
+	onOllamaPullProgress,
+	pullOllamaModel,
+	type OllamaHealthResult,
+	type OllamaPullProgress
+} from '#lib/ollama/client.js';
+import {
+	embeddingCandidates,
 	embeddingSelectionPayload,
 	PRIVATE_MEMORY,
 	PRIVATE_MEMORY_KEY,
-	privateMemoryEmbedding,
 	withPrivateMemoryModel
 } from './setup-wizard';
 
@@ -36,17 +43,13 @@ export function createSetupWizardMemory(deps: {
 	let ollamaHealth = $state<OllamaHealthResult | null>(null);
 	let checkingOllama = $state(false);
 	let pullingPrivateMemory = $state(false);
+	let pullProgress = $state<OllamaPullProgress | null>(null);
+	let privateMemoryInstalled = false;
 	let ollamaWizardError = $state('');
 
 	const embeddingOptions = $derived(
 		buildEmbeddingDropdownOptions(
-			deps
-				.getDraft()
-				.providers.map((provider) =>
-					deps.getSelectedProviderIds().includes(provider.id)
-						? { ...provider, enabled: true }
-						: provider
-				),
+			embeddingCandidates(deps.getDraft().providers, deps.getSelectedProviderIds()),
 			savedEmbedding,
 			memorySettings?.embedding
 		)
@@ -57,6 +60,13 @@ export function createSetupWizardMemory(deps: {
 				(option.method !== 'ollama' || ollamaHealth?.ok) &&
 				embeddingOptionKey(option) !== PRIVATE_MEMORY_KEY
 		)
+	);
+	// Going back and dropping a provider also drops the embedding it offered.
+	const activeKey = $derived(
+		selectedEmbeddingKey === PRIVATE_MEMORY_KEY ||
+			availableEmbeddingOptions.some((o) => embeddingOptionKey(o) === selectedEmbeddingKey)
+			? selectedEmbeddingKey
+			: ''
 	);
 
 	async function refreshOllamaHealth() {
@@ -82,8 +92,15 @@ export function createSetupWizardMemory(deps: {
 	}
 
 	async function recommendPrivateMemory() {
+		if (pullingPrivateMemory) return;
+		if (privateMemoryInstalled) {
+			selectedEmbeddingKey = PRIVATE_MEMORY_KEY;
+			return;
+		}
 		pullingPrivateMemory = true;
+		pullProgress = { model: PRIVATE_MEMORY.pullName, status: 'starting' };
 		ollamaWizardError = '';
+		const stopProgress = onOllamaPullProgress((progress) => (pullProgress = progress));
 		try {
 			if (!ollamaHealth?.ok) {
 				await refreshOllamaHealth();
@@ -95,42 +112,42 @@ export function createSetupWizardMemory(deps: {
 				baseURL: ollamaHealth.baseURL,
 				catalogId: PRIVATE_MEMORY.id
 			});
-			const names = result.models.map((m) => m.name);
 			const draft = deps.getDraft();
-			const ollamaProvider = draft.providers.find((p) => p.id === 'ollama');
-			if (ollamaProvider) {
-				deps.setDraft({
-					...draft,
-					providers: withPrivateMemoryModel(draft.providers, ollamaHealth?.baseURL, names)
-				});
-			}
+			deps.setDraft({
+				...draft,
+				providers: withPrivateMemoryModel(
+					draft.providers,
+					ollamaHealth?.baseURL,
+					result.models.map((m) => m.name)
+				)
+			});
+			privateMemoryInstalled = true;
 			selectedEmbeddingKey = PRIVATE_MEMORY_KEY;
-			if (memorySettings) {
-				memorySettings = {
-					...memorySettings,
-					embedding: privateMemoryEmbedding(ollamaHealth.baseURL)
-				};
-			}
 		} catch (err) {
-			ollamaWizardError = err instanceof Error ? err.message : String(err);
+			const message = err instanceof Error ? err.message : String(err);
+			if (!/cancelled/i.test(message)) ollamaWizardError = message;
 		} finally {
+			stopProgress();
 			pullingPrivateMemory = false;
+			pullProgress = null;
 		}
 	}
 
 	async function loadMemorySettings() {
-		if (memoryLoading || memorySettings) return;
+		if (memoryLoading || (memorySettings && !memoryError)) return;
 		memoryLoading = true;
 		memoryError = '';
 		try {
 			const s = await getMemorySettings();
 			memorySettings = s;
 			savedEmbedding = savedEmbeddingFromApi(s.embedding);
-			selectedEmbeddingKey = embeddingKeyForFields(
+			const savedKey = embeddingKeyForFields(
 				deps.getDraft().providers,
 				mergeEmbeddingFields(s.embedding, savedEmbedding),
 				savedEmbedding
 			);
+			if (savedKey === PRIVATE_MEMORY_KEY) privateMemoryInstalled = true;
+			selectedEmbeddingKey ||= savedKey;
 			if (ollamaHealth && !ollamaHealth.ok && selectedEmbeddingKey.startsWith('ollama:')) {
 				selectedEmbeddingKey = '';
 			}
@@ -142,14 +159,10 @@ export function createSetupWizardMemory(deps: {
 		}
 	}
 
-	function selectEmbedding(key: string) {
-		selectedEmbeddingKey = key;
-	}
-
 	function applyEmbeddingSelection(): MemorySettings | null {
 		return embeddingSelectionPayload(
 			memorySettings,
-			selectedEmbeddingKey,
+			activeKey,
 			availableEmbeddingOptions,
 			ollamaHealth?.baseURL || OLLAMA_DEFAULT_NATIVE_BASE
 		);
@@ -163,7 +176,11 @@ export function createSetupWizardMemory(deps: {
 			return memoryError;
 		},
 		get selectedEmbeddingKey() {
-			return selectedEmbeddingKey;
+			return activeKey;
+		},
+		/** A saved embedding survives a skipped step, because skipping writes nothing. */
+		get keptEmbedding() {
+			return activeKey ? '' : (savedEmbedding?.model ?? '');
 		},
 		get ollamaHealth() {
 			return ollamaHealth;
@@ -174,6 +191,9 @@ export function createSetupWizardMemory(deps: {
 		get pullingPrivateMemory() {
 			return pullingPrivateMemory;
 		},
+		get pullProgress() {
+			return pullProgress;
+		},
 		get ollamaWizardError() {
 			return ollamaWizardError;
 		},
@@ -182,8 +202,12 @@ export function createSetupWizardMemory(deps: {
 		},
 		refreshOllamaHealth,
 		recommendPrivateMemory,
+		cancelPrivateMemory: () => void cancelOllamaPull(),
 		loadMemorySettings,
-		selectEmbedding,
+		selectEmbedding(key: string) {
+			if (key === PRIVATE_MEMORY_KEY) void recommendPrivateMemory();
+			else selectedEmbeddingKey = key;
+		},
 		applyEmbeddingSelection
 	};
 }

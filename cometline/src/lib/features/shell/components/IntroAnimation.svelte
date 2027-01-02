@@ -178,10 +178,6 @@
 		cursor: pointer;
 	}
 
-	.skip:focus-visible {
-		outline-offset: -4px;
-	}
-
 	.skip span {
 		margin-bottom: 24px;
 		font-size: 13px;

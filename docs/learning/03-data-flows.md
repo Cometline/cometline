@@ -479,7 +479,7 @@ Startup calls `cstack.Root`, then `cstack.EnsurePack` in the background with a c
 
 ## Flow 16: Switch persona space
 
-When you switch **spaces**, you switch to another persona’s chats, jobs, and memories rather than choosing a project folder. CometMind stores the personas. Each client remembers its own open space in `app.personaId`: `cometline-desktop.json` in the desktop app, `localStorage` in a browser. The built-in IDs are `orb`, `minako`, and `souma`. The app opens `orb` on first launch, but a session created without a persona still stores `minako`.
+When you switch **spaces**, you switch to another persona’s chats, jobs, and memories rather than choosing a project folder. CometMind stores the personas. Each client remembers its own open space in `app.personaId`: `cometline-desktop.json` in the desktop app, `localStorage` in a browser. The built-in IDs are `orb`, `minako`, and `souma`. A new profile starts with all three and opens `orb`, but a session created without a persona still stores `minako`.
 
 ```text
 sidebar radio, or previousSpace / nextSpace

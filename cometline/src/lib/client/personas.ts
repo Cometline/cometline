@@ -17,6 +17,7 @@ export interface PersonaSavePayload {
 	avatarToken?: string;
 	avatarDataUrl?: string;
 	requireExisting?: boolean;
+	installOnly?: boolean;
 }
 
 /** One persona's earlier SOUL versions. */
@@ -40,6 +41,7 @@ function toPersona(p: api.Persona): Persona {
 		canDelete: p.can_delete,
 		canReset: p.can_reset,
 		canInstall: p.can_install,
+		...(p.builtin ? { builtin: true } : {}),
 		saved: p.saved,
 		createdAt: p.created_at
 	};
@@ -157,7 +159,8 @@ export async function savePersona(payload: PersonaSavePayload): Promise<Persona>
 					expected_job: payload.expectedJob,
 					avatar_token: payload.avatarToken,
 					avatar_data_url: payload.avatarDataUrl,
-					require_existing: payload.requireExisting
+					require_existing: payload.requireExisting,
+					install_only: payload.installOnly
 				}
 			})
 		)

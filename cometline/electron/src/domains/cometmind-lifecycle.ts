@@ -28,6 +28,8 @@ export interface CometMindLifecycleDeps {
 	resolveBinary(): string;
 	environment(): NodeJS.ProcessEnv;
 	getLogPath(): string;
+	/** Tells CometMind that this launch created the desktop settings file. */
+	createdDesktopSettings?(): boolean;
 	/** Called when another process holds the port. The sidecar stays down until `start`. */
 	onPortInUse?(): void;
 }
@@ -194,7 +196,8 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 				String(COMETMIND_PORT),
 				'--watch-parent',
 				'--client-token-fd',
-				String(CLIENT_TOKEN_FD)
+				String(CLIENT_TOKEN_FD),
+				...(deps.createdDesktopSettings?.() ? ['--created-desktop-settings'] : [])
 			],
 			{ stdio: ['ignore', 'pipe', 'pipe', 'pipe'], env: environment() }
 		);

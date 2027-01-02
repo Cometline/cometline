@@ -15,6 +15,8 @@ export interface Persona {
 	readonly canDelete: boolean;
 	readonly canReset: boolean;
 	readonly canInstall: boolean;
+	/** Whether the persona ships with CometMind. */
+	readonly builtin?: boolean;
 	/** Whether the user stored a profile for this persona. */
 	readonly saved: boolean;
 	readonly createdAt: number;
@@ -42,6 +44,7 @@ function placeholder(id: string, name: string, job: string, avatarToken: string)
 		canDelete: false,
 		canReset: permanent,
 		canInstall: !permanent,
+		builtin: true,
 		saved: false,
 		createdAt: 0
 	};

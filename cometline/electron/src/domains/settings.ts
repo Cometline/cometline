@@ -244,9 +244,14 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 		);
 	}
 
+	let createdDesktopSettings = false;
+
 	function initializeDesktopSettings(): DesktopSettings {
 		const snapshot = loadSettings();
-		if (snapshot.file.text === null) persist(snapshot, snapshot.current);
+		if (snapshot.file.text === null) {
+			persist(snapshot, snapshot.current);
+			createdDesktopSettings = true;
+		}
 		return snapshot.current;
 	}
 
@@ -423,6 +428,8 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 		filterExistingWorkspacePaths,
 		getWorkspacePath,
 		initializeDesktopSettings,
+		/** Whether this launch created the desktop settings file. */
+		createdDesktopSettings: () => createdDesktopSettings,
 		listRecentWorkspacePaths,
 		loadComposerHistoryEntries,
 		pruneWorkspaceStore,

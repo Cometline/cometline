@@ -2308,14 +2308,17 @@ type PatchRuntimeSettingsRequestException string
 type Persona struct {
 	AvatarRevision string `json:"avatar_revision"`
 	AvatarToken    string `json:"avatar_token"`
-	CanDelete      bool   `json:"can_delete"`
-	CanInstall     bool   `json:"can_install"`
-	CanReset       bool   `json:"can_reset"`
-	CreatedAt      int64  `json:"created_at"`
-	Id             string `json:"id"`
-	Job            string `json:"job"`
-	Name           string `json:"name"`
-	Saved          bool   `json:"saved"`
+
+	// Builtin True for personas that ship with CometMind.
+	Builtin    *bool  `json:"builtin,omitempty"`
+	CanDelete  bool   `json:"can_delete"`
+	CanInstall bool   `json:"can_install"`
+	CanReset   bool   `json:"can_reset"`
+	CreatedAt  int64  `json:"created_at"`
+	Id         string `json:"id"`
+	Job        string `json:"job"`
+	Name       string `json:"name"`
+	Saved      bool   `json:"saved"`
 }
 
 // PersonaAvatar defines model for PersonaAvatar.

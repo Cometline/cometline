@@ -44,7 +44,7 @@ internal/
   clientauth/        client token for protected API routes
   providerauth/      Codex and xAI sign-in flows
   discovery/         provider model lookup and Ollama management
-  agent/runner.go    core agent loop (multi-step tool iteration, default 100 steps)
+  agent/runner.go    core agent loop (multi-step tool iteration, default 500 steps)
   agent/request.go   builds cometsdk.Request from session history + memory + skills
   agent/contextwindow.go context budget and transcript compaction helpers
   session/           domain types + Service (workspaces, sessions, messages, delegation)
@@ -69,7 +69,7 @@ openapi.yaml         OpenAPI 3.1 spec for the local serve API
 
 ### Agent loop
 
-The runner iterates up to `max_steps` work rounds (default 100), then makes one
+The runner iterates up to `max_steps` work rounds (default 500), then makes one
 tool-free request for a best-effort final answer if the work budget was exhausted:
 
 1. **Retrieve memories** (when enabled) → inject into system prompt → emit `memory_injected` and `turn_status`.
@@ -211,7 +211,7 @@ Skills are configured under `cometmind.skills` in `cometline-settings.json`:
 
 ### Personas
 
-`internal/persona` owns the roster and each persona's profile, SOUL, avatar, and preferences, stored in SQLite. Built-in SOUL text is embedded in the binary. Clients use `/api/v1/personas` and receive `personas_changed` events. Every installed persona can use `save_persona` in its main chats to create personas and edit itself or others; replaced SOUL text is kept in history. On first start, CometMind imports personas that older desktop releases kept in `cometline-desktop.json` and `personas/`. `COMETMIND_SYSTEM_PROMPT_PATH` replaces every persona SOUL for that process. `cometmind.systemPromptPath` in a headless settings file supplies the SOUL of every persona without a saved SOUL. Desktop installs ignore it.
+`internal/persona` owns the roster and each persona's profile, SOUL, avatar, and preferences, stored in SQLite. Built-in SOUL text is embedded in the binary. The first `serve` on a new profile installs Minako and Souma beside Orb. Clients use `/api/v1/personas` and receive `personas_changed` events. Every installed persona can use `save_persona` in its main chats to create personas and edit itself or others; replaced SOUL text is kept in history. On first start, CometMind imports personas that older desktop releases kept in `cometline-desktop.json` and `personas/`. `COMETMIND_SYSTEM_PROMPT_PATH` replaces every persona SOUL for that process. `cometmind.systemPromptPath` in a headless settings file supplies the SOUL of every persona without a saved SOUL. Desktop installs ignore it.
 
 ### Discord gateway
 

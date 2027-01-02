@@ -257,7 +257,6 @@ Examples include:
 - `RichComposerInput.svelte`
 - `UpdateButton.svelte`
 - `EmptyChatState.svelte`
-- `onboarding/SetupWizard.svelte`
 
 Rule:
 

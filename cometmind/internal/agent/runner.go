@@ -64,7 +64,7 @@ func (r *Runner) Run(ctx context.Context, turn session.AgentTurn, ch chan<- even
 	defer s.sendDone()
 
 	if r.MaxSteps <= 0 {
-		r.MaxSteps = 100
+		r.MaxSteps = 500
 	}
 	r.initTurnState(ctx, s)
 	// A queued item is taken after a tool finishes, or when a round ends with

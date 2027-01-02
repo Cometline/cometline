@@ -103,6 +103,7 @@ func TestCompletePersona(t *testing.T) {
 		{"nova", &Profile{Name: "Nova", AvatarToken: "✦", AvatarRevision: "r1"}, Persona{Name: "Nova", AvatarToken: "✦", CanDelete: true, Saved: true}},
 	} {
 		tc.want.ID = tc.id
+		tc.want.Builtin = tc.id != "nova"
 		if got := complete(tc.id, tc.saved); got != tc.want {
 			t.Errorf("%s: got %+v, want %+v", tc.id, got, tc.want)
 		}

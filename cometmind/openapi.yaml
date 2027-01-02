@@ -7298,6 +7298,9 @@ components:
           type: boolean
         can_install:
           type: boolean
+        builtin:
+          type: boolean
+          description: True for personas that ship with CometMind.
         saved:
           type: boolean
         created_at:

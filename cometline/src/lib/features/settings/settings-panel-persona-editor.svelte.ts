@@ -444,6 +444,22 @@ export function createSettingsPanelPersonaEditor(deps: {
 		await Promise.all((listed?.sessions ?? []).map((session) => deleteSession(session.id)));
 	}
 
+	async function removeOpenPersona() {
+		const id = personaEditorId;
+		if (!id || personaEditorBusy || personaEditorBuiltin) return;
+		if (!window.confirm(`Delete ${savedName}, preferences and all chats?`)) return;
+		personaEditorError = '';
+		personaEditorBusy = true;
+		try {
+			await removeCustomPersona(id);
+		} catch (error) {
+			personaEditorError = error instanceof Error ? error.message : String(error);
+		} finally {
+			personaEditorBusy = false;
+		}
+		if (!personaEditorError) closePersonaEditor();
+	}
+
 	return {
 		get soulPreviewOpen() {
 			return soulPreviewOpen;
@@ -543,6 +559,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		watchExternalChanges,
 		reloadPersonaEditorSoul,
 		installCatalogPersona,
-		removeCustomPersona
+		removeCustomPersona,
+		removeOpenPersona
 	};
 }

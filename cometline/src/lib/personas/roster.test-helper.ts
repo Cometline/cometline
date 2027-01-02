@@ -16,6 +16,7 @@ export function savedPersona(row: SavedRow): Persona {
 		canDelete: !permanent,
 		canReset: permanent,
 		canInstall: false,
+		...(builtin ? { builtin: true } : {}),
 		createdAt: 1,
 		...row,
 		saved: true,

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import ProviderLogo from '#lib/features/settings/components/ProviderLogo.svelte';
+	import SettingsButton from '#lib/features/settings/components/SettingsButton.svelte';
 	import type { ProviderConfig } from '#lib/types.js';
 	import { providerLabel } from '#lib/features/onboarding/setup-wizard.js';
 
@@ -16,43 +18,43 @@
 	} = $props();
 </script>
 
-<div class="provider-tabs" aria-label="Selected providers">
-	{#each providers as provider (provider.id)}
-		<button
-			class:active={provider.id === activeProviderId}
-			onclick={() => onSelect(provider.id)}
-		>
-			{providerLabel(provider)}
-			{@render badge(provider)}
-		</button>
-	{/each}
-</div>
+{#if providers.length > 1}
+	<div class="provider-tabs" role="group" aria-label="Selected providers">
+		{#each providers as provider (provider.id)}
+			{@const selected = provider.id === activeProviderId}
+			<SettingsButton
+				variant="tile"
+				class="preset-chip"
+				{selected}
+				aria-pressed={selected}
+				onclick={() => onSelect(provider.id)}
+			>
+				<ProviderLogo method={provider.method} />
+				{providerLabel(provider)}
+				{@render badge(provider)}
+			</SettingsButton>
+		{/each}
+	</div>
+{:else if providers[0]}
+	<div class="provider-name">
+		<ProviderLogo method={providers[0].method} />
+		<strong>{providerLabel(providers[0])}</strong>
+		{@render badge(providers[0])}
+	</div>
+{/if}
 
 <style>
 	.provider-tabs {
 		display: flex;
-		gap: var(--space-6);
-		margin-bottom: var(--space-16);
-		overflow-x: auto;
+		flex-wrap: wrap;
+		gap: var(--space-8);
 	}
 
-	.provider-tabs button {
+	.provider-name {
 		display: flex;
 		align-items: center;
-		gap: var(--space-5);
-		flex-shrink: 0;
-		padding: var(--space-6) var(--space-9);
-		border: 1px solid var(--border-soft);
-		border-radius: var(--radius-8);
-		background: var(--panel-bg);
-		color: var(--text-muted);
-		font: inherit;
-		font-size: 11px;
-		cursor: pointer;
-	}
-
-	.provider-tabs button.active {
-		border-color: var(--accent);
-		color: var(--accent);
+		gap: var(--space-8);
+		font-size: 14px;
+		color: var(--text-main);
 	}
 </style>

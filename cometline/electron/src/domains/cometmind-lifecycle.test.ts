@@ -29,7 +29,8 @@ it.skipIf(process.platform === 'win32')(
 			context: { shouldSuppressSidecarRespawn: () => true } as never,
 			resolveBinary: () => binary,
 			environment: () => ({ PATH: process.env.PATH, MARK: 'marked' }),
-			getLogPath: () => path.join(dir, 'log')
+			getLogPath: () => path.join(dir, 'log'),
+			createdDesktopSettings: () => true
 		});
 		lifecycle.start();
 		lifecycle.start();
@@ -37,7 +38,7 @@ it.skipIf(process.platform === 'win32')(
 			await vi.waitFor(
 				() =>
 					expect(fs.readFileSync(starts, 'utf8')).toBe(
-						`serve --port 7700 --watch-parent --client-token-fd 3 marked ${lifecycle.clientToken}\n`
+						`serve --port 7700 --watch-parent --client-token-fd 3 --created-desktop-settings marked ${lifecycle.clientToken}\n`
 					),
 				{ timeout: 5000 }
 			);

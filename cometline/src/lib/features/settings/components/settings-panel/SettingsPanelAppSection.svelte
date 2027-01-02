@@ -117,7 +117,7 @@
 		<div class="settings-row">
 			<div class="settings-row-copy">
 				<span class="settings-row-label">Setup wizard</span>
-				<span class="settings-row-hint">Guided provider and model configuration</span>
+				<span class="settings-row-hint">Guided persona, provider, and model setup</span>
 			</div>
 			<div class="settings-row-actions">
 				<SettingsButton onclick={controller.runSetupWizard}>

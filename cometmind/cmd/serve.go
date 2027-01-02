@@ -27,6 +27,7 @@ import (
 var (
 	servePort        int
 	serveWatchParent bool
+	serveNewDesktop  bool
 )
 
 var errPortInUse = errors.New("port is in use")
@@ -52,6 +53,8 @@ var serveCmd = &cobra.Command{
 func init() {
 	serveCmd.Flags().IntVar(&servePort, "port", 7700, "Port to bind on 127.0.0.1")
 	serveCmd.Flags().BoolVar(&serveWatchParent, "watch-parent", false, "Shut down automatically when the launching parent process exits (for sidecar use)")
+	serveCmd.Flags().BoolVar(&serveNewDesktop, "created-desktop-settings", false, "The desktop app created its settings file during this launch")
+	_ = serveCmd.Flags().MarkHidden("created-desktop-settings")
 	rootCmd.AddCommand(serveCmd)
 }
 
@@ -112,6 +115,7 @@ func serveOnce(parent context.Context, auth server.Authenticator) (restart bool,
 	}
 	defer rt.Close()
 	defer stop()
+	rt.InstallStarterPersonas(ctx, serveNewDesktop)
 	var restarting atomic.Bool
 	rt.OnRestartRequest(func() {
 		if restarting.CompareAndSwap(false, true) {

@@ -8,7 +8,7 @@ Cometline is a local-first AI companion with a native desktop chat UI and a powe
 
 ## Personas
 
-Orb is ready on first launch. Open **Settings → Personas** to add Minako or Souma, or create a persona of your own. Switch spaces from the sidebar. Each persona has its own chats, memories, and SOUL prompt. The app icon stays Orb.
+Orb, Minako, and Souma are ready on first launch. The setup wizard lets you choose who to talk to first and give each teammate a job. Open **Settings → Personas** to edit them, add back a persona you removed, or create one of your own. Switch spaces from the sidebar. Each persona has its own chats, memories, and SOUL prompt. The app icon stays Orb.
 
 | Persona | Avatar | Style |
 | --- | :---: | --- |
@@ -227,7 +227,7 @@ Every project is a first-class workspace with its own boundary:
 
 Run private chat and memory embeddings through a user-installed [Ollama](https://ollama.com) daemon — Cometline does not bundle or silently install it:
 
-- Settings → Providers → **Ollama Local** (also available in the setup wizard)
+- Settings → Models → **Ollama Local** (also available in the setup wizard)
 - Health check against `http://127.0.0.1:11434`, catalog cards, and in-app model pull
 - Assign roles independently (chat/title vs memory embeddings); no silent fallback to cloud
 - Changing the embedding model triggers a cancellable re-embed job

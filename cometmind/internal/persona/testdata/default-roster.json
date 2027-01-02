@@ -11,6 +11,7 @@
       "can_delete": false,
       "can_reset": true,
       "can_install": false,
+      "builtin": true,
       "saved": false,
       "created_at": 0
     }
@@ -25,6 +26,7 @@
       "can_delete": false,
       "can_reset": true,
       "can_install": false,
+      "builtin": true,
       "saved": false,
       "created_at": 0
     },
@@ -37,6 +39,7 @@
       "can_delete": false,
       "can_reset": false,
       "can_install": true,
+      "builtin": true,
       "saved": false,
       "created_at": 0
     },
@@ -49,6 +52,7 @@
       "can_delete": false,
       "can_reset": false,
       "can_install": true,
+      "builtin": true,
       "saved": false,
       "created_at": 0
     }

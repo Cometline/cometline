@@ -32,7 +32,8 @@ function spotOf(element: Element | null | undefined): IntroSpot | undefined {
 
 function landingSpot(actor: IntroActor): Element | null | undefined {
 	if (actor.role === 'lead') return document.querySelector('.empty-state .avatar');
-	if (!actor.installed) return undefined;
+	// Settings may finish loading after the cast was chosen.
+	if (!personaRoster.findMember(actor.id)) return undefined;
 	return Array.from(document.querySelectorAll<HTMLElement>('[data-space-id]')).find(
 		(element) => element.dataset.spaceId === actor.id
 	);

@@ -187,7 +187,12 @@ describe('desktop settings on disk', () => {
 
 	it('creates a clean file without persona data and leaves runtime settings to CometMind', () => {
 		const { launch, desktop, runtime } = profile();
-		launch().initializeDesktopSettings();
+		const first = launch();
+		first.initializeDesktopSettings();
+		expect(first.createdDesktopSettings()).toBe(true);
+		const second = launch();
+		second.initializeDesktopSettings();
+		expect(second.createdDesktopSettings()).toBe(false);
 		const stored = read(desktop);
 		expect(Object.keys(stored).sort()).toEqual(['app', 'appearance', 'shortcuts']);
 		expect(stored.app).not.toHaveProperty('personas');

@@ -497,7 +497,7 @@ The desktop default is `orb`. CometMind still stores an empty persona as `minako
 
 `internal/persona` owns the roster and stores each persona’s profile, SOUL, avatar, and preferences in SQLite. The app reads them from `/api/v1/personas` and reloads on the `personas_changed` event.
 
-Settings → Personas keeps `orb` on the resident list. Add installs Minako or Souma with the shipped SOUL, an empty job, and `f:minako:cobalt` or `f:souma:cobalt` as the avatar token. Orb uses `f:circle:cobalt`. A saved image or custom token takes precedence over the default.
+Settings → Personas keeps `orb` on the resident list. The first time `serve` starts on a new profile, CometMind installs Minako and Souma with the shipped SOUL, an empty job, and `f:minako:cobalt` or `f:souma:cobalt` as the avatar token. Existing profiles keep their roster. You can delete either one, and Add installs it again. Orb uses `f:circle:cobalt`. A saved image or custom token takes precedence over the default.
 
 CometMind records the persona on both jobs and scheduled jobs. If the job’s persona is empty, CometMind reads it as `minako`.
 

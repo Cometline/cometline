@@ -10,7 +10,7 @@ func TestGeneralMaxStepsFromMain(t *testing.T) {
 		{100, 80},
 		{25, 20},
 		{10, 8},
-		{0, 80},
+		{0, 400},
 	}
 	for _, tc := range tests {
 		if got := GeneralMaxStepsFromMain(tc.main); got != tc.want {
@@ -22,8 +22,8 @@ func TestGeneralMaxStepsFromMain(t *testing.T) {
 func TestEffectiveSubagentSettingsDefaults(t *testing.T) {
 	cfg := &Config{}
 	got := cfg.EffectiveSubagentSettings()
-	if got.GeneralMaxSteps != 80 {
-		t.Fatalf("GeneralMaxSteps=%d want 80 (80%% of main default 100)", got.GeneralMaxSteps)
+	if got.GeneralMaxSteps != 400 {
+		t.Fatalf("GeneralMaxSteps=%d want 400 (80%% of main default 500)", got.GeneralMaxSteps)
 	}
 	if got.MaxConcurrentPerParent != 5 {
 		t.Fatalf("MaxConcurrentPerParent=%d want 5", got.MaxConcurrentPerParent)

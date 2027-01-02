@@ -46,6 +46,18 @@ func (r *Runtime) syncFallbackSoul() {
 	r.Personas.SetFallbackSoul(soul)
 }
 
+// InstallStarterPersonas gives a new profile its shipped companions. A
+// failure leaves the roster as it is and does not stop startup.
+func (r *Runtime) InstallStarterPersonas(ctx context.Context, desktopCreated bool) {
+	dir, err := paths.DataDir()
+	if err == nil {
+		err = r.Personas.InstallStarters(ctx, persona.ProfileSource{DataDir: dir, DesktopCreated: desktopCreated})
+	}
+	if err != nil {
+		logging.L().Error("persona.starters_failed", zap.Error(err))
+	}
+}
+
 func (r *Runtime) people() []persona.Person {
 	if r.Personas == nil {
 		return persona.DefaultPeople()

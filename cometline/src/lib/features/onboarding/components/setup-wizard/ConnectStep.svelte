@@ -1,79 +1,80 @@
 <script lang="ts">
-	import type { ProviderConfig } from '#lib/types.js';
+	import type { Snippet } from 'svelte';
+	import SettingsButton from '#lib/features/settings/components/SettingsButton.svelte';
+	import { providerLabel, type SetupWizardStep } from '#lib/features/onboarding/setup-wizard.js';
+	import type { SetupWizardController } from '#lib/features/onboarding/setup-wizard-controller.svelte.js';
 	import StepIntro from './StepIntro.svelte';
+	import WizardFace from './WizardFace.svelte';
 
-	let {
-		selectedProviders,
-		defaultProvider,
-		embeddingLabel,
-		saveError
-	}: {
-		selectedProviders: ProviderConfig[];
-		defaultProvider: ProviderConfig | undefined;
-		embeddingLabel: string;
-		saveError: string;
-	} = $props();
+	let { wizard }: { wizard: SetupWizardController } = $props();
 </script>
 
-<StepIntro>
-	Your providers are ready to go. Save your settings and Cometline will connect. Screen capture is
-	optional and comes next.
-</StepIntro>
-<div class="review">
-	<div class="review-row">
-		<span>Providers</span>
-		<strong>{selectedProviders.length} configured</strong>
-	</div>
-	<div class="review-row">
-		<span>Default</span>
-		<strong>{defaultProvider?.name || '—'}</strong>
-	</div>
-	<div class="review-row">
-		<span>Models</span>
-		<strong
-			>{selectedProviders.reduce(
-				(total, provider) => total + provider.enabledModels.length,
-				0
-			)} selected</strong
+{#snippet row(label: string, step: SetupWizardStep, value: Snippet)}
+	<div class="settings-row">
+		<div class="settings-row-copy">
+			<span class="settings-row-label">{label}</span>
+			<span class="settings-row-value">{@render value()}</span>
+		</div>
+		<SettingsButton
+			variant="link"
+			aria-label="Edit {label.toLowerCase()}"
+			disabled={wizard.saving}
+			onclick={() => wizard.goTo(step)}>Edit</SettingsButton
 		>
 	</div>
-	<div class="review-row">
-		<span>Embedding</span>
-		<strong>{embeddingLabel}</strong>
-	</div>
+{/snippet}
+
+{#snippet team()}
+	<span class="team">
+		{#each wizard.personas.team as { persona } (persona.id)}
+			<span class="member">
+				<WizardFace {persona} size={22} slot="review" />
+				{persona.name}
+			</span>
+		{/each}
+	</span>
+{/snippet}
+{#snippet providers()}{wizard.selectedProviders.map(providerLabel).join(', ')}{/snippet}
+{#snippet model()}
+	{wizard.defaultModel
+		? `${wizard.defaultModel.providerName} · ${wizard.defaultModel.modelId}`
+		: '—'}
+	{#if wizard.modelOptions.length > 1}
+		<span class="more">+{wizard.modelOptions.length - 1} more</span>
+	{/if}
+{/snippet}
+{#snippet memory()}{wizard.memoryLabel}{/snippet}
+
+<StepIntro>
+	Check your choices, then save. Cometline will connect and open
+	<strong>{wizard.personas.lead.name}</strong>'s space.
+</StepIntro>
+<div class="settings-panel-frame">
+	{@render row('Team', 'personas', team)}
+	{@render row('Providers', 'provider', providers)}
+	{@render row('Default model', 'model', model)}
+	{@render row('Memory', 'embedding', memory)}
 </div>
-{#if saveError}
-	<p class="wizard-error">{saveError}</p>
+{#if wizard.saveError}
+	<p class="settings-field-hint error" role="alert">{wizard.saveError}</p>
 {/if}
 
 <style>
-	.review {
-		display: grid;
-		gap: var(--space-10);
-		padding: var(--space-16);
-		border: 1px solid var(--border-soft);
-		border-radius: var(--radius-10);
-	}
-
-	.review-row {
+	.team {
 		display: flex;
-		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: var(--space-6) var(--space-14);
+	}
+
+	.member {
+		display: inline-flex;
 		align-items: center;
-		font-size: 13px;
+		gap: var(--space-6);
 	}
 
-	.review-row span {
+	.more {
+		margin-left: var(--space-4);
+		font-weight: 500;
 		color: var(--text-muted);
-	}
-
-	.review-row strong {
-		color: var(--text-main);
-		font-weight: 600;
-	}
-
-	.wizard-error {
-		margin: var(--space-12) 0 0;
-		font-size: 12px;
-		color: var(--status-error);
 	}
 </style>

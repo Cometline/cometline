@@ -7,7 +7,10 @@
 	} from '#lib/client/client-token.js';
 	import SettingsField from './SettingsField.svelte';
 
-	let { onlyWhenMissing = false }: { onlyWhenMissing?: boolean } = $props();
+	let {
+		onlyWhenMissing = false,
+		onchange
+	}: { onlyWhenMissing?: boolean; onchange?: () => void } = $props();
 
 	const visible = needsOperatorToken();
 	let token = $state('');
@@ -35,6 +38,7 @@
 					token = e.currentTarget.value;
 					rememberClientToken(token);
 				}}
+				{onchange}
 				spellcheck="false"
 				autocomplete="off"
 			/>

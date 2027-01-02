@@ -1831,6 +1831,10 @@ export type Persona = {
     can_delete: boolean;
     can_reset: boolean;
     can_install: boolean;
+    /**
+     * True for personas that ship with CometMind.
+     */
+    builtin?: boolean;
     saved: boolean;
     created_at: number;
 };

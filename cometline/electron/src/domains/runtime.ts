@@ -278,6 +278,7 @@ export function initializeRuntime() {
 		resolveBinary: resolveCometMindBinary,
 		environment: sidecarEnvironment,
 		getLogPath,
+		createdDesktopSettings: () => settingsDomain.createdDesktopSettings(),
 		onPortInUse: () => void reportPortInUse()
 	});
 	let reportingPortInUse = false;
