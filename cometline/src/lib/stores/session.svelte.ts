@@ -1,28 +1,15 @@
 import { browser } from '$app/env';
 import { DEFAULT_PERSONA_ID } from '#lib/personas/builtins.js';
 import { activeSpaceId } from '#lib/space-id.js';
-import type { AgentMode, ImageAttachment, Session } from '#lib/types.js';
-import type { WebContext } from '#lib/actions/start-chat.js';
+import type { Session } from '#lib/types.js';
 import { publishWindowSync, subscribeWindowSync } from '#lib/window-sync.js';
 import { unreadSessionOutputStore } from '#lib/stores/unread-session-output.svelte.js';
 import { applySessionMetadata, type SessionMetadataPatch } from '#lib/sessions/session-metadata.js';
-
-export interface PendingMessage {
-	sessionId: string;
-	text: string;
-	displayText?: string;
-	images?: ImageAttachment[];
-	filePaths?: string[];
-	webContexts?: WebContext[];
-	agentMode?: AgentMode;
-	reasoningEffort?: string;
-}
 
 function createSessionStore() {
 	let sessions = $state<Session[]>([]);
 	let loaded = $state(false);
 	let current = $state<Session | null>(null);
-	let pendingMessages = $state.raw(new Map<string, Omit<PendingMessage, 'sessionId'>>());
 	const removalListeners = new Set<(sessionId: string) => void>();
 	const finishListeners = new Set<(session: Session) => void>();
 
@@ -117,49 +104,6 @@ function createSessionStore() {
 		}
 	}
 
-	function discardSession(id: string, options: { broadcast?: boolean } = {}) {
-		removeSession(id, options);
-		if (pendingMessages.has(id)) {
-			const next = new Map(pendingMessages);
-			next.delete(id);
-			pendingMessages = next;
-		}
-	}
-
-	function queuePendingMessage(
-		sessionId: string,
-		text: string,
-		images?: ImageAttachment[],
-		filePaths?: string[],
-		displayText?: string,
-		webContexts?: WebContext[],
-		agentMode?: AgentMode,
-		reasoningEffort?: string
-	) {
-		pendingMessages = new Map(pendingMessages).set(sessionId, {
-			text,
-			images,
-			filePaths,
-			displayText,
-			webContexts,
-			agentMode,
-			reasoningEffort
-		});
-	}
-
-	function hasPendingMessage(sessionId: string) {
-		return pendingMessages.has(sessionId);
-	}
-
-	function takePendingMessage(sessionId: string): Omit<PendingMessage, 'sessionId'> | null {
-		const message = pendingMessages.get(sessionId);
-		if (!message) return null;
-		const next = new Map(pendingMessages);
-		next.delete(sessionId);
-		pendingMessages = next;
-		return message;
-	}
-
 	if (browser) {
 		subscribeWindowSync((message) => {
 			if (message.type === 'session-upsert') {
@@ -197,11 +141,7 @@ function createSessionStore() {
 		updateSession,
 		patchSessionMetadata,
 		setRunning,
-		removeSession,
-		discardSession,
-		queuePendingMessage,
-		hasPendingMessage,
-		takePendingMessage
+		removeSession
 	};
 }
 

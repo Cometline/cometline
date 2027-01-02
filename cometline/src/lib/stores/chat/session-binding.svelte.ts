@@ -15,7 +15,7 @@ export function createSessionBinding(state: ChatState, cache: SessionCache) {
 		cache.setRunError(targetSessionID, false);
 		state.sessionContextBudgets.delete(targetSessionID);
 		state.sessionTranscriptPages.delete(targetSessionID);
-		sessionStore.discardSession(targetSessionID);
+		sessionStore.removeSession(targetSessionID);
 		if (state.sessionID === targetSessionID) {
 			state.sessionID = null;
 			state.items = [];

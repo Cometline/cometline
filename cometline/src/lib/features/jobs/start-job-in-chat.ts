@@ -6,6 +6,7 @@ import {
 	type JobResource
 } from '#lib/client/cometmind.js';
 import type { ChatTurnPayload } from '#lib/types.js';
+import { sessionTurns } from '#lib/stores/chat.svelte.js';
 import { modelStore } from '#lib/stores/model.svelte.js';
 import { sessionStore } from '#lib/stores/session.svelte.js';
 import { shellStore } from '#lib/stores/shell.svelte.js';
@@ -19,15 +20,7 @@ function executionPromptForJob(claimed: JobResource): string {
 }
 
 async function sendViaQueue(sessionId: string, payload: ChatTurnPayload): Promise<void> {
-	sessionStore.queuePendingMessage(
-		sessionId,
-		payload.text,
-		payload.images,
-		payload.filePaths,
-		payload.displayText,
-		payload.webContexts,
-		payload.agentMode
-	);
+	sessionTurns.defer(sessionId, payload);
 	await gotoSession(sessionId);
 }
 
@@ -45,13 +38,10 @@ export async function startJobInSession(
 		shellStore.commitActiveWorkspace(jobPath);
 		const claimed = await claimJob(job.id, forked.id);
 		const prompt = executionPromptForJob(claimed);
-		sessionStore.queuePendingMessage(
-			forked.id,
-			prompt,
-			undefined,
-			undefined,
-			jobUserDisplayText(claimed)
-		);
+		sessionTurns.defer(forked.id, {
+			text: prompt,
+			displayText: jobUserDisplayText(claimed)
+		});
 		await gotoSession(forked.id);
 		return;
 	}

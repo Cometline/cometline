@@ -1,15 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Session } from '#lib/types.js';
-import { notifyQueuePopped } from '#lib/actions/queue-popped.js';
 import {
 	applySessionRuntimeEvent,
 	reconcileActiveSession,
 	type SessionRuntimeEventDeps
 } from './session-runtime-events';
-
-vi.mock('#lib/actions/queue-popped.js', () => ({
-	notifyQueuePopped: vi.fn()
-}));
 
 function session(id: string): Session {
 	return {
@@ -38,6 +33,8 @@ function deps(): SessionRuntimeEventDeps {
 		resumeRun: vi.fn().mockResolvedValue(undefined),
 		refreshSession: vi.fn().mockResolvedValue(session('session-1')),
 		updateSession: vi.fn(),
+		notePopped: vi.fn(),
+		ownsCompaction: vi.fn().mockReturnValue(false),
 		isStreamingFor: vi.fn().mockReturnValue(false),
 		hasLocalStream: vi.fn().mockReturnValue(false)
 	};
@@ -157,7 +154,16 @@ describe('applySessionRuntimeEvent', () => {
 
 		expect(target.refreshTranscript).not.toHaveBeenCalled();
 		expect(target.resumeRun).not.toHaveBeenCalled();
-		expect(notifyQueuePopped).toHaveBeenCalledWith('session-1', 'q-1');
+		expect(target.notePopped).toHaveBeenCalledWith('session-1', 'q-1');
+	});
+
+	it('ignores run_finished while this window compacts the session', async () => {
+		const target = deps();
+		vi.mocked(target.ownsCompaction).mockReturnValue(true);
+
+		await applySessionRuntimeEvent({ type: 'run_finished', session_id: 'session-1' }, target);
+
+		expect(target.setRunning).not.toHaveBeenCalled();
 	});
 
 	it('reloads transcript and metadata after another process clears a session', async () => {

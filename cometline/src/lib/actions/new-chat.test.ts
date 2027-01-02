@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
 	goto: vi.fn().mockResolvedValue(undefined),
 	detachActiveSession: vi.fn(),
-	takePendingMessage: vi.fn(),
+	startDeferred: vi.fn(),
+	sessionStore: { current: null as { id: string } | null },
 	createNewSession: vi.fn(),
 	requestComposerFocus: vi.fn()
 }));
@@ -12,12 +13,12 @@ vi.mock('$app/navigation', () => ({ goto: mocks.goto }));
 vi.mock('#lib/stores/chat.svelte.js', () => ({
 	chatStore: {
 		sessionID: null,
-		detachActiveSession: mocks.detachActiveSession,
-		send: vi.fn()
-	}
+		detachActiveSession: mocks.detachActiveSession
+	},
+	sessionTurns: { startDeferred: mocks.startDeferred }
 }));
 vi.mock('#lib/stores/session.svelte.js', () => ({
-	sessionStore: { current: null, takePendingMessage: mocks.takePendingMessage }
+	sessionStore: mocks.sessionStore
 }));
 vi.mock('#lib/stores/shell.svelte.js', () => ({
 	shellStore: { requestComposerFocus: mocks.requestComposerFocus }
@@ -33,6 +34,7 @@ import { reportNewChatStartError, startNewChat } from './new-chat';
 describe('startNewChat', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.sessionStore.current = null;
 		mocks.createNewSession.mockResolvedValue({ id: 'new-session' });
 	});
 
@@ -44,6 +46,16 @@ describe('startNewChat', () => {
 		expect(mocks.goto).toHaveBeenCalledWith('/session/new-session');
 		expect(mocks.createNewSession.mock.invocationCallOrder[0]).toBeLessThan(
 			mocks.detachActiveSession.mock.invocationCallOrder[0]
+		);
+	});
+
+	it('starts the deferred turn of the session being left', async () => {
+		mocks.sessionStore.current = { id: 'old-session' };
+		await startNewChat();
+
+		expect(mocks.startDeferred).toHaveBeenCalledWith('old-session');
+		expect(mocks.startDeferred.mock.invocationCallOrder[0]).toBeLessThan(
+			mocks.createNewSession.mock.invocationCallOrder[0]
 		);
 	});
 

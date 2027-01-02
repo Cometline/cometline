@@ -14,7 +14,7 @@ Conventions for the SvelteKit renderer. See also [`STYLING.md`](../STYLING.md) a
 
 ## Controller pattern
 
-Heavy UI features use a `create…Controller(deps)` factory that accepts getter callbacks (mirrors [`conversation-controller.ts`](../src/lib/features/chat/conversation-controller.ts) and chat thread controllers):
+Heavy UI features use a `create…Controller(deps)` factory that accepts getter callbacks (mirrors [`chat-view-controller.svelte.ts`](../src/lib/features/chat/chat-view-controller.svelte.ts) and chat thread controllers):
 
 ```typescript
 export function createThreadScroll(deps: { getScroller: () => HTMLElement | null }) {
@@ -24,6 +24,16 @@ export function createThreadScroll(deps: { getScroller: () => HTMLElement | null
 ```
 
 The `.svelte` shell wires props, mounts controllers, and renders child components.
+
+## Chat turn submission
+
+[`sessionTurns`](../src/lib/stores/chat/session-turns.svelte.ts), exported beside `chatStore` from `stores/chat.svelte.ts`, owns turn submission for every session. Call `sessionTurns.submit(sessionId, payload)`. It decides whether to send now, queue locally, or admit the turn to the server queue, and it handles conflicts, retries, pop events, and context compaction.
+
+- Read `sessionTurns.queued(sessionId)`, `isBusy(sessionId)`, and `isCompacting(sessionId)` in `$derived`. Do not recompute busy state or mirror the queue into view state.
+- To hand a turn to a session that is about to open, call `sessionTurns.defer(sessionId, payload)` before navigating. `sessionTurns.activate(sessionId)` sends it.
+- A mounted view attaches presentation hooks (first-turn flight, restoring a rejected draft) with `sessionTurns.attachView()` and returns the detach function from its `$effect`. The owner looks up the attached view when it needs one, so do not store view callbacks in per-session state.
+- `chat.svelte.ts` wires the stream runner and turn events to the owner directly. Do not add module-level hook registries between them.
+- Test submission through the `sessionTurns` interface with the fake CometMind client in `stores/chat/fake-turn-client.test-helper.ts`.
 
 ## Chat thread layout
 

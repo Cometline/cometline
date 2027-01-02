@@ -11,10 +11,11 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('$app/navigation', () => ({ goto: mocks.goto }));
 vi.mock('#lib/stores/chat.svelte.js', () => ({
-	chatStore: { sessionID: null, detachActiveSession: mocks.detachActiveSession, send: vi.fn() }
+	chatStore: { sessionID: null, detachActiveSession: mocks.detachActiveSession },
+	sessionTurns: { startDeferred: vi.fn() }
 }));
 vi.mock('#lib/stores/session.svelte.js', () => ({
-	sessionStore: { current: null, takePendingMessage: vi.fn() }
+	sessionStore: { current: null }
 }));
 vi.mock('#lib/stores/shell.svelte.js', () => ({
 	shellStore: {

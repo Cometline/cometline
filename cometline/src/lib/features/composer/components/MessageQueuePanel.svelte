@@ -9,7 +9,7 @@
 		onRemove
 	}: {
 		queuedCount: number;
-		queuedMessages: QueuedMessage[];
+		queuedMessages: readonly QueuedMessage[];
 		onRemove: (id: string) => void;
 	} = $props();
 

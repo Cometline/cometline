@@ -183,10 +183,10 @@ Key references:
 ```text
 User submits hero composer
   -> renderer creates session with workspace_path, model_id, provider_id
-  -> sessionStore queues pending first message
+  -> sessionTurns defers the first message
   -> route navigates to /session/{id}
-  -> ChatView consumes pending message
-  -> startChat coordinates first-turn animation
+  -> ChatView activates the session and sessionTurns starts the message
+  -> ChatView plays the first-turn animation
   -> chatStore streams POST /sessions/{id}/messages
   -> reducer turns SSE events into ChatItem rows
   -> session title refresh runs after turn
@@ -198,8 +198,8 @@ Key references:
 |---|---|
 | Home route create session and queue message | `cometline/src/routes/+page.svelte` |
 | Route binds `ChatView` to the session ID | `cometline/src/routes/session/[id]/+page.svelte` |
-| ChatView consumes pending messages and adapts the turn queue | `cometline/src/lib/components/ChatView.svelte` |
-| Session-scoped queue policy | `cometline/src/lib/conversation/conversation-controller.ts` |
+| ChatView activates the session and presents turns | `cometline/src/lib/features/chat/components/ChatView.svelte` |
+| Session-scoped turn submission and queue policy | `cometline/src/lib/stores/chat/session-turns.svelte.ts` |
 | Streaming client | `cometline/src/lib/client/cometmind.ts` |
 | Chat store streaming loop | `cometline/src/lib/stores/chat.svelte.ts` (`send`) |
 | Pure reducer | `cometline/src/lib/reducers/chat.ts` |
@@ -688,7 +688,8 @@ All stores are Svelte 5 `$state`-based singletons.
 | Store | Owns |
 |---|---|
 | `chat.svelte.ts` | Active transcript, streaming state, abort controller, transcript loading, SSE event application |
-| `session.svelte.ts` | Session list, selected session, pending first-message queue |
+| `chat/session-turns.svelte.ts` | Turn submission, per-session queues, deferred first messages, busy and compaction state |
+| `session.svelte.ts` | Session list, selected session |
 | `settings.svelte.ts` | Provider settings, appearance, shortcuts, model fetch/save orchestration |
 | `model.svelte.ts` | Flattened provider/model picker options and selected model |
 | `shell.svelte.ts` | Sidebar/settings/composer/workspace/fullscreen state plus workspace-panel integration |
@@ -747,14 +748,14 @@ Important reducer rules:
 |---|---|
 | `AppShell.svelte` | Root chrome, sidebar, settings modal, keyboard shortcuts, traffic-light sync |
 | `Sidebar.svelte` | Session list, search, delete confirmation, responsive overlay behavior |
-| `ChatView.svelte` | Per-session chat orchestration, first-turn animation, turn queue, transcript load |
+| `ChatView.svelte` | Per-session chat presentation and first-turn animation |
 | `Composer.svelte` | Textarea, model picker, stop button, queued-message preview |
 | `ChatThread.svelte` | Renders `ChatItem` rows |
 | `SettingsPanel.svelte` | Providers, shortcuts, appearance, update/workspace controls |
 | `RuntimeOverlay.svelte` | Blocks UI while sidecar is connecting |
 | `UpdateButton.svelte` | Floating update status/install affordance |
 
-`ChatView` is the orchestration hotspot. It binds the session before render, delegates session-scoped queue policy to `conversation-controller.ts`, adapts first-turn presentation, and calls `chatStore.cancel` on stop.
+`ChatView` binds the session before render and delegates submission, queueing, activation, and stop to `sessionTurns`. It keeps presentation only: first-turn flight and restoring rejected drafts.
 
 ## Settings And Model Discovery
 

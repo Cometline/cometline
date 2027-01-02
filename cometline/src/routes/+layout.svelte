@@ -42,7 +42,7 @@
 		applyWorkspaceChange,
 		refreshWorkspace
 	} from '#lib/features/workspace/workspace-change.svelte.js';
-	import { chatStore } from '#lib/stores/chat.svelte.js';
+	import { chatStore, sessionTurns } from '#lib/stores/chat.svelte.js';
 	import {
 		applySessionRuntimeEvent,
 		reconcileActiveSession
@@ -75,6 +75,8 @@
 			resumeRun: chatStore.resumeRun,
 			refreshSession: getSession,
 			updateSession: sessionStore.updateSession,
+			notePopped: sessionTurns.notePopped,
+			ownsCompaction: sessionTurns.ownsCompaction,
 			isStreamingFor: chatStore.isStreamingFor,
 			hasLocalStream: chatStore.hasLocalStream,
 			consumeLocalRunSettled: chatStore.consumeLocalRunSettled

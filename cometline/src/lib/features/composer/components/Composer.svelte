@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onDestroy, onMount, tick } from 'svelte';
-	import type { ChatTurnPayload, QueuedMessage } from '#lib/types.js';
 	import { modelStore, type ModelOption } from '#lib/stores/model.svelte.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
@@ -23,7 +22,7 @@
 		resolveContextWindowUsage
 	} from '#lib/context-window.js';
 	import { workspaceLabel } from '#lib/sessions/group-by-workspace.js';
-	import type { ImageAttachment } from '#lib/types.js';
+	import type { ChatTurnPayload, ImageAttachment, QueuedMessage } from '#lib/types.js';
 	import type { ComposerInputRef } from '#lib/features/composer/composer-input-ref.js';
 	import { createComposerInputController } from '#lib/features/composer/composer-controller.svelte.js';
 	import { createComposerAttachmentsController } from '#lib/features/composer/composer-attachments.svelte.js';
@@ -66,7 +65,7 @@
 		disabled?: boolean;
 		streaming?: boolean;
 		queuedCount?: number;
-		queuedMessages?: QueuedMessage[];
+		queuedMessages?: readonly QueuedMessage[];
 		variant?: 'hero' | 'dock';
 	} = $props();
 
