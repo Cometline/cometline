@@ -70,6 +70,9 @@ func runServe(_ *cobra.Command, _ []string) error {
 		return err
 	}
 
+	if _, err := rt.StartGateways(ctx, fmt.Sprintf("http://127.0.0.1:%d", servePort)); err != nil {
+		return err
+	}
 	startServeWorkers(ctx, rt)
 
 	return listenAndServe(ctx, engine)

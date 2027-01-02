@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Cometline/cometline/cometmind/internal/gatewaysup"
+
 	"github.com/Cometline/cometline/cometmind/internal/persona"
 
 	cometsdk "github.com/Cometline/cometline/comet-sdk"
@@ -86,6 +88,7 @@ type Runtime struct {
 	backupChanged    chan struct{}
 	turns            *turn.Service
 	handoffs         *handoff.Service
+	gateways         *gatewaysup.Supervisor
 	autonomyWorker   *autonomy.Worker
 	inboxWorker      *inboxworker.Worker
 	workers          *supervisor
@@ -256,6 +259,9 @@ func (r *Runtime) Close() error {
 			r.cancelPack()
 			<-r.packFetch
 		}
+		if r.gateways != nil {
+			r.gateways.Close()
+		}
 		r.workers.Stop()
 		if r.mcpMgr != nil {
 			_ = r.mcpMgr.Close()
@@ -314,6 +320,11 @@ func (r *Runtime) Reload(ctx context.Context) error {
 	}
 	wakeup.Signal(r.retentionChanged)
 	wakeup.Signal(r.backupChanged)
+	if r.gateways != nil {
+		if err := r.gateways.Reload(ctx); err != nil {
+			logging.L().Warn("gateway.reload_failed", zap.Error(err))
+		}
+	}
 	logging.L().Info("runtime.reloaded")
 	return nil
 }

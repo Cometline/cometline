@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -124,7 +125,7 @@ func WriteMetadata(mode string) error {
 // process's metadata. Used by gateway so a recycled or orphaned Discord bot
 // cannot keep a second Websocket open and double-handle MESSAGE_CREATE.
 func ClaimExclusive(mode string, timeout time.Duration) error {
-	if !isKnownMode(mode) && !strings.HasPrefix(mode, ModeGatewayDiscord+"-") {
+	if !isKnownMode(mode) {
 		return fmt.Errorf("unknown process mode %q", mode)
 	}
 	if timeout <= 0 {
@@ -404,7 +405,17 @@ func ReadState(mode string) (State, error) {
 	return state, nil
 }
 
+// PersonaGatewayMode is the process mode of one persona's Discord gateway.
+func PersonaGatewayMode(personaID string) string {
+	return ModeGatewayDiscord + "-" + personaID
+}
+
+var personaMode = regexp.MustCompile(`^` + ModeGatewayDiscord + `-[a-z0-9][a-z0-9-]*$`)
+
 func isKnownMode(mode string) bool {
+	if personaMode.MatchString(mode) {
+		return true
+	}
 	for _, known := range KnownModes() {
 		if mode == known {
 			return true

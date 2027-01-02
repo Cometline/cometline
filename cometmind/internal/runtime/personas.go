@@ -3,7 +3,15 @@ package runtime
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
+	"time"
+
+	"github.com/Cometline/cometline/cometmind/internal/gatewaysup"
+	"github.com/Cometline/cometline/cometmind/internal/logging"
+
+	"go.uber.org/zap"
 
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/event"
@@ -74,4 +82,37 @@ func (r *Runtime) DiscordConfigForPersona(ctx context.Context, personaID string)
 		cfg.BotTokenEnv = "DISCORD_BOT_TOKEN"
 	}
 	return cfg, nil
+}
+
+// StartGateways runs the Discord gateways personas enabled and keeps them in
+// step with later changes until Close. Only serve starts them. Call it before
+// serving requests.
+func (r *Runtime) StartGateways(ctx context.Context, serveURL string) (*gatewaysup.Supervisor, error) {
+	binary, err := os.Executable()
+	if err != nil {
+		return nil, fmt.Errorf("locate cometmind binary: %w", err)
+	}
+	dir, err := paths.DataDir()
+	if err != nil {
+		return nil, fmt.Errorf("data dir: %w", err)
+	}
+	r.startGateways(ctx, gatewaysup.ExecLauncher{Binary: binary, ServeURL: serveURL, LogPath: filepath.Join(dir, "logs", "cometline-gateway.log")})
+	return r.gateways, nil
+}
+
+func (r *Runtime) startGateways(ctx context.Context, launcher gatewaysup.Launcher) {
+	sup := gatewaysup.New(r.Personas, launcher)
+	r.gateways = sup
+	sync := func() {
+		if err := sup.Sync(context.WithoutCancel(ctx)); err != nil {
+			logging.L().Warn("gateway.sync_failed", zap.Error(err))
+		}
+	}
+	r.Personas.OnChange(func(c persona.Change) {
+		if c.Discord {
+			sync()
+		}
+	})
+	sync()
+	r.workers.Go(ctx, func(ctx context.Context) { r.Personas.Watch(ctx, 2*time.Second) })
 }

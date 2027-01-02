@@ -45,7 +45,7 @@ var gatewayRunCmd = &cobra.Command{
 func init() {
 	gatewayRunCmd.Flags().StringVar(&gatewayPlatform, "platform", "discord", "Platform adapter to start")
 	gatewayRunCmd.Flags().StringVar(&gatewayPersona, "persona", "", "Persona whose Discord config this process serves")
-	gatewayRunCmd.Flags().BoolVar(&gatewayWatchParent, "watch-parent", false, "Shut down automatically when the launching parent process exits (for Electron sidecar use)")
+	gatewayRunCmd.Flags().BoolVar(&gatewayWatchParent, "watch-parent", false, "Shut down automatically when the launching parent process exits (for gateways supervised by serve)")
 	gatewayRunCmd.Flags().StringVar(&gatewayServeURL, "serve-url", gateway.DefaultServeURL, "CometMind serve base URL for event forwarding")
 	gatewayCmd.AddCommand(gatewayRunCmd)
 	rootCmd.AddCommand(gatewayCmd)
@@ -69,7 +69,7 @@ func runGateway(_ *cobra.Command, _ []string) error {
 	// orphaned/recycled gateway releases the DB and Websocket first.
 	gatewayMode := processctl.ModeGatewayDiscord
 	if gatewayPlatform == "discord" && strings.TrimSpace(gatewayPersona) != "" {
-		gatewayMode = processctl.ModeGatewayDiscord + "-" + strings.TrimSpace(gatewayPersona)
+		gatewayMode = processctl.PersonaGatewayMode(strings.TrimSpace(gatewayPersona))
 	}
 	if gatewayPlatform == "discord" {
 		if err := processctl.ClaimExclusive(gatewayMode, 6*time.Second); err != nil {
@@ -83,7 +83,7 @@ func runGateway(_ *cobra.Command, _ []string) error {
 		return err
 	}
 	defer rt.Close()
-	go handleReloadSignal(ctx, hupCh, processctl.ModeGatewayDiscord, func(reloadCtx context.Context) error {
+	go handleReloadSignal(ctx, hupCh, gatewayMode, func(reloadCtx context.Context) error {
 		return rt.Reload(reloadCtx)
 	})
 
