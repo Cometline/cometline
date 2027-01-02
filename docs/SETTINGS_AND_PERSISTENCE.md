@@ -27,7 +27,7 @@ Relevant files:
 
 - `cometline/electron/src/domains/settings.ts`
 - `cometline/electron/src/domains/settings-domain.ts`
-- `cometline/electron/src/domains/runtime-ipc.ts`
+- `cometline/electron/src/domains/settings-apply.ts`
 - `cometmind/internal/config/config.go`
 - `cometmind/internal/settingsapply/split.go`
 - `cometline/src/lib/stores/settings.svelte.ts`
@@ -57,15 +57,19 @@ Examples:
 - memory retrieval, lifecycle, and embedding settings
 - MCP server configuration
 - jobs, autonomous job worker, and scheduler settings
+- image and video generation models
 
 ### 2. Instant-save settings
 
 These persist immediately without using the pending-save button.
+`settingsStore.savePreferences({ ... })` is the one way to save them.
+Open at login, screen capture, and the Discord toggle use their own IPC calls.
 
 Examples:
 
 - shortcuts
 - `app.openAtLogin`
+- confirmation prompts and the file search source
 - Discord gateway enabled/run toggle
 - workspace panel width
 - intro/setup completion flags
@@ -91,16 +95,17 @@ The settings modal is draft-based.
 
 Key behavior:
 
-- `SettingsPanel.svelte` clones persisted settings into a local draft.
-- Editing controls usually mutates only the draft.
+- `createSettingsController()` owns one open panel: the draft, dirty state, the active tab, instant edits, and saving.
+- It clones persisted settings into a local draft when the panel opens.
+- Editing controls usually mutate only `controller.draft`. Replacing `controller.draft` also clears model role pins that no longer resolve.
 - Closing the modal discards unsaved draft edits.
 - Saving replaces persisted settings and then resets the draft from saved data.
 
 Important files:
 
+- `cometline/src/lib/features/settings/settings-controller.svelte.ts`
+- `cometline/src/lib/features/settings/settings-draft.ts` - pure cloning and memory mapping helpers
 - `cometline/src/lib/features/settings/components/SettingsPanel.svelte`
-- `cometline/src/lib/features/settings/settings-panel-controller.svelte.ts`
-- `cometline/src/lib/features/settings/settings-draft.ts`
 
 Rule:
 
@@ -116,21 +121,21 @@ Key file:
 
 Important behavior:
 
-- `pendingSettingsSnapshot(settings)` builds a normalized JSON snapshot.
-- It intentionally excludes instant-save fields from pending-save dirty logic.
-- `settingsPendingDirty(draft, persisted)` compares those snapshots.
-- `sectionPendingDirty(...)` drives per-section visual indicators.
+- The `OWNERSHIP` table assigns every settings field to exactly one tab, or to `untracked` when the field is saved outside the draft.
+- `pendingSections(draft, persisted)` returns the set of tabs with unsaved edits. It compares normalized `cometmind` values and is a pure function.
+- The controller derives `hasPendingChanges`, `saveDisabled`, and `navSectionDirty(...)` from that set plus the memory panel's `isDirty()`.
 - `SECTION_PERSISTENCE_HINTS` documents which section fields are pending, instant, or action-based.
 
-Current exclusions from pending-save dirty detection:
+Untracked fields:
 
 - `shortcuts`
-- `app.openAtLogin`
+- every `app` field except `miniWindowInactivityTimeoutMinutes`
+- `appearance.heroComposer`, which follows the active persona
 - `cometmind.gateway.discord.enabled`
 
 Rule:
 
-- When adding a settings field, decide explicitly whether it is pending-save, instant-save, or action-based, then update the snapshot rules to match.
+- When adding a settings field, decide explicitly whether it is pending-save, instant-save, or action-based, then give it an owner in `OWNERSHIP`. Type checking fails until a new `cometmind` group has one, and `pending-settings.test.ts` fails if a field marks no tab or more than one.
 
 ## The `isDirty()` Guardrail In Memory Settings
 
@@ -139,10 +144,11 @@ This is the most important postmortem rule in the settings UI.
 Key file:
 
 - `cometline/src/lib/features/settings/components/SettingsMemoryPanel.svelte`
+- `cometline/src/lib/features/settings/settings-controller.svelte.ts`
 
 The invariant:
 
-- `isDirty()` is consumed from a `$derived` path.
+- `isDirty()` is consumed from a `$derived` path in `createSettingsController()`.
 - `isDirty()` and everything it calls must be pure reads of reactive state.
 - It must not mutate `$state`.
 
@@ -159,7 +165,7 @@ Safe pattern:
 
 Rule:
 
-- Never call `buildSavePayload()` or any mutating helper from `isDirty()` or from anything used by `$derived` dirty-state computation.
+- Never call `buildSavePayload()`, `syncFields()`, or any mutating helper from `isDirty()` or from anything used by `$derived` dirty-state computation.
 
 ## Cross-Layer Save Flow
 
@@ -177,15 +183,15 @@ Key file:
 
 ### Renderer save orchestration
 
-`settings-panel-controller.svelte.ts` owns the modal save flow.
+`settings-controller.svelte.ts` owns the modal save flow.
 
 Important behavior:
 
 - syncs panel-owned fields first with `syncFields()`
 - preserves current UI selection state across save
 - branches for memory-section save semantics
-- computes `restartCometMind` via `providersNeedRestart(...)`, `cometmindNeedsRestart(...)`, and icon-variant diffing
-- delegates to `settingsStore.save(...)`
+- delegates to `settingsStore.save(...)` without choosing a runtime action
+- builds the status message from the `action` and `reload` outcome that come back
 - resets the draft from the saved result
 
 Memory-section behavior:
@@ -194,38 +200,47 @@ Memory-section behavior:
 - mirrors embedding choice into the shared settings draft
 - persists shared JSON settings and live memory settings together
 
-### Renderer persistence helper
+### Renderer persistence
 
-`persistSettings(...)`:
+`settingsStore.save(...)`:
 
 - normalizes and validates settings
-- saves through Electron IPC or browser `localStorage`
+- saves through Electron IPC, or through browser `localStorage` using the same classifier
 - optionally sends `PUT /api/v1/memories/settings`
-- optionally sends `PUT /api/v1/jobs/settings`
 - runs retention/session sync when the runtime is ready
-- reconnects to CometMind when restart was requested
+- reconnects to CometMind when the writer reports `restart`
+- returns `{ settings, action, memory, reload }`
+
+`settingsStore.savePreferences(...)` uses the same write path for desktop preferences. It applies them immediately, skips unchanged values, and skips retention sync.
 
 Key file:
 
-- `cometline/src/lib/features/settings/persist.ts`
+- `cometline/src/lib/stores/settings.svelte.ts`
 
 ### Electron write path
 
-Electron IPC handler `saveProviderSettings`:
+The `saveProviderSettings` IPC handler calls `saveAndApplySettings(...)`, which:
 
+- reads the stored settings
 - normalizes the incoming settings
 - splits and writes `cometline-settings.json` (runtime) + `cometline-desktop.json` (UI)
 - applies `0600` permissions
+- diffs the settings before and after the write to choose `none`, `reload`, `restart`, or `gateway`
 - refreshes global shortcuts
-- optionally reloads/restarts CometMind or recycles gateway
+- reloads or restarts CometMind when that action requires it
 - syncs Discord gateway side effects
 - applies open-at-login
-- applies persona
-- returns the merged normalized settings back to the renderer
+- returns the merged normalized settings, the chosen `action`, and the `reload` outcome
+
+Callers cannot choose the action. Two named exceptions exist:
+
+- `setup-wizard` always restarts CometMind.
+- `memory-embedding-applied` is for an embedding the memory API has already applied. The embedding fields and the provider model enabled for them are ignored; any other change is classified as usual.
 
 Key files:
 
-- `cometline/electron/src/domains/runtime-ipc.ts`
+- `cometline/electron/src/domains/settings-apply.ts`
+- `cometline/src/lib/features/settings/settings-apply.ts`
 - `cometline/electron/src/domains/settings.ts`
 
 ### Backend load path
@@ -256,8 +271,9 @@ Discord gateway token / process-env fields recycle the **gateway process only**
 `serve` sidecar stays up. New gateway platforms should plug into the same
 `cometmind.gateway.*` tree and `processctl.GatewayModes()`.
 
-Full main-sidecar restart remains only for true process-level bind changes such
-as listen host/port (Settings UI). Desktop-only fields (persona/icon, appearance,
+Full main-sidecar restart remains only for process-level changes such as listen
+host/port and `logLevel`, which Electron passes to the sidecar at startup, and for
+the setup wizard. Desktop-only fields (persona/icon, appearance,
 shortcuts, packaged prompt path) are not agent-tool apply targets.
 
 Agent tools `list_settings` / `get_settings` / `patch_settings` (parent registry
@@ -282,8 +298,11 @@ Operational detail:
 
 Rule:
 
-- Prefer reload (and `gateway` apply for `cometmind.gateway`) over full serve restart. Match
-  `runtimeActionForSettingsSave` and `settingsapply.Classify`.
+- Prefer reload (and `gateway` apply for `cometmind.gateway`) over full serve restart.
+- `classifySettingsChange` and `settingsapply.Classify` share one table of cases,
+  `cometmind/internal/settingsapply/testdata/apply-cases.json`, and both test suites run it.
+  Add a case there when a new runtime group appears. A case where the desktop writer
+  deliberately differs records `desktop` and a `reason`.
 
 ## Other Persisted Files
 
@@ -326,17 +345,17 @@ Practical rule for contributors:
 
 ## Files To Read Before Changing Settings
 
-- `cometline/src/lib/features/settings/settings-panel-controller.svelte.ts`
 - `cometline/src/lib/features/settings/components/SettingsMemoryPanel.svelte`
 - `cometline/src/lib/features/settings/settings-controller.svelte.ts`
 - `cometline/src/lib/stores/settings.svelte.ts`
 - `cometline/src/lib/features/settings/pending-settings.ts`
-- `cometline/src/lib/features/settings/persist.ts`
+- `cometline/src/lib/features/settings/settings-apply.ts`
 - `cometline/electron/src/main.ts`
 - `cometline/electron/src/domains/runtime.ts`
 - `cometline/electron/src/domains/settings.ts`
 - `cometline/electron/src/domains/settings-domain.ts`
-- `cometline/electron/src/domains/runtime-ipc.ts`
+- `cometline/electron/src/domains/settings-apply.ts`
+- `cometmind/internal/settingsapply/classify.go`
 - `cometmind/internal/config/config.go`
 
 ## Tests That Protect This Area
@@ -344,6 +363,10 @@ Practical rule for contributors:
 - `cometline/src/lib/features/settings/pending-settings.test.ts`
 - `cometline/src/lib/features/settings/settings-controller.svelte.test.ts`
 - `cometline/src/lib/features/settings/settings-save.test.ts`
+- `cometline/src/lib/features/settings/settings-apply.test.ts`
+- `cometline/src/lib/stores/settings-save.svelte.test.ts`
+- `cometline/electron/src/domains/settings-apply.test.ts`
+- `cometmind/internal/settingsapply/shared_cases_test.go`
 - `cometline/src/lib/features/settings/components/SettingsMemoryPanel.svelte.test.ts`
 - `cometmind/internal/config/config_test.go`
 - `cometmind/internal/server/memory_handlers_test.go`
