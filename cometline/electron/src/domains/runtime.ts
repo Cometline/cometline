@@ -23,7 +23,8 @@ import { defaultSettings } from '../../../src/lib/features/settings/schema.js';
 import type { ProviderSettings } from '../../../src/lib/types.js';
 import { createOllamaService } from '../services/ollama.js';
 import type { SettingsFileResult } from '../shared/api.js';
-import { EVENT_CHANNELS } from '../shared/ipc-channels.js';
+import { EVENT_CHANNELS, type EventChannel } from '../shared/ipc-channels.js';
+import { createAppIcons } from './app-icons.js';
 import { createApplicationMenuTray } from './app-menu-tray.js';
 import { APP_SCHEME, registerAppProtocol } from './app-protocol.js';
 import { createAutoUpdater } from './auto-updater.js';
@@ -31,6 +32,7 @@ import { createBrowserSearchBridge } from './browser-search.js';
 import { createCometMindLifecycle } from './cometmind-lifecycle.js';
 import { createLinuxTrayHostProbe } from './linux-tray-host.js';
 import { createMediaClipboard } from './media-clipboard.js';
+import { createPersonaResolution } from './persona-resolution.js';
 import { createPersonas } from './personas.js';
 import {
 	PDF_PREVIEW_SCHEME,
@@ -39,7 +41,6 @@ import {
 } from './pdf-preview.js';
 import { createProviderAuth } from './provider-auth.js';
 import { createRouteSignals } from './route-signals.js';
-import { createOrbSoulProposal } from './orb-soul-proposal.js';
 import { registerRuntimeIpcHandlers } from './runtime-ipc.js';
 import type { ShellWindowContext } from './runtime-context.js';
 import { createScreenCaptureBridge } from './screen-capture.js';
@@ -200,12 +201,14 @@ export function initializeRuntime() {
 		clearTimeout
 	});
 
-	function broadcastProviderSettingsChanged(settings: ProviderSettings) {
+	function broadcast(channel: EventChannel, ...payload: unknown[]) {
 		for (const window of BrowserWindow.getAllWindows()) {
-			if (!window.isDestroyed()) {
-				window.webContents.send(EVENT_CHANNELS.onProviderSettingsChanged, settings);
-			}
+			if (!window.isDestroyed()) window.webContents.send(channel, ...payload);
 		}
+	}
+
+	function broadcastProviderSettingsChanged(settings: ProviderSettings) {
+		broadcast(EVENT_CHANNELS.onProviderSettingsChanged, settings);
 	}
 
 	function watchDesktopSettings() {
@@ -217,26 +220,7 @@ export function initializeRuntime() {
 		);
 	}
 
-	function broadcastPersonaAvatarChanged(personaId: string) {
-		if (!personaId) return;
-		for (const window of BrowserWindow.getAllWindows()) {
-			if (!window.isDestroyed())
-				window.webContents.send(EVENT_CHANNELS.onPersonaAvatarChanged, personaId);
-		}
-	}
-
-	function broadcastOrbSoulProposalChanged() {
-		for (const window of BrowserWindow.getAllWindows()) {
-			if (!window.isDestroyed())
-				window.webContents.send(EVENT_CHANNELS.onOrbSoulProposalChanged);
-		}
-	}
-
-	const personas = createPersonas({
-		fs,
-		path,
-		homedir: os.homedir,
-		environment: process.env,
+	const appIcons = createAppIcons({
 		platform: process.platform,
 		app,
 		resourcesPath: process.resourcesPath,
@@ -244,11 +228,14 @@ export function initializeRuntime() {
 		runtimeDirectory,
 		getMainWindow: () => windows?.getMainWindow() ?? null,
 		getMiniWindow: () => windows?.getMiniWindow() ?? null,
-		getTray: () => tray,
-		getSettings: () => settingsDomain.readProviderSettings(),
-		writeSettings: (settings) => settingsDomain.writeProviderSettings(settings),
-		broadcastProviderSettingsChanged,
-		broadcastPersonaAvatarChanged
+		getTray: () => tray
+	});
+	const personaResolution = createPersonaResolution({
+		homedir: os.homedir,
+		environment: process.env,
+		builtinSoulDirectory: app.isPackaged
+			? process.resourcesPath
+			: path.join(runtimeDirectory, '..')
 	});
 	const settingsDomain = createSettingsDomain({
 		fs,
@@ -257,26 +244,13 @@ export function initializeRuntime() {
 		environment: process.env,
 		processId: process.pid,
 		now: Date.now,
-		readSavedPersonaId: personas.readSavedPersonaId,
-		resolveNextPersonaId: personas.resolveNextPersonaId,
-		resolveSystemPromptPath: personas.resolveSystemPromptPath,
+		resolveNextPersonaId: personaResolution.resolveNextPersonaId,
+		resolveSystemPromptPath: personaResolution.resolveSystemPromptPath,
 		getFocusedWindow: () => BrowserWindow.getFocusedWindow(),
 		showOpenDialog: (window, options) =>
 			window instanceof BrowserWindow
 				? dialog.showOpenDialog(window, options)
 				: dialog.showOpenDialog(options)
-	});
-
-	const orbSoulProposal = createOrbSoulProposal({
-		fs,
-		path,
-		homedir: os.homedir,
-		environment: process.env,
-		resolveSystemPromptPath: personas.resolveSystemPromptPath,
-		readPersonaSoul: personas.readPersonaSoul,
-		saveCustomPersona: personas.saveCustomPersona,
-		getSettings: () => settingsDomain.readProviderSettings(),
-		broadcastOrbSoulProposalChanged
 	});
 
 	function providerEnv(): NodeJS.ProcessEnv {
@@ -348,6 +322,14 @@ export function initializeRuntime() {
 		getLogPath,
 		getGatewayLogPath: () => getLogPath().replace(/\.log$/, '-gateway.log')
 	});
+	const personas = createPersonas({
+		homedir: os.homedir,
+		environment: process.env,
+		resolution: personaResolution,
+		settings: settingsDomain,
+		broadcast,
+		syncDiscordGateway: cometMind.syncDiscordGateway
+	});
 	const providerAuth = createProviderAuth({
 		fs,
 		path,
@@ -368,8 +350,8 @@ export function initializeRuntime() {
 		context: shellContext,
 		readShortcuts: () =>
 			settingsDomain.readProviderSettings().shortcuts ?? defaultSettings().shortcuts,
-		resolveTrayResourcePath: personas.resolveTrayResourcePath,
-		resolveTrayIcon: personas.resolveTrayIcon,
+		resolveTrayResourcePath: appIcons.resolveTrayResourcePath,
+		resolveTrayIcon: appIcons.resolveTrayIcon,
 		pathExists: fs.existsSync,
 		showMainWindow: () => windows?.showMainWindow(),
 		showSettingsWindow: async () => windows?.showSettingsWindow(),
@@ -393,7 +375,7 @@ export function initializeRuntime() {
 		app,
 		BrowserWindow,
 		ensureTray: applicationMenuTray.ensureTray,
-		getAppIconImage: personas.getAppIconImage,
+		getAppIconImage: appIcons.getAppIconImage,
 		getAllWindows: BrowserWindow.getAllWindows,
 		getTray: () => tray,
 		os,
@@ -425,9 +407,7 @@ export function initializeRuntime() {
 		beforeInstall: async () => {
 			relaunchForUpdate = true;
 			stoppingForQuit = true;
-			await cometMind.syncDiscordGateway({
-				cometmind: { gateway: { discord: { enabled: false } } }
-			});
+			await personas.stop();
 			await cometMind.stop();
 		}
 	});
@@ -444,7 +424,6 @@ export function initializeRuntime() {
 		terminals,
 		settings: settingsDomain,
 		personas,
-		orbSoulProposal,
 		providerAuth,
 		ollama,
 		cometMind,
@@ -484,7 +463,7 @@ export function initializeRuntime() {
 		}
 		watchDesktopSettings();
 		cometMind.installCliShim();
-		personas.applyProductIcon();
+		appIcons.applyProductIcon();
 		windows.applyOpenAtLoginSetting(startupSettings.app?.openAtLogin);
 		applicationMenuTray.configureApplicationMenu();
 		shortcuts.refreshGlobalShortcuts();
@@ -498,6 +477,11 @@ export function initializeRuntime() {
 		} catch (error) {
 			console.error('Screen capture bridge failed to start:', error);
 		}
+		try {
+			personas.acceptChangeRequests();
+		} catch (error) {
+			console.error('Persona change requests are unavailable:', error);
+		}
 		cometMind.start();
 		const windowReady = windows.createMainWindow();
 		const healthReady = cometMind.waitForHealth();
@@ -506,9 +490,7 @@ export function initializeRuntime() {
 				console.error('CometMind failed to become healthy');
 				return;
 			}
-			if (startupSettings.cometmind?.gateway?.discord?.enabled) {
-				void cometMind.syncDiscordGateway(startupSettings);
-			}
+			void personas.startGateways();
 		});
 		void windowReady
 			.then(() => {
@@ -559,9 +541,7 @@ export function initializeRuntime() {
 		await screenCapture.stop();
 		terminals.terminateAll();
 		workspaceWatcher.close();
-		await cometMind.syncDiscordGateway({
-			cometmind: { gateway: { discord: { enabled: false } } }
-		});
+		await personas.stop();
 		await cometMind.stop();
 		shortcuts.unregisterAll();
 		stoppedForQuit = true;

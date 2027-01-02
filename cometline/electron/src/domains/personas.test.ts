@@ -1,14 +1,22 @@
-import { describe, expect, it, vi } from 'vitest';
-import { ORB_JOB } from '../../../src/lib/personas/builtins.js';
-import type { CustomPersona, ProviderSettings } from '../../../src/lib/types.js';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-	createPersonas,
-	decodePersonaAvatarDataUrl,
-	nextCustomPersonaId,
-	normalizePersonaSlug,
-	type PersonaDependencies
-} from './personas.js';
+import { ORB_FACE_TOKEN, ORB_JOB } from '../../../src/lib/personas/builtins.js';
+import type {
+	AppSettings,
+	PersonaDiscordGateway,
+	ProviderSettings
+} from '../../../src/lib/types.js';
+import { EVENT_CHANNELS } from '../shared/ipc-channels.js';
+import type { DiscordGatewaySettings } from './cometmind-lifecycle.js';
+import { createPersonaResolution, normalizePersonaSlug } from './persona-resolution.js';
+import { SOUL_PROPOSAL_MAX_BYTES } from './persona-soul-review.js';
+import { createPersonas, decodePersonaAvatarDataUrl, nextCustomPersonaId } from './personas.js';
+import { createSettingsDomain } from './settings.js';
 
 describe('persona input validation', () => {
 	it('normalizes custom IDs into traversal-safe slugs', () => {
@@ -50,523 +58,180 @@ describe('persona input validation', () => {
 	});
 });
 
-const memoryPersonaPath = {
-	dirname: (value: string) => value.slice(0, value.lastIndexOf('/')) || '/',
-	extname: (value: string) => {
-		const index = value.lastIndexOf('.');
-		return index >= 0 ? value.slice(index) : '';
-	},
-	join: (...parts: string[]) => parts.join('/'),
-	resolve: (...parts: string[]) => parts.join('/'),
-	sep: '/' as const
+const image = 'data:image/png;base64,YQ==';
+const draft = { id: 'souma', name: 'Souma', soulMarkdown: 'original' };
+const model = { providerId: 'openai', modelId: 'gpt' };
+const discord: PersonaDiscordGateway = {
+	enabled: true,
+	botToken: 'token',
+	botTokenEnv: '',
+	providerId: '',
+	modelId: '',
+	allowedUsers: [],
+	allowedChannels: [],
+	requireMention: true,
+	workspacePath: ''
 };
 
-function memoryPersonaFs(files: Map<string, string>, shipped: Map<string, string> = files) {
-	const all = () => new Map([...shipped, ...files]);
-	return {
-		existsSync: (candidate: string) => all().has(candidate),
-		mkdirSync: () => undefined,
-		readFileSync: (candidate: string) => {
-			const content = all().get(candidate);
-			if (content === undefined) throw new Error('missing');
-			return content;
-		},
-		statSync: () => ({ isFile: () => true, size: 1 }),
-		writeFileSync: () => undefined,
-		rmSync: (file: string) => files.delete(file),
-		renameSync: (from: string, to: string) => {
-			files.set(to, files.get(from)!);
-			files.delete(from);
-		},
-		promises: {
-			mkdir: async () => undefined,
-			stat: async (candidate: string) => {
-				if (!all().has(candidate)) throw new Error('missing');
-				return { isFile: () => true, size: 1 };
-			},
-			readFile: async (candidate: string) => {
-				const content = all().get(candidate);
-				if (content === undefined) throw new Error('missing');
-				return content;
-			},
-			writeFile: async (candidate: string, content: string) => {
-				files.set(candidate, String(content).replace(/\n$/, ''));
-			},
-			rm: async () => undefined
-		}
-	} as unknown as PersonaDependencies['fs'];
+let home: string;
+let data: string;
+let settings: ReturnType<typeof createSettingsDomain>;
+let personas: ReturnType<typeof createPersonas>;
+let events: { channel: string; payload: unknown }[];
+const syncDiscordGateway = vi.fn<(settings: DiscordGatewaySettings) => Promise<void>>();
+
+beforeEach(() => {
+	home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cometline-personas-')));
+	data = path.join(home, '.cometmind');
+	const shipped = path.join(home, 'shipped');
+	fs.mkdirSync(shipped);
+	fs.writeFileSync(path.join(shipped, 'SOUL.md'), 'minako shipped soul');
+	fs.writeFileSync(path.join(shipped, 'SOUL_ORB.md'), 'orb shipped soul');
+	fs.writeFileSync(path.join(shipped, 'SOUL_MAN.md'), 'souma shipped soul');
+	const homedir = () => home;
+	const resolution = createPersonaResolution({
+		homedir,
+		environment: {},
+		builtinSoulDirectory: shipped
+	});
+	settings = createSettingsDomain({
+		fs,
+		path,
+		homedir,
+		environment: {},
+		processId: process.pid,
+		now: Date.now,
+		resolveNextPersonaId: resolution.resolveNextPersonaId,
+		resolveSystemPromptPath: resolution.resolveSystemPromptPath,
+		getFocusedWindow: () => null,
+		showOpenDialog: async () => ({ canceled: true, filePaths: [] })
+	});
+	settings.initializeProviderSettings();
+	events = [];
+	syncDiscordGateway.mockReset().mockResolvedValue(undefined);
+	personas = createPersonas({
+		homedir,
+		environment: {},
+		resolution,
+		settings,
+		broadcast: (channel, payload) => events.push({ channel, payload }),
+		syncDiscordGateway
+	});
+});
+
+afterEach(async () => {
+	await personas.stop();
+	fs.rmSync(home, { recursive: true, force: true });
+});
+
+function desktop(): { app: AppSettings; systemPromptPaths: Record<string, string> } {
+	return JSON.parse(fs.readFileSync(path.join(data, 'cometline-desktop.json'), 'utf8'));
+}
+const rows = () => desktop().app.personas.custom;
+const row = (id: string) => rows().find((item) => item.id === id);
+const prefs = () => desktop().app.personas.preferences ?? {};
+const dir = (id: string) => path.join(data, 'personas', id);
+const soul = (id: string) => fs.readFileSync(path.join(dir(id), 'SOUL.md'), 'utf8');
+const files = (id: string) => (fs.existsSync(dir(id)) ? fs.readdirSync(dir(id)) : []);
+const sent = (channel: string) =>
+	events.filter((event) => event.channel === channel).map((event) => event.payload);
+const broadcasts = () => sent(EVENT_CHANNELS.onProviderSettingsChanged) as ProviderSettings[];
+const synced = () => syncDiscordGateway.mock.lastCall?.[0].app.personas.preferences;
+
+function editElsewhere(change: (app: AppSettings) => void) {
+	const { app } = settings.readSavedProviderSettings();
+	change(app);
+	settings.writeProviderSettings({ app });
 }
 
-describe('TestEditingBuiltinPersonaDoesNotChangeAnotherSpace', () => {
-	it('saving Souma as Ren leaves Minako named Minako', async () => {
-		const shipped = new Map<string, string>([
-			['/runtime/../SOUL.md', 'minako shipped soul'],
-			['/runtime/../SOUL_ORB.md', 'orb shipped soul'],
-			['/runtime/../SOUL_MAN.md', 'souma shipped soul']
-		]);
-		const files = new Map<string, string>();
-		let settings = {
-			app: { personaId: 'minako', personas: { custom: [] as CustomPersona[] } }
-		};
-		const personas = createPersonas({
-			fs: memoryPersonaFs(files, shipped),
-			path: memoryPersonaPath,
-			homedir: () => '/home',
-			environment: {},
-			platform: 'darwin',
-			app: { getAppPath: () => '/app', isPackaged: false, dock: null } as never,
-			resourcesPath: '/resources',
-			nativeImage: { createFromPath: () => ({ isEmpty: () => true }) } as never,
-			runtimeDirectory: '/runtime',
-			getMainWindow: () => null,
-			getMiniWindow: () => null,
-			getTray: () => null,
-			getSettings: () => settings as never,
-			writeSettings: (next) => {
-				settings = next as typeof settings;
-				return next as ProviderSettings;
-			},
-			broadcastProviderSettingsChanged: () => undefined,
-			broadcastPersonaAvatarChanged: () => undefined,
-			now: () => 10
-		});
+async function content(id: string) {
+	const result = await personas.readPersonaSoul(id);
+	return result.ok ? result.content : result.error;
+}
 
+describe('persona profiles', () => {
+	it('writes files, prompt paths and broadcasts without touching other personas', async () => {
 		const saved = await personas.saveCustomPersona({
-			id: 'souma',
+			...draft,
 			name: 'Ren',
-			soulMarkdown: 'souma shipped soul'
+			avatarDataUrl: image
 		});
 		expect(saved.ok).toBe(true);
-
-		expect(personas.personaDisplayName('souma')).toBe('Ren');
-		expect(personas.personaDisplayName('minako')).toBe('Minako');
-		expect(personas.personaDisplayName('orb')).toBe('Orb');
-		const orb = await personas.readPersonaSoul('orb');
-		expect(orb.ok && orb.content).toBe('orb shipped soul');
-		const minako = await personas.readPersonaSoul('minako');
-		expect(minako.ok && minako.content).toBe('minako shipped soul');
-		const souma = await personas.readPersonaSoul('souma');
-		expect(souma.ok && souma.content).toBe('souma shipped soul');
+		expect(rows()).toMatchObject([{ id: 'souma', name: 'Ren' }]);
+		expect(soul('souma')).toBe('original\n');
+		expect(desktop().systemPromptPaths.souma).toBe(path.join(dir('souma'), 'SOUL.md'));
+		expect(desktop().app.personaId).toBe('orb');
+		expect(await content('orb')).toBe('orb shipped soul');
+		expect(await content('minako')).toBe('minako shipped soul');
+		expect(await personas.readPersonaAvatar('souma')).toEqual({ ok: true, dataUrl: image });
+		expect(broadcasts()).toHaveLength(1);
+		expect(broadcasts()[0].app.personas.custom[0].name).toBe('Ren');
+		expect(sent(EVENT_CHANNELS.onPersonaAvatarChanged)).toEqual(['souma']);
+		expect(personas.listCustomPersonas()).toMatchObject([{ id: 'souma' }]);
 	});
-});
-
-describe('TestResetBuiltinPersonaRestoresShippedSoul', () => {
-	it('resetting Souma reads the shipped SOUL, not custom line', async () => {
-		const shipped = new Map<string, string>([
-			['/runtime/../SOUL.md', 'minako shipped soul'],
-			['/runtime/../SOUL_ORB.md', 'orb shipped soul'],
-			['/runtime/../SOUL_MAN.md', 'souma shipped soul']
-		]);
-		const files = new Map<string, string>();
-		let settings = {
-			app: { personaId: 'souma', personas: { custom: [] as CustomPersona[] } }
-		};
-		const personas = createPersonas({
-			fs: memoryPersonaFs(files, shipped),
-			path: memoryPersonaPath,
-			homedir: () => '/home',
-			environment: {},
-			platform: 'darwin',
-			app: { getAppPath: () => '/app', isPackaged: false, dock: null } as never,
-			resourcesPath: '/resources',
-			nativeImage: { createFromPath: () => ({ isEmpty: () => true }) } as never,
-			runtimeDirectory: '/runtime',
-			getMainWindow: () => null,
-			getMiniWindow: () => null,
-			getTray: () => null,
-			getSettings: () => settings as never,
-			writeSettings: (next) => {
-				settings = next as typeof settings;
-				return next as ProviderSettings;
-			},
-			broadcastProviderSettingsChanged: () => undefined,
-			broadcastPersonaAvatarChanged: () => undefined,
-			now: () => 10
-		});
-
-		await personas.saveCustomPersona({
-			id: 'souma',
-			name: 'Souma',
-			soulMarkdown: 'custom line'
-		});
-		const edited = await personas.readPersonaSoul('souma');
-		expect(edited.ok && edited.content).toBe('custom line');
-
-		const reset = await personas.resetBuiltinPersona('souma');
-		expect(reset.ok).toBe(true);
-		const restored = await personas.readPersonaSoul('souma');
-		expect(restored.ok && restored.content).toBe('souma shipped soul');
-		expect(restored.ok && restored.content).not.toBe('custom line');
-	});
-});
-
-describe('TestPersonaSaveDoesNotChangeProductIcon', () => {
-	it('saving while Souma is in front still resolves Dock and tray to the product icon', async () => {
-		const productIcon = { isEmpty: () => false };
-		const dock = { setIcon: vi.fn() };
-		const tray = { setImage: vi.fn() };
-		const files = new Map<string, string>();
-		let settings = {
-			app: { personaId: 'souma', personas: { custom: [] as CustomPersona[] } }
-		};
-		const personas = createPersonas({
-			fs: {
-				...memoryPersonaFs(files),
-				existsSync: (candidate: string) =>
-					candidate.endsWith('/icon.png') ||
-					candidate.endsWith('/trayIcon.png') ||
-					files.has(candidate)
-			} as never,
-			path: memoryPersonaPath,
-			homedir: () => '/home',
-			environment: {},
-			platform: 'darwin',
-			app: {
-				getAppPath: () => '/app',
-				isPackaged: true,
-				dock
-			} as never,
-			resourcesPath: '/resources',
-			nativeImage: {
-				createFromPath: vi.fn((candidate: string) =>
-					candidate.endsWith('/icon.png') ? productIcon : { isEmpty: () => true }
-				)
-			} as never,
-			runtimeDirectory: '/runtime',
-			getMainWindow: () => null,
-			getMiniWindow: () => null,
-			getTray: () => tray as never,
-			getSettings: () => settings as never,
-			writeSettings: (next) => {
-				settings = next as typeof settings;
-				return next as ProviderSettings;
-			},
-			broadcastProviderSettingsChanged: () => undefined,
-			broadcastPersonaAvatarChanged: () => undefined,
-			now: () => 10
-		});
-
-		const saved = await personas.saveCustomPersona({
-			id: 'souma',
-			name: 'Ren',
-			soulMarkdown: 'custom line',
-			avatarDataUrl: 'data:image/png;base64,YQ=='
-		});
-		expect(saved.ok).toBe(true);
-		expect(settings.app.personaId).toBe('souma');
-		personas.applyProductIcon();
-		expect(personas.getAppIconImage()).toBe(productIcon);
-		expect(dock.setIcon).toHaveBeenCalledWith(productIcon);
-		expect(tray.setImage).toHaveBeenCalledWith('/resources/trayIcon.png');
-		expect(personas.resolveTrayResourcePath('trayIcon.png')).toBe('/resources/trayIcon.png');
-	});
-});
-
-describe('deleteCustomPersona', () => {
-	it('refuses orb without removing stored overrides', async () => {
-		const files = new Map<string, string>();
-		const orbOverride: CustomPersona = {
-			id: 'orb',
-			name: 'Orb',
-			avatarPath: '',
-			avatarToken: 'f:pebble:curious:cobalt',
-			job: '',
-			soulPath: '/home/.cometmind/personas/orb/SOUL.md',
-			createdAt: 1
-		};
-		let settings = {
-			app: { personaId: 'orb', personas: { custom: [orbOverride] } }
-		};
-		const rm = vi.fn();
-		const baseFs = memoryPersonaFs(files);
-		const personas = createPersonas({
-			fs: { ...baseFs, promises: { ...baseFs.promises, rm } } as never,
-			path: memoryPersonaPath,
-			homedir: () => '/home',
-			environment: {},
-			platform: 'darwin',
-			app: { getAppPath: () => '/app', isPackaged: false, dock: null } as never,
-			resourcesPath: '/resources',
-			nativeImage: { createFromPath: () => ({ isEmpty: () => true }) } as never,
-			runtimeDirectory: '/runtime',
-			getMainWindow: () => null,
-			getMiniWindow: () => null,
-			getTray: () => null,
-			getSettings: () => settings as never,
-			writeSettings: (next) => {
-				settings = next as typeof settings;
-				return next as ProviderSettings;
-			},
-			broadcastProviderSettingsChanged: () => undefined,
-			broadcastPersonaAvatarChanged: () => undefined,
-			now: () => 10
-		});
-
-		const result = await personas.deleteCustomPersona('orb');
-		expect(result).toEqual({ ok: false, error: 'Orb cannot be deleted.' });
-		expect(settings.app.personas.custom).toEqual([orbOverride]);
-		expect(rm).not.toHaveBeenCalled();
-	});
-
-	it('deletes installed catalog personas such as minako', async () => {
-		const files = new Map<string, string>();
-		const minako: CustomPersona = {
-			id: 'minako',
-			name: 'Minako',
-			avatarPath: '/home/.cometmind/personas/minako/avatar.png',
-			avatarToken: '',
-			job: '',
-			soulPath: '/home/.cometmind/personas/minako/SOUL.md',
-			createdAt: 1
-		};
-		let settings = {
-			app: { personaId: 'minako', personas: { custom: [minako] } }
-		};
-		const rm = vi.fn();
-		const baseFs = memoryPersonaFs(files);
-		const personas = createPersonas({
-			fs: { ...baseFs, promises: { ...baseFs.promises, rm } } as never,
-			path: memoryPersonaPath,
-			homedir: () => '/home',
-			environment: {},
-			platform: 'darwin',
-			app: { getAppPath: () => '/app', isPackaged: false, dock: null } as never,
-			resourcesPath: '/resources',
-			nativeImage: { createFromPath: () => ({ isEmpty: () => true }) } as never,
-			runtimeDirectory: '/runtime',
-			getMainWindow: () => null,
-			getMiniWindow: () => null,
-			getTray: () => null,
-			getSettings: () => settings as never,
-			writeSettings: (next) => {
-				settings = next as typeof settings;
-				return next as ProviderSettings;
-			},
-			broadcastProviderSettingsChanged: () => undefined,
-			broadcastPersonaAvatarChanged: () => undefined,
-			now: () => 10
-		});
-
-		const result = await personas.deleteCustomPersona('minako');
-		expect(result).toEqual({ ok: true });
-		expect(settings.app.personas.custom).toEqual([]);
-		expect(settings.app.personaId).toBe('orb');
-		expect(rm).toHaveBeenCalled();
-	});
-
-	it('deletes non-built-in custom personas', async () => {
-		const files = new Map<string, string>();
-		const nova: CustomPersona = {
-			id: 'nova',
-			name: 'Nova',
-			avatarPath: '/home/.cometmind/personas/nova/avatar.png',
-			avatarToken: '',
-			job: '',
-			soulPath: '/home/.cometmind/personas/nova/SOUL.md',
-			createdAt: 1
-		};
-		let settings = {
-			app: { personaId: 'nova', personas: { custom: [nova] } }
-		};
-		const personas = createPersonas({
-			fs: memoryPersonaFs(files),
-			path: memoryPersonaPath,
-			homedir: () => '/home',
-			environment: {},
-			platform: 'darwin',
-			app: { getAppPath: () => '/app', isPackaged: false, dock: null } as never,
-			resourcesPath: '/resources',
-			nativeImage: { createFromPath: () => ({ isEmpty: () => true }) } as never,
-			runtimeDirectory: '/runtime',
-			getMainWindow: () => null,
-			getMiniWindow: () => null,
-			getTray: () => null,
-			getSettings: () => settings as never,
-			writeSettings: (next) => {
-				settings = next as typeof settings;
-				return next as ProviderSettings;
-			},
-			broadcastProviderSettingsChanged: () => undefined,
-			broadcastPersonaAvatarChanged: () => undefined,
-			now: () => 10
-		});
-
-		const result = await personas.deleteCustomPersona('nova');
-		expect(result).toEqual({ ok: true });
-		expect(settings.app.personas.custom).toEqual([]);
-		expect(settings.app.personaId).toBe('orb');
-	});
-});
-
-describe('persona saves', () => {
-	function setup() {
-		const files = new Map<string, string>();
-		const settings = {
-			app: {
-				personaId: 'minako',
-				personas: { custom: [] as CustomPersona[], preferences: { orb: {}, souma: {} } }
-			}
-		};
-		const stat = vi.fn();
-		const fs = memoryPersonaFs(files);
-		const onWrite = vi.fn();
-		const writeFile = fs.promises.writeFile;
-		fs.promises.writeFile = async (...args) => {
-			await writeFile(...args);
-			onWrite();
-		};
-		const broadcast = vi.fn();
-		const personas = createPersonas({
-			fs: { ...fs, promises: { ...fs.promises, stat } } as never,
-			path: memoryPersonaPath,
-			homedir: () => '/home',
-			environment: {},
-			platform: 'darwin',
-			app: {
-				getAppPath: () => '/app',
-				isPackaged: true,
-				dock: { setIcon: vi.fn() }
-			} as never,
-			resourcesPath: '/resources',
-			nativeImage: { createFromPath: vi.fn() } as never,
-			runtimeDirectory: '/runtime',
-			getMainWindow: () => null,
-			getMiniWindow: () => null,
-			getTray: () => null,
-			getSettings: () => settings as never,
-			writeSettings: (next) => {
-				Object.assign(settings, next);
-				return next as ProviderSettings;
-			},
-			broadcastProviderSettingsChanged: broadcast,
-			broadcastPersonaAvatarChanged: vi.fn()
-		});
-
-		return { personas, settings, files, stat, broadcast, onWrite };
-	}
-
-	const draft = { id: 'souma', name: 'Souma', soulMarkdown: 'original' };
 
 	it('preserves other jobs and distinguishes a missing Orb override from a clear', async () => {
-		const { personas, settings } = setup();
 		const orb = { ...draft, id: 'orb', name: 'Orb' };
 		await personas.saveCustomPersona(orb);
-		const job = (id: string) =>
-			personas.customPersonasFromSettings(settings).find((row) => row.id === id)?.job;
-		expect(job('orb') === ORB_JOB).toBe(true);
+		expect(row('orb')?.job).toBe(ORB_JOB);
 		await personas.saveCustomPersona({ ...draft, job: 'one' });
 		await personas.saveCustomPersona({ ...orb, job: '', expectedJob: ORB_JOB });
 		await personas.saveCustomPersona({ ...orb, soulMarkdown: 'edited' });
 		await personas.saveCustomPersona({ ...draft, job: null });
-		expect(job('orb')).toBe('');
-		expect(job('souma') === 'one').toBe(true);
-		expect(settings.app.personas.preferences).toEqual({ orb: {}, souma: {} });
+		expect(row('orb')?.job).toBe('');
+		expect(row('souma')?.job).toBe('one');
 	});
 
 	it('keeps the latest job, active space and preferences when saving an unrelated edit', async () => {
-		const { personas, settings, onWrite } = setup();
 		await personas.saveCustomPersona({ ...draft, job: 'one' });
-		onWrite.mockImplementationOnce(() => {
-			settings.app.personas.custom[0].job = 'two';
-			settings.app.personaId = 'orb';
-			settings.app.personas.preferences.orb = { heroComposer: {} };
-		});
-		const result = await personas.saveCustomPersona({
+		const pending = personas.saveCustomPersona({
 			...draft,
 			name: 'Edited',
 			requireExisting: true
 		});
-		expect(result.ok && result.persona.job === 'two').toBe(true);
-		expect(settings.app.personaId).toBe('orb');
-		expect(settings.app.personas.preferences.orb).toEqual({ heroComposer: {} });
+		editElsewhere((app) => {
+			app.personas.custom[0].job = 'two';
+			app.personaId = 'souma';
+			app.personas.preferences = { orb: { defaultModel: model } };
+		});
+		const result = await pending;
+		expect(result.ok && result.persona.job).toBe('two');
+		expect(desktop().app.personaId).toBe('souma');
+		expect(prefs().orb).toEqual({ defaultModel: model });
 	});
 
 	it('rejects job conflicts before and during writes without publishing files until confirmed', async () => {
-		const { personas, settings, files, onWrite, broadcast } = setup();
 		await personas.saveCustomPersona({ ...draft, job: 'one' });
-		const before = new Map(files);
-		const edit = {
-			...draft,
-			job: '',
-			soulMarkdown: 'changed',
-			avatarDataUrl: 'data:image/png;base64,YQ=='
-		};
+		const edit = { ...draft, job: '', soulMarkdown: 'changed', avatarDataUrl: image };
 		const conflict = { ok: false, error: 'Persona job changed.' };
 		expect(await personas.saveCustomPersona({ ...edit, expectedJob: '' })).toEqual(conflict);
-		expect(onWrite).toHaveBeenCalledTimes(1);
-		onWrite.mockImplementationOnce(() => {
-			settings.app.personas.custom[0].job = 'two';
+		const pending = personas.saveCustomPersona({ ...edit, expectedJob: 'one' });
+		editElsewhere((app) => {
+			app.personas.custom[0].job = 'two';
 		});
-		expect(await personas.saveCustomPersona({ ...edit, expectedJob: 'one' })).toEqual(conflict);
-		expect(files).toEqual(before);
-		expect(broadcast).toHaveBeenCalledTimes(1);
-		expect(settings.app.personas.custom[0].job === 'two').toBe(true);
+		expect(await pending).toEqual(conflict);
+		expect(files('souma')).toEqual(['SOUL.md']);
+		expect(soul('souma')).toBe('original\n');
+		expect(broadcasts()).toHaveLength(1);
+		expect(row('souma')?.job).toBe('two');
 		expect((await personas.saveCustomPersona(edit)).ok).toBe(true);
-		expect(settings.app.personas.custom[0].job).toBe('');
+		expect(row('souma')?.job).toBe('');
 	});
 
 	it('rejects a deleted draft both before and during a save', async () => {
-		const { personas, settings, files, onWrite } = setup();
 		const edit = { ...draft, requireExisting: true };
 		expect((await personas.saveCustomPersona(edit)).ok).toBe(false);
-		expect(files.size).toBe(0);
+		expect(files('souma')).toEqual([]);
 		await personas.saveCustomPersona(draft);
-		onWrite.mockImplementationOnce(() => {
-			settings.app.personas.custom = [];
+		const pending = personas.saveCustomPersona(edit);
+		editElsewhere((app) => {
+			app.personas.custom = [];
 		});
-		expect((await personas.saveCustomPersona(edit)).ok).toBe(false);
-		expect(settings.app.personas.custom).toEqual([]);
-	});
-
-	it('does not replace a catalog install and removes only the deleted preference', async () => {
-		const { personas, settings, files, broadcast } = setup();
-		const install = { ...draft, installOnly: true };
-		expect((await personas.deleteCustomPersona('souma')).ok).toBe(false);
-		expect(settings.app.personas.preferences.souma).toBeDefined();
-		await personas.saveCustomPersona(install);
-		expect(settings.app.personas.custom[0].job).toBe('');
-		await personas.saveCustomPersona({ ...draft, job: 'one', soulMarkdown: 'edited' });
-		const before = new Map(files);
-		await personas.saveCustomPersona(install);
-		expect(files).toEqual(before);
-		expect(broadcast).toHaveBeenCalledTimes(2);
-		expect(settings.app.personas.custom[0].job === 'one').toBe(true);
-		await personas.deleteCustomPersona('souma');
-		expect(settings.app.personas.preferences).toEqual({ orb: {} });
-		expect(settings.app.personaId).toBe('minako');
-	});
-
-	it('publishes only the first of two overlapping catalog installs', async () => {
-		const { personas, settings, files, broadcast } = setup();
-		const install = { ...draft, installOnly: true };
-		const results = await Promise.all([
-			personas.saveCustomPersona(install),
-			personas.saveCustomPersona({ ...install, soulMarkdown: 'other' })
-		]);
-		expect(results.filter((result) => result.ok)).toHaveLength(1);
-		expect(settings.app.personas.custom).toHaveLength(1);
-		expect([...files.values()]).toEqual(['original']);
-		expect(broadcast).toHaveBeenCalledTimes(1);
-	});
-
-	it('keeps preferences and other jobs on a built-in reset', async () => {
-		const { personas, settings } = setup();
-		await personas.saveCustomPersona({ ...draft, job: 'one' });
-		await personas.saveCustomPersona({
-			...draft,
-			id: 'orb',
-			name: 'Orb',
-			job: '',
-			expectedJob: ''
-		});
-		expect(settings.app.personas.custom.find((row) => row.id === 'orb')?.job).toBe('');
-		await personas.resetBuiltinPersona('orb');
-		expect(settings.app.personas.custom[0].job === 'one').toBe(true);
-		expect(settings.app.personas.preferences).toEqual({ orb: {}, souma: {} });
+		expect((await pending).ok).toBe(false);
+		expect(rows()).toEqual([]);
 	});
 
 	it('rejects invalid avatars before writing SOUL or settings', async () => {
-		const { personas, files, settings } = setup();
 		for (const avatar of [
 			{ avatarToken: 'f:orb:calm:fake' },
 			{ avatarToken: 'f:missing:wink' },
@@ -580,94 +245,358 @@ describe('persona saves', () => {
 				...avatar
 			});
 			expect(result.ok).toBe(false);
-			expect(files.size).toBe(0);
-			expect(settings.app.personas.custom).toHaveLength(0);
 		}
+		expect(files('blob')).toEqual([]);
+		expect(rows()).toHaveLength(0);
+		expect(events).toEqual([]);
 	});
 
-	it('stores f: as a token and does not read it as a file or switch persona', async () => {
-		const { personas, settings, stat, broadcast } = setup();
-		const saved = await personas.saveCustomPersona({
-			name: 'Blob',
-			soulMarkdown: 'hello',
-			avatarToken: 'f:squircle:curious:berry'
+	it('stores f: as a token and does not read it as a file', async () => {
+		const blob = { name: 'Blob', soulMarkdown: 'hello' };
+		await personas.saveCustomPersona({ ...blob, avatarToken: 'f:squircle:curious:berry' });
+		expect(row('blob')).toMatchObject({
+			avatarToken: 'f:squircle:curious:berry',
+			avatarPath: ''
 		});
-		expect(saved.ok).toBe(true);
-		if (!saved.ok) return;
-		expect(saved.persona.avatarToken).toBe('f:squircle:curious:berry');
-		const legacy = await personas.saveCustomPersona({
+		await personas.saveCustomPersona({
+			...blob,
 			id: 'blob',
-			name: 'Blob',
-			soulMarkdown: 'hello',
 			avatarToken: 'f:squircle:curio:berry'
 		});
-		expect(legacy.ok).toBe(true);
-		if (legacy.ok) expect(legacy.persona.avatarToken).toBe('f:squircle:curious:berry');
-		expect(settings.app.personaId).toBe('minako');
-		expect(saved.persona.avatarPath).toBe('');
-		expect(stat).not.toHaveBeenCalled();
-		expect(broadcast).toHaveBeenCalled();
+		expect(row('blob')?.avatarToken).toBe('f:squircle:curious:berry');
+		expect(await personas.readPersonaAvatar('blob')).toEqual({
+			ok: false,
+			error: 'Avatar image not found'
+		});
+	});
 
-		const read = await personas.readPersonaAvatar(saved.persona.id);
-		expect(read).toEqual({ ok: false, error: 'Avatar image not found' });
+	it('resets a built-in to its shipped SOUL and keeps preferences and other jobs', async () => {
+		await personas.saveCustomPersona({ ...draft, job: 'one' });
+		await personas.saveCustomPersona({ ...draft, id: 'orb', name: 'Orb', job: '' });
+		await personas.patchPersonaPreferences({ id: 'orb', changes: { defaultModel: model } });
+		expect(await personas.resetBuiltinPersona('orb')).toEqual({ ok: true });
+		expect(await content('orb')).toBe('orb shipped soul');
+		expect(fs.existsSync(dir('orb'))).toBe(false);
+		expect(rows()).toMatchObject([{ id: 'souma', job: 'one' }]);
+		expect(prefs().orb?.defaultModel).toEqual(model);
+		expect(sent(EVENT_CHANNELS.onPersonaAvatarChanged)).toEqual(['orb']);
 	});
 });
 
-describe('product icons stay persona-independent', () => {
-	it('always applies the product Dock and tray icons', () => {
-		const productIcon = { isEmpty: () => false };
-		const trayIcon = { isEmpty: () => false };
-		const dock = { setIcon: vi.fn() };
-		const tray = { setImage: vi.fn() };
-		const personas = createPersonas({
-			fs: {
-				existsSync: (candidate: string) =>
-					candidate.endsWith('/icon.png') || candidate.endsWith('/trayIcon.png'),
-				mkdirSync: vi.fn(),
-				readFileSync: vi.fn(),
-				statSync: vi.fn(),
-				writeFileSync: vi.fn(),
-				promises: {}
-			} as never,
-			path: {
-				dirname: (value: string) => value,
-				extname: (value: string) => {
-					const index = value.lastIndexOf('.');
-					return index >= 0 ? value.slice(index) : '';
-				},
-				join: (...parts: string[]) => parts.join('/'),
-				resolve: (...parts: string[]) => parts.join('/'),
-				sep: '/'
-			},
-			homedir: () => '/home',
-			environment: {},
-			platform: 'darwin',
-			app: {
-				getAppPath: () => '/app',
-				isPackaged: true,
-				dock
-			} as never,
-			resourcesPath: '/resources',
-			nativeImage: {
-				createFromPath: vi.fn((candidate: string) =>
-					candidate.endsWith('/icon.png') ? productIcon : { isEmpty: () => true }
-				)
-			} as never,
-			runtimeDirectory: '/runtime',
-			getMainWindow: () => null,
-			getMiniWindow: () => null,
-			getTray: () => tray as never,
-			getSettings: () => ({ app: { personaId: 'souma' } }) as never,
-			writeSettings: vi.fn(),
-			broadcastProviderSettingsChanged: vi.fn(),
-			broadcastPersonaAvatarChanged: vi.fn()
-		});
+describe('catalog install and removal', () => {
+	it('does not replace a catalog install', async () => {
+		const install = { ...draft, installOnly: true };
+		await personas.saveCustomPersona(install);
+		expect(row('souma')?.job).toBe('');
+		await personas.saveCustomPersona({ ...draft, job: 'one', soulMarkdown: 'edited' });
+		expect((await personas.saveCustomPersona(install)).ok).toBe(false);
+		expect(soul('souma')).toBe('edited\n');
+		expect(broadcasts()).toHaveLength(2);
+		expect(row('souma')?.job).toBe('one');
+	});
 
-		expect(personas.getAppIconImage()).toBe(productIcon);
-		expect(personas.resolveTrayResourcePath('trayIcon.png')).toBe('/resources/trayIcon.png');
-		personas.applyProductIcon();
-		expect(dock.setIcon).toHaveBeenCalledWith(productIcon);
-		expect(tray.setImage).toHaveBeenCalledWith('/resources/trayIcon.png');
-		expect(trayIcon.isEmpty()).toBe(false);
+	it('publishes only the first of two overlapping catalog installs', async () => {
+		const install = { ...draft, installOnly: true };
+		const results = await Promise.all([
+			personas.saveCustomPersona(install),
+			personas.saveCustomPersona({ ...install, soulMarkdown: 'other' })
+		]);
+		const winners = results.filter((result) => result.ok);
+		expect(winners).toHaveLength(1);
+		expect(rows()).toHaveLength(1);
+		expect(soul('souma')).toBe(results[0].ok ? 'original\n' : 'other\n');
+		expect(files('souma')).toEqual(['SOUL.md']);
+		expect(broadcasts()).toHaveLength(1);
+	});
+
+	it('refuses to delete Orb or a persona that is not installed', async () => {
+		await personas.saveCustomPersona({ ...draft, id: 'orb', name: 'Orb' });
+		editElsewhere((app) => {
+			app.personas.preferences = { souma: {} };
+		});
+		expect(await personas.deleteCustomPersona('orb')).toEqual({
+			ok: false,
+			error: 'Orb cannot be deleted.'
+		});
+		expect(soul('orb')).toBe('original\n');
+		expect((await personas.deleteCustomPersona('souma')).ok).toBe(false);
+		expect(prefs().souma).toBeDefined();
+	});
+
+	it.each(['minako', 'nova'])('deletes %s with its preferences and files', async (id) => {
+		await personas.saveCustomPersona({ ...draft, id });
+		personas.selectSpace(id);
+		await personas.patchPersonaPreferences({ id, changes: { defaultModel: model } });
+		await personas.patchPersonaPreferences({ id: 'orb', changes: { defaultModel: model } });
+		expect(await personas.deleteCustomPersona(id)).toEqual({ ok: true });
+		expect(rows()).toEqual([]);
+		expect(Object.keys(prefs())).toEqual(['orb']);
+		expect(desktop().app.personaId).toBe('orb');
+		expect(fs.existsSync(dir(id))).toBe(false);
+		expect(syncDiscordGateway).not.toHaveBeenCalled();
+	});
+});
+
+describe('persona selection and preferences', () => {
+	it('selects a known space and rejects unknown ones', () => {
+		expect(personas.selectSpace('minako').app.personaId).toBe('minako');
+		expect(desktop().app.personaId).toBe('minako');
+		expect(broadcasts()[0].app.personaId).toBe('minako');
+		for (const id of ['nobody', '', 7]) {
+			expect(() => personas.selectSpace(id)).toThrow('Space no longer exists.');
+		}
+		expect(broadcasts()).toHaveLength(1);
+	});
+
+	it('patches only the given fields and rejects stale expectations', async () => {
+		await personas.patchPersonaPreferences({
+			id: 'orb',
+			changes: { defaultModel: model },
+			expected: { defaultModel: null }
+		});
+		await personas.patchPersonaPreferences({ id: 'orb', changes: { heroComposer: null } });
+		expect(prefs().orb).toEqual({ defaultModel: model, modelImported: true });
+		await expect(
+			personas.patchPersonaPreferences({
+				id: 'orb',
+				changes: { defaultModel: null },
+				expected: { defaultModel: null }
+			})
+		).rejects.toThrow('Persona preferences changed.');
+		await expect(
+			personas.patchPersonaPreferences({ id: 'souma', changes: { defaultModel: model } })
+		).rejects.toThrow('Space no longer exists.');
+		expect(broadcasts()).toHaveLength(2);
+		await personas.patchPersonaPreferences({ id: 'orb', changes: { defaultModel: null } });
+		expect(prefs().orb).toEqual({ modelImported: true });
+		expect(syncDiscordGateway).not.toHaveBeenCalled();
+	});
+
+	it('imports a legacy model once and retries an unresolved one', async () => {
+		const importKey = 'openai:gpt';
+		await expect(
+			personas.patchPersonaPreferences({
+				id: 'orb',
+				importKey: 'other:model',
+				changes: { defaultModel: model }
+			})
+		).rejects.toThrow('Mismatched legacy model.');
+		await personas.patchPersonaPreferences({
+			id: 'orb',
+			importKey,
+			changes: { defaultModel: null }
+		});
+		expect(prefs().orb).toEqual({ modelImported: true, legacyModelId: importKey });
+		await personas.patchPersonaPreferences({
+			id: 'orb',
+			importKey,
+			changes: { defaultModel: model }
+		});
+		expect(prefs().orb).toEqual({ modelImported: true, defaultModel: model });
+		await personas.patchPersonaPreferences({
+			id: 'orb',
+			importKey,
+			changes: { defaultModel: model }
+		});
+		expect(broadcasts()).toHaveLength(2);
+	});
+});
+
+describe('Discord gateways', () => {
+	it('syncs gateways after a Discord change, on startup, on delete and on stop', async () => {
+		await personas.saveCustomPersona(draft);
+		await personas.patchPersonaPreferences({ id: 'souma', changes: { discord } });
+		expect(prefs().souma.discord).toEqual(discord);
+		expect(synced()).toEqual({ souma: { discord } });
+
+		syncDiscordGateway.mockClear();
+		await personas.startGateways();
+		expect(synced()).toEqual({ souma: { discord } });
+
+		await personas.deleteCustomPersona('souma');
+		expect(synced()).toEqual({});
+
+		await personas.patchPersonaPreferences({ id: 'orb', changes: { discord } });
+		await personas.stop();
+		expect(synced()).toEqual({});
+		syncDiscordGateway.mockClear();
+		await personas.startGateways();
+		expect(syncDiscordGateway).not.toHaveBeenCalled();
+	});
+
+	it('keeps the saved preference when gateway sync fails', async () => {
+		const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		syncDiscordGateway.mockRejectedValueOnce(new Error('boom'));
+		const saved = await personas.patchPersonaPreferences({ id: 'orb', changes: { discord } });
+		expect(saved.app.personas.preferences?.orb.discord).toEqual(discord);
+		log.mockRestore();
+	});
+});
+
+describe('SOUL review', () => {
+	function propose(id: string, text: string, base?: string) {
+		const live = fs.readFileSync(desktop().systemPromptPaths[id]);
+		fs.mkdirSync(dir(id), { recursive: true });
+		fs.writeFileSync(path.join(dir(id), 'SOUL.proposed.md'), `${text}\n`);
+		fs.writeFileSync(
+			path.join(dir(id), 'SOUL.proposal.json'),
+			JSON.stringify({
+				reason: 'tone',
+				proposed_at: 1,
+				base_hash: base ?? createHash('sha256').update(live).digest('hex')
+			})
+		);
+	}
+	const kitty = { id: 'kitty', name: 'Kitty', job: 'review', soulMarkdown: 'first' };
+
+	it('approves and restores for Orb, keeping the default face and job', async () => {
+		expect(await personas.listSoulReviews()).toEqual([]);
+		propose('orb', 'next soul');
+		expect(await personas.listSoulReviews()).toMatchObject([
+			{
+				personaId: 'orb',
+				personaName: 'Orb',
+				proposal: {
+					currentContent: 'orb shipped soul',
+					proposedContent: 'next soul',
+					stale: false
+				}
+			}
+		]);
+		expect((await personas.approveSoulProposal('orb')).ok).toBe(true);
+		expect(soul('orb')).toBe('next soul\n');
+		expect(row('orb')).toMatchObject({ avatarToken: ORB_FACE_TOKEN, job: ORB_JOB });
+		expect(files('orb').sort()).toEqual(['SOUL.md', 'history']);
+		expect(sent(EVENT_CHANNELS.onSoulReviewsChanged)).toHaveLength(1);
+		const [review] = await personas.listSoulReviews();
+		expect(review.proposal).toBeNull();
+		expect((await personas.restoreSoulHistory('orb', review.history[0].id)).ok).toBe(true);
+		expect(soul('orb')).toBe('orb shipped soul\n');
+		expect(row('orb')?.job).toBe(ORB_JOB);
+	});
+
+	it.each(['orb', 'kitty'])('keeps the image avatar of %s on approve and restore', async (id) => {
+		await personas.saveCustomPersona({ ...kitty, id, avatarDataUrl: image });
+		const before = row(id);
+		propose(id, 'second');
+		expect((await personas.approveSoulProposal(id)).ok).toBe(true);
+		expect(soul(id)).toBe('second\n');
+		expect(row(id)).toEqual(before);
+		const [review] = await personas.listSoulReviews();
+		expect((await personas.restoreSoulHistory(id, review.history[0].id)).ok).toBe(true);
+		expect(soul(id)).toBe('first\n');
+		expect(row(id)).toEqual(before);
+		expect(await personas.readPersonaAvatar(id)).toEqual({ ok: true, dataUrl: image });
+	});
+
+	it('reviews each persona separately and ignores personas that are not installed', async () => {
+		await personas.saveCustomPersona({ ...kitty, avatarToken: 'f:pebble:curious:cobalt' });
+		propose('orb', 'orb next');
+		propose('kitty', 'kitty next');
+		propose('souma', 'uninstalled');
+		const reviews = await personas.listSoulReviews();
+		expect(reviews.map((review) => review.personaName)).toEqual(['Orb', 'Kitty']);
+		expect(await personas.rejectSoulProposal('kitty')).toEqual({ ok: true });
+		expect(soul('kitty')).toBe('first\n');
+		expect((await personas.listSoulReviews()).map((review) => review.personaId)).toEqual([
+			'orb'
+		]);
+		for (const id of ['souma', '../orb', undefined]) {
+			expect((await personas.approveSoulProposal(id)).ok).toBe(false);
+		}
+		expect((await personas.restoreSoulHistory('orb', '../SOUL')).ok).toBe(false);
+	});
+
+	it('applies a proposal once when approved twice at the same time', async () => {
+		propose('orb', 'next soul');
+		const results = await Promise.all([
+			personas.approveSoulProposal('orb'),
+			personas.approveSoulProposal('orb')
+		]);
+		expect(results.map((result) => result.ok)).toEqual([true, false]);
+	});
+
+	it('refuses stale and oversized proposals', async () => {
+		propose('orb', 'next soul', 'stale-hash');
+		expect(await personas.approveSoulProposal('orb')).toMatchObject({
+			ok: false,
+			error: expect.stringContaining('stale')
+		});
+		expect(files('orb')).toContain('SOUL.proposed.md');
+		const exact = 'a'.repeat(SOUL_PROPOSAL_MAX_BYTES);
+		propose('orb', `${exact}x`);
+		expect((await personas.listSoulReviews())[0].proposal?.oversized).toBe(true);
+		expect(await personas.approveSoulProposal('orb')).toMatchObject({
+			ok: false,
+			error: expect.stringContaining('size limit')
+		});
+		expect(rows()).toEqual([]);
+		propose('orb', exact);
+		expect((await personas.listSoulReviews())[0].proposal?.oversized).toBe(false);
+	});
+});
+
+describe('change requests from CometMind', () => {
+	const fixture = JSON.parse(
+		fs.readFileSync(
+			fileURLToPath(
+				new URL(
+					'../../../../cometmind/internal/tools/spaces/testdata/persona_change.json',
+					import.meta.url
+				)
+			),
+			'utf8'
+		)
+	);
+	const mailbox = () => path.join(data, 'personas', '.requests');
+	let count = 0;
+
+	async function submit(request: unknown) {
+		const base = path.join(mailbox(), `r${(count += 1)}`);
+		fs.writeFileSync(`${base}.tmp`, JSON.stringify(request));
+		fs.renameSync(`${base}.tmp`, `${base}.request.json`);
+		const result = `${base}.result.json`;
+		await vi.waitFor(() => expect(fs.existsSync(result)).toBe(true), { timeout: 5000 });
+		return JSON.parse(fs.readFileSync(result, 'utf8'));
+	}
+
+	it('creates and edits through the same rules and keeps prompt paths current', async () => {
+		personas.acceptChangeRequests();
+		expect(fs.readFileSync(path.join(mailbox(), 'desktop.pid'), 'utf8')).toBe(
+			String(process.pid)
+		);
+		expect(await submit(fixture.request)).toEqual(fixture.saved);
+		expect(soul('kitty')).toBe('first\n');
+		expect(desktop().systemPromptPaths.kitty).toBe(path.join(dir('kitty'), 'SOUL.md'));
+		expect(broadcasts()).toHaveLength(1);
+
+		await personas.saveCustomPersona({
+			id: 'kitty',
+			name: 'Kitty',
+			soulMarkdown: 'first',
+			avatarDataUrl: image
+		});
+		const edit = { id: 'kitty', name: 'Kat', soul_markdown: 'second' };
+		expect(await submit(edit)).toMatchObject({
+			persona: { name: 'Kat', job: 'merge a green PR' }
+		});
+		expect(await submit({ ...edit, job: '' })).toMatchObject({ persona: { job: '' } });
+		expect(rows()).toHaveLength(1);
+		expect(row('kitty')?.avatarPath).toBe(path.join(dir('kitty'), 'avatar.png'));
+	});
+
+	it('reports rejected requests and stops accepting on shutdown', async () => {
+		personas.acceptChangeRequests();
+		expect(await submit({ ...fixture.request, name: ' ' })).toEqual(fixture.rejected);
+		expect(await submit({ ...fixture.request, id: 'Orb' })).toEqual({
+			ok: false,
+			error: 'orb cannot be edited'
+		});
+		expect(await submit({ ...fixture.request, avatarPath: '/x' })).toMatchObject({
+			ok: false
+		});
+		expect(rows()).toEqual([]);
+		await personas.stop();
+		expect(fs.existsSync(path.join(mailbox(), 'desktop.pid'))).toBe(false);
 	});
 });

@@ -10,7 +10,6 @@
 	import { fade, fly } from 'svelte/transition';
 	import SettingsToggle from '../SettingsToggle.svelte';
 	import { loadWorkspacePaths } from '#lib/workspaces/load-workspace-paths.js';
-	import type { PersonaDiscordGateway } from '#lib/types.js';
 	import type { createSettingsPanelPersonaEditor } from '../../settings-panel-persona-editor.svelte';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
@@ -44,36 +43,20 @@
 		personaMemory.s.newContent = '';
 		void personaMemory.reload();
 	});
-	const emptyDiscord = (): PersonaDiscordGateway => ({
-		enabled: false,
-		botToken: '',
-		botTokenEnv: '',
-		providerId: '',
-		modelId: '',
-		allowedUsers: [],
-		allowedChannels: [],
-		requireMention: true,
-		workspacePath: ''
-	});
-	let discord = $state<PersonaDiscordGateway>(emptyDiscord());
 	let workspacePaths = $state<string[]>([]);
 	$effect(() => {
 		void loadWorkspacePaths().then((result) => {
 			workspacePaths = result.paths;
 		});
 	});
-	let discordUsers = $state('');
-	let discordChannels = $state('');
-	$effect(() => {
-		const saved = editor.preferences.values.discord ?? emptyDiscord();
-		discord = {
-			...saved,
-			allowedUsers: [...saved.allowedUsers],
-			allowedChannels: [...saved.allowedChannels]
-		};
-		discordUsers = saved.allowedUsers.join('\n');
-		discordChannels = saved.allowedChannels.join('\n');
-	});
+	const discord = $derived(editor.preferences.discord);
+	const discordProviders = $derived([
+		...new Set(modelStore.options.map((option) => option.providerId))
+	]);
+	const discordModels = (providerId: string) =>
+		modelStore.options
+			.filter((option) => option.providerId === providerId)
+			.map((option) => option.modelId);
 	const selected = $derived(selectedOverride(editor.preferences.values, modelStore.options));
 	const requested = $derived(overrideLabel(editor.preferences.values));
 	function selectModel(event: Event) {
@@ -313,61 +296,126 @@
 				title="Discord gateway"
 				description="Only {editor.personaEditorName || 'this persona'}."
 			>
-				<div class="settings-row">
-					<div class="settings-row-copy">
-						<span class="settings-row-label">Run Discord gateway</span>
-						<p class="settings-row-hint">
-							Start this persona's Discord bot while this app is running.
-						</p>
+				{#if editor.personaEditorError}
+					<p class="persona-editor-error">{editor.personaEditorError}</p>
+				{/if}
+				<fieldset class="settings-fields" disabled={editor.personaEditorBusy}>
+					<div class="settings-row">
+						<div class="settings-row-copy">
+							<span class="settings-row-label">Run Discord gateway</span>
+							<p class="settings-row-hint">
+								Start this persona's Discord bot while this app is running.
+							</p>
+						</div>
+						<SettingsToggle
+							variant="standalone"
+							label="Run Discord gateway"
+							bind:checked={
+								() => discord.enabled,
+								(enabled) => editor.preferences.editDiscord({ enabled })
+							}
+						/>
 					</div>
+					<p class="settings-field-hint">
+						Status: {discord.enabled ? 'Enabled' : 'Stopped'}
+					</p>
+					<SettingsField label="Bot Token">
+						<input
+							type="password"
+							value={discord.botToken}
+							oninput={(e) =>
+								editor.preferences.editDiscord({ botToken: e.currentTarget.value })}
+							placeholder="Paste from Discord Developer Portal"
+							spellcheck="false"
+							autocomplete="off"
+						/>
+					</SettingsField>
+					<SettingsField label="Default provider">
+						<select
+							value={discord.providerId}
+							onchange={(e) => {
+								const providerId = e.currentTarget.value;
+								editor.preferences.editDiscord({
+									providerId,
+									modelId: discordModels(providerId)[0] ?? ''
+								});
+							}}
+						>
+							<option value="">Use global default</option>
+							{#each discordProviders as providerId (providerId)}
+								<option value={providerId}>{providerId}</option>
+							{/each}
+						</select>
+					</SettingsField>
+					<SettingsField label="Default model">
+						<select
+							value={discord.modelId}
+							disabled={!discord.providerId}
+							onchange={(e) =>
+								editor.preferences.editDiscord({ modelId: e.currentTarget.value })}
+						>
+							{#each discordModels(discord.providerId) as modelId (modelId)}
+								<option value={modelId}>{modelId}</option>
+							{/each}
+						</select>
+					</SettingsField>
+					<SettingsField label="Workspace path">
+						<select
+							value={discord.workspacePath}
+							onchange={(e) =>
+								editor.preferences.editDiscord({
+									workspacePath: e.currentTarget.value
+								})}
+						>
+							<option value="">Select a workspace</option>
+							{#each workspacePaths as path (path)}
+								<option value={path}>{path}</option>
+							{/each}
+						</select>
+					</SettingsField>
+					<SettingsField label="Allowed user IDs">
+						<textarea
+							value={editor.preferences.discordIdList('allowedUsers')}
+							oninput={(e) =>
+								editor.preferences.editDiscordIdList(
+									'allowedUsers',
+									e.currentTarget.value
+								)}
+							rows="3"
+							spellcheck="false"
+						></textarea>
+					</SettingsField>
+					<SettingsField label="Allowed channel IDs">
+						<textarea
+							value={editor.preferences.discordIdList('allowedChannels')}
+							oninput={(e) =>
+								editor.preferences.editDiscordIdList(
+									'allowedChannels',
+									e.currentTarget.value
+								)}
+							rows="3"
+							spellcheck="false"
+						></textarea>
+					</SettingsField>
 					<SettingsToggle
-						variant="standalone"
-						label="Run Discord gateway"
-						bind:checked={discord.enabled}
+						label="Require @mention in server channels"
+						bind:checked={
+							() => discord.requireMention,
+							(requireMention) => editor.preferences.editDiscord({ requireMention })
+						}
 					/>
-				</div>
-				<p class="settings-field-hint">Status: {discord.enabled ? 'Enabled' : 'Stopped'}</p>
-				<SettingsField label="Bot Token">
-					<input
-						type="password"
-						bind:value={discord.botToken}
-						placeholder="Paste from Discord Developer Portal"
-						spellcheck="false"
-						autocomplete="off"
-					/>
-				</SettingsField>
-				<SettingsField label="Default provider">
-					<select bind:value={discord.providerId}>
-						{#each modelStore.options as option (option.id)}
-							<option value={option.providerId}>{option.providerId}</option>
-						{/each}
-					</select>
-				</SettingsField>
-				<SettingsField label="Default model">
-					<select bind:value={discord.modelId}>
-						{#each modelStore.options.filter((option) => option.providerId === discord.providerId) as option (option.id)}
-							<option value={option.modelId}>{option.modelId}</option>
-						{/each}
-					</select>
-				</SettingsField>
-				<SettingsField label="Workspace path">
-					<select bind:value={discord.workspacePath}>
-						<option value="">Select a workspace</option>
-						{#each workspacePaths as path (path)}
-							<option value={path}>{path}</option>
-						{/each}
-					</select>
-				</SettingsField>
-				<SettingsField label="Allowed user IDs">
-					<textarea bind:value={discordUsers} rows="3" spellcheck="false"></textarea>
-				</SettingsField>
-				<SettingsField label="Allowed channel IDs">
-					<textarea bind:value={discordChannels} rows="3" spellcheck="false"></textarea>
-				</SettingsField>
-				<SettingsToggle
-					label="Require @mention in server channels"
-					bind:checked={discord.requireMention}
-				/>
+				</fieldset>
+				{#if showSave}
+					<div class="persona-editor-actions">
+						<SettingsButton
+							variant="primary"
+							disabled={editor.personaEditorBusy}
+							onclick={editor.submitPersonaEditor}
+						>
+							{editor.personaEditorBusy ? 'Saving…' : 'Save persona'}
+						</SettingsButton>
+					</div>
+				{/if}
 			</SettingsSection>
 		</section>
 	{/if}

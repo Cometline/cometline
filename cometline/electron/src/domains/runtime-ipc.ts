@@ -1,13 +1,6 @@
 import type { App, IpcMainEvent, IpcMainInvokeEvent, Shell } from 'electron';
 
-import { isDeepStrictEqual } from 'node:util';
-import { personaPreferencePatchSchema } from '../../../src/lib/features/settings/schema.js';
-import type {
-	PersonaPreferences,
-	ProviderConfig,
-	ProviderSettings
-} from '../../../src/lib/types.js';
-import { isBuiltinPersonaId } from '../../../src/lib/personas/builtins.js';
+import type { ProviderConfig, ProviderSettings } from '../../../src/lib/types.js';
 import type { RuntimeReloadOutcome, SettingsFileResult } from '../shared/api.js';
 import { EVENT_CHANNELS } from '../shared/ipc-channels.js';
 import type { createOllamaService } from '../services/ollama.js';
@@ -20,7 +13,6 @@ import {
 	openScreenCaptureSettings,
 	requestScreenCaptureAccess
 } from './media-permissions.js';
-import type { createOrbSoulProposal } from './orb-soul-proposal.js';
 import type { createPersonas } from './personas.js';
 import type { createPdfPreviewRegistry } from './pdf-preview.js';
 import type { createProviderAuth } from './provider-auth.js';
@@ -64,7 +56,6 @@ export interface RuntimeIpcDependencies {
 	terminals: Terminals;
 	settings: SettingsDomain;
 	personas: Personas;
-	orbSoulProposal: ReturnType<typeof createOrbSoulProposal>;
 	providerAuth: ProviderAuth;
 	ollama: OllamaService;
 	cometMind: CometMindLifecycle;
@@ -198,98 +189,24 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			dependencies.terminals.requireInput(event, sessionId);
 			return dependencies.terminals.terminate(sessionId as string, true);
 		},
-		patchPersonaPreferences: (_event: IpcMainInvokeEvent, payload: unknown) => {
-			const { id, changes, expected, importKey } =
-				personaPreferencePatchSchema.parse(payload);
-			const { app } = dependencies.settings.readSavedProviderSettings();
-			if (id !== 'orb' && !app.personas.custom.some((persona) => persona.id === id))
-				throw new Error('Space no longer exists.');
-			const preferences = { ...app.personas.preferences };
-			const current: PersonaPreferences = Object.hasOwn(preferences, id)
-				? preferences[id]
-				: {};
-			const next = { ...current };
-			if (importKey) {
-				if (
-					current.defaultModel ||
-					(current.modelImported &&
-						(current.legacyModelId !== importKey || !changes.defaultModel))
-				)
-					return dependencies.settings.readProviderSettings();
-				if (changes.heroComposer !== undefined || changes.defaultModel === undefined)
-					throw new Error('Invalid model import.');
-				if (
-					changes.defaultModel &&
-					`${changes.defaultModel.providerId}:${changes.defaultModel.modelId}` !==
-						importKey
-				)
-					throw new Error('Mismatched legacy model.');
-			}
-			for (const key of ['defaultModel', 'heroComposer', 'discord'] as const) {
-				if (changes[key] === undefined) continue;
-				if (
-					expected?.[key] !== undefined &&
-					!isDeepStrictEqual(current[key] ?? null, expected[key])
-				)
-					throw new Error('Persona preferences changed.');
-			}
-			if (changes.defaultModel !== undefined) {
-				next.modelImported = true;
-				delete next.legacyModelId;
-				if (changes.defaultModel) next.defaultModel = changes.defaultModel;
-				else {
-					delete next.defaultModel;
-					if (importKey) next.legacyModelId = importKey;
-				}
-			}
-			if (changes.heroComposer !== undefined) {
-				if (changes.heroComposer) next.heroComposer = changes.heroComposer;
-				else delete next.heroComposer;
-			}
-			if (changes.discord !== undefined) {
-				if (changes.discord) next.discord = changes.discord;
-				else delete next.discord;
-			}
-			dependencies.settings.writeProviderSettings({
-				app: {
-					...app,
-					personas: { ...app.personas, preferences: { ...preferences, [id]: next } }
-				}
-			});
-			const saved = dependencies.settings.readProviderSettings();
-			dependencies.broadcastProviderSettingsChanged(saved);
-			return saved;
-		},
-		selectSpace: (_event: IpcMainInvokeEvent, id: unknown) => {
-			const current = dependencies.settings.readSavedProviderSettings();
-			if (
-				typeof id !== 'string' ||
-				!id ||
-				(!isBuiltinPersonaId(id) && !current.app.personas.custom.some((p) => p.id === id))
-			) {
-				throw new Error('Space no longer exists.');
-			}
-			// Only change the foreground preference. Active runs keep their own persona.
-			dependencies.settings.writeProviderSettings({ app: { ...current.app, personaId: id } });
-			const saved = dependencies.settings.readProviderSettings();
-			dependencies.broadcastProviderSettingsChanged(saved);
-			return saved;
-		},
-		listCustomPersonas: () =>
-			dependencies.personas.customPersonasFromSettings(
-				dependencies.settings.readProviderSettings()
-			),
+		patchPersonaPreferences: (_event: IpcMainInvokeEvent, payload: unknown) =>
+			dependencies.personas.patchPersonaPreferences(payload),
+		selectSpace: (_event: IpcMainInvokeEvent, id: unknown) =>
+			dependencies.personas.selectSpace(id),
+		listCustomPersonas: () => dependencies.personas.listCustomPersonas(),
 		readPersonaAvatar: (_event: IpcMainInvokeEvent, id: unknown) =>
 			dependencies.personas.readPersonaAvatar(id),
 		readBuiltinSoul: (_event: IpcMainInvokeEvent, personaId: unknown) =>
 			dependencies.personas.readPersonaSoul(personaId),
 		resetBuiltinPersona: (_event: IpcMainInvokeEvent, id: unknown) =>
 			dependencies.personas.resetBuiltinPersona(id),
-		getOrbSoulProposal: () => dependencies.orbSoulProposal.getOrbSoulProposal(),
-		approveOrbSoulProposal: () => dependencies.orbSoulProposal.approveOrbSoulProposal(),
-		rejectOrbSoulProposal: () => dependencies.orbSoulProposal.rejectOrbSoulProposal(),
-		restoreOrbSoulHistory: (_event: IpcMainInvokeEvent, id: unknown) =>
-			dependencies.orbSoulProposal.restoreOrbSoulHistory(String(id ?? '')),
+		listSoulReviews: () => dependencies.personas.listSoulReviews(),
+		approveSoulProposal: (_event: IpcMainInvokeEvent, personaId: unknown) =>
+			dependencies.personas.approveSoulProposal(personaId),
+		rejectSoulProposal: (_event: IpcMainInvokeEvent, personaId: unknown) =>
+			dependencies.personas.rejectSoulProposal(personaId),
+		restoreSoulHistory: (_event: IpcMainInvokeEvent, personaId: unknown, entryId: unknown) =>
+			dependencies.personas.restoreSoulHistory(personaId, entryId),
 		saveCustomPersona: (_event: IpcMainInvokeEvent, payload: unknown) =>
 			dependencies.personas.saveCustomPersona(record(payload)),
 		deleteCustomPersona: (_event: IpcMainInvokeEvent, id: unknown) =>

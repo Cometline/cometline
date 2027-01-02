@@ -2,6 +2,8 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import type { PersonaDiscordGateway } from '../../../src/lib/types.js';
 import type { RuntimeReloadOutcome } from '../shared/api.js';
 import type { RuntimeContext } from './runtime-context.js';
 
@@ -27,13 +29,23 @@ export interface CometMindLifecycleDeps {
 	getGatewayLogPath(): string;
 }
 
+/** The per-persona Discord settings that decide which gateways run. */
+export interface DiscordGatewaySettings {
+	app: {
+		personas: {
+			preferences?: Record<string, { discord?: PersonaDiscordGateway }>;
+		};
+	};
+}
+
 export interface CometMindLifecycle {
 	installCliShim(): void;
 	start(): void;
 	stop(): Promise<void>;
 	reload(): Promise<RuntimeReloadOutcome>;
 	waitForHealth(): Promise<boolean>;
-	syncDiscordGateway(settings: unknown): Promise<void>;
+	/** Runs exactly the gateways enabled in settings; stops every other one. */
+	syncDiscordGateway(settings: DiscordGatewaySettings): Promise<void>;
 	isGatewayRunning(): boolean;
 	terminateForExit(): void;
 }
@@ -112,6 +124,7 @@ function signalPid(pid: number, signal: NodeJS.Signals) {
 export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMindLifecycle {
 	let process: ChildProcess | null = null;
 	const gatewayProcesses = new Map<string, ChildProcess>();
+	const gatewayConfigs = new Map<string, PersonaDiscordGateway>();
 	let respawnTimer: NodeJS.Timeout | null = null;
 	let respawnAttempts = 0;
 	let syncGatewayChain: Promise<void> = Promise.resolve();
@@ -298,7 +311,7 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 		return stopProcess(current, () => undefined);
 	}
 
-	function startGateway(personaId: string, discord: { botToken?: unknown }) {
+	function startGateway(personaId: string, discord: PersonaDiscordGateway) {
 		if (gatewayProcesses.has(personaId)) return;
 		if (!String(discord.botToken ?? '').trim() && !globalThis.process.env.DISCORD_BOT_TOKEN) {
 			console.error('Discord gateway: bot token is not configured');
@@ -329,6 +342,7 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 			}
 		);
 		gatewayProcesses.set(personaId, child);
+		gatewayConfigs.set(personaId, discord);
 		child.stdout?.on('data', (data: Buffer) => logStream.write(data));
 		child.stderr?.on('data', (data: Buffer) => logStream.write(data));
 		child.on('exit', (code) => {
@@ -422,27 +436,20 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 		waitForHealth,
 		async syncDiscordGateway(settings) {
 			const run = async () => {
-				const preferences =
-					(
-						settings as {
-							app?: {
-								personas?: {
-									preferences?: Record<
-										string,
-										{ discord?: { enabled?: boolean; botToken?: string } }
-									>;
-								};
-							};
-						}
-					)?.app?.personas?.preferences ?? {};
-				for (const [personaId, preference] of Object.entries(preferences)) {
-					const discord = preference.discord;
-					if (!discord?.enabled) {
-						if (gatewayProcesses.has(personaId)) await stopGateway(personaId);
-						continue;
-					}
-					if (!gatewayProcesses.has(personaId)) startGateway(personaId, discord);
+				const wanted = new Map<string, PersonaDiscordGateway>();
+				for (const [personaId, { discord }] of Object.entries(
+					settings.app?.personas?.preferences ?? {}
+				)) {
+					if (discord?.enabled) wanted.set(personaId, discord);
 				}
+				// A gateway reads its config once at startup, so changed config needs a restart.
+				for (const personaId of [...gatewayProcesses.keys()]) {
+					if (!isDeepStrictEqual(wanted.get(personaId), gatewayConfigs.get(personaId))) {
+						gatewayConfigs.delete(personaId);
+						await stopGateway(personaId);
+					}
+				}
+				for (const [personaId, discord] of wanted) startGateway(personaId, discord);
 			};
 			const next = syncGatewayChain.then(run, run);
 			syncGatewayChain = next.then(
