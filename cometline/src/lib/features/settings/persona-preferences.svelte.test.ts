@@ -7,6 +7,7 @@ import { defaultSettings } from './schema';
 import { createSettingsPanelPersonaEditor } from './settings-panel-persona-editor.svelte';
 import Dialogs from './components/settings-panel/SettingsPanelPersonaDialogs.svelte';
 import Section from './components/settings-panel/SettingsPanelPersonaSection.svelte';
+import Footer from './components/settings-panel/SettingsPanelFooter.svelte';
 import Nav from './components/settings-panel/SettingsPanelNav.svelte';
 
 const souma = {
@@ -95,14 +96,27 @@ describe('persona preferences', () => {
 	it('saves the Discord form as a persona preference', async () => {
 		const { editor, patchPersonaPreferences, saveCustomPersona } = setup();
 		await editor.openPersonaEditorForEdit(souma);
-		render(Dialogs, { props: { editor } });
+		render(Dialogs, { props: { editor, showSave: false } });
+		render(Footer, {
+			props: {
+				status: '',
+				hasPendingChanges: false,
+				modelsSectionWarning: '',
+				saveDisabled: false,
+				onDiscard: vi.fn(),
+				onSave: vi.fn(),
+				personaSave: { busy: false, save: () => void editor.submitPersonaEditor() }
+			}
+		});
 		await fireEvent.click(screen.getByRole('tab', { name: 'Agent' }));
 		const gateway = screen.getByRole('switch', { name: 'Run Discord gateway' });
 		await fireEvent.click(gateway);
 		await fireEvent.click(gateway);
 		expect(editor.preferences.dirty).toBe(false);
 		await fireEvent.click(gateway);
-		await fireEvent.input(screen.getByLabelText('Bot Token'), { target: { value: 'secret' } });
+		await fireEvent.input(screen.getByLabelText('Bot Token'), {
+			target: { value: ' secret ' }
+		});
 		await fireEvent.change(screen.getByRole('combobox', { name: 'Default provider' }), {
 			target: { value: 'provider' }
 		});

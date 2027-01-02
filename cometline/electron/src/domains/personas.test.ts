@@ -13,6 +13,7 @@ import type {
 } from '../../../src/lib/types.js';
 import { EVENT_CHANNELS } from '../shared/ipc-channels.js';
 import type { DiscordGatewaySettings } from './cometmind-lifecycle.js';
+import { MAX_CHANGE_REQUEST_BYTES } from './persona-change-requests.js';
 import { createPersonaResolution, normalizePersonaSlug } from './persona-resolution.js';
 import { SOUL_PROPOSAL_MAX_BYTES } from './persona-soul-review.js';
 import { createPersonas, decodePersonaAvatarDataUrl, nextCustomPersonaId } from './personas.js';
@@ -410,7 +411,7 @@ describe('Discord gateways', () => {
 		expect(synced()).toEqual({ souma: { discord } });
 
 		syncDiscordGateway.mockClear();
-		await personas.startGateways();
+		await personas.syncGateways();
 		expect(synced()).toEqual({ souma: { discord } });
 
 		await personas.deleteCustomPersona('souma');
@@ -420,8 +421,19 @@ describe('Discord gateways', () => {
 		await personas.stop();
 		expect(synced()).toEqual({});
 		syncDiscordGateway.mockClear();
-		await personas.startGateways();
+		await personas.syncGateways();
 		expect(syncDiscordGateway).not.toHaveBeenCalled();
+	});
+
+	it('keeps files of a persona recreated while its old gateway stops', async () => {
+		await personas.saveCustomPersona(draft);
+		await personas.patchPersonaPreferences({ id: 'souma', changes: { discord } });
+		syncDiscordGateway.mockImplementationOnce(async () => {
+			await personas.saveCustomPersona({ ...draft, soulMarkdown: 'recreated' });
+		});
+		expect(await personas.deleteCustomPersona('souma')).toEqual({ ok: true });
+		expect(row('souma')).toBeDefined();
+		expect(soul('souma')).toBe('recreated\n');
 	});
 
 	it('keeps the saved preference when gateway sync fails', async () => {
@@ -551,9 +563,12 @@ describe('change requests from CometMind', () => {
 	const mailbox = () => path.join(data, 'personas', '.requests');
 	let count = 0;
 
-	async function submit(request: unknown) {
+	const submit = (request: unknown) =>
+		place((file) => fs.writeFileSync(file, JSON.stringify(request)));
+
+	async function place(create: (file: string) => void) {
 		const base = path.join(mailbox(), `r${(count += 1)}`);
-		fs.writeFileSync(`${base}.tmp`, JSON.stringify(request));
+		create(`${base}.tmp`);
 		fs.renameSync(`${base}.tmp`, `${base}.request.json`);
 		const result = `${base}.result.json`;
 		await vi.waitFor(() => expect(fs.existsSync(result)).toBe(true), { timeout: 5000 });
@@ -583,6 +598,44 @@ describe('change requests from CometMind', () => {
 		expect(await submit({ ...edit, job: '' })).toMatchObject({ persona: { job: '' } });
 		expect(rows()).toHaveLength(1);
 		expect(row('kitty')?.avatarPath).toBe(path.join(dir('kitty'), 'avatar.png'));
+	});
+
+	it('discards leftover requests on startup', async () => {
+		fs.mkdirSync(mailbox(), { recursive: true });
+		fs.writeFileSync(path.join(mailbox(), 'old.request.json'), JSON.stringify(fixture.request));
+		fs.writeFileSync(path.join(mailbox(), 'older.result.json'), '{}');
+		personas.acceptChangeRequests();
+		expect(fs.readdirSync(mailbox())).toEqual(['desktop.pid']);
+		expect(await submit({ ...fixture.request, id: 'fresh' })).toMatchObject({ ok: true });
+		expect(rows().map((item) => item.id)).toEqual(['fresh']);
+	});
+
+	it('refuses a symlinked mailbox and leaves its target alone', () => {
+		const target = path.join(home, 'elsewhere');
+		fs.mkdirSync(target);
+		fs.writeFileSync(path.join(target, 'keep'), 'keep');
+		fs.mkdirSync(path.dirname(mailbox()), { recursive: true });
+		fs.symlinkSync(target, mailbox());
+		expect(() => personas.acceptChangeRequests()).toThrow('must be a real directory');
+		expect(fs.readdirSync(target)).toEqual(['keep']);
+	});
+
+	it('rejects oversized and irregular request files', async () => {
+		personas.acceptChangeRequests();
+		expect(
+			await submit({
+				...fixture.request,
+				soul_markdown: 'a'.repeat(MAX_CHANGE_REQUEST_BYTES)
+			})
+		).toEqual({ ok: false, error: 'Persona change request exceeds the 1 MiB limit.' });
+		const outside = path.join(home, 'outside.json');
+		fs.writeFileSync(outside, JSON.stringify(fixture.request));
+		const invalid = { ok: false, error: 'Invalid persona change request.' };
+		expect(await place((file) => fs.symlinkSync(outside, file))).toEqual(invalid);
+		expect(await place((file) => fs.mkdirSync(file))).toEqual(invalid);
+		expect(rows()).toEqual([]);
+		expect(fs.existsSync(outside)).toBe(true);
+		expect(await submit(fixture.request)).toEqual(fixture.saved);
 	});
 
 	it('reports rejected requests and stops accepting on shutdown', async () => {

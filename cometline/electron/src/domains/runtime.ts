@@ -490,7 +490,7 @@ export function initializeRuntime() {
 				console.error('CometMind failed to become healthy');
 				return;
 			}
-			void personas.startGateways();
+			void personas.syncGateways();
 		});
 		void windowReady
 			.then(() => {

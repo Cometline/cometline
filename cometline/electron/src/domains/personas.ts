@@ -113,10 +113,10 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		broadcast(EVENT_CHANNELS.onSoulReviewsChanged);
 	}
 
-	async function syncGateways(settings: ProviderSettings) {
+	async function syncGateways() {
 		if (stopped) return;
 		try {
-			await dependencies.syncDiscordGateway(settings);
+			await dependencies.syncDiscordGateway(read());
 		} catch (error) {
 			console.error('Could not sync Discord gateways:', error);
 		}
@@ -303,15 +303,15 @@ export function createPersonas(dependencies: PersonaDependencies) {
 			personas.preferences = { ...roster.preferences };
 			delete personas.preferences[cleanId];
 		}
-		const saved = commit({
+		commit({
 			...settings.app,
 			personaId: settings.app.personaId === cleanId ? 'orb' : settings.app.personaId,
 			personas
 		});
-		const personaDir = getPersonaDir(cleanId);
-		if (roster.preferences?.[cleanId]?.discord) await syncGateways(saved);
-		if (personaDir) await fs.promises.rm(personaDir, { recursive: true, force: true });
+		// Remove before yielding so a persona recreated under this id keeps its files.
+		fs.rmSync(getPersonaDir(cleanId), { recursive: true, force: true });
 		soulReviewsChanged();
+		if (roster.preferences?.[cleanId]?.discord) await syncGateways();
 		return { ok: true };
 	}
 
@@ -320,7 +320,7 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		if (!patched) return read();
 		const saved = commit(patched.app);
 		if (!patched.touchesDiscord) return saved;
-		await syncGateways(saved);
+		await syncGateways();
 		return read();
 	}
 
@@ -389,8 +389,8 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		...review,
 		/** Accept change requests from CometMind. Call before the sidecar starts. */
 		acceptChangeRequests: () => inbox.start(),
-		/** Start the Discord gateways enabled for each persona. Call once CometMind is healthy. */
-		startGateways: () => syncGateways(read()),
+		/** Run the Discord gateways enabled in the current settings. */
+		syncGateways,
 		async stop() {
 			stopped = true;
 			inbox.stop();

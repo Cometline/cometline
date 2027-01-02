@@ -91,6 +91,7 @@ export function createPreferenceDraft(
 	}
 	async function save(target: string, patch: PatchPreferences) {
 		const fields = $state.snapshot(changes);
+		if (fields.discord) fields.discord.botToken = fields.discord.botToken.trim();
 		await saveUnlessConflict({
 			guard: $state.snapshot(expected),
 			conflict: 'Persona preferences changed.',

@@ -296,9 +296,6 @@
 				title="Discord gateway"
 				description="Only {editor.personaEditorName || 'this persona'}."
 			>
-				{#if editor.personaEditorError}
-					<p class="persona-editor-error">{editor.personaEditorError}</p>
-				{/if}
 				<fieldset class="settings-fields" disabled={editor.personaEditorBusy}>
 					<div class="settings-row">
 						<div class="settings-row-copy">
@@ -367,7 +364,7 @@
 									workspacePath: e.currentTarget.value
 								})}
 						>
-							<option value="">Select a workspace</option>
+							<option value="">Use default workspace</option>
 							{#each workspacePaths as path (path)}
 								<option value={path}>{path}</option>
 							{/each}
@@ -405,17 +402,6 @@
 						}
 					/>
 				</fieldset>
-				{#if showSave}
-					<div class="persona-editor-actions">
-						<SettingsButton
-							variant="primary"
-							disabled={editor.personaEditorBusy}
-							onclick={editor.submitPersonaEditor}
-						>
-							{editor.personaEditorBusy ? 'Saving…' : 'Save persona'}
-						</SettingsButton>
-					</div>
-				{/if}
 			</SettingsSection>
 		</section>
 	{/if}

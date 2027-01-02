@@ -275,7 +275,7 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 					healthy: await dependencies.cometMind.waitForHealth()
 				};
 			}
-			await dependencies.cometMind.syncDiscordGateway(saved);
+			await dependencies.personas.syncGateways();
 			dependencies.windows.applyOpenAtLoginSetting(saved.app?.openAtLogin);
 			const latest = dependencies.settings.readProviderSettings();
 			dependencies.broadcastProviderSettingsChanged(latest);
@@ -302,7 +302,7 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			const settings = dependencies.settings.readProviderSettings();
 			settings.cometmind.gateway.discord.enabled = Boolean(enabled);
 			const saved = dependencies.settings.writeProviderSettings(settings);
-			await dependencies.cometMind.syncDiscordGateway(saved);
+			await dependencies.personas.syncGateways();
 			return {
 				running: dependencies.cometMind.isGatewayRunning(),
 				enabled: Boolean(saved.cometmind?.gateway?.discord?.enabled)
