@@ -36,9 +36,9 @@ The desktop app manages the windows and starts and stops CometMind as a separate
 
 | Module        | Owns                                                                                                            | Must NOT own                                       |
 | ------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| **comet-sdk** | Provider requests/responses, SSE parsing, assembling partial tool calls, retries, typed errors                       | Agent loops, persistence, UI, tool execution       |
-| **cometmind** | Agent loop, SQLite, workspaces/sessions/jobs, built-in tools, memory, MCP/ACP/Discord, scheduler, localhost API | Windowing, renderer state, provider-specific formats    |
-| **cometline** | Native shell, sidecar lifecycle, settings UI, chat/jobs/file rendering, mini routes, animations, auto-update    | Tool execution, provider requests, database writes |
+| **comet-sdk** | Provider requests/responses, subscription sign-in, SSE parsing, assembling partial tool calls, retries, typed errors                       | Agent loops, persistence, UI, tool execution       |
+| **cometmind** | Agent loop, SQLite, runtime settings, personas, workspaces/sessions/jobs, built-in tools, memory, MCP/ACP/Discord, scheduler, localhost API | Windowing, renderer state, provider-specific formats    |
+| **cometline** | Native shell, sidecar lifecycle, settings UI, chat/jobs/file rendering, mini routes, animations, auto-update    | Tool execution, provider requests, database writes, stored secrets |
 
 ## Dependency direction
 
@@ -53,7 +53,7 @@ Desktop user
           → Anthropic / OpenAI / Codex / xAI / compatible APIs
 
 Electron main
-  → spawns cometmind sidecar binary
+  → spawns cometmind sidecar binary with a client token
   → persists cometline-desktop.json (desktop-only preferences)
   → exposes OS capabilities via preload IPC
 ```
@@ -70,6 +70,7 @@ To see whether you can replace a component, check what its callers expect. For e
 | -------------------- | ---------------------------------------------------------- | ---------------------------------------- |
 | LLM I/O              | `comet-sdk` + provider packages                            | Yes, behind the `Provider` interface     |
 | Streaming collection | `comet-sdk/llm.StreamMessage`                              | Yes, if event order stays the same       |
+| Turn lifecycle       | `cometmind/internal/turn.Service`                          | No. Every in-process turn of `serve` goes through it. |
 | Model and tool loop  | `cometmind/internal/agent.Runner`                          | No. The system depends on this part.     |
 | Saving data          | SQLite (`modernc.org/sqlite`); sqlc generates Go code from SQL | Only behind the session service contract |
 | HTTP API             | Gin (`cometmind/internal/server`)                                   | Yes, if the OpenAPI contract stays the same |
@@ -98,7 +99,13 @@ When you reopen a chat, the app loads its saved messages (the transcript). You c
 | `POST`         | `/api/v1/sessions/{id}/handoffs`      | Ask another persona. Returns when they have the question, not the reply. |
 | `GET`          | `/api/v1/sessions/{id}/messages`      | Load the transcript                        |
 | `POST`         | `/api/v1/sessions/{id}/messages`      | Send a message and open an SSE stream      |
+| `POST`         | `/api/v1/sessions/{id}/queue`         | Queue a message behind the running turn |
 | `DELETE`       | `/api/v1/sessions/{id}/runs/current`  | Cancel the active run                      |
+| `GET` / `PATCH` | `/api/v1/settings`                   | Read runtime settings with secrets hidden, or change them |
+| `GET` / `POST` | `/api/v1/personas`                    | Read the persona roster, or create or edit a persona |
+| `GET`          | `/api/v1/gateways`                    | Status of each persona’s Discord gateway |
+| `POST`         | `/api/v1/providers/model-lookups`     | List a provider’s models |
+| `POST`         | `/api/v1/provider-auth/{provider}/flows` | Start Codex or xAI sign-in |
 | `GET` / `PUT`  | `/api/v1/workspaces/files/content`    | Preview or edit small workspace files      |
 | `GET`          | `/api/v1/mcp/servers`                 | MCP connection status                      |
 | `GET` / `POST` | `/api/v1/jobs`                        | Data for the jobs board                    |
@@ -107,7 +114,9 @@ When you reopen a chat, the app loads its saved messages (the transcript). You c
 | `GET`          | `/api/v1/events`                      | Runtime SSE (memory toasts, compaction, and other events) |
 | `POST`         | `/api/v1/memories/compaction-runs`    | Start memory compaction on request         |
 
-Renderer client: `cometline/src/lib/client/cometmind.ts`
+Some routes need a **client token**, a secret that proves the request comes from a trusted client. These include changes to settings and personas, model lookups, and every provider sign-in route. Chats and sessions need no token. See the Client token section in [05-cometmind-runtime.md](./05-cometmind-runtime.md).
+
+Renderer clients live in `cometline/src/lib/client/`: `cometmind.ts`, `settings.ts`, `personas.ts`, and `provider-auth.ts`.
 
 ### 2. SSE event contract
 
@@ -127,6 +136,8 @@ You can follow work that the main agent gives to a **subagent**. A general subag
 | `memory_compaction_completed`                                  | Memory compaction finished. This often arrives on `/events`. |
 | `context_budget`                                               | A measured report of context-window space                    |
 | `inbox_message_created` / `inbox_message_archived`            | Notices for the whole runtime when an inbox message is created or archived |
+| `run_started` / `run_finished` | A turn started or ended in a session. These arrive on `/events`. |
+| `queue_popped` | A turn took a queued message or handoff result. |
 | `personas_changed` / `settings_changed` | Personas or runtime settings changed, so clients reload them |
 | `assistant_image`                                              | Saved assistant media. The app loads it from a session-media URL. |
 | `turn_status`                                                  | Status before the reply. Examples: loading memories, contacting the model, and others. |
@@ -137,26 +148,27 @@ You can follow work that the main agent gives to a **subagent**. A general subag
 For updates about the current chat, read the stream from `POST …/messages`. For notices outside that chat, listen to `GET /api/v1/events`.
 
 - Go source: `cometmind/internal/event/event.go`
-- TS types: `cometline/src/lib/types.ts`
+- TS types: `cometline/src/lib/types.ts`, which re-exports the generated `StreamEvent` type
 - Chat reducer: `cometline/src/lib/reducers/chat.ts` updates the UI state as each event arrives.
+- Run and queue events: `cometline/src/lib/sessions/session-runtime-events.ts`
 - Runtime toasts: `cometline/src/lib/stores/memory-toasts.svelte.ts`
 
 ### 3. Electron IPC (`window.electronAPI`)
 
 The preload script in `cometline/electron/src/preload.ts` gives the renderer access to this API. You can find the types in `electron/src/shared/api.ts` and the handlers in the domains that `electron/src/domains/runtime.ts` sets up.
 
-For example, when you sign in to a protected MCP server, the desktop app asks CometMind to start the **OAuth** flow.
+Sign-in goes over HTTP. When you sign in to a protected MCP server, Codex, or xAI, the renderer asks CometMind to start the **OAuth** flow.
 
 | Method                                         | Purpose                                |
 | ---------------------------------------------- | -------------------------------------- |
 | `getDesktopSettings` / `saveDesktopSettings`   | Read and save desktop-only preferences |
+| `getClientToken`                               | Get the client token for protected API routes |
 | `getWorkspacePath` / `setWorkspacePath`        | Get or set the workspace path          |
 | `restartCometMind`                             | Full sidecar restart. This is rare.    |
 | `checkForUpdates` / `installUpdate`            | Check for an update, or install one    |
-| MCP OAuth                                      | CometMind `POST /api/v1/mcp/servers/{id}/oauth-flows` |
 | `notifyJob`                                    | Desktop notices when jobs change       |
 
-The renderer treats `electronAPI` as optional. Browser-only dev mode still works without it.
+The renderer treats `electronAPI` as optional. Browser-only dev mode still works without it, but you must supply the client token yourself.
 
 ## cometmind internal package map
 
@@ -170,7 +182,10 @@ cometmind/
     ├── server/             HTTP/SSE API. Routes come from generated apigen; exclusions in routes.go
     ├── apigen/             Generated Gin strict server. Only internal/server imports it
     ├── runtime/            Composition root (config, DB, sessions, providers)
+    ├── turn/               Turn lifecycle and per-session input queue
     ├── agent/              Multi-step LLM and tool runner
+    ├── turnreview/         Skill and wiki review after a turn
+    ├── hiddenchild/        Temporary hidden sessions for background agent work
     ├── session/            Domain service over sqlc queries
     ├── db/                 schema.sql, numbered migrations, generated sqlc
     ├── sqlite/             Opens the SQLite file (pragmas, schema bootstrap)
@@ -186,6 +201,7 @@ cometmind/
     ├── scheduler/          One-shot (run once) and cron (repeated schedule) jobs
     ├── autonomy/           Job worker that can start work on its own
     ├── persona/            Roster, SOUL, avatars, and persona preferences
+    ├── handoff/            One persona asks another and gets the reply later
     ├── runtimesettings/    Serves, patches, and applies runtime settings
     ├── clientauth/         Client token for protected API routes
     ├── providerauth/       Codex and xAI sign-in flows
@@ -198,9 +214,9 @@ cometmind/
     └── event/              SSE event types
 ```
 
-Both the CLI and the HTTP server call `runtime.New()`. This gives them one place to set up those components, often called the composition root.
+Both the CLI and the HTTP server call `runtime.New()` or `runtime.NewWithOptions()`. This gives them one place to set up those components, often called the composition root.
 
-In `tools/`, each family is a subpackage (`fsops`, `web`, `media`, `jobs`, `mcp`, `memory`, `settings`, `subagent`, `skills`, `inbox`, plus `toolkit` and `fs`). A family must not import the parent package. A sandbox limits tool file access to the workspace.
+In `tools/`, each family is a subpackage (`fsops`, `web`, `media`, `jobs`, `mcp`, `memory`, `settings`, `subagent`, `skills`, `inbox`, `spaces`, `interact`, plus `toolkit` and `fs`). A family must not import the parent package. A sandbox limits tool file access to the workspace.
 
 ## comet-sdk package map
 
@@ -212,10 +228,11 @@ comet-sdk/
 ├── provider/
 │   ├── anthropic/      Messages API adapter
 │   ├── openai/         Chat Completions adapter
-│   ├── codex/          ChatGPT Codex adapter
+│   ├── codex/          ChatGPT Codex adapter and sign-in
 │   ├── openairesponses/ OpenAI Responses adapter (OpenCode Go models)
-│   └── xai/            xAI Grok subscription adapter
+│   └── xai/            xAI Grok subscription adapter and sign-in
 └── internal/
+    ├── oauth/          Shared helpers for subscription sign-in
     ├── providerbase/   Shared HTTP, errors, and options
     ├── responsesproto/ Responses wire protocol shared by Codex and OpenCode Go
     ├── retry/          Exponential backoff (each retry waits longer)
@@ -237,16 +254,20 @@ cometline/
 │           ├── runtime.ts      Main-process composition root
 │           ├── runtime-ipc.ts  IPC handler composition
 │           ├── settings.ts     Desktop preferences load and save
+│           ├── settings-apply.ts  Applies saved desktop preferences
 │           └── cometmind-lifecycle.ts  Sidecar start, run, and stop
 └── src/
-    ├── routes/         SvelteKit pages (/ , /session/[id], /jobs, /skill-drafts, /mini, /settings)
+    ├── routes/         SvelteKit pages (/ , /session/[id], /jobs, /skills, /usage, /mini, /settings)
     ├── lib/
     │   ├── client/     HTTP/SSE clients (the only API door)
     │   ├── features/   chat, composer, gallery, inbox, jobs, onboarding, settings, shell, sidebar, skills, usage, workspace
     │   ├── personas/   face token, action table, gaze, and the roster view
+    │   ├── artifacts/  Sandbox and sizing for inline HTML previews
+    │   ├── provider-auth/  Codex and xAI sign-in state
+    │   ├── sessions/   Runtime events for runs and queues
     │   ├── actions/    switch-space.ts (space switch; the mini window uses the same helper)
     │   ├── components/ Shared UI primitives only
-    │   ├── stores/     chat, session, settings, model, shell, runtime, memory-toasts
+    │   ├── stores/     chat (with sessionTurns), session, settings, model, shell, runtime, memory-toasts
     │   └── reducers/   chat.ts pure SSE → state
     └── app.html
 ```
@@ -268,6 +289,7 @@ A restart can also affect database writes. If the old process still holds the lo
 | Tool paths stay inside the workspace          | The agent reads or writes files outside the project |
 | Schema changes need migrations + sqlc regen | Databases already on user machines break   |
 | Sidecar restart waits for process exit      | Port 7700 stays in use, or the SQLite WAL lock stays held |
+| Stored secrets never reach a client         | Any client of the API can read credentials |
 | Reducer publishes new object references     | Svelte will not redraw live tokens         |
 | Renderer never imports Node APIs            | The security boundary around Node APIs fails |
 
@@ -279,10 +301,10 @@ Find the feature you want to add in the left column, then start with the files o
 | ----------------- | -------------------------------------------------------------------------------------------------------- |
 | New LLM provider  | `comet-sdk/provider/<name>` → `cometmind/internal/provider/factory.go` → `SettingsProvidersPanel.svelte` |
 | New built-in tool | Family under `cometmind/internal/tools/<family>` → `registry.go`. Families must not import `tools`     |
-| New API endpoint  | `openapi.yaml` → strict-server method → `make generate`. Hand-register only excluded SSE and downloads |
+| New API endpoint  | `openapi.yaml` → strict-server method → `make generate`. Hand-register only excluded SSE and downloads. Protect configuration routes in `server/auth.go` |
 | New SSE event     | `event/event.go` + `openapi.yaml` → reducer and/or runtime toasts + contract tests                       |
 | DB schema change  | `schema.sql` + next file in `internal/db/migrations/` → pinned sqlc (`TestMigrationsFromV1MatchFreshSchema`) |
-| Settings field    | `settings/schema.ts` + settings panel module + `runtimesettings/defaults.json` + `internal/config`                                       |
+| Settings field    | `settings/schema.ts` + `pending-settings.ts` + settings panel module + `runtimesettings/defaults.json` + `internal/config`                                       |
 | Jobs behavior     | `internal/jobs` / `scheduler` / `autonomy` + OpenAPI + `/jobs` UI                                        |
 | MCP behavior      | `internal/mcp` + settings MCP panel + CometMind OAuth endpoint (Electron does not run MCP OAuth)         |
 | Coding harness    | `internal/acp` + Settings → Coding task delegation                                                       |

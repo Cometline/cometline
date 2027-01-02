@@ -66,7 +66,7 @@ Code: `EffectiveMaxTokens` and `ComputeReserveAndAvailable` in `contextwindow.go
 
 If the model continues the same line of reasoning across several steps, the UI combines consecutive reasoning entries into one Thinking block. You see one Thinking button instead of a stack of buttons.
 
-Code: `coalesceReasoningEntries` in `cometline/src/lib/conversation/thinking-attribution.ts`.
+Code: `mergeReasoning` in `cometline/src/lib/features/chat/thread-layout.ts`.
 
 ## Exercise
 

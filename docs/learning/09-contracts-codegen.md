@@ -57,11 +57,16 @@ For example, adding a field to a response changes its schema even if the endpoin
 ### Checklist for API changes
 
 1. Edit `openapi.yaml`.
-2. Implement the handler in `internal/server/`, for example `messages.go` or a feature file. Register it in `server.go`.
-3. Run `make generate`.
-4. Update `cometline/src/lib/client/cometmind.ts` if a hand-written path changes.
-5. If SSE types change, update the code that handles those events. Check `reducers/chat.ts` for chat updates and `memory-toasts` or the layout for runtime updates. Some events need changes in both places.
-6. Add or update tests in `cometmind/internal/contract/contract_test.go`.
+2. Run `make generate`.
+3. Implement the generated strict-server method in `internal/server/`. Only excluded routes, such as the one in `messages.go`, are registered by hand in `routes.go`.
+4. If the route changes configuration or uses stored credentials, protect it in `internal/server/auth.go` and mark it with `clientToken` in `openapi.yaml`.
+5. Update the matching file in `cometline/src/lib/client/` if a hand-written path changes.
+6. If SSE types change, update the code that handles those events. Check `reducers/chat.ts` for chat updates, `sessions/session-runtime-events.ts` for run and queue events, and `memory-toasts` or the layout for other runtime updates. Some events need changes in more than one place.
+7. Add or update tests in `cometmind/internal/contract/contract_test.go`.
+
+### Client token
+
+Protected operations list the `clientToken` security scheme. Clients send `Authorization: Bearer <token>`, and the server answers `401` without it. `requiresClient` in `internal/server/auth.go` enforces the rule. It covers every write under prefixes such as `/api/v1/settings` automatically, so a new route there also needs the mark. `TestOpenAPIMarksProtectedRoutes` fails if the code and the spec disagree.
 
 ---
 
@@ -73,13 +78,15 @@ Each SSE event arrives as a JSON object. The receiver uses the `type` field to t
 
 **Turn rendering:** `text_delta`, `reasoning_start`, `reasoning_delta`, `tool_call`, `tool_result`, `step_finish`, `turn_status`, `turn_recover`, `error`, `done`
 
+**Runs and queue:** `run_started`, `run_finished`, `queue_popped`, `session_cleared`
+
 **Delegation:** `subagent_started`, `subagent_progress`, `subagent_finished`
 
 **Context and memory:** `context_budget`, `memory_injected`, `memory_updated`, `memory_compaction_completed`
 
-**Runtime notifications:** `inbox_message_created`, `inbox_message_archived`, `personas_changed`, `settings_changed`
+**Runtime notifications:** `inbox_message_created`, `inbox_message_archived`, `personas_changed`, `settings_changed`, `skill_review_updated`, `wiki_review_updated`, `skill_curator_deleted`, `skill_curator_merged`
 
-**Media:** `assistant_image`
+**Media:** `assistant_image`, `assistant_video`
 
 ### Consumer matrix
 
@@ -87,7 +94,8 @@ Each SSE event arrives as a JSON object. The receiver uses the `type` field to t
 | ----------------------------------------------------------- | ----------------------------------------------------- |
 | Chat reducer (`reducers/chat.ts`)                           | Session-turn rendering, including `turn_recover` and context budget |
 | Transcript UI (`MessageContextChips`, image bubble/lightbox) | Persisted message-context references and `assistant_image` media |
-| Runtime SSE (`GET /api/v1/events` → layout / memory toasts) | Background memory lifecycle and inbox-created/archived notifications |
+| Session runtime events (`sessions/session-runtime-events.ts`) | `run_started`, `run_finished`, `queue_popped`, and `session_cleared` |
+| Runtime SSE (`GET /api/v1/events` → layout / memory toasts) | Background memory lifecycle, inbox-created/archived notifications, review results, and persona and settings changes |
 
 The chat reducer turns incoming events into updates to the conversation. For example, the transcript can show a saved image inside a message bubble and open it in a larger view over the page (a lightbox). Background memory updates and inbox notifications appear outside the chat.
 
@@ -97,15 +105,15 @@ In `cometmind/internal/event/event.go`, you'll find the Go structs for each even
 
 ### TypeScript mirror
 
-In `cometline/src/lib/types.ts`, the `StreamEvent` union lists the event shapes the client can receive. Each one needs to match the corresponding event in Go.
+`cometline/src/lib/types.ts` re-exports the `StreamEvent` union that `make generate` builds from `openapi.yaml`. Each event shape needs to match the corresponding event in Go.
 
 ### Adding a new SSE event
 
 1. Extend `StreamEvent` in `openapi.yaml`.
 2. Add a struct and an emitter in `event/event.go`.
 3. Run `make generate`.
-4. Handle the event in `reducers/chat.ts`, the runtime toast or layout code, or both. For example, when compaction finishes shortening stored memories, the UI shows a runtime notice rather than adding a chat row.
-5. If the event needs a new visual element, add a component or a `ChatItem` variant.
+4. Handle the event in `reducers/chat.ts`, `sessions/session-runtime-events.ts`, or the layout. `node scripts/check-repo-invariants.mjs` fails if none of them names it. For example, when compaction finishes shortening stored memories, the UI shows a runtime notice rather than adding a chat row.
+5. If the event needs a new visual element, add a component or a `ChatItem` variant. Place a new variant in `features/chat/thread-layout.ts`.
 6. Extend `contract_test.go`.
 
 ---
@@ -185,6 +193,8 @@ The OpenAPI spec describes the runtime settings document as an open object. `com
 
 `cometmind/internal/settingsapply` decides how to apply a change. Prefer a reload when possible. Some changes require stopping and starting the gateway (a gateway recycle). A full restart is for process-level changes such as the log level.
 
+`internal/settingsapply/testdata/apply-cases.json` records the expected choice for sample changes. Add a case there for a new runtime group.
+
 When you add a settings field, update the TypeScript schema, the Go defaults, and `internal/config` together, especially if the field affects when the app reloads or restarts. See [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md).
 
 ---
@@ -232,7 +242,8 @@ If a change works in one module but fails in another, check whether they still u
 | -------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `openapi.yaml` changed, but the TS client was not regenerated       | Type errors in the client                   | `make generate`                                                                                                               |
 | `schema.sql` changed, but sqlc was not run                          | Compile errors in session                   | Run the pinned sqlc command above                                                                                             |
-| New SSE event exists in Go only                                     | The reducer ignores the events              | Add a reducer case and a TS type                                                                                              |
+| New SSE event exists in Go only                                     | The reducer ignores the events              | Add it to `openapi.yaml`, run `make generate`, and handle it |
+| A protected route lacks `clientToken` in the spec | `TestOpenAPIMarksProtectedRoutes` fails | Mark the route in `openapi.yaml` |
 | The migration is missing                                            | The database breaks for existing users      | Add the next `internal/db/migrations/NNNN_description.sql`                                                                    |
 | The settings schema changed, but the Go defaults did not | `schema.test.ts` fails, or the runtime ignores the field | Update `src/lib/features/settings/schema.ts`, `cometmind/internal/runtimesettings/defaults.json`, and `internal/config` |
 | A generated file was edited by hand                                  | The next generate overwrites that edit      | Edit the source only                                                                                                          |

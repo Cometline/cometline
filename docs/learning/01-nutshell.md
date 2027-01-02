@@ -56,7 +56,7 @@ Each arrow points to the module that the one on its left depends on. For example
 | **Cstack workflow mode** | Switch from auto to cstack to follow a playbook with a task list and questions that need your input. You keep the same tools. Use `/cstack-mode` for a single message. |
 | **Discord gateway** | You can run the same agent as a Discord bot, with a separate session for each thread. |
 | **Multi-provider** | In Settings, you can switch models or providers for one session. |
-| **Context and media** | The app saves references to files, web pages, and terminal output. It also handles the safe display of images in replies. |
+| **Context and media** | The app saves references to files, web pages, and terminal output. It also handles the safe display of images in replies. The agent can add an interactive HTML preview, called an artifact, to the chat. |
 | **Live workspace panel** | When files change outside the app, the panel can refresh previews without losing your drafts. You can also follow Git changes in the commit graph. |
 
 ## One message, end to end
@@ -70,10 +70,12 @@ You (Composer.svelte)
   │
   ▼ POST /api/v1/sessions/{id}/messages
 CometMind server
-  │ persist user message to SQLite
-  │ acquire single-run lock (one stream per session)
   ▼
-Agent Runner (up to 100 work steps + final answer)
+Turn service (internal/turn)
+  │ acquire single-run lock (one turn per session)
+  │ persist user message to SQLite
+  ▼
+Agent Runner (up to 500 work steps + final answer)
   │ retrieve relevant memories and emit turn_status
   │ compact context if needed
   │ rebuild transcript + skills index → comet-sdk Request
@@ -88,7 +90,7 @@ SSE stream (turn_status, text_delta, tool_call, tool_result, done, …)
 cometline chat store + reducer
   │
   ▼
-ChatView renders live chat rows
+layoutThread places each item, and ChatThread renders the rows
 ```
 
 CometMind measures output in **tokens**, small pieces of text that can be as short as part of a word. Each step has a limit of 32,000 tokens. If the model supports only 8,000 output tokens, the lower limit applies to that step.
@@ -99,7 +101,7 @@ To follow this path in the code, start with `Runner.Run` in `cometmind/internal/
 
 | Path                                    | Contents                                                       |
 | --------------------------------------- | -------------------------------------------------------------- |
-| `~/.cometmind/cometline-settings.json`  | Runtime settings: providers and CometMind config. The agent may edit this file. |
+| `~/.cometmind/cometline-settings.json`  | Runtime settings: providers and CometMind config. CometMind owns this file, and the agent may edit it. |
 | `~/.cometmind/cometline-desktop.json`   | Desktop UI only: appearance, shortcuts, and `app.personaId` (the open space) |
 | `~/.cometmind/cometline-workspace.json` | The selected workspace path |
 | `~/.cometmind/cometmind.db`             | Sessions, messages, tool calls, memories, and personas (SQLite) |
@@ -115,7 +117,7 @@ To follow this path in the code, start with `Runner.Run` in `cometmind/internal/
 ## Mental model: three processes at runtime
 
 1. **Electron main** starts CometMind as a helper process, or *sidecar*. It also saves desktop preferences and sets up inter-process communication (IPC) so the app window can request desktop features. See `cometline/electron/src/main.ts` and `domains/runtime.ts`.
-2. **CometMind** (`cometmind serve`) runs the agent loop, stores data in SQLite, and serves the HTTP API on port 7700.
+2. **CometMind** (`cometmind serve`) runs the agent loop, stores data in SQLite, manages runtime settings and personas, and serves the HTTP API on port 7700.
 3. **The SvelteKit renderer** (`cometline/src/`) draws the chat window. It sends requests to CometMind with `fetch` and receives updates over SSE.
 
 The renderer runs in a sandbox with `contextIsolation` set to `true` and `nodeIntegration` set to `false`. Page code can’t call Node.js directly. Instead, a preload script runs before the page loads and exposes selected desktop features through `window.electronAPI`.
@@ -134,14 +136,16 @@ The API contract in `cometmind/openapi.yaml` describes the requests and response
 
 | Layer                 | File                                                  | Role                                                 |
 | --------------------- | ----------------------------------------------------- | ---------------------------------------------------- |
-| UI input              | `cometline/src/lib/components/composer/Composer.svelte` | Message composer                                   |
-| UI render             | `cometline/src/lib/components/ChatView.svelte`        | Coordinates the chat UI for one session              |
+| UI input              | `cometline/src/lib/features/composer/components/Composer.svelte` | Message composer                                   |
+| UI render             | `cometline/src/lib/features/chat/components/ChatView.svelte` | Coordinates the chat UI for one session              |
+| Turn submission       | `cometline/src/lib/stores/chat/session-turns.svelte.ts` | Sends or queues messages for each session |
 | SSE client            | `cometline/src/lib/client/cometmind.ts`               | HTTP and SSE calls to CometMind                      |
 | SSE reducer           | `cometline/src/lib/reducers/chat.ts`                  | Turns stream events into UI state                    |
 | Electron entrypoint   | `cometline/electron/src/main.ts`                      | Entry file for the Electron main process (ESM)       |
 | Electron runtime      | `cometline/electron/src/domains/runtime.ts`           | Sets up the sidecar, settings, windows, and IPC domains |
 | Electron IPC contract | `cometline/electron/src/shared/api.ts`                | Typed methods on `window.electronAPI`                |
 | API server            | `cometmind/internal/apigen`, `internal/server/routes.go`       | Generated strict routes, plus hand-registered exclusions |
+| Turn lifecycle        | `cometmind/internal/turn/`                            | One turn per session, saved input, and the queue |
 | Agent loop            | `cometmind/internal/agent/runner.go`                  | Multi-step LLM calls and tools                       |
 | Jobs                  | `cometmind/internal/jobs/`, `scheduler/`, `autonomy/` | Saved work queue and scheduled work                  |
 | Coding harness        | `cometmind/internal/acp/`                             | Fixed CLI profiles for `delegate_coding_task`        |

@@ -66,7 +66,7 @@ During **cosine search**, the retriever ranks memories by how closely their embe
 
 Other programs can preview or start compaction through the HTTP API. To find out when it finishes, they can keep one connection open and receive updates through Server-Sent Events (SSE).
 
-The desktop renderer reads the memory settings for the UI from `cometmind.memory` in `cometline-settings.json`. You can find its helpers, `defaultMemorySettings` and `resolveMemorySettings`, in `cometmind.ts`.
+The desktop renderer reads the memory settings for the UI from `cometmind.memory`, which CometMind serves from `cometline-settings.json`. You can find its helpers, `defaultMemorySettings` and `resolveMemorySettings`, in `cometmind.ts`.
 
 ### Current memory lifecycle
 
@@ -120,17 +120,25 @@ You can start a skill from a desktop chat or a Discord message.
 | Tools | `load_skill`, `read_skill_file`, `write_skill`, and draft skill tools in the tools registry |
 | API | Routes for listing, deletion, export, sync, and draft review |
 | Drafts | `internal/skills/drafts.go`, `/api/v1/skill-drafts/*` |
+| Background review | `internal/turnreview/service.go` |
 | Frontend filter | `slash-commands.ts`, with relevance scoring |
 
 As you type, the filter ranks skills by how closely their names match your input.
 
 Agent tools and `cometmind skills show` load skill content. HTTP routes manage listing, export, deletion, sync, and drafts.
 
-Cometline can save generated skills as drafts in `~/.cometmind/skill-drafts/`. Review a draft at `/skill-drafts`. When it’s ready, promote it to move it into `~/.cometmind/skills/{name}/SKILL.md`.
+Cometline can save generated skills as drafts in `~/.cometmind/skill-drafts/`. Review a draft on the drafts tab at `/skills`. When it’s ready, promote it to move it into `~/.cometmind/skills/{name}/SKILL.md`.
 
 ### Skill review and the personal wiki
 
-Once a user chat reaches 10 model iterations, CometMind can start a hidden review if a model is available. This `skill_review` looks for a lesson you could use again and may write a skill with `self-improvement` as its origin. The review does not appear as a normal chat turn.
+After each successful turn, the runner calls `OnTurnFinished`. That notifies the one `turnreview.Service` that all runners in the process share. The service counts activity in user chats and starts a hidden review when a model is available:
+
+- After 10 steps that called tools, a skill review looks for a lesson you could use again. It may write a skill with `self-improvement` as its origin.
+- After 10 turns, a wiki review may save a useful conclusion from the latest turn to the personal wiki.
+
+Only one review runs at a time. If more become due, the service keeps the newest one waiting. The others become eligible again on their session’s next turn. `Runtime.Close` stops any review in progress.
+
+The review runs as a `skill_review` child through `internal/hiddenchild`. That package creates a temporary hidden session, runs the agent, collects its tool calls, and then deletes the session. The review never appears as a normal chat turn. The skill curator uses the same package when it merges skills.
 
 For longer notes, use the personal wiki at `~/.cometmind/wiki/`. It’s separate from the short facts in semantic memory. File tools accept `@runtime/wiki`, but the shell cannot expand `@runtime`, and `run_command` rejects commands that contain it. The built-in `llm-wiki` skill turns sources into wiki pages. For a read-only lookup, `query-wiki` checks `index.md` and a few relevant pages.
 
@@ -332,7 +340,7 @@ Agent: Here's a summary of what changed...
 
 ### Configuration
 
-Open Settings, then CometMind, then **Coding task delegation**. The data is stored under `cometmind.acp` in `cometline-settings.json`:
+Open Settings, then App, then **Coding task delegation**. The data is stored under `cometmind.acp` in `cometline-settings.json`:
 
 ```json
 {
@@ -379,6 +387,7 @@ The same agent runtime can run as a Discord bot. Each thread has its own session
 cometmind/internal/gateway/
 ├── router.go          Router.HandleInbound → Runner.RunTurn
 ├── agent_runner.go    TurnRunner interface
+├── run_tracker.go     Session leases for gateway runs
 └── discord/
     ├── adapter.go     Discord event adapter
     ├── messages.go    Message handling
@@ -386,7 +395,9 @@ cometmind/internal/gateway/
     └── job_proposal.go
 ```
 
-Each persona can have its own bot, set up under Settings → Personas → Agent. `internal/gatewaysup` runs inside `cometmind serve`. It starts one `gateway run --persona <id>` process for each enabled bot, restarts a bot when its settings change, and stops them all when `serve` stops.
+Each persona can have its own bot, set up under Settings → Personas → Agent. `internal/gatewaysup` runs inside `cometmind serve`. It starts one `gateway run --persona <id>` process for each enabled bot, restarts a bot when its settings change, and stops them all when `serve` stops. If a bot exits unexpectedly, the supervisor tries again up to five times and waits longer each time. `GET /api/v1/gateways` reports the status of each bot.
+
+A persona’s gateway enforces that persona’s own allowlist for messages, slash commands, and buttons. Its sessions and job notifications stay in that persona’s space.
 
 You can also run a standalone bot. Before you run `cometmind gateway run --platform discord`, set `DISCORD_BOT_TOKEN` in your shell. This environment variable lets you pass the token to the bot from outside the program. Its config is in the `cometmind.gateway.discord` section of the settings JSON.
 
@@ -414,7 +425,7 @@ To run a schedule immediately, call `POST /api/v1/scheduled-jobs/{id}/runs`. It 
 
 ### Autonomous worker
 
-When you enable the autonomous worker, `internal/autonomy` checks for ready jobs at regular intervals. It can start an agent session without waiting for another message from you.
+When you enable the autonomous worker, `internal/autonomy` checks for ready jobs at regular intervals. It can start an agent session without waiting for another message from you. The worker runs that turn through `turn.Service`.
 
 Each session uses the configured model and provider to contact the model service. The configured step limit caps the number of steps the agent can take in that session.
 
@@ -471,6 +482,14 @@ Taking a screenshot does not give the agent general access to the renderer or to
 
 ---
 
+## Inline artifacts
+
+The main agent can call `render_artifact` to show an interactive visual in the chat. It sends a `title` of up to 120 characters and `html` of up to 256 KiB. The HTML must be self-contained, with only inline CSS and JavaScript.
+
+The tool in `internal/tools/interact/render_artifact.go` only checks the input and returns `Preview ready`. The HTML stays in the saved tool call, so the app can draw the preview live or when you reopen the chat. Subagents and inbox runs do not get this tool. See Inline artifacts in [08-cometline-frontend.md](./08-cometline-frontend.md) for how the app shows it safely.
+
+---
+
 ## Agent-editable settings tools
 
 The parent agent can use `list_settings`, `get_settings`, and `patch_settings` to work with `cometline-settings.json`. It can read and change settings, but the tools hide API keys from their output.
@@ -481,11 +500,13 @@ The parent agent can use `list_settings`, `get_settings`, and `patch_settings` t
 
 ## Prompt index
 
-To see how CometMind builds a prompt, follow `RunChat → PromptIndex` and `JobPromptIndex` in GitNexus.
+To see how CometMind builds a prompt, follow `PromptIndex` and `JobPromptIndex` from `internal/runtime/runner.go`.
 
 On each turn, the prompt index chooses what to include in the system prompt from the persona’s SOUL, workspace context, retrieved memories, and loaded skills.
 
 The SOUL describes the assistant’s character. The persona that owns the session determines which SOUL CometMind loads. The built-in texts are embedded from `internal/persona/souls/`.
+
+`COMETMIND_SYSTEM_PROMPT_PATH` replaces every persona’s SOUL for that process. A runtime without the desktop app can also set `cometmind.systemPromptPath` for personas that have no saved SOUL. Desktop installs ignore that setting.
 
 ---
 
@@ -495,7 +516,7 @@ When you open a persona’s **space**, you see that persona’s chats, jobs, gal
 
 The desktop default is `orb`. CometMind still stores an empty persona as `minako`. A list that omits `persona_id` can include every space when `all=true`. Pass `persona_id` when the UI must stay in one space.
 
-`internal/persona` owns the roster and stores each persona’s profile, SOUL, avatar, and preferences in SQLite. The app reads them from `/api/v1/personas` and reloads on the `personas_changed` event.
+`internal/persona` owns the roster and stores each persona’s profile, SOUL, avatar, and preferences in SQLite. The app reads them from `/api/v1/personas` and reloads on the `personas_changed` event. `persona.Service` is the only code that writes persona data. On its first start, CometMind copies personas that older versions kept in `cometline-desktop.json` and `~/.cometmind/personas/`.
 
 Settings → Personas keeps `orb` on the resident list. The first time `serve` starts on a new profile, CometMind installs Minako and Souma with the shipped SOUL, an empty job, and `f:minako:cobalt` or `f:souma:cobalt` as the avatar token. Existing profiles keep their roster. You can delete either one, and Add installs it again. Orb uses `f:circle:cobalt`. A saved image or custom token takes precedence over the default.
 
@@ -517,13 +538,17 @@ Type `#Name` in the composer to mention a persona. The name appears as a chip wi
 
 ### Asking another space
 
-Use `search_space` and `read_space_session` to read chats in the calling space without running them. To ask another persona on the same runtime for help, use `handoff_space` or `POST /api/v1/sessions/{id}/handoffs`.
+Use `search_space` and `read_space_session` to read chats in the calling space without running them. To ask another persona on the same runtime for help, use `handoff_space` or `POST /api/v1/sessions/{id}/handoffs`. Both go through `handoff.Service.Ask` in `internal/handoff`. Only `cometmind serve` creates that service, so the CLI and Discord do not offer `handoff_space`.
 
-The target persona must be installed. A shipped SOUL is not enough. The call returns as soon as the persona receives the question, so the card contains `session_id` and `status: pending` but no reply. The transcript stays in the original chat. Use `file_ids` to share owned files the target may read and `target_session_id` to continue an existing chat. A new chat takes its title from the question. A turn can include up to six hops, including questions back to the caller. A later run in the caller’s session receives `session_id`, status, and `reply`. Show the user the persona name and chat title instead of the ids.
+The target persona must be installed. A shipped SOUL is not enough. The call returns as soon as the persona receives the question, so the card contains `session_id` and `status: pending` but no reply. The transcript stays in the original chat. Use `file_ids` to share owned files the target may read.
 
-The Messaged card appears on the reply bubble rather than between the two messages. The first card shares a row with Copy. If several cards appear together, the app keeps the same 8px gap between them.
+By default, a handoff continues the chat that the caller last used with that persona. Set `target_session_id` to choose a chat or `new_session` to open another. A new chat takes its title from the question. All handoffs that grow out of one request share a limit of six hops, including questions back to the caller.
 
-Every installed persona can call `save_persona` in its main chats to create a persona or edit itself or another persona. Only `orb` can edit `orb`. In Discord the tool is offered only when the gateway has an allowed-users list. The tool cannot delete personas. It saves the name, the SOUL, and the job description used for handoffs through `internal/persona`, and omitted fields keep their values. Changes apply at once. The replaced SOUL goes to history, where the user can restore it in Settings → Personas. If the job field is empty, leave it empty.
+When the target finishes, `turn.Service.Notify` queues the result for the caller’s session. The result has `session_id`, `status`, and either `reply` or `error`. The caller’s running turn takes the result, or a follow-up turn starts if the session is idle. Stopping the caller’s run also cancels the handoffs it is waiting for. Show the user the persona name and chat title instead of the ids.
+
+The Messaged card appears on the reply bubble rather than between the two messages. The first card shares a row with Copy. If several cards appear together, the app keeps the same 8px gap between them. A card with no reply to attach to gets its own row.
+
+Every installed persona can call `save_persona` in its main chats to create a persona or edit itself or another persona. Only `orb` can edit `orb`. In Discord the tool is offered only when the gateway has an allowed-users list. The tool cannot delete personas. It saves the name, the SOUL, and the job description used for handoffs through `internal/persona`, and omitted fields keep their values. Changes apply at once. The replaced SOUL goes to history, where the user can restore it in Settings → Personas. Older versions asked the user to approve SOUL proposals. A proposal that was still waiting is now kept in that history. If the job field is empty, leave it empty.
 
 Orb's own job is one prompt sentence, not an internal role label: `Hands work out only when another job matches`. `internal/persona/roster.go` defines that sentence. A saved profile can replace Orb's display name and job. An empty persona id is still `minako`.
 
@@ -557,9 +582,12 @@ flowchart TB
         JOBS[Jobs/scheduler/autonomy]
     end
 
-    HTTP --> AgentLoop
+    TURN[turn.Service]
+    HTTP --> TURN
+    JOBS --> TURN
+    TURN --> AgentLoop
     DISCORD --> AgentLoop
-    JOBS --> AgentLoop
+    AgentLoop -->|OnTurnFinished| REVIEW[turnreview.Service]
 ```
 
 ---

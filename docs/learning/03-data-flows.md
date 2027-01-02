@@ -20,7 +20,7 @@ sequenceDiagram
     participant R as SvelteKit renderer
 
     E->>E: Load cometline-desktop.json
-    E->>S: spawn cometmind serve --port 7700
+    E->>S: spawn cometmind serve --port 7700 with a new client token
     S->>S: Ensure cometline-settings.json, start gateways
     loop until healthy
         E->>S: GET /api/v1/health
@@ -33,13 +33,14 @@ sequenceDiagram
     R->>R: Start retention sync + job notification poller
 ```
 
-The **renderer** draws the interface and asks Electron’s main process for desktop preferences through inter-process communication (**IPC**). It loads provider settings and personas from CometMind. It also checks the sidecar’s health and looks for new job notifications at regular intervals.
+The **renderer** draws the interface and asks Electron’s main process for desktop preferences through inter-process communication (**IPC**). It loads provider settings and personas from CometMind. Electron also gives the renderer a client token, which protected API routes require. It also checks the sidecar’s health and looks for new job notifications at regular intervals.
 
 | Step                   | Source                                                                        |
 | ---------------------- | ----------------------------------------------------------------------------- |
 | Port/health constants  | `cometline/electron/src/domains/cometmind-lifecycle.ts`                       |
 | Resolve sidecar binary | `cometline/electron/src/domains/runtime.ts`                                   |
 | Spawn sidecar          | `cometmind serve --port … --watch-parent --client-token-fd 3` in `domains/cometmind-lifecycle.ts` |
+| Default settings       | `cometmind/internal/runtime/settings.go`                                      |
 | Health polling (main)  | `cometline/electron/src/domains/cometmind-lifecycle.ts`                       |
 | Renderer boot          | `cometline/src/routes/+layout.svelte`                                         |
 | Runtime health store   | `cometline/src/lib/stores/runtime.svelte.ts`                                  |
@@ -54,12 +55,12 @@ When you send a message from the home screen’s message box (the **hero compose
 
 ```text
 User submits hero composer (+page.svelte)
-  → createSession(workspace_path, model_id, provider_id)
-  → sessionStore queues pending first message
+  → createNewSession(workspace path)
+  → sessionTurns.defer(sessionId, payload) holds the first message
   → navigate to /session/{id}
-  → ChatView mounts (keyed by sessionId)
-  → consumes pending message from queue
-  → startChat() coordinates first-turn animation
+  → ChatView binds to the session
+  → sessionTurns.activate(sessionId) takes the waiting message
+  → ChatView plays the first-turn animation
   → chatStore.send() → POST /sessions/{id}/messages
   → SSE events → reducer → live bubbles
   → session title refresh after turn
@@ -67,15 +68,16 @@ User submits hero composer (+page.svelte)
 
 | Step                        | Source                                           |
 | --------------------------- | ------------------------------------------------ |
-| Home route create + queue   | `cometline/src/routes/+page.svelte`              |
-| Session route keys ChatView | `cometline/src/routes/session/[id]/+page.svelte` |
-| Pending message consumption | `cometline/src/lib/components/ChatView.svelte`   |
-| Turn queue                  | `ChatView.svelte` + `createChatTurnQueue`        |
-| Streaming loop              | `cometline/src/lib/stores/chat.svelte.ts`        |
+| Home route create + defer   | `cometline/src/routes/+page.svelte`              |
+| Session route binds ChatView | `cometline/src/routes/session/[id]/+page.svelte` |
+| Session activation          | `cometline/src/lib/features/chat/chat-view-activation.svelte.ts` |
+| First-turn animation        | `cometline/src/lib/features/chat/chat-view-flight.svelte.ts` |
+| Turn submission and queue   | `cometline/src/lib/stores/chat/session-turns.svelte.ts` |
+| Streaming loop              | `cometline/src/lib/stores/chat/stream-runner.svelte.ts` |
 | SSE client                  | `cometline/src/lib/client/cometmind.ts`          |
 | Reducer                     | `cometline/src/lib/reducers/chat.ts`             |
 
-**Why the pending-message queue exists:** When you open `/session/{id}`, the chat view loads the saved conversation. If the app adds your first message while that transcript is loading, the message can disappear or appear twice. The queue holds it until the chat view can take it.
+**Why the first message waits:** When you open `/session/{id}`, the chat view normally loads the saved conversation. If the app adds your first message while that transcript is loading, the message can disappear or appear twice. `sessionTurns` holds the message until the view activates the session. It then sends the message and skips loading the transcript.
 
 As the reply arrives, the server sends updates over a single HTTP response using Server-Sent Events (**SSE**). The chat reducer applies each update to the UI state so you can read the reply as it grows.
 
@@ -89,16 +91,20 @@ When you send a message to `POST /api/v1/sessions/{id}/messages`, you start a **
 sequenceDiagram
     participant C as Client
     participant H as handlePostMessage
-    participant RM as RunManager
+    participant T as turn.Service
     participant R as agent.Runner
     participant DB as SQLite
 
     C->>H: POST message JSON
     H->>H: Validate session + workspace
-    H->>RM: Acquire run slot (one per session)
-    H->>DB: Persist user message (+ maybe title)
+    H->>T: Submit
+    T->>DB: Acquire session lease (one per session)
+    T->>T: Build runner
+    T->>DB: Persist user message (+ maybe title)
+    T-->>H: Admitted turn
     H->>C: SSE headers
-    H->>R: Run() in goroutine
+    H->>T: Turn.Run
+    T->>R: Run() in goroutine
     loop each step
         R->>DB: Load history, retrieve memories
         R->>R: StreamMessage(provider)
@@ -110,20 +116,24 @@ sequenceDiagram
             R-->>C: tool_result events
         end
     end
-    R-->>C: done event
-    H->>RM: Release run slot
+    T->>DB: Release lease
+    T-->>C: done event
 ```
 
-Each session has one **run slot**, so only one turn can run at a time. The handler starts the runner in a **goroutine**, which lets Go run it in the background. The server sends each event as soon as it is ready. The optional block marked **opt** runs only when the model asks to use tools.
+Each session has one **lease**, a temporary lock that lets only one turn run at a time. The handler passes the message to `turn.Service` in `internal/turn`. That service takes the lease, builds the runner, and saves your message. If the session is already busy, the service puts the message in a queue and the handler answers `202` with `status: queued`.
+
+`agent.RunHostedTurn` starts the runner in a **goroutine**, which lets Go run it in the background. The server sends each event as soon as it is ready. The optional block marked **opt** runs only when the model asks to use tools. The turn keeps running if the client disconnects.
 
 | Step               | Source                                                |
 | ------------------ | ----------------------------------------------------- |
 | Route registration | `cometmind/internal/apigen/server.gen.go`, exclusions in `routes.go` |
 | Message handler    | `cometmind/internal/server/messages.go`: `handlePostMessage`   |
-| Single-run lock    | `cometmind/internal/server/run_manager.go`                     |
-| Runner factory     | `cometmind/internal/runtime/runtime.go` → `RunnerFor` |
+| Turn lifecycle     | `cometmind/internal/turn/turn.go`: `Service.Submit`, `Turn.Run` |
+| Session lease      | `cometmind/internal/turn/service.go` and `internal/runstate` |
+| Queue              | `cometmind/internal/turn/queue.go`                             |
+| Runner factory     | `cometmind/internal/runtime/turns.go` → `turnRunner` |
 
-To see how CometMind saves your message, follow GitNexus process `proc_78_appendusermessageand` to `Service.AppendUserMessageContent` in `session/service.go`.
+To see how CometMind saves your message, follow `Service.AppendUserMessageContent` in `internal/session`.
 
 ---
 
@@ -137,7 +147,7 @@ Run(ctx, userTurn, eventCh)
 
   for step := 0; step < MaxSteps; step++ {
     1. BuildSDKMessages from SQLite rows
-    2. NormalizeHistoryForProvider
+    2. NormalizeHistory
     3. Retrieve memories → emit turn_status + inject into system prompt
     4. Compact context if needed
     5. BuildRequest(tools, system, messages, skills index)
@@ -157,9 +167,10 @@ Run(ctx, userTurn, eventCh)
   }
 
   Post-turn: extract memories (async)
+  Post-turn: OnTurnFinished → turnreview.Service (skill and wiki review)
 ```
 
-If the conversation gets too long, the runner shortens older parts of the chat before sending the next request. After the turn ends, CometMind looks for new memories in the background.
+If the conversation gets too long, the runner shortens older parts of the chat before sending the next request. After the turn ends, CometMind looks for new memories in the background. It also tells `turnreview.Service`, which may start a skill or wiki review.
 
 **Outgoing calls from `Runner.Run` (GitNexus):**
 
@@ -167,7 +178,7 @@ To trace one step in `Runner.Run`, follow these calls:
 
 - `llm.StreamMessage` opens the provider stream.
 - `event.TextDelta`, `ReasoningStart`, `ReasoningDelta`, `ToolCall`, `ToolResult`, and `StepFinish` carry updates to the client over SSE.
-- `BuildRequest` and `NormalizeHistoryForProvider` prepare the request for the provider.
+- `BuildRequest` and `NormalizeHistory` prepare the request for the provider.
 - `TurnStore` methods save the turn.
 
 The runner only needs to know which methods the store provides. It works through this interface rather than calling a specific database directly.
@@ -219,13 +230,15 @@ chatStore.send()
          → reduceChatState() or reduceChatStateDelta()
          → returns new ChatItem[] (immutable)
   → Svelte reactivity picks up new references
+  → layoutThread() places each item once
   → ChatThread renders rows
 ```
 
 Key symbols (line numbers change, so search by name):
 
-- `applyEventToSession` in `chat.svelte.ts`
+- `applyEventToSession` in `stores/chat/turn-events.svelte.ts`
 - `reduceChatState` / `reduceChatStateDelta` in `reducers/chat.ts`
+- `layoutThread` in `features/chat/thread-layout.ts`
 
 **Reducer rules:**
 
@@ -248,17 +261,18 @@ The renderer listens separately to the **runtime event stream** (`GET /api/v1/ev
 
 ```text
 SettingsPanel Save
-  → settings panel controller syncs draft fields
+  → createSettingsController syncs draft fields
   → settingsStore.save() compares the draft with its starting point
-  → desktop changes: electronAPI.saveDesktopSettings (IPC)
-       → write cometline-desktop.json, apply shortcuts and login item
-  → runtime changes: PATCH /api/v1/settings
-  → runtimesettings merges the patch and writes cometline-settings.json
-  → classify via settingsapply:
+  → runtime changes: PATCH /api/v1/settings (needs the client token)
+  → runtimesettings merges and validates the patch
+  → settingsapply.ClassifyClient chooses an action
+  → runtimesettings writes cometline-settings.json and applies it:
        reload → Runtime.Reload (most runtime changes)
        gateway → recycle Discord gateways only
        restart → serve restarts itself (logLevel, host/port)
   → settings_changed event to every client
+  → desktop changes: electronAPI.saveDesktopSettings (IPC)
+       → write cometline-desktop.json, apply shortcuts and login item
   → renderer waits for CometMind only after a full restart
   → optional PUT /api/v1/memories/settings
 ```
@@ -267,9 +281,9 @@ When you save most settings, CometMind loads the changes without stopping the pr
 
 CometMind can also check saved jobs and bring their records back into agreement during a reload. Changes to autonomy settings take effect the same way. These settings control whether jobs can start without a new user message.
 
-Changing a gateway token or environment variable restarts only the gateway process. Changing the log level, or the host or port that CometMind listens on, requires a full restart. See [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md).
+A change under `cometmind.gateway` restarts only the gateway processes. Changing the log level, or the host or port that CometMind listens on, requires a full restart. CometMind also restarts if a reload fails or if the setup wizard saves settings. See [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md).
 
-To see how the app puts settings into a standard format, follow GitNexus processes `proc_53_save` through `proc_55_save` to `normalizeCometMindSettings` in `settings/schema.ts`.
+To see how the app puts settings into a standard format, read `normalizeCometMindSettings` in `settings/schema.ts`. The controller is in `settings-controller.svelte.ts`, and `settings-patch.ts` builds the patch.
 
 ---
 
@@ -281,6 +295,8 @@ To see how the app puts settings into a standard format, follow GitNexus process
   → memory_updated / memory_compaction_completed frames
   → memory-toasts.svelte.ts shows non-chat UI feedback
 ```
+
+The same stream carries other news. `personas_changed` and `settings_changed` make the layout reload personas or settings. `session-runtime-events.ts` handles `run_started`, `run_finished`, and `queue_popped`, so the open chat can follow a turn that another source started.
 
 Inside the chat, `memory_injected` and `memory_updated` tell you when CometMind uses or saves a memory. These events arrive on the chat stream (`POST …/messages`). When compaction finishes, the app often shows a notice from the runtime stream instead of adding a chat row.
 
@@ -351,7 +367,7 @@ Model calls delegate_coding_task tool (only if acp.enabled + harness binary avai
   → result returns to agent loop as tool_result
 ```
 
-Choose an external coding program (the harness) in Settings → CometMind → **Coding task delegation**. You can change `cometmind.acp.defaultHarness`, but the command-line arguments are fixed. Follow the tool call from `cometmind/internal/tools/subagent/delegatecoding.go` to the runner in `cometmind/internal/acp/runner.go`.
+Choose an external coding program (the harness) in Settings → App → **Coding task delegation**. You can change `cometmind.acp.defaultHarness`, but the command-line arguments are fixed. Follow the tool call from `cometmind/internal/tools/subagent/delegatecoding.go` to the runner in `cometmind/internal/acp/runner.go`.
 
 ---
 
@@ -387,7 +403,7 @@ Discord message arrives
   → stream response back to Discord channel/thread
 ```
 
-The gateway maps each Discord thread to its own CometMind session. `cometmind serve` starts one gateway for each persona that enabled Discord. You can also start a standalone gateway with:
+The gateway maps each Discord thread to its own CometMind session. `internal/gatewaysup` in `cometmind serve` starts one gateway for each persona that enabled Discord. That gateway keeps its sessions in the persona’s space. You can also start a standalone gateway with:
 
 ```bash
 cometmind gateway run --platform discord
@@ -447,7 +463,7 @@ PATCH /api/v1/sessions/{id}              expand slash, send agent_mode=cstack
                     POST /api/v1/sessions/{id}/messages
                                    |
                                    v
-                    RunnerForMode adds cstack.Prompt
+                    FormatAgentModePrompt adds cstack.Prompt
                                    |
                                    v
                     agent loads the cstack skill
@@ -509,7 +525,19 @@ Back and Forward (`sessionVisitHistory`) use different shortcuts. They follow on
 
 A running session keeps the persona it was created with. Changing `app.personaId` does not move that run.
 
-`search_space` and `read_space_session` stay in the calling space. `handoff_space` asks another persona. The HTTP path is `POST /api/v1/sessions/{id}/handoffs`. The call returns when the other persona has the question (`session_id`, `status: pending`). It does not wait for the reply. A persona that is not installed is rejected. The Messaged card sits on the reply bubble, not between the two bubbles. Several cards share one gap. The new chat's title is the question, not "New Chat". The reply comes back in a later run on the caller's session. It does not copy the transcript. Owned files can be named in `file_ids`. A later handoff in the same turn can continue `target_session_id`, including asking back. A turn stops after six hops.
+`search_space` and `read_space_session` stay in the calling space. `handoff_space` asks another persona. The HTTP path is `POST /api/v1/sessions/{id}/handoffs`. Both call `Ask` in `internal/handoff`. The call returns when the other persona has the question (`session_id`, `status: pending`). It does not wait for the reply. A persona that is not installed is rejected.
+
+```text
+handoff_space or POST /api/v1/sessions/{id}/handoffs
+  → handoff.Service.Ask checks the request and picks the target chat
+  → turn.Service.Submit starts or queues the question there
+  → Ask returns a pending card
+  → the target persona answers
+  → turn.Service.Notify queues the result for the caller's session
+  → the running turn takes it, or a follow-up turn starts
+```
+
+The Messaged card sits on the reply bubble, not between the two bubbles. Several cards share one gap. If there is no reply to attach to, the card gets its own row. The new chat's title is the question, not "New Chat". A handoff does not copy the transcript. Owned files can be named in `file_ids`. A later handoff to the same persona continues the same chat by default. Use `target_session_id` to choose a chat or `new_session` to open another. All handoffs that grow out of one request, including questions back to the caller, share a limit of six hops.
 
 ---
 

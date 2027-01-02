@@ -22,7 +22,7 @@ make dev        # build sidecar + launch Electron dev app
 
 `make dev` builds CometMind and launches Electron. CometMind runs alongside the desktop app as a separate process called the sidecar.
 
-To use the UI in a browser, run `cometmind serve` and `pnpm run dev:vite` yourself, then open `http://127.0.0.1:5173/#token=<token>` with the output of `cometmind token`. Without the token, CometMind rejects changes to personas and settings.
+To use the UI in a browser, run `cometmind serve` and `pnpm run dev:vite` yourself, then open `http://127.0.0.1:5173/#token=<token>` with the output of `cometmind token`. You can also paste it into the setup wizard or Settings → App. Without the token, CometMind rejects protected calls such as changes to personas and settings.
 
 ## Command reference
 
@@ -60,7 +60,7 @@ For the same unit tests that run in continuous integration (CI), use `make test`
 ```bash
 cd cometmind
 go test ./...                                    # All tests
-go test -run TestPostMessageStreamsSSE ./internal/server  # Specific test
+go test -run TestPostMessageEmitsDoneAfterRunnerErrorEvent ./internal/server  # Specific test
 go build ./...                                   # Verify compile
 go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate  # After schema/query changes
 ```
@@ -123,7 +123,7 @@ When you test the new large language model (LLM) provider, use the right credent
 
 ### Enable coding-harness delegation
 
-1. In Settings → CometMind, enable **Coding task delegation**. Choose the external coding program (harness) to use: `opencode`, `claude`, or `codex`. The app saves your choice in `cometmind.acp.defaultHarness`.
+1. In Settings → App, enable **Coding task delegation**. Choose the external coding program (harness) to use: `opencode`, `claude`, or `codex`. The app saves your choice in `cometmind.acp.defaultHarness`.
 2. Make sure the shell can find the harness CLI in one of the directories on `PATH`.
 3. Leave the command and arguments unchanged. They are fixed in `cometmind/internal/acp/runner.go`, not in settings.
 4. Check that the `delegate_coding_task` tool is registered.
@@ -132,10 +132,10 @@ Once the tool is available, the agent can use it to pass a coding task to the pr
 
 ### Add a built-in tool
 
-1. Add the tool in the matching family under `cometmind/internal/tools/` (`fsops`, `web`, `media`, `jobs`, `mcp`, `memory`, `settings`, `subagent`, `skills`, or `inbox`).
+1. Add the tool in the matching family under `cometmind/internal/tools/` (`fsops`, `web`, `media`, `jobs`, `mcp`, `memory`, `settings`, `subagent`, `skills`, `inbox`, `spaces`, or `interact`).
 2. Implement `toolkit.Tool` with `Spec()` and `Execute()`. A family must not import the parent `tools` package.
-3. Register it in `registry.go` with the right `ToolSurface` flags in `surface.go`.
-4. Add unit tests for the schema and for execution.
+3. Register it in `registry_add.go` with the right `ToolSurface` flags in `surface.go`.
+4. Add unit tests for the schema and for execution. If the chat should show the tool in a special way, add it to `special-tools.ts` in `cometline/src/lib/features/chat/`.
 5. Check `sandbox/pathcheck.go` to see which files the workspace sandbox allows your tool to access.
 6. Run `go test ./internal/tools/...`.
 
@@ -145,8 +145,9 @@ Once the tool is available, the agent can use it to pass a coding task to the pr
 2. Implement the generated strict-server method under `cometmind/internal/server`. Routes come from `internal/apigen` (`server.gen.go`).
 3. Hand-register a route in `internal/server/routes.go` only for the excluded operations: `postSessionMessage`, `streamSessionEvents`, `streamRuntimeEvents`, `getSessionMedia`, `getMediaContent`, `exportSkill`, and `pullOllamaModel`.
 4. Run `make generate`.
-5. In `cometline/src/lib/client/cometmind.ts`, add the client function. UI code calls CometMind only through `#lib/client`.
-6. Add a server test in `internal/server/*_test.go`.
+5. If the route changes configuration, uses stored credentials, or starts configured processes, require the client token. Add it in `internal/server/auth.go` unless its prefix is already covered, and mark it with `clientToken` in `openapi.yaml`.
+6. In `cometline/src/lib/client/`, add the client function to `cometmind.ts` or the matching feature file. UI code calls CometMind only through `#lib/client`.
+7. Add a server test in `internal/server/*_test.go`.
 
 To follow a REST request from the UI to the server, start with the client function and find the handler for the same API path.
 
@@ -155,9 +156,9 @@ To follow a REST request from the UI to the server, start with the client functi
 1. In `openapi.yaml`, extend the `StreamEvent` schema.
 2. In `internal/event/event.go`, add the Go struct and an emitter function that sends the event.
 3. Run `make generate`.
-4. In `cometline/src/lib/types.ts`, add the new event shape to the TypeScript union.
-5. Handle the event in `reducers/chat.ts` for chat updates, in the runtime toast or layout code for background updates, or in both if needed.
-6. Add a UI component if a new visual is needed.
+4. Check that the generated `StreamEvent` union, which `cometline/src/lib/types.ts` re-exports, includes the event.
+5. Handle the event in `reducers/chat.ts` for chat updates, in `sessions/session-runtime-events.ts` for run and queue updates, or in `routes/+layout.svelte` for other background updates. `node scripts/check-repo-invariants.mjs` fails if none of them names it.
+6. Add a UI component if a new visual is needed. Decide where a new chat item goes in `features/chat/thread-layout.ts`.
 7. Update `internal/contract/contract_test.go`.
 
 With Server-Sent Events (SSE), the server can send updates over an open connection. Check that the client recognizes the new event when it arrives on that stream.
@@ -185,7 +186,7 @@ With Server-Sent Events (SSE), the server can send updates over an open connecti
 3. Add a UI control in a settings panel under `src/lib/features/settings/`.
 4. For a runtime key, add its default to `cometmind/internal/runtimesettings/defaults.json`. If the value is a secret, make sure `settingsapply` redacts it.
 5. Update `cometmind/internal/config/` and `settingsapply` so the runtime can read the field and decide whether to reload, restart the gateway, or restart the whole runtime.
-6. Decide whether the control should wait for Save changes, save immediately, or start an action.
+6. Decide whether the control should wait for Save changes, save immediately, or start an action. Then give the field an owner in the `OWNERSHIP` table in `pending-settings.ts`.
 7. See [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md).
 
 ### Change jobs or scheduled jobs
@@ -202,7 +203,7 @@ For example, check when a worker's claim on a job expires and how long the syste
 ### Change MCP behavior
 
 1. Update how CometMind connects to external tools through MCP in `cometmind/internal/mcp/`.
-2. If you change which tools the agent can use, update `cometmind/internal/tools/registry.go`. Tool families must not import the parent `tools` package.
+2. If you change which tools the agent can use, update `cometmind/internal/tools/registry_add.go`. Tool families must not import the parent `tools` package.
 3. For management API changes, update `cometmind/openapi.yaml` and the generated clients.
 4. Update `cometline/src/lib/features/settings/components/SettingsConnectorPanel.svelte`. `SettingsMCPPanel.svelte` is the older panel and is not the Connector page.
 5. For Cursor import, update `cometmind/internal/runtimesettings/cursor.go`.
@@ -233,7 +234,7 @@ For a quick manual smoke test, start the app and try these steps:
 make dev
 # Send a message, verify streaming
 # Change provider in Settings, verify in-place reload (not full restart)
-# Only host/port changes should full-restart the sidecar
+# Only logLevel, host, or port changes should fully restart CometMind
 # Configure/test an MCP server if touching MCP
 # Create/claim/complete a job if touching jobs
 # Run a tool (e.g. list_dir)
@@ -268,6 +269,7 @@ Use the module name as the scope: `cometline`, `cometmind`, or `comet-sdk`. For 
 | `~/.cometmind/logs/cometline.log`         | Sidecar logs                            |
 | `~/.cometmind/logs/cometline-gateway.log` | Discord gateway logs                    |
 | `~/.cometmind/mcp-oauth/`                 | Saved tokens for signing in to MCP servers |
+| `~/.cometmind/.private/client-token`      | Client token of a standalone `serve` |
 | `~/.cometmind/tool-output/`               | Tool output saved to disk (`@runtime/tool-output` in file tools only) |
 | `~/.cometmind/agent-tmp/`                 | Shared temp files (`@runtime/tmp` in file tools only) |
 | `~/.cometmind/wiki/`                      | Personal wiki (`@runtime/wiki` in file tools only) |
@@ -298,6 +300,7 @@ If you're troubleshooting Codex or xAI, check the sign-in session saved on this 
 | ----------------------- | --------------------------------------------------------------------------- |
 | Sidecar will not start  | `~/.cometmind/logs/cometline.log`, `make port`                              |
 | Settings are not saved  | Is the JSON valid? Run `jq . ~/.cometmind/cometline-settings.json`          |
+| API returns `401 unauthenticated` | The client token is missing or wrong. In a browser, get it with `cometmind token` and enter it in Settings → App. |
 | Streaming has stopped updating | Check the browser console and make sure the reducer returns a new array instead of editing the old one in place. |
 | A Go test fails         | Are you in the correct module directory?                                    |
 | Generated files no longer match | Run `make generate`, then `make check`                               |
@@ -319,9 +322,9 @@ If a job still appears to be running, check whether the worker can continue on i
 | 02  | Architecture      | Boundaries, contracts, and invariants                |
 | 03  | Data flows        | Startup, the agent loop, settings, and packaging     |
 | 04  | comet-sdk         | The provider interface, streaming, and retries       |
-| 05  | cometmind runtime | Runner, sessions, server, and tools                  |
+| 05  | cometmind runtime | Turns, runner, sessions, server, and tools           |
 | 06  | Features          | Memory, MCP, the coding harness, Discord, skills, and jobs |
-| 07  | Desktop           | Electron, the sidecar, IPC, settings ownership, and sign-in |
+| 07  | Desktop           | Electron, the sidecar, IPC, and settings ownership |
 | 08  | Frontend          | Routes, stores, the reducer, and components          |
 | 09  | Contracts         | OpenAPI, sqlc, and the codegen workflow              |
 | 10  | Development       | Commands, recipes, and verification                  |

@@ -55,9 +55,12 @@ comet-sdk/
 │   ├── anthropic/      client.go, convert.go, stream.go, fixtures/
 │   ├── openai/         client.go, convert.go, stream.go, fixtures/
 │   ├── codex/          ChatGPT Codex adapter (subscription session)
-│   └── xai/            xAI Grok adapter (borrowed subscription session)
+│   ├── openairesponses/ OpenAI Responses adapter (OpenCode Go models)
+│   └── xai/            xAI Grok adapter (subscription session)
 └── internal/
+    ├── oauth/          Shared helpers for subscription sign-in
     ├── providerbase/   Endpoint helpers, HTTP error classification
+    ├── responsesproto/ Responses format shared by Codex and OpenCode Go
     ├── retry/          Exponential backoff for pre-stream failures
     └── sse/            SSE frame scanner
 ```
@@ -153,7 +156,7 @@ Codex and OpenCode Go use the same HTTP message format. The shared package `inte
 | API key | `anthropic`, `openai`, `openai-compatible`, `opencode-go` | Key in settings / env (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, …) |
 | Subscription session | `codex`, `xai` | Local auth JSON; CometMind handles sign-in and discovery |
 
-For subscription providers, Electron processes exchange messages (IPC) to start sign-in or find a session already saved on the computer.
+For subscription providers, the app asks CometMind to start sign-in or check for a saved session through `/api/v1/provider-auth`. `cometmind/internal/providerauth` manages each sign-in and uses the `login.go` files in the SDK.
 
 ## Error handling
 
@@ -199,8 +202,8 @@ Parser tests use saved samples of SSE streams from `provider/*/fixtures/`. Updat
 5. Convert provider-specific events to the shared SDK event types before sending them to the caller.
 6. Add fixtures and unit tests
 7. Register the provider in `cometmind/internal/provider/factory.go`
-8. Add provider defaults and validation in `cometline/src/lib/features/settings/schema.ts`
-9. Add UI in `SettingsProvidersPanel.svelte`. If the provider uses a subscription, also add Electron auth helpers.
+8. Add provider defaults and validation in `cometline/src/lib/features/settings/schema.ts`, and model discovery in `cometmind/internal/discovery/models.go`
+9. Add UI in `SettingsProvidersPanel.svelte`. If the provider uses a subscription, add its sign-in flow in the SDK and in `cometmind/internal/providerauth`.
 
 ## Mental model
 

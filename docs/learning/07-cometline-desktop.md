@@ -17,7 +17,7 @@ The page you see runs as a SvelteKit web app in the renderer. It sends HTTP requ
 ┌─────────────────────────────────────────────────┐
 │  Electron MAIN (Node.js)                        │
 │  src/main.ts -> domains/runtime.ts               │
-│  Sidecar, IPC, settings, updater                 │
+│  Sidecar, IPC, desktop preferences, updater     │
 ├─────────────────────────────────────────────────┤
 │  CometMind SIDECAR (Go binary)                  │
 │  cometmind serve — port 7700                    │
@@ -57,7 +57,7 @@ Before the page loads, `electron/src/preload.ts` calls `contextBridge.exposeInMa
 
 Through **contextBridge**, Electron shares a limited set of methods with the page. You can check their signatures in the `ElectronAPI` type in `electron/src/shared/api.ts`.
 
-The renderer checks for `window.electronAPI` before calling a method. That way, you can also use `pnpm run dev` in a normal browser without Electron.
+The renderer checks for `window.electronAPI` before calling a method. That way, you can also use `pnpm run dev:vite` in a normal browser without Electron. In a browser, you supply the client token yourself.
 
 ## IPC contract
 
@@ -68,8 +68,7 @@ Most of the methods below let the renderer ask Electron for help with desktop ta
 | `restartCometMind()`                                                      | Restart the entire sidecar by hand. |
 | `getWorkspacePath()` / `selectWorkspacePath()` / `setWorkspacePath(path)` | Workspace path management                            |
 | `getDesktopSettings()` / `saveDesktopSettings(patch)` | Read and save desktop-only preferences. |
-| Codex / xAI auth helpers                                                  | Subscription session sign-in, or auth path discovery |
-| MCP OAuth                                                                 | CometMind HTTP OAuth flow, not Electron IPC          |
+| `getClientToken()` | Get the client token for protected CometMind routes. |
 | `notifyJob()`                                                             | Desktop notifications for job changes                |
 | `watchWorkspace()` / `onWorkspaceChanged()`                               | Debounce UI refreshes after external file or Git changes. |
 | Screen-capture access / preference methods                                | Read permission state and open OS settings           |
@@ -79,7 +78,7 @@ Most of the methods below let the renderer ask Electron for help with desktop ta
 | `checkForUpdates()` / `installUpdate()`                                   | Check for and install updates with the Sparkle library for macOS and electron-updater. |
 | `setOpenAtLogin(enabled)`                                                 | macOS login item                                     |
 
-Authorization for external tool servers that use the Model Context Protocol (MCP) takes a different path. CometMind handles OAuth over HTTP rather than Electron IPC. You approve access in your browser, and the app receives a token.
+Sign-in takes a different path. CometMind handles OAuth over HTTP for Codex, xAI, and external tool servers that use the Model Context Protocol (MCP). You approve access in your browser, and CometMind keeps the token.
 
 To trace an IPC call, start with the stable renderer contract in `electron/src/shared/api.ts` and `electron/src/preload.ts`. Then follow how `electron/src/domains/runtime-ipc.ts` connects the handlers and `electron/src/domains/ipc.ts` registers the channels. Use these module names rather than line numbers, which can change.
 
@@ -104,7 +103,7 @@ spawn(cometmind, ["serve", "--port", "7700", "--watch-parent", "--client-token-f
 
 With `--watch-parent`, the sidecar exits if Electron’s main process stops. The flag takes no argument, so leave out the parent process id (the number the operating system assigns to Electron’s main process).
 
-Electron makes a new client token on each launch and writes it to the sidecar through file descriptor 3. Windows get the same token over IPC and send it when they change personas or settings.
+Electron makes a new client token on each launch and writes it to the sidecar through file descriptor 3. The token stays in memory. Windows get it through `getClientToken()` and send it to protected routes, for example when they change personas or settings.
 
 If another process already holds port 7700, `cometmind serve` exits with code 98. Electron then explains the conflict and offers to try again or quit.
 
@@ -126,7 +125,7 @@ CometMind makes this choice and carries it out itself. Electron only starts and 
 | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | Most runtime settings, including providers, memory, MCP, ACP/harness, storage cleanup, jobs, and autonomy | `Runtime.Reload` applies changes in place, so the process keeps running and the chat turn can continue. |
 | `cometmind.gateway.*` or one persona’s Discord settings | Stop and restart only the gateway (a recycle). The main `serve` process keeps running. |
-| `logLevel`, or the host address or port the server listens on | `serve` shuts down and starts itself again in the same process. |
+| `logLevel`, the host address or port the server listens on, a failed reload, or a save from the setup wizard | `serve` shuts down and starts itself again in the same process. |
 | Desktop-only fields (`appearance`, `shortcuts`, `app`)                                                          | CometMind does not apply these. The client handles them. |
 
 For example, you can switch the external coding program (the ACP harness) without restarting CometMind. You can also change the jobs reconcile interval to control how often the worker checks the queue, or enable autonomy so jobs can start without a new user message.
@@ -151,12 +150,12 @@ Older versions kept personas in the desktop file and in `~/.cometmind/personas/`
 
 ```text
 Renderer draft → compare with the settings the draft started from
-  → desktop changes: saveDesktopSettings IPC
-      → write cometline-desktop.json, refresh shortcuts and open-at-login
   → runtime changes: PATCH /api/v1/settings
       → CometMind merges, validates, and writes cometline-settings.json
       → Runtime.Reload, gateway recycle, or full restart per classify rules
       → settings_changed event tells every window
+  → desktop changes: saveDesktopSettings IPC
+      → write cometline-desktop.json, refresh shortcuts and open-at-login
   → renderer waits for CometMind only after a full restart
 ```
 
@@ -196,7 +195,7 @@ CometMind finds the available models for each provider in `cometmind/internal/di
 
 For example, if you’ve already signed in to Grok locally, xAI can use that session’s token instead of an API key.
 
-Settings calls `POST /api/v1/providers/model-lookups`. CometMind uses a saved key only with the address it was saved for. Signing in to Codex and xAI still goes through Electron IPC. Ollama checks and downloads use `/api/v1/ollama/*`. If a temporary error interrupts a fetch, the app retries four times before stopping. Models you enter by hand stay in the provider’s `manualModels` list after the next fetch.
+Settings calls `POST /api/v1/providers/model-lookups`. CometMind uses a saved key only with the address it was saved for. Codex and xAI sign-in also runs in CometMind, through `/api/v1/provider-auth`. `src/lib/provider-auth/sign-in.svelte.ts` drives the flow, and `ProviderSignInDialog.svelte` shows it in Settings and in the setup wizard. Ollama checks and downloads use `/api/v1/ollama/*`. If a temporary error interrupts a fetch, the app retries four times before stopping. Models you enter by hand stay in the provider’s `manualModels` list after the next fetch.
 
 ## Workspace management
 
@@ -278,14 +277,15 @@ Use module and symbol names to find the code you need. Line numbers can change b
 | ------------------------------------------ | ---------------------------------------------------------------------------- |
 | Where the ESM main process starts and connects the modules | `electron/src/main.ts`, `app.ts`, `domains/runtime.ts` |
 | Starting, stopping, and checking the sidecar | `domains/cometmind-lifecycle.ts` |
-| Desktop preferences                        | `domains/settings.ts`, `domains/settings-domain.ts`                          |
+| Client token                               | `domains/cometmind-lifecycle.ts`                                             |
+| Desktop preferences                        | `domains/settings.ts`, `domains/settings-domain.ts`, `domains/settings-apply.ts` |
 | Outside desktop-settings write             | `watchSettingsFile` in `domains/runtime.ts`                                  |
 | Workspace                                  | `domains/settings.ts`, `domains/runtime-ipc.ts`                              |
 | Auto-updater                               | `domains/auto-updater.ts`                                                    |
 | Window / tray / traffic lights             | `domains/windows.ts`, `domains/app-menu-tray.ts`, `domains/window-chrome.ts` |
 | Preload and typed IPC contract             | `preload.ts`, `shared/api.ts`, `domains/ipc.ts`                              |
 
-To see how Electron starts the sidecar, follow the lifecycle module. Settings apply, model discovery, Ollama, and Cursor MCP import live in CometMind.
+To see how Electron starts the sidecar, follow the lifecycle module. Runtime settings, personas, Discord gateways, model discovery, Codex and xAI sign-in, Ollama, and Cursor MCP import live in CometMind.
 
 ## Invariants
 

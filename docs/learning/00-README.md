@@ -4,7 +4,7 @@ What happens between pressing Enter and seeing the first words of a reply? This 
 
 If you’re new to the codebase, start with chapter 1. Each chapter builds on the previous one. If you’re working on a specific task, jump to the [quick reference](#quick-reference-by-goal).
 
-The series was last checked against `v2.1.2` (`65b2b9f1`, the `v2.1.2` release commit) and `HEAD` `07157ee6`. Later commits can change a path or a setting name. When a detail matters, check the code named in that section.
+The series was written against `v2.1.2` (`65b2b9f1`, the `v2.1.2` release commit). Its main flows were updated for `dev` at `dccb5e0b`. Later commits can change a path or a setting name. When a detail matters, check the code named in that section.
 
 ## Who this is for
 
@@ -20,7 +20,7 @@ The series was last checked against `v2.1.2` (`65b2b9f1`, the `v2.1.2` release c
 | 2 | [02-architecture.md](./02-architecture.md) | ~20 min | Ownership rules, dependency direction, contracts the system depends on |
 | 3 | [03-data-flows.md](./03-data-flows.md) | ~25 min | Startup, first message, agent loop, settings save/reload, MCP, jobs, packaging |
 | 4 | [04-comet-sdk.md](./04-comet-sdk.md) | ~30 min | Provider interface, streaming, retries, tool-call assembly (joining partial tool calls) |
-| 5 | [05-cometmind-runtime.md](./05-cometmind-runtime.md) | ~35 min | Agent runner, sessions, SQLite, HTTP/SSE server |
+| 5 | [05-cometmind-runtime.md](./05-cometmind-runtime.md) | ~35 min | Turn lifecycle, agent runner, sessions, SQLite, HTTP/SSE server |
 | 5a | [05a-output-limit.md](./05a-output-limit.md) | ~15 min | Step output limit, thinking, and context reserve (space kept for the reply) |
 | 6 | [06-cometmind-features.md](./06-cometmind-features.md) | ~30 min | Memory, MCP, coding harness, Discord, skills, jobs |
 | 7 | [07-cometline-desktop.md](./07-cometline-desktop.md) | ~25 min | Electron main, sidecar lifecycle (start, run, and stop), IPC, settings persistence |
@@ -52,13 +52,15 @@ The series was last checked against `v2.1.2` (`65b2b9f1`, the `v2.1.2` release c
 | See why a closed laptop still runs a due schedule | [06-cometmind-features.md](./06-cometmind-features.md) → Scheduled jobs |
 | Understand cstack mode, `/cstack-mode`, and the workflow pack | [06-cometmind-features.md](./06-cometmind-features.md) → Cstack workflow mode, and [03-data-flows.md](./03-data-flows.md) → Flow 15 |
 | Understand persona spaces, faces, and handoff | [06-cometmind-features.md](./06-cometmind-features.md) → Persona spaces, and [03-data-flows.md](./03-data-flows.md) → Flow 16 |
+| Find out why an API call needs a client token | [05-cometmind-runtime.md](./05-cometmind-runtime.md) → Client token |
+| Understand inline artifacts (HTML previews in chat) | [08-cometline-frontend.md](./08-cometline-frontend.md) → Inline artifacts |
 | Understand settings persistence | [07-cometline-desktop.md](./07-cometline-desktop.md) → Settings persistence + [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md) |
 
 ## Companion docs (outside this series)
 
 These docs cover one topic in more detail:
 
-- [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md): how the settings dialog handles drafts and when it saves changes.
+- [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md): who owns each kind of setting, how the settings dialog handles drafts, and when it saves changes.
 - [../FRONTEND_DESIGN_SYSTEM.md](../FRONTEND_DESIGN_SYSTEM.md): how to use named style values (design tokens) for a consistent look.
 - [../../ARCHITECTURE_GUIDE.md](../../ARCHITECTURE_GUIDE.md): system overview and contributor map. This is the main source.
 - [../../AGENTS.md](../../AGENTS.md): contributor guidelines for decisions that automated checks can’t make. Run `make help` to list project commands.

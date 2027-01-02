@@ -11,7 +11,7 @@ As the model writes a reply, CometMind sends it to the renderer in small pieces.
 
 The renderer reads data only through CometMind's API. It uses **REST** to request data and **SSE** (Server-Sent Events) to receive live updates from the server.
 
-The renderer keeps enough state to display the conversation, but CometMind remains the source of truth for messages, tool results, jobs, and memories.
+The renderer keeps enough state to display the conversation, but CometMind remains the source of truth for messages, tool results, jobs, memories, personas, and runtime settings.
 
 ## Tech stack
 
@@ -21,7 +21,7 @@ The renderer keeps enough state to display the conversation, but CometMind remai
 | Language | TypeScript strict mode |
 | Styling | Tailwind CSS v4 |
 | State | Module-level Svelte 5 `$state` singletons; `$state.raw` on hot collections |
-| API client | Hand-written `cometmind.ts` + generated OpenAPI types |
+| API client | Hand-written clients in `src/lib/client/` + generated OpenAPI client and types |
 | Tests | Vitest, Storybook |
 
 Svelte 5 uses runes such as `$state` to track changes in the UI. Each store has one shared instance, so components can read the same data. For lists that change often, such as a streaming transcript, `$state.raw` lets the renderer replace the list without tracking every nested field. TypeScript checks the code more closely in strict mode.
@@ -34,19 +34,19 @@ When you open a page, its route decides what to display. The shared layout handl
 
 | Route | File | Role |
 |-------|------|------|
-| `/` | `routes/+page.svelte` | Start the most recent session, or create an empty saved session |
+| `/` | `routes/+page.svelte` | Open the most recent session, or show the composer when there is none |
 | `/session/[id]` | `routes/session/[id]/+page.svelte` | Show the active chat and reuse `ChatView` when you switch sessions |
 | `/gallery` | `routes/gallery/+page.svelte` | Copy, download, or delete generated or presented media. Warn if the session is gone |
 | `/jobs` | `routes/jobs/+page.svelte` | Show the jobs board and open job details in a side panel |
 | `/skills` | `routes/skills/+page.svelte` | Browse skills, filter by tag, and open a draft from the same page |
-| `/skill-drafts` | `routes/skill-drafts/+page.svelte` | Review a draft and decide whether to accept it as a skill |
+| `/skill-drafts` | `routes/skill-drafts/+page.ts` | Redirect to `/skills` |
 | `/settings` | `routes/settings/+page.svelte` | Open settings directly, outside the usual app frame |
 | `/mini`, `/mini/session/[id]` | `routes/mini/` | Compact mini-window chat |
 | Layout | `routes/+layout.svelte` | Check server health regularly, load settings, set up the workspace, and listen for runtime events over SSE |
 
 **Critical:** When you navigate between `/session/[id]` pages, the route keeps `ChatView` mounted instead of removing it and creating a new one.
 
-`ChatView` connects its controller to the new `sessionId` and reads a snapshot of that session's current state from the store. Within the view, `ChatThread` uses a stable ID as the key for each row.
+`ChatView` binds to the new `sessionId` and reads a snapshot of that session's current state from the store. Within the view, `ChatThread` uses a stable ID as the key for each row.
 
 This lets you switch sessions without losing your scroll position or the Markdown that has already arrived. Replies can continue streaming in the background.
 
@@ -57,8 +57,9 @@ Components that import a store from `src/lib/stores/` share the same instance an
 | Store | File | Owns |
 |-------|------|------|
 | `chatStore` | `chat.svelte.ts` | Transcript, streaming, abort, SSE application |
-| `sessionStore` | `session.svelte.ts` | Session list, selection, pending first message |
-| `settingsStore` | `settings.svelte.ts` | Keeps draft provider settings and runs the steps to save them |
+| `sessionTurns` | `chat/session-turns.svelte.ts` | Turn submission, per-session queues, deferred first messages, busy and compaction state |
+| `sessionStore` | `session.svelte.ts` | Session list and selection |
+| `settingsStore` | `settings.svelte.ts` | Combines runtime settings, personas, and client preferences, and saves each part to its owner |
 | `modelStore` | `model.svelte.ts` | Combines model options into one list for the picker |
 | `shellStore` | `shell.svelte.ts` | Sidebar, settings modal, composer focus, session-scoped workspace-panel integration |
 | `connectionState` | `runtime.svelte.ts` | Regularly checks the health of the CometMind process running alongside the app and tracks the connection |
@@ -72,7 +73,7 @@ For example, when CometMind shortens stored memories during compaction, the rend
 
 ### Default model
 
-`ProviderSettings` includes `defaultModelId` and `defaultProviderId`. `modelStore.setProviders()` selects the default on startup. `modelStore.selectDefault()` resets to that default when you return home. Set this under Settings → Providers → Model roles.
+`ProviderSettings` includes `defaultModelId` and `defaultProviderId`. `modelStore.setProviders()` selects the default on startup. `modelStore.selectDefault()` resets to that default when you return home. Set this under Settings → Models → Default model.
 
 ### Persisted message context
 
@@ -86,32 +87,34 @@ Keep each reference small. The transcript only needs a stable source, label, and
 
 ### chatStore.send - the streaming loop
 
+Views call `sessionTurns.submit()`, which calls `chatStore.send()` when the turn can start.
+
 ```text
-send(sessionId, content, options):
+send(sessionId, payload, options):
   1. Reject a second active stream for the same session
   2. Create a per-session stream handle + AbortController
-  3. Optionally stage/add the user bubble
+  3. Optionally add the user bubble
   4. for await (event of streamMessage(...)):
-       batch token-like deltas until the next animation frame
-       flush before structural events (tool, error, done, etc.)
        reduce into that session's cached ChatItem[]
-  5. finally: flush pending deltas, synthesize done if needed,
+  5. finally: synthesize done if needed,
        clear streaming state, guarantee visible feedback
 ```
 
-The chat can show your message before the request finishes. As the reply arrives, the store groups small text updates into batches. Before an event adds or changes a row, the store applies any waiting text so it appears in the right order. If the stream ends without a `done` event, the store creates one.
+The chat can show your message before the request finishes. The store applies each event in the order it arrives. If the stream ends without a `done` event, the store creates one. If the server queued the message behind another run, the store removes its early rows and follows that run.
 
 `chatStore` keeps a separate transcript cache and stream handle for each session. Changing routes leaves other sessions' replies running.
 
 `writeSessionItems()` updates the current view and sends a snapshot of the new state to other windows.
 
-To follow the loop in `chat.svelte.ts`, search for `send`, `scheduleBatchForSession`, `applyEventToSession`, and `writeSessionItems` by name rather than by line number.
+`chat.svelte.ts` only connects the parts. Follow `send` in `stores/chat/stream-runner.svelte.ts`, `applyEventToSession` in `turn-events.svelte.ts`, and `writeSessionItems` in `session-cache.svelte.ts`.
 
-When you cancel a reply, `chatStore.cancel()` aborts the controller and calls `DELETE .../runs/current`.
+When you cancel a reply, `sessionTurns.cancel()` calls `chatStore.cancel()`. That aborts the controller and calls `DELETE .../runs/current`.
 
 ## HTTP/SSE client
 
-The UI calls the functions in `src/lib/client/cometmind.ts` to make REST requests and read SSE streams from CometMind.
+The UI calls the functions in `src/lib/client/` to make REST requests and read SSE streams from CometMind. Most of them are in `cometmind.ts`. `settings.ts`, `personas.ts`, and `provider-auth.ts` cover those areas.
+
+`client-token.ts` gets the client token from Electron, or from `sessionStorage` in a browser. `transport.ts` gives that token to the generated client, which sends it only to protected routes. If you call a protected route with plain `fetch`, add `authHeaders()` yourself.
 
 ### Key functions
 
@@ -121,6 +124,7 @@ The UI calls the functions in `src/lib/client/cometmind.ts` to make REST request
 | `listSessions` | GET /sessions |
 | `getSessionMessages` | GET /sessions/{id}/messages |
 | `streamMessage` | POST /sessions/{id}/messages → async generator of StreamEvent |
+| `enqueueSessionPrompt` | POST /sessions/{id}/queue |
 | `abortSession` | DELETE /sessions/{id}/runs/current |
 | Workspace file helpers | List/read/write previewable workspace files |
 | Memory/MCP/jobs/skill-draft helpers | Settings and feature API calls |
@@ -189,12 +193,13 @@ Token updates arrive often, so the reducer takes a faster path. It makes a shall
 | `memory_injected` | Render retrieved memories in the assistant activity timeline |
 | `turn_status` | Show pre-output activity status |
 | `turn_recover` | Restore partial stream state after mid-turn failure |
+| `queue_popped` | Close the current reply and start the queued message or handoff result |
 | `error` | Auth errors → settings hints; others → error row |
 | `done` | Clear streaming flags |
 
 A step can finish before the reply does. Keeping the assistant row lets the next step continue in the same bubble.
 
-Memory updates follow a different path. In `+layout.svelte`, the renderer listens to `GET /api/v1/events`. The handler in `memory-toasts.svelte.ts` shows notices for `memory_updated` and `memory_compaction_completed` instead of adding chat rows.
+Memory updates follow a different path. In `+layout.svelte`, the renderer listens to `GET /api/v1/events`. The handler in `memory-toasts.svelte.ts` shows notices for `memory_updated` and `memory_compaction_completed` instead of adding chat rows. The same listener reloads personas and settings, and `sessions/session-runtime-events.ts` applies run and queue events.
 
 ### Immutability contract
 
@@ -291,16 +296,14 @@ The Markdown module still includes KaTeX JavaScript, but the stylesheet no longe
 
 ```text
 SSE token events
-  → per-session pendingBatchEvents
-  → one requestAnimationFrame callback
+  → applyEventToSession for each event
   → selective reducer cloning
   → $state.raw ChatItem[] assignment
+  → layoutThread reuses unchanged turns and rows
   → keyed thread rows update
 ```
 
-The store can group `text_delta`, `reasoning_delta`, `reasoning_start`, and `step_finish` into a single batch. It applies the waiting updates before handling a tool call, error, or completion event so the conversation stays in order.
-
-The `finally` block applies any remaining text, even if you cancel the reply or the stream breaks.
+The reducer sends `text_delta`, `reasoning_delta`, `reasoning_start`, and `step_finish` through its faster path. The store sends snapshots to other windows at most once every 64 ms per session.
 
 For transcript arrays and other collections that change often, the renderer uses `$state.raw` and replaces the collection reference. Svelte can then detect the update without wrapping nested objects in proxies to track individual changes.
 
@@ -326,17 +329,17 @@ Each `chat-items` message includes the entire `ChatItem[]` snapshot. The longer 
 
 ### Thread rendering tradeoffs
 
-`ChatThread` groups rows into turns. Under each assistant reply, it stacks the related reasoning, tool calls, memory updates, and subagent activity.
+`ChatThread` passes the chat items to `layoutThread` in `features/chat/thread-layout.ts`. This pure function groups items into turns and puts each item in exactly one place. `ChatThread` then draws the result.
 
-The thread hides the separate rows for those entries so you don't see them twice. It also waits until the next animation frame to adjust scrolling rather than doing so for every token.
+Most reasoning, tool calls, memories, and subagent activity go into the timeline of their assistant reply. An item with no reply to join gets its own row. `layoutThread` also decides which rows are visible, which rows continue the same avatar group, and when to hold a placeholder for the first reply. Unchanged turns and rows keep the same objects, so Svelte can skip them.
 
-If a reasoning entry ends early and continues in the next entry, `coalesceReasoningEntries` joins the consecutive pieces into one Thinking block. You can expand it with a single button.
+`recognizeTool` in `special-tools.ts` finds tools that need special treatment, such as `propose_job`, `handoff_space`, and `render_artifact`. Add new special tools there.
 
-The thread is **not virtualized**. It doesn't limit rendering to the rows currently on screen. Instead, it groups updates, hides rows when appropriate, and uses stable keys so only the parts that change need to update.
+If a reasoning entry ends early and continues in the next entry, `mergeReasoning` joins the consecutive pieces into one Thinking block. You can expand it with a single button.
 
-If very long transcripts become slow, one option is to render only a slice of the list at a time. With this approach, called windowing, you still need to search the whole session and keep the text from jumping as rows load.
+The thread is **virtualized**: it renders only the turns near the visible area. `createThreadVirtual` in `thread-virtual.svelte.ts` estimates and measures turn heights. It always keeps the latest turn and the current search match. The thread also waits until the next animation frame to adjust scrolling rather than doing so for every token.
 
-A standard list component may not handle the other chat behaviors. Check that the first-turn flight animation still plays, expanded activity stays open, and live replies continue to update.
+Because a turn can unmount when you scroll away, keep state that must survive outside the row. Fold choices and artifact heights work this way. After a change, check that search covers the whole session, the first-turn flight animation still plays, and live replies continue to update.
 
 ### Measurement boundaries
 
@@ -360,32 +363,54 @@ Start with the component for the part of the screen you're working on. For examp
 |-----------|------|
 | `AppShell.svelte` | Draws the window frame and sidebar, handles shortcuts, and loads panels as needed |
 | `Sidebar.svelte` | Session list, search, delete, and the space picker |
+| `sidebar-controller.svelte.ts` | Shared logic for the main and mini sidebars |
 | `sidebar/SpacePicker.svelte` | One radio per persona. The mark uses `faceActionForSpace`. An unread space gets a `.notify-dot`. |
-| `ChatView.svelte` | Reactive session binding, first-turn presentation, and controller adapters |
-| `conversation-controller.ts` | Per-session turn queues, send sequencing, pending-message and transcript-load decisions |
+| `ChatView.svelte` | Reactive session binding and first-turn presentation |
+| `session-turns.svelte.ts` | Per-session turn queues, send sequencing, deferred messages, and transcript-load decisions |
 | `chat-view-controller.svelte.ts` | Composer placement and view-level turn actions |
-| `ChatThread.svelte` | Groups and renders keyed turns from `ChatItem[]` |
+| `thread-layout.ts` | Decides where each `ChatItem` appears |
+| `ChatThread.svelte` | Renders the keyed turns from `layoutThread` |
+| `InlineArtifact.svelte` | HTML preview below a reply |
 | `Composer.svelte` | Textarea, model picker, stop, attachments |
-| `WorkspacePanel.svelte` | Loads on demand and hosts workspace files, web pages, Git, and the terminal |
+| `WorkspacePanel.svelte` | Loads on demand and hosts workspace files, web pages, Git, chat artifacts, and the terminal |
 | `inbox/InboxDrawer.svelte` | Loads on demand and shows the Inbox side panel |
 | `SettingsPanel.svelte` | Shell for modular settings sections |
+| `settings-controller.svelte.ts` | Settings draft, unsaved changes, and saving |
 | `settings/SettingsProvidersPanel.svelte` | Providers + model roles |
 | `settings/SettingsMemoryPanel.svelte` | Memory + compaction actions |
 | `settings/SettingsConnectorPanel.svelte` | Connector catalog, MCP servers, tests, reconnect, OAuth, Cursor import |
 | `settings/SettingsModelRolesPanel.svelte` | Generation and embedding model roles |
 | `settings/SettingsCometMindPanel.svelte` | Runtime controls, including whether to delegate coding tasks |
 | `JobsPage.svelte` / `JobsKanbanBoard.svelte` | Display the jobs board |
-| `SkillDraftsPage.svelte` | Draft skill review and promotion |
+| `SkillsPage.svelte` / `SkillDraftsView.svelte` | Skills page, with draft review and promotion |
 | `FilePreview.svelte` / `FileEditor.svelte` | Workspace file panel |
 | `RuntimeOverlay.svelte` | Blocks UI while sidecar connects |
 | `SubagentMessageRow.svelte` / `SubagentPanel.svelte` | Harness / general subagent progress |
 | `UpdateButton.svelte` | Lets users control automatic updates |
 
-For example, when you connect an external tool through MCP, the connector panel lets you test the connection or authorize access with OAuth. In the chat, controller adapters connect actions on the screen to the code that handles each turn.
+For example, when you connect an external tool through MCP, the connector panel lets you test the connection or authorize access with OAuth. In the chat, the view controller passes actions on the screen to `sessionTurns`.
+
+### Sidebar and persona roster
+
+`Sidebar.svelte` and `MiniSessionSidebar.svelte` both use `createSidebarController` in `sidebar/sidebar-controller.svelte.ts`. The controller loads workspaces, filters sessions, and remembers which groups are collapsed. It also handles pinning, renaming, deleting, and the confirmations in `SidebarConfirmDialog.svelte`. Each view draws the sections from `sectionsFor()` and only supplies its own navigation.
+
+Components read personas from `personaRoster` in `src/lib/personas/roster.svelte.ts`. `members` lists the installed personas, `spaces` includes every space the app can address, and `current` is the open one. The roster also loads uploaded avatar images. CometMind decides who is on the roster and what each persona allows. `roster.ts` only indexes that answer and provides a placeholder until it arrives.
+
+### Inline artifacts
+
+When a `render_artifact` call succeeds, `InlineArtifact.svelte` shows the HTML below the reply. You can stop or restart the preview, view and copy its source, or expand it.
+
+`ArtifactFrame.svelte` runs the HTML in an iframe with `sandbox="allow-scripts"`, so the preview cannot reach the app. A Content Security Policy in `artifacts/artifact-document.ts` blocks network requests and outside resources.
+
+A small script inside the frame reports the content height. `artifact-size.ts` keeps the preview between 80 and 640 px, and CSS can lower that limit in a short window. It stops resizing if the content keeps growing with the frame. It remembers the height for when the turn mounts again.
+
+In the main window, you can open the preview in a tab of the workspace panel. `WorkspaceArtifactSurface.svelte` uses the same frame. Opening the same artifact again returns to its tab. The tabs live in memory for each session in `stores/shell/artifact-tabs.svelte.ts`.
+
+While its tab is open, the inline preview collapses to its header. It expands again when you close the tab or the panel. Clicking the header overrides this until the tab next opens or closes. `stores/shell/artifact-folds.svelte.ts` keeps that state. The frame stays mounted while collapsed, so the preview keeps what you typed.
 
 ### Workspace panel
 
-Each session keeps its own Wiki, Workspace, Changes, Web, and Terminal views. Switching sessions leaves the other session's panel state intact.
+Each session keeps its own Wiki, Workspace, Changes, Web, Terminal, and artifact views. Switching sessions leaves the other session's panel state intact.
 
 `workspace/workspace-panel-state.ts` calculates how the panel state should change without touching the screen. `shellStore` applies those changes to the reactive session maps and manages panel history, focus, and visibility in Electron.
 
@@ -407,19 +432,22 @@ Click a commit to request its details from `GET /api/v1/workspaces/git/commit-de
 
 ### Conversation orchestration
 
-`ChatView.svelte` assembles the screen, while two controllers manage what happens during a conversation.
+`ChatView.svelte` assembles the screen. `sessionTurns`, exported beside `chatStore`, owns what happens to each turn.
 
-For example, when you send the first message, the conversation controller can show your message before the request finishes and decide whether to skip loading the transcript. The view controller tracks whether the composer is centered (hero) or docked.
+For example, when you send the first message, `sessionTurns` shows your message early and skips loading the transcript. The view controller tracks whether the composer is centered (hero) or docked.
 
 | Owner | Responsibilities |
 |-------|------------------|
-| `conversation-controller.ts` | Session-scoped turn queues, staged user rows, send sequencing, pending first-message consumption, transcript-load gating, cancellation, title refresh |
-| `chat-view-controller.svelte.ts` | Hero/docked composer state, enqueue/cancel adapters, view-level commands |
+| `session-turns.svelte.ts` | Session-scoped turn queues, staged user rows, send sequencing, conflicts and retries, deferred first messages, transcript-load gating, cancellation, compaction, title refresh |
+| `chat-view-controller.svelte.ts` | Hero/docked composer state, submit and stop adapters, model changes |
+| `chat-view-activation.svelte.ts` | Activates the session and restores drafts and focus |
 | `ChatView.svelte` | Bind the current session, expose reactive snapshots, adapt desktop/mini first-turn flights, render thread/composer states |
 
-The module keeps a queue for each session ID. Even after you leave the original `ChatView` route, the queue continues processing turns until it is empty. When you return, the controller reconnects the visible view to the queue's change notifications.
+Call `sessionTurns.submit(sessionId, payload)` to send a turn. If the session is idle, it sends the turn. If a turn is running, it adds the message to the server queue. During compaction, it holds the message locally. If a conflict blocks the turn, `sessionTurns` can put the text back as a draft.
 
-Because the queue belongs to the session, `ChatView` can stay mounted and switch to another session while earlier turns run in the background.
+Read `queued()`, `isBusy()`, and `isCompacting()` directly. Don't copy that state into a view. A mounted view registers its first-turn animation and draft handling with `attachView()`.
+
+Each session ID has its own queue. Even after you leave the original `ChatView` route, the queue continues processing turns until it is empty. `ChatView` can stay mounted and switch to another session while earlier turns run in the background.
 
 ## Slash commands and skills
 
@@ -446,8 +474,8 @@ Keep settings panels in `src/lib/features/settings/` and validation in `settings
 Some controls wait for you to save, while others take effect immediately or start an action. See [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md) for details.
 
 1. **Pending-save.** The UI keeps a draft until you choose "Save changes".
-2. **Instant-save.** Changes to shortcuts, `openAtLogin`, and the Discord toggle take effect as soon as you make them.
-3. **Action-based.** Use these controls to fetch models, sign in to Codex or xAI, compact memory, or manage jobs. You can also test, reconnect, import, or authorize connectors. To start OAuth or renew access, use the remote connector row without opening the editor. The Official Skill Plugin row updates the cstack pack rather than managing an MCP server.
+2. **Instant-save.** Changes to shortcuts, `openAtLogin`, and confirmation prompts take effect as soon as you make them. `settingsStore.savePreferences()` saves client preferences this way.
+3. **Action-based.** Use these controls to save a persona in its editor, fetch models, sign in to Codex or xAI, compact memory, or manage jobs. You can also test, reconnect, import, or authorize connectors. To start OAuth or renew access, use the remote connector row without opening the editor. The Official Skill Plugin row updates the cstack pack rather than managing an MCP server.
 
 If Fetch models encounters a temporary error, it retries four times (`MODEL_FETCH_MAX_ATTEMPTS`). Models you enter by hand stay in `manualModels` across later fetches. Removing a model from the list also removes its manual entry.
 
@@ -455,29 +483,31 @@ When `AskUserDock` first shows a question, `playAskUserSound` plays `/sound/ask_
 
 The Connector section edits `cometmind.mcp` without creating a separate settings file. When you open it, you see the last catalog from local storage while the app fetches a fresh copy and updates the cache. To choose generation and embedding models, use the Models section rather than a separate provider form.
 
-`settingsStore` combines runtime settings and personas from CometMind with this client’s own preferences. On save, `settings-patch.ts` splits the changes again. Saved secrets arrive as `__REDACTED__`; use `SecretInput.svelte` to edit one.
+`createSettingsController()` in `settings-controller.svelte.ts` owns the draft of an open settings panel. The `OWNERSHIP` table in `pending-settings.ts` assigns each field to one tab, and `pendingSections()` uses it to find unsaved changes.
+
+`settingsStore` combines runtime settings and personas from CometMind with this client’s own preferences. On save, `settings-patch.ts` splits the changes again. Saved secrets arrive as `__REDACTED__`; use `SecretInput.svelte` to edit one. Persona edits go straight to CometMind through `persona-api.ts`.
 
 ## Cross-route first-message handoff
 
-A job can prepare a message before the chat opens. In that case, the job passes the message to the session route so the chat can send it after navigation.
+The home screen or a job can prepare a message before the chat opens. In that case, it leaves the message with `sessionTurns` so the chat can send it after navigation.
 
 ```text
 producer that must send after navigation (for example a job flow):
   create/fork session
-  → sessionStore.queuePendingMessage(sessionId, text, attachments, context)
-  goto(/session/{id})
+  → sessionTurns.defer(sessionId, payload)
+  gotoSession(sessionId)
 
 ChatView mounts or sees the new sessionId:
-  conversation.bindSession()
-  conversation.onMount()
-    → takePendingMessage(sessionId)
+  chatStore.bindSession(sessionId)
+  sessionTurns.activate(sessionId)
+    → take the deferred message for that session
     → enqueue it in that session's queue
-    → skip transcript load while pending/cached/in flight
+    → skip transcript load while deferred/cached/in flight
 ```
 
-When you start a normal chat, the app creates an empty saved session and opens it. You write the first message in the composer, so there's nothing to pass between routes.
+When you use the new chat action, `startNewChat` creates an empty saved session and opens it. You write the first message in the composer, so there's nothing to pass between routes.
 
-If a message is already waiting, the store uses the session ID to make sure only the intended session can take it.
+If a message is already waiting, `sessionTurns` uses the session ID to make sure only the intended session can take it.
 
 The queue must show the user row exactly once and start the SSE request exactly once. Navigation can overlap with loading saved messages into the thread. Without both checks, the first message might appear twice or disappear, depending on which operation finishes first.
 
@@ -506,11 +536,12 @@ flowchart LR
         HOME["+page.svelte"]
         SESS["session/[id]/+page.svelte"]
         JOBS["jobs/+page.svelte"]
-        DRAFTS["skill-drafts/+page.svelte"]
+        DRAFTS["skills/+page.svelte"]
     end
 
     subgraph Stores
         SS[sessionStore]
+        CC[sessionTurns]
         CS[chatStore]
         MS[modelStore]
     end
@@ -521,7 +552,7 @@ flowchart LR
 
     subgraph Pure
         RED[reducers/chat.ts]
-        CC[conversation-controller.ts]
+        TL[thread-layout.ts]
     end
 
     subgraph UI
@@ -531,6 +562,7 @@ flowchart LR
     end
 
     HOME --> SS
+    HOME --> CC
     SESS --> CV
     JOBS --> API
     DRAFTS --> API
@@ -541,7 +573,8 @@ flowchart LR
     CS --> API
     API -->|SSE events| CS
     CS --> RED
-    RED -->|ChatItem[]| CT
+    RED -->|ChatItem[]| TL
+    TL --> CT
 ```
 
 ## Testing
@@ -554,7 +587,7 @@ pnpm run lint        # ESLint
 pnpm run storybook   # Isolated component development
 ```
 
-You can test the reducer without starting Electron or CometMind. See `reducers/chat.test.ts` if it's available in your checkout.
+You can test the reducer without starting Electron or CometMind. See `reducers/chat.test.ts`. For turn submission, `stores/chat/fake-turn-client.test-helper.ts` provides a fake CometMind client.
 
 ## Common frontend bugs
 
