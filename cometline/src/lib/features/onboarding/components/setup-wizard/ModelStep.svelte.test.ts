@@ -28,7 +28,14 @@ function renderStep(fetchStatus: ModelFetchStatus) {
 		fetchStatus,
 		onShowProvider: vi.fn(),
 		onFetchModels: vi.fn(),
-		onSelectModel: vi.fn()
+		modelOptions: [],
+		defaultModel: undefined,
+		findProvider: () => provider,
+		onSelectModel: vi.fn(),
+		onAddModel: vi.fn(),
+		onRemoveModel: vi.fn(),
+		onPatchProvider: vi.fn(),
+		onSetDefault: vi.fn()
 	});
 }
 

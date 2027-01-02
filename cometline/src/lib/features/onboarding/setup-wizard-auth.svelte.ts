@@ -35,7 +35,7 @@ export function createSetupWizardAuth() {
 		startingCodexLogin = true;
 		try {
 			await window.electronAPI.startCodexLogin();
-			setTimeout(() => void refreshCodexAuthStatus(), 1500);
+			await refreshCodexAuthStatus();
 		} catch (err) {
 			codexAuthStatus = {
 				authenticated: false,
@@ -62,7 +62,7 @@ export function createSetupWizardAuth() {
 		startingXaiLogin = true;
 		try {
 			await window.electronAPI.startXaiLogin();
-			setTimeout(() => void refreshXaiAuthStatus(), 1500);
+			await refreshXaiAuthStatus();
 		} catch (err) {
 			xaiAuthStatus = {
 				authenticated: false,

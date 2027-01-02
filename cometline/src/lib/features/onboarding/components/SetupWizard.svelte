@@ -1,169 +1,124 @@
 <script lang="ts">
-	import { fade, scale } from 'svelte/transition';
+	import { fade, fly, scale } from 'svelte/transition';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
-	import {
-		embeddingReviewLabel,
-		STEP_ORDER,
-		STEP_TITLES
-	} from '#lib/features/onboarding/setup-wizard.js';
 	import { createSetupWizardController } from '#lib/features/onboarding/setup-wizard-controller.svelte.js';
 	import WizardHeader from './setup-wizard/WizardHeader.svelte';
 	import WizardFooter from './setup-wizard/WizardFooter.svelte';
+	import PersonasStep from './setup-wizard/PersonasStep.svelte';
 	import ProviderStep from './setup-wizard/ProviderStep.svelte';
 	import ApiKeyStep from './setup-wizard/ApiKeyStep.svelte';
 	import ModelStep from './setup-wizard/ModelStep.svelte';
 	import EmbeddingStep from './setup-wizard/EmbeddingStep.svelte';
 	import ConnectStep from './setup-wizard/ConnectStep.svelte';
-	import PermissionsStep from './setup-wizard/PermissionsStep.svelte';
+	import DoneStep from './setup-wizard/DoneStep.svelte';
 
 	const wizard = createSetupWizardController();
+	const motion = (ms: number) => (prefersReducedMotion.current ? 0 : ms);
 
 	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
-			event.preventDefault();
-			wizard.skip();
-		}
+		if (event.key !== 'Escape' || event.isComposing) return;
+		event.preventDefault();
+		if (wizard.step === 'model' && wizard.modelFilter) wizard.modelFilter = '';
+		else wizard.close();
 	}
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<svelte:window onkeydown={handleKeydown} onfocus={wizard.onWindowFocus} />
 
-<div class="wizard-layer" transition:fade={{ duration: 120 }}>
-	<button class="scrim" aria-label="Close setup wizard" onclick={wizard.skip}></button>
+<div
+	class="settings-layer settings-ui setup-wizard-layer"
+	transition:fade={{ duration: motion(140) }}
+>
+	<div class="scrim" aria-hidden="true"></div>
 	<div
 		class="wizard-modal"
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="wizard-title"
-		transition:scale={{ start: 0.97, duration: 140 }}
+		tabindex="-1"
+		{@attach (node) => node.focus()}
+		transition:scale={{ start: 0.97, duration: motion(160) }}
 	>
-		<WizardHeader
-			subtitle="{STEP_TITLES[wizard.step]} — step {wizard.stepIndex +
-				1} of {STEP_ORDER.length}"
-			onClose={wizard.skip}
-		/>
+		<WizardHeader {wizard} />
 
-		<div class="step-body scrollbar-none">
-			{#if wizard.step === 'provider'}
-				<ProviderStep
-					providers={wizard.draft.providers}
-					selectedProviderIds={wizard.selectedProviderIds}
-					defaultProviderId={wizard.defaultProviderId}
-					onToggle={wizard.toggleProvider}
-					onSetDefault={wizard.setDefaultProvider}
-				/>
-			{:else if wizard.step === 'apikey'}
-				<ApiKeyStep
-					providers={wizard.selectedProviders}
-					activeProviderId={wizard.activeProviderId}
-					provider={wizard.selectedProvider}
-					auth={wizard.auth}
-					memory={wizard.memory}
-					showApiKey={wizard.showApiKey}
-					isConnected={wizard.providerIsConnected}
-					onShowProvider={wizard.showProvider}
-					onPatchProvider={wizard.patchProvider}
-					onToggleShowApiKey={wizard.toggleShowApiKey}
-				/>
-			{:else if wizard.step === 'model'}
-				<ModelStep
-					providers={wizard.selectedProviders}
-					activeProviderId={wizard.activeProviderId}
-					provider={wizard.selectedProvider}
-					filteredModels={wizard.filteredModels}
-					bind:modelFilter={wizard.modelFilter}
-					canFetch={wizard.canFetchModels}
-					fetchStatus={wizard.selectedProvider
-						? settingsStore.modelFetchStatus(wizard.selectedProvider)
-						: undefined}
-					onShowProvider={wizard.showProvider}
-					onFetchModels={wizard.fetchModels}
-					onSelectModel={wizard.selectModel}
-				/>
-			{:else if wizard.step === 'embedding'}
-				<EmbeddingStep memory={wizard.memory} />
-			{:else if wizard.step === 'connect'}
-				<ConnectStep
-					selectedProviders={wizard.selectedProviders}
-					defaultProvider={wizard.defaultProvider}
-					embeddingLabel={embeddingReviewLabel(
-						wizard.memory.selectedEmbeddingKey,
-						wizard.memory.availableEmbeddingOptions
-					)}
-					saveError={wizard.saveError}
-				/>
-			{:else if wizard.step === 'permissions'}
-				<PermissionsStep
-					saveError={wizard.saveError}
-					screenCapturePreferred={wizard.screenCapturePreferred}
-					screenCaptureStatus={wizard.screenCaptureStatus}
-					screenCaptureBusy={wizard.screenCaptureBusy}
-					onSetScreenCapture={wizard.setWizardScreenCapture}
-				/>
-			{/if}
-		</div>
+		{#key wizard.step}
+			<div class="step-body" in:fly={{ x: 12, duration: motion(180) }}>
+				<div class="setup-wizard-fields">
+					{#if wizard.step === 'personas'}
+						<PersonasStep personas={wizard.personas} />
+					{:else if wizard.step === 'provider'}
+						<ProviderStep
+							providers={wizard.draft.providers}
+							selectedProviderIds={wizard.selectedProviderIds}
+							guide={wizard.personas.lead.name}
+							onToggle={wizard.toggleProvider}
+						/>
+					{:else if wizard.step === 'apikey'}
+						<ApiKeyStep {wizard} />
+					{:else if wizard.step === 'model'}
+						<ModelStep
+							providers={wizard.selectedProviders}
+							activeProviderId={wizard.activeProviderId}
+							provider={wizard.selectedProvider}
+							filteredModels={wizard.filteredModels}
+							bind:modelFilter={wizard.modelFilter}
+							canFetch={wizard.canFetchModels}
+							fetchStatus={wizard.selectedProvider
+								? settingsStore.modelFetchStatus(wizard.selectedProvider)
+								: undefined}
+							modelOptions={wizard.modelOptions}
+							defaultModel={wizard.defaultModel}
+							findProvider={(id) => wizard.draft.providers.find((p) => p.id === id)}
+							onShowProvider={wizard.showProvider}
+							onFetchModels={() => void wizard.fetchModels()}
+							onSelectModel={wizard.selectModel}
+							onAddModel={wizard.addModel}
+							onRemoveModel={wizard.removeModel}
+							onPatchProvider={wizard.patchProvider}
+							onSetDefault={wizard.setDefaultModel}
+						/>
+					{:else if wizard.step === 'embedding'}
+						<EmbeddingStep memory={wizard.memory} />
+					{:else if wizard.step === 'connect'}
+						<ConnectStep {wizard} />
+					{:else}
+						<DoneStep {wizard} />
+					{/if}
+				</div>
+			</div>
+		{/key}
 
-		<WizardFooter
-			step={wizard.step}
-			stepIndex={wizard.stepIndex}
-			canAdvance={wizard.canAdvance}
-			settingsSaved={wizard.settingsSaved}
-			saving={wizard.saving}
-			connecting={wizard.connecting}
-			onSkip={wizard.skip}
-			onBack={wizard.back}
-			onNext={wizard.next}
-			onContinue={wizard.continueToPermissions}
-			onSaveAndConnect={wizard.saveAndConnect}
-			onFinish={wizard.finishSetup}
-		/>
+		<WizardFooter {wizard} />
 	</div>
 </div>
 
 <style>
-	.wizard-layer {
-		position: fixed;
-		inset: 0;
-		z-index: 85;
-		display: grid;
-		place-items: center;
-		padding: var(--space-30);
-	}
-
-	.scrim {
-		position: absolute;
-		inset: 0;
-		border: none;
-		background: var(--charcoal-alpha-18);
-		backdrop-filter: blur(12px);
-	}
-
 	.wizard-modal {
 		position: relative;
-		width: min(560px, 100%);
-		max-height: min(680px, 90vh);
 		display: flex;
 		flex-direction: column;
-		background: var(--panel-bg);
-		border: 1px solid var(--border-soft);
-		border-radius: var(--radius-card);
-		box-shadow: var(--shadow-card);
+		width: min(640px, 100%);
+		height: min(700px, calc(100vh - 2 * var(--space-30)));
+		min-height: 0;
 		overflow: hidden;
+		background:
+			linear-gradient(
+				180deg,
+				color-mix(in srgb, var(--hero-composer-glow-color) 9%, transparent),
+				transparent 160px
+			),
+			var(--panel-bg);
+		border: 1px solid var(--divider-alpha-95);
+		border-radius: var(--radius-24);
+		box-shadow: 0 22px 70px var(--ink-alpha-18);
+		outline: none;
 	}
 
 	.step-body {
-		padding: var(--space-20);
-		overflow-y: auto;
 		flex: 1;
-	}
-
-	:global(.spin) {
-		animation: spin 0.8s linear infinite;
-	}
-
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
+		min-height: 0;
+		padding: var(--space-8) var(--space-24) var(--space-24);
+		overflow: hidden auto;
 	}
 </style>

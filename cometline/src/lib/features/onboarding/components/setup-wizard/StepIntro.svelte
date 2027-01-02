@@ -8,9 +8,14 @@
 
 <style>
 	.step-intro {
-		margin: 0 0 var(--space-16);
+		margin: 0;
 		font-size: 13px;
-		line-height: 1.5;
+		line-height: 1.55;
 		color: var(--text-muted);
+	}
+
+	.step-intro :global(strong) {
+		font-weight: 650;
+		color: var(--text-main);
 	}
 </style>

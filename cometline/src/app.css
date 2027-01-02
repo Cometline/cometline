@@ -701,7 +701,7 @@ select {
 	width: fit-content;
 }
 
-/* Job, onboarding and usage fields */
+/* Job and usage fields */
 
 :is(.job-create-form, .drawer-form) textarea.job-textarea {
 	width: 100%;
@@ -721,23 +721,6 @@ select {
 	font-size: 12px;
 	font-weight: 600;
 	color: var(--text-main);
-}
-
-.field-input.wizard-input {
-	width: 100%;
-	padding: var(--space-9) var(--space-11);
-	border: 1px solid var(--border-soft);
-	border-radius: var(--radius-8);
-	background: var(--panel-bg);
-	color: var(--text-main);
-	font: inherit;
-	font-size: 13px;
-}
-
-.field-input.wizard-input:focus {
-	outline: none;
-	border-color: var(--accent);
-	box-shadow: 0 0 0 2px var(--accent-alpha-12);
 }
 
 .field.usage-field {
@@ -974,19 +957,8 @@ select {
 	border-color: var(--accent);
 }
 
-.api-key-row .toggle-visibility {
-	border: 1px solid var(--border-soft);
-	border-radius: var(--radius-8);
-	background: var(--panel-bg);
-	color: var(--text-muted);
-	font: inherit;
-	font-size: 12px;
-	padding: 0 var(--space-12);
-	cursor: pointer;
-}
-
-.api-key-row .toggle-visibility:hover {
-	color: var(--text-main);
+.intro > .skip:focus-visible {
+	outline-offset: -4px;
 }
 
 .close-btn {
