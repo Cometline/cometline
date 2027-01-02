@@ -115,6 +115,7 @@ const (
 	changeResultSuffix  = ".result.json"
 	changeWait          = 10 * time.Second
 	changePoll          = 25 * time.Millisecond
+	maxChangeBytes      = 1 << 20
 )
 
 var (
@@ -148,6 +149,9 @@ func submitPersonaChange(ctx context.Context, change personaChange, wait time.Du
 	raw, err := json.Marshal(change)
 	if err != nil {
 		return personaCard{}, fmt.Errorf("encode persona change: %w", err)
+	}
+	if len(raw) > maxChangeBytes {
+		return personaCard{}, errors.New("persona change exceeds the 1 MiB limit")
 	}
 	base := filepath.Join(dir, rand.Text())
 	request, resultPath := base+changeRequestSuffix, base+changeResultSuffix
@@ -185,6 +189,9 @@ func (r personaChangeResult) card() (personaCard, error) {
 }
 
 func desktopAlive(dir string) bool {
+	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
+		return false
+	}
 	raw, err := os.ReadFile(filepath.Join(dir, changeDesktopPID))
 	if err != nil {
 		return false

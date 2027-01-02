@@ -224,6 +224,15 @@ func TestSavePersonaReportsFailures(t *testing.T) {
 			}
 			openMailbox(t, data, cmd.Process.Pid)
 		}, errNoDesktop.Error()},
+		{"symlinked mailbox", func(t *testing.T, data string) {
+			target := openMailbox(t, t.TempDir(), os.Getpid())
+			if err := os.MkdirAll(filepath.Join(data, "personas"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(target, filepath.Join(data, "personas", changeRequestDir)); err != nil {
+				t.Fatal(err)
+			}
+		}, errNoDesktop.Error()},
 		{"rejected", func(t *testing.T, data string) {
 			fakeDesktop(t, openMailbox(t, data, os.Getpid()), func(personaChange) *personaChangeResult { return &fixture.Rejected })
 		}, fixture.Rejected.Error},
@@ -250,7 +259,8 @@ func TestSavePersonaReportsFailures(t *testing.T) {
 func TestSavePersonaRejectsInvalidInput(t *testing.T) {
 	tool, ctx, data := orbSaveTool(t)
 	dir := openMailbox(t, data, os.Getpid())
-	for _, input := range []string{`{"name":" ","soul_markdown":"x"}`, `{"name":"Kitty"}`, `{"name":"Kitty","soul_markdown":"x","avatar":"y"}`} {
+	oversized := `{"name":"Kitty","soul_markdown":"` + strings.Repeat("a", maxChangeBytes) + `"}`
+	for _, input := range []string{oversized, `{"name":" ","soul_markdown":"x"}`, `{"name":"Kitty"}`, `{"name":"Kitty","soul_markdown":"x","avatar":"y"}`} {
 		r, err := tool.Execute(ctx, json.RawMessage(input))
 		if err != nil || r.OK {
 			t.Fatalf("%s = %#v, %v; want rejection", input, r, err)
