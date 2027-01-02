@@ -10,6 +10,8 @@ const COMETMIND_PORT = 7700;
 const HEALTH_URL = `http://127.0.0.1:${COMETMIND_PORT}/api/v1/health`;
 /** Descriptor the sidecar reads its client token from. */
 const CLIENT_TOKEN_FD = 3;
+/** Exit code of `cometmind serve` when another process holds the port. */
+const EXIT_PORT_IN_USE = 98;
 const MAX_RETRIES = 50;
 const POLL_MS = 100;
 const RESPAWN_BASE_MS = 500;
@@ -26,6 +28,8 @@ export interface CometMindLifecycleDeps {
 	resolveBinary(): string;
 	environment(): NodeJS.ProcessEnv;
 	getLogPath(): string;
+	/** Called when another process holds the port. The sidecar stays down until `start`. */
+	onPortInUse?(): void;
 }
 
 export interface CometMindLifecycle {
@@ -35,6 +39,8 @@ export interface CometMindLifecycle {
 	start(): void;
 	stop(): Promise<void>;
 	waitForHealth(): Promise<boolean>;
+	/** Whether another process holds the port, so answers there are not ours. */
+	portInUse(): boolean;
 	terminateForExit(): void;
 }
 
@@ -88,6 +94,7 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 	let process: ChildProcess | null = null;
 	let respawnTimer: NodeJS.Timeout | null = null;
 	let respawnAttempts = 0;
+	let portInUse = false;
 
 	function cliBinDirs() {
 		const home = os.homedir();
@@ -171,6 +178,7 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 
 	function start() {
 		if (isRunning()) return;
+		portInUse = false;
 		if (process && process.exitCode !== null) process = null;
 		const binary = deps.resolveBinary();
 		if (!fs.existsSync(binary)) {
@@ -202,6 +210,12 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 			logStream.end();
 			if (process === child) {
 				process = null;
+				if (code === EXIT_PORT_IN_USE) {
+					portInUse = true;
+					console.error(`Port ${COMETMIND_PORT} is held by another process`);
+					if (!deps.context.shouldSuppressSidecarRespawn()) deps.onPortInUse?.();
+					return;
+				}
 				scheduleRespawn(`exit code ${code}`);
 			}
 		});
@@ -257,9 +271,10 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 
 	async function waitForHealth() {
 		for (let i = 0; i < MAX_RETRIES; i += 1) {
+			if (portInUse) return false;
 			try {
 				if ((await fetch(HEALTH_URL, { signal: AbortSignal.timeout(1000) })).ok)
-					return true;
+					return !portInUse;
 			} catch {
 				/* ignore */
 			}
@@ -301,6 +316,7 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 		start,
 		stop,
 		waitForHealth,
+		portInUse: () => portInUse,
 		terminateForExit() {
 			try {
 				process?.kill('SIGTERM');

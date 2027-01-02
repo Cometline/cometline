@@ -279,8 +279,31 @@ export function initializeRuntime() {
 		context: shellContext,
 		resolveBinary: resolveCometMindBinary,
 		environment: sidecarEnvironment,
-		getLogPath
+		getLogPath,
+		onPortInUse: () => void reportPortInUse()
 	});
+	let reportingPortInUse = false;
+	async function reportPortInUse() {
+		if (reportingPortInUse) return;
+		reportingPortInUse = true;
+		try {
+			const { response } = await dialog.showMessageBox({
+				type: 'error',
+				title: 'CometMind cannot start',
+				message: 'Another program is using port 7700',
+				detail: 'Cometline needs port 7700 for its own CometMind. Another `cometmind serve` is probably running. Stop it with `cometmind process stop serve`, or quit the program using that port, then try again.',
+				buttons: ['Try again', 'Quit Cometline'],
+				defaultId: 0,
+				cancelId: 1,
+				noLink: true
+			});
+			reportingPortInUse = false;
+			if (response === 0) cometMind.start();
+			else app.quit();
+		} finally {
+			reportingPortInUse = false;
+		}
+	}
 	const providerAuth = createProviderAuth({
 		fs,
 		path,
@@ -452,7 +475,7 @@ export function initializeRuntime() {
 		app.on('second-instance', () => windows?.showMainWindow());
 		app.on('activate', () => windows?.handleAppActivate());
 		powerMonitor.on('resume', () => {
-			void recoverMcpAfterWake(cometMind.clientToken);
+			if (!cometMind.portInUse()) void recoverMcpAfterWake(cometMind.clientToken);
 		});
 	});
 

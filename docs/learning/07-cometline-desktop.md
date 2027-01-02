@@ -106,6 +106,8 @@ With `--watch-parent`, the sidecar exits if Electron’s main process stops. The
 
 Electron makes a new client token on each launch and writes it to the sidecar through file descriptor 3. Windows get the same token over IPC and send it when they change personas or settings.
 
+If another process already holds port 7700, `cometmind serve` exits with code 98. Electron then explains the conflict and offers to try again or quit.
+
 ### Stop sequence
 
 ```text

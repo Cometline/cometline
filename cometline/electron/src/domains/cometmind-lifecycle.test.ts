@@ -51,3 +51,31 @@ it.skipIf(process.platform === 'win32')(
 		}
 	}
 );
+
+it.skipIf(process.platform === 'win32')('reports a taken port and waits for a retry', async () => {
+	vi.spyOn(console, 'log').mockImplementation(() => undefined);
+	vi.spyOn(console, 'error').mockImplementation(() => undefined);
+	vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
+	dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cometline-sidecar-'));
+	const binary = path.join(dir, 'cometmind');
+	fs.writeFileSync(binary, '#!/bin/sh\nexit 98\n', { mode: 0o755 });
+	const onPortInUse = vi.fn();
+	const lifecycle = createCometMindLifecycle({
+		context: { shouldSuppressSidecarRespawn: () => false } as never,
+		resolveBinary: () => binary,
+		environment: () => ({ PATH: process.env.PATH }),
+		getLogPath: () => path.join(dir, 'log'),
+		onPortInUse
+	});
+	lifecycle.start();
+	await vi.waitFor(() => expect(onPortInUse).toHaveBeenCalledTimes(1), { timeout: 5000 });
+	expect(lifecycle.portInUse()).toBe(true);
+	expect(await lifecycle.waitForHealth()).toBe(false);
+	fs.writeFileSync(binary, '#!/bin/sh\nexec sleep 30\n', { mode: 0o755 });
+	lifecycle.start();
+	try {
+		expect(await lifecycle.waitForHealth()).toBe(true);
+	} finally {
+		await lifecycle.stop();
+	}
+});

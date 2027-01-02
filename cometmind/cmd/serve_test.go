@@ -41,8 +41,8 @@ func TestServeClaimsPortBeforeTouchingData(t *testing.T) {
 	prev := servePort
 	servePort = l.Addr().(*net.TCPAddr).Port
 	defer func() { servePort = prev }()
-	if _, err := serveOnce(t.Context(), nil); err == nil {
-		t.Fatal("serve started on a taken port")
+	if _, err := serveOnce(t.Context(), nil); err == nil || ExitCode(err) != exitPortInUse {
+		t.Fatalf("serve on a taken port = %v", err)
 	}
 	if entries, _ := filepath.Glob(filepath.Join(dir, "*")); len(entries) != 0 {
 		t.Fatalf("serve wrote %v", entries)

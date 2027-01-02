@@ -27,6 +27,20 @@ var (
 	serveWatchParent bool
 )
 
+var errPortInUse = errors.New("port is in use")
+
+// exitPortInUse tells the desktop app that another process holds the port.
+// Keep it in step with cometmind-lifecycle.ts.
+const exitPortInUse = 98
+
+// ExitCode maps an error from Execute to a process exit code.
+func ExitCode(err error) int {
+	if errors.Is(err, errPortInUse) {
+		return exitPortInUse
+	}
+	return 1
+}
+
 var serveCmd = &cobra.Command{
 	Use:   "serve",
 	Short: "Start the local HTTP + SSE server",
@@ -79,6 +93,10 @@ func serveOnce(parent context.Context, auth server.Authenticator) (restart bool,
 	// Claim the port first, so a second serve touches nothing the first owns.
 	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", servePort))
 	if err != nil {
+		// 10048 is WSAEADDRINUSE.
+		if errors.Is(err, syscall.EADDRINUSE) || errors.Is(err, syscall.Errno(10048)) {
+			return false, fmt.Errorf("%w: %w", errPortInUse, err)
+		}
 		return false, err
 	}
 	defer listener.Close()
