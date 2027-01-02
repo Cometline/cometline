@@ -241,11 +241,12 @@ func (s *Service) acquire(ctx context.Context, sessionID string) (*hold, error) 
 	return s.acquireLocked(ctx, sessionID)
 }
 
-func (s *Service) release(sessionID string, h *hold) {
+// release frees the lease and reports whether its row was still there.
+func (s *Service) release(sessionID string, h *hold) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.active[sessionID] == h {
 		delete(s.active, sessionID)
 	}
-	h.lease.Finish()
+	return h.lease.Finish()
 }

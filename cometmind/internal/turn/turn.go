@@ -85,7 +85,8 @@ type Turn struct {
 	hold      *hold
 	ctx       context.Context
 	runner    agent.TurnExecutor
-	deferred  func() error
+	// buildErr is a runner failure that a delegated turn reports from Run.
+	buildErr  error
 	input     session.AgentTurn
 	settle    func(context.Context, Outcome) error
 	heartbeat func()
@@ -141,11 +142,19 @@ func (s *Service) Run(ctx context.Context, req Request) error {
 
 func (s *Service) prepare(ctx context.Context, h *hold, req Request) (*Turn, error) {
 	t := s.newTurn(h, req)
+	admitted := false
+	defer func() {
+		if !admitted {
+			t.Close()
+		}
+	}()
 	if err := t.load(ctx, req); err != nil {
-		t.Close()
 		return nil, err
 	}
-	t.announce()
+	if t.buildErr == nil {
+		t.announce()
+	}
+	admitted = true
 	return t, nil
 }
 
@@ -159,13 +168,10 @@ func (t *Turn) load(ctx context.Context, req Request) error {
 			return startError(StagePrepare, err)
 		}
 	}
-	build := func(ctx context.Context) error { return t.build(ctx, req, msg.Mode) }
-	if req.Kind == Delegated {
-		// A delegated turn is accepted before it runs, so a runner failure is
-		// the outcome of the turn and the accepted input stays in the transcript.
-		t.deferred = func() error { return build(t.ctx) }
-	} else if err := build(ctx); err != nil {
-		return startError(StageRunner, err)
+	if req.Kind != Delegated {
+		if err := t.build(ctx, req, msg.Mode); err != nil {
+			return startError(StageRunner, err)
+		}
 	}
 	t.carry(msg.Carry)
 	t.heartbeat = jobs.StartHeartbeatDuringTurn(t.ctx, t.svc.jobs, t.sessionID)
@@ -177,6 +183,12 @@ func (t *Turn) load(ctx context.Context, req Request) error {
 	}
 	t.messageID = saved.ID
 	t.svc.title(ctx, req.Session, req.Kind, msg, display)
+	if req.Kind == Delegated {
+		// A delegated turn is accepted before it runs, so a runner failure is
+		// the outcome of the turn and the accepted input stays in the transcript.
+		// No run starts, so the turn publishes no run events.
+		t.buildErr = t.build(ctx, req, msg.Mode)
+	}
 	return nil
 }
 
@@ -239,6 +251,7 @@ func (t *Turn) announce() {
 // every event in order. The final done event arrives after the lease is
 // released. The returned error is the runner's, or Settle's when set.
 func (t *Turn) Run(onEvent func(event.Event)) error {
+	defer t.Close()
 	emit := func(ev event.Event) {
 		if t.kind != Inbox {
 			t.svc.stream.Publish(t.sessionID, t.hold.lease.RunID(), ev)
@@ -247,10 +260,8 @@ func (t *Turn) Run(onEvent func(event.Event)) error {
 			onEvent(ev)
 		}
 	}
-	if t.deferred != nil {
-		if err := t.deferred(); err != nil {
-			return t.end(Outcome{MessageID: t.messageID, Err: err}, onEvent)
-		}
+	if t.buildErr != nil {
+		return t.end(Outcome{MessageID: t.messageID, Err: t.buildErr}, onEvent)
 	}
 	var streamed strings.Builder
 	recorded := false
@@ -300,11 +311,11 @@ func (t *Turn) Close() { t.finish(nil) }
 func (t *Turn) finish(done func()) {
 	t.once.Do(func() {
 		t.heartbeat()
-		t.svc.release(t.sessionID, t.hold)
+		released := t.svc.release(t.sessionID, t.hold)
 		// The stream ends even when deleting the session already dropped the
-		// lease row, so every run_started gets its run_finished.
+		// lease row.
 		t.svc.stream.Finish(t.sessionID, t.hold.lease.RunID())
-		if t.announced {
+		if t.announced && (released || !t.deletedChat()) {
 			t.svc.events.Publish(event.RunFinished(t.sessionID))
 		}
 		if done != nil {
@@ -312,6 +323,19 @@ func (t *Turn) finish(done func()) {
 		}
 		t.svc.drain(t.sessionID)
 	})
+}
+
+// deletedChat reports whether a chat was deleted while its turn ran. Clients
+// announce a finished chat on run_finished, so that event is withheld. An
+// autonomy run discards its own session and still finishes publicly.
+func (t *Turn) deletedChat() bool {
+	if !t.kind.interactive() {
+		return false
+	}
+	ctx, cancel := persistenceContext(t.ctx)
+	defer cancel()
+	_, err := t.svc.sessions.GetSession(ctx, t.sessionID)
+	return errors.Is(err, session.ErrSessionNotFound)
 }
 
 func (t *Turn) mirrorPhase(ev event.Event) {

@@ -249,15 +249,19 @@ func (s *Service) prepareFollowUp(ctx context.Context, sessionID string) (*Turn,
 	}
 	req := Request{Session: sess, Kind: Delegated}
 	t := s.newTurn(h, req)
+	admitted := false
+	defer func() {
+		if !admitted {
+			t.Close()
+		}
+	}()
 	if err := t.build(ctx, req, ""); err != nil {
-		t.finish(nil)
 		return nil, err
 	}
 	// Open the stream first so a watcher sees the entry being taken.
 	s.stream.Start(sessionID, h.lease.RunID())
 	taken, q, err := s.take(ctx, sessionID)
 	if err != nil || !taken.Applied {
-		t.finish(nil)
 		return nil, err
 	}
 	carry := q.carry()
@@ -271,6 +275,7 @@ func (s *Service) prepareFollowUp(ctx context.Context, sessionID string) (*Turn,
 	s.stream.Publish(sessionID, h.lease.RunID(), taken.Event)
 	t.heartbeat = jobs.StartHeartbeatDuringTurn(t.ctx, s.jobs, sessionID)
 	t.announce()
+	admitted = true
 	return t, nil
 }
 

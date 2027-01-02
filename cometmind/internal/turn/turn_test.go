@@ -282,6 +282,68 @@ func TestRunFinishedSurvivesDeletedSession(t *testing.T) {
 	assertEqual(t, "events", f.lifecycle(), runPair)
 }
 
+func TestDeletedChatEndsWithoutRunFinished(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []Kind{Chat, Delegated} {
+		f := newFixture(t)
+		req := f.request("hello")
+		req.Kind = kind
+		admitted := f.admit(req)
+		watch, err := f.svc.Watch(t.Context(), f.sess.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer watch.Close()
+		if err := f.sessions.DeleteSession(t.Context(), f.sess.ID); err != nil {
+			t.Fatal(err)
+		}
+		got, err := collect(admitted)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertEqual(t, "events", f.lifecycle(), []event.Kind{event.KindRunStarted})
+		assertEqual(t, "observed", got[len(got)-1].Kind, event.KindDone)
+		var last event.Kind
+		for ev := range watch.Events {
+			last = ev.Kind
+		}
+		assertEqual(t, "watched", last, event.KindDone)
+	}
+}
+
+func TestPanicReleasesTheLease(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		setup func(req *Request)
+	}{
+		{"prepare", func(req *Request) {
+			req.Prepare = func(context.Context) (Message, error) { panic("boom") }
+		}},
+		{"settle", func(req *Request) {
+			req.Settle = func(context.Context, Outcome) error { panic("boom") }
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			req := f.request("hello")
+			tc.setup(&req)
+			func() {
+				defer func() {
+					if recover() == nil {
+						t.Error("Run() did not panic")
+					}
+				}()
+				_ = f.svc.Run(t.Context(), req)
+			}()
+			if f.svc.Running(f.sess.ID) {
+				t.Fatal("lease still held after a recovered panic")
+			}
+			f.admit(f.request("again")).Close()
+		})
+	}
+}
+
 func TestDelegatedTurn(t *testing.T) {
 	t.Parallel()
 	t.Run("mirrors progress", func(t *testing.T) {
@@ -309,7 +371,10 @@ func TestDelegatedTurn(t *testing.T) {
 			t.Fatalf("Run() = %v, settled = %v", err, settled)
 		}
 		assertEqual(t, "transcript", f.transcript(), []string{"user: hello"})
-		assertEqual(t, "events", f.lifecycle(), runPair)
+		assertEqual(t, "events", f.lifecycle(), []event.Kind(nil))
+		if f.svc.Running(f.sess.ID) {
+			t.Fatal("lease still held")
+		}
 	})
 }
 
