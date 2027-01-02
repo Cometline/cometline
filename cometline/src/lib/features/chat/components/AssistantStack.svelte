@@ -16,6 +16,8 @@
 	import { createAssistantStackSelection } from '#lib/features/chat/assistant-stack-selection.svelte.js';
 	import AssistantImageGallery from '#lib/features/chat/components/assistant-stack/AssistantImageGallery.svelte';
 
+	import InlineArtifact from './InlineArtifact.svelte';
+
 	let {
 		layout,
 		context,
@@ -87,6 +89,9 @@
 			<AssistantMarkdown source={item.text} {streaming} deferred={deferMarkdown} />
 		</div>
 	{/if}
+	{#each layout.artifacts as artifact (artifact.id)}
+		<InlineArtifact title={artifact.title} html={artifact.html} />
+	{/each}
 	{#each layout.pinned as jobTool (jobTool.id)}
 		<ToolFoldPanel
 			item={jobTool}

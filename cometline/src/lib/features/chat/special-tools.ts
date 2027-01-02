@@ -11,9 +11,19 @@ import type { HandoffReply } from './parse-handoff-reply';
 
 export type ToolChatItem = Extract<ChatItem, { type: 'tool' }>;
 
-/** Where the thread wants a special tool: pinned under its reply, as a chip, or inline. */
+export interface InlinePreview {
+	id: string;
+	title: string;
+	html: string;
+}
+
+/**
+ * Where the thread wants a special tool: pinned under its reply, as a preview
+ * below the response, as a chip, or inline in the timeline.
+ */
 export type SpecialTool =
 	| { kind: 'job-proposal' | 'ask-user'; placement: 'pinned' }
+	| { kind: 'artifact'; placement: 'preview'; preview: InlinePreview }
 	| { kind: 'handoff'; placement: 'chip'; reply: HandoffReply }
 	| { kind: 'todos'; placement: 'inline' };
 
@@ -33,6 +43,10 @@ export function recognizeTool(item: ChatItem): SpecialTool | null {
 			return item.pending ? null : JOB_PROPOSAL;
 		case 'update_todos':
 			return item.pending ? null : TODOS;
+		case 'render_artifact': {
+			const preview = inlinePreview(item);
+			return preview ? { kind: 'artifact', placement: 'preview', preview } : null;
+		}
 		case 'handoff_space': {
 			const reply = parseHandoffReply(item);
 			return reply ? { kind: 'handoff', placement: 'chip', reply } : null;
@@ -71,6 +85,17 @@ export function toolEditDiff(item: ToolChatItem): DiffArtifact | null {
 		return parseEditDiff(item.input);
 	}
 	return null;
+}
+
+function inlinePreview(tool: ToolChatItem): InlinePreview | null {
+	if (tool.pending || tool.output !== 'Preview ready') return null;
+	const { input } = tool;
+	if (!input || typeof input !== 'object' || !('title' in input) || !('html' in input)) {
+		return null;
+	}
+	const { title, html } = input;
+	if (typeof title !== 'string' || typeof html !== 'string') return null;
+	return { id: tool.toolId || tool.id, title, html };
 }
 
 function parseHandoffReply(item: ToolChatItem): HandoffReply | null {

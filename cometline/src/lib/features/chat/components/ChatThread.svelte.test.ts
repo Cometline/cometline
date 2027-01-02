@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ChatItem } from '#lib/types.js';
 import type { ChatState } from '#lib/stores/chat/chat-state.svelte.js';
 import {
+	artifactTool,
 	askTool,
 	assistant,
 	failure,
@@ -102,6 +103,7 @@ function entry(node: Element): string {
 		const body = node.querySelector('.activity-group-body');
 		return `group[${body ? [...body.children].map(entry).join(', ') : label(node)}]`;
 	}
+	if (node.tagName === 'DIALOG') return `preview(${node.getAttribute('aria-label')})`;
 	if (has('assistant-bubble')) return `text(${text(node)})`;
 	if (has('message-actions') || has('handoff-replies')) {
 		const chips = [...node.querySelectorAll('.handoff-reply')].map(
@@ -760,6 +762,26 @@ describe('ChatThread placement', () => {
 			'slot<avatar placeholder aria-hidden>[]',
 			'# orphan:a1',
 			'  assistant<avatar>[text(reply a1) copy]'
+		]);
+	});
+
+	it('renders artifact previews between the response and pinned cards', async () => {
+		expect(
+			await rendered([
+				user('u1'),
+				assistant('a1'),
+				jobTool('j1'),
+				artifactTool('p1'),
+				tool('t1'),
+				assistant('a2', ''),
+				artifactTool('p2')
+			])
+		).toEqual([
+			'# u1',
+			'  user(ask u1)',
+			'  assistant<avatar>[group[tool(t1:success)] text(reply a1) preview(Chart) tool(propose_job:success=job j1) copy]',
+			'  assistant+<gutter>[preview(Chart)]',
+			'  latest'
 		]);
 	});
 

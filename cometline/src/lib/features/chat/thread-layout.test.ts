@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatItem } from '#lib/types.js';
+import { itemsFromTranscript } from '#lib/stores/chat-transcript.js';
 import {
+	artifactTool,
 	askTool,
 	assistant,
 	assistantLayout,
@@ -48,6 +50,9 @@ function describeAssistant(layout: AssistantLayout) {
 		const names = layout.timeline.map(entryName).join(' ');
 		parts.push(layout.grouped ? `[${names}]` : `(${names})`);
 	}
+	if (layout.artifacts.length) {
+		parts.push(`preview:${layout.artifacts.map((a) => a.id).join(',')}`);
+	}
 	if (layout.pinned.length) parts.push(`pin:${layout.pinned.map((t) => t.id).join(',')}`);
 	if (layout.handoffs.length) {
 		parts.push(`chip:${layout.handoffs.map((c) => c.tool?.id ?? c.reply.id).join(',')}`);
@@ -89,8 +94,8 @@ function placedItems(layout: ThreadLayout): ChatItem[] {
 			if (row.kind === 'standalone') placed.push(row.item);
 			else if (row.kind === 'handoff') placed.push(row.tool);
 			else {
-				const { item, timeline, pinned, handoffs } = row.assistant;
-				placed.push(item, ...pinned);
+				const { item, timeline, artifacts, pinned, handoffs } = row.assistant;
+				placed.push(item, ...artifacts.flatMap((a) => a.tools), ...pinned);
 				for (const chip of handoffs) if (chip.tool) placed.push(chip.tool);
 				for (const entry of timeline) {
 					if (entry.kind === 'memory') placed.push(entry.memory);
@@ -121,8 +126,11 @@ function expectEachItemOnce(items: ChatItem[], options?: ThreadLayoutOptions) {
 	for (const turn of layout.turns) {
 		for (const row of turn.rows) {
 			if (row.kind !== 'assistant') continue;
-			const { timeline, pinned, handoffs } = row.assistant;
-			if (!layout.holdingFirstTurn && (timeline.length || pinned.length || handoffs.length)) {
+			const { timeline, artifacts, pinned, handoffs } = row.assistant;
+			if (
+				!layout.holdingFirstTurn &&
+				(timeline.length || artifacts.length || pinned.length || handoffs.length)
+			) {
 				expect(row.visible).toBe(true);
 			}
 			expect(new Set(timeline.map((entry) => entry.key)).size).toBe(timeline.length);
@@ -206,6 +214,7 @@ describe('layoutThread', () => {
 								],
 								grouped: true,
 								groupExpandedByDefault: false,
+								artifacts: [],
 								pinned: [j1],
 								handoffs: [
 									{
@@ -406,7 +415,7 @@ describe('pinned cards and handoff chips', () => {
 		).toEqual(['u1 | a1 [m1 t1] pin:j1,q1 | +row:j2 | +a2 pin:j3', 'u2 | row:j4']);
 	});
 
-	it.each([subagent('x'), failure('x'), handoffTool('x')])(
+	it.each([subagent('x'), failure('x'), handoffTool('x'), artifactTool('x')])(
 		'stops pinning after a $type item',
 		(blocker) => {
 			const layout = layoutThread([assistant('a1'), blocker, jobTool('j1')]);
@@ -460,6 +469,70 @@ describe('pinned cards and handoff chips', () => {
 				handoffTool('h2')
 			])
 		).toEqual(['u1 | chip-row:h1 | +a1 chip:h2 | row:s1']);
+	});
+});
+
+describe('artifact previews', () => {
+	it.each([
+		{ pending: true },
+		{ error: 'failed' },
+		{ output: 'not ready' },
+		{ input: { title: 'missing html' } }
+	])('keeps non-preview calls in the tool timeline: %j', (override) => {
+		const call = artifactTool('t', override);
+		const layout = assistantLayout([assistant('a', ''), call]);
+		expect(layout.artifacts).toEqual([]);
+		expect(layout.timeline).toMatchObject([{ kind: 'tool', tool: call }]);
+	});
+
+	it('keeps a preview-only assistant visible without a duplicate tool row or fold', () => {
+		const input = { title: 'Chart', html: '<p>Points</p>' };
+		const items = itemsFromTranscript([
+			{
+				type: 'tool',
+				tool_name: 'render_artifact',
+				tool_input: input,
+				tool_output: 'Preview ready'
+			},
+			{ type: 'user', text: 'next' },
+			{ type: 'assistant', text: 'reply' }
+		]);
+		const layout = layoutThread(items);
+		expect(layout.turns[0].rows).toHaveLength(1);
+		expect(layout.turns[0].rows[0]).toMatchObject({
+			kind: 'assistant',
+			visible: true,
+			assistant: {
+				item: items[0],
+				timeline: [],
+				artifacts: [{ id: items[1].id, ...input, tools: [items[1]] }]
+			}
+		});
+		expect(assistantLayouts(items)[1].artifacts).toEqual([]);
+		expect(layoutThread(items, flying).turns[1].slot?.assistant?.item).toBe(items[0]);
+	});
+
+	it('shows one preview per call and leaves hostless calls as tool rows', () => {
+		const first = artifactTool('p1', { toolId: 'c1' });
+		const replay = artifactTool('p2', { toolId: 'c1' });
+		const items = [
+			user('u1'),
+			artifactTool('p0'),
+			assistant('a1', ''),
+			first,
+			replay,
+			artifactTool('p3'),
+			assistant('a2'),
+			artifactTool('p4', { toolId: 'c1' }),
+			status('s1'),
+			artifactTool('p5')
+		];
+		expect(outline(items)).toEqual([
+			'u1 | row:p0 | +a1 preview:c1,p3 | +a2 preview:c1 | row:s1 | +row:p5'
+		]);
+		expect(assistantLayout(items).artifacts[0].tools).toEqual([first, replay]);
+		const before = layoutThread(items);
+		expect(layoutThread([...items], {}, before)).toBe(before);
 	});
 });
 
@@ -550,6 +623,7 @@ describe('first-turn slot', () => {
 		['text', [assistant('a1')]],
 		['reasoning', [assistant('a1', '', { reasoning: thoughts('hm') })]],
 		['a tool', [assistant('a1', ''), tool('t1')]],
+		['an artifact preview', [assistant('a1', ''), artifactTool('p1')]],
 		['a pinned card', [assistant('a1', ''), askTool('q1')]],
 		['a sent handoff', [assistant('a1', ''), handoffTool('h1')]],
 		['a received handoff', [assistant('a1', '', { handoff: received('r1') })]]
@@ -579,6 +653,7 @@ describe('exactly-once placement', () => {
 		(id, n) => tool(id, { afterSegment: n % 4 === 3 ? undefined : (n % 4) - 1 + (n % 2) * 2 }),
 		(id) => jobTool(id),
 		(id) => askTool(id),
+		(id, n) => artifactTool(id, { toolId: `call${n % 2}` }),
 		(id) => handoffTool(id),
 		(id) => memory(id, 'm'),
 		(id) => memory(id),

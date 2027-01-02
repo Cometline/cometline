@@ -36,6 +36,15 @@ export function askTool(id: string, extra: Partial<Item<'tool'>> = {}): Item<'to
 	return tool(id, { toolName: 'ask_user', output: undefined, pending: true, ...extra });
 }
 
+export function artifactTool(id: string, extra: Partial<Item<'tool'>> = {}): Item<'tool'> {
+	return tool(id, {
+		toolName: 'render_artifact',
+		input: { title: 'Chart', html: '<p>Data</p>' },
+		output: 'Preview ready',
+		...extra
+	});
+}
+
 export function handoffTool(
 	id: string,
 	persona = 'kitty',

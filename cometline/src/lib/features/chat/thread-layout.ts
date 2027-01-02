@@ -1,7 +1,7 @@
 import type { ChatItem } from '#lib/types.js';
 import type { HandoffReply } from './parse-handoff-reply';
 import { getReasoningSegments } from './reasoning';
-import { recognizeTool, type ToolChatItem } from './special-tools';
+import { recognizeTool, type InlinePreview, type ToolChatItem } from './special-tools';
 
 type Item<T extends ChatItem['type']> = Extract<ChatItem, { type: T }>;
 type AssistantItem = Item<'assistant'>;
@@ -24,6 +24,11 @@ export interface HandoffChip {
 type UserItem = Item<'user'>;
 type StandaloneItem = Exclude<ChatItem, UserItem | AssistantItem>;
 
+export interface ArtifactPreview extends InlinePreview {
+	/** The first call for this preview, followed by any replays of the same call. */
+	tools: ToolChatItem[];
+}
+
 export interface AssistantLayout {
 	item: AssistantItem;
 	/** 1-based position among all assistant items, hidden ones included. */
@@ -31,6 +36,7 @@ export interface AssistantLayout {
 	timeline: TimelineEntry[];
 	grouped: boolean;
 	groupExpandedByDefault: boolean;
+	artifacts: ArtifactPreview[];
 	pinned: ToolChatItem[];
 	handoffs: HandoffChip[];
 	streaming: boolean;
@@ -108,6 +114,7 @@ interface Host {
 	tools: ToolChatItem[];
 	subagents: Item<'subagent'>[];
 	errors: Item<'error'>[];
+	artifacts: Map<string, ArtifactPreview>;
 	pinned: ToolChatItem[];
 	handoffs: HandoffChip[];
 	acceptsPinned: boolean;
@@ -122,8 +129,8 @@ interface DraftTurn {
 }
 
 /**
- * Places every item exactly once: in an assistant timeline, as a pinned card,
- * as a handoff chip, or in a row of its own. Entries that match `previous`
+ * Places every item exactly once: in an assistant timeline, as an artifact
+ * preview, a pinned card, or a handoff chip, or in a row of its own. Entries that match `previous`
  * keep their object identity.
  */
 export function layoutThread(
@@ -290,6 +297,7 @@ function assignItems(items: readonly ChatItem[]) {
 					tools: [],
 					subagents: [],
 					errors: [],
+					artifacts: new Map(),
 					pinned: [],
 					handoffs: item.handoff ? [{ reply: item.handoff, tool: null }] : [],
 					acceptsPinned: true
@@ -323,6 +331,15 @@ function assignItems(items: readonly ChatItem[]) {
 				} else if (special?.placement === 'pinned') {
 					if (host?.acceptsPinned) host.pinned.push(item);
 					else standalone(item, continuation);
+				} else if (special?.placement === 'preview' && host) {
+					const shown = host.artifacts.get(special.preview.id);
+					if (shown) shown.tools.push(item);
+					else
+						host.artifacts.set(special.preview.id, {
+							...special.preview,
+							tools: [item]
+						});
+					host.acceptsPinned = false;
 				} else if (host) {
 					host.tools.push(item);
 					host.acceptsPinned = false;
@@ -367,6 +384,7 @@ function hasContent(layout: AssistantLayout) {
 		layout.hasText ||
 		(layout.item.images?.length ?? 0) > 0 ||
 		layout.timeline.length > 0 ||
+		layout.artifacts.length > 0 ||
 		layout.pinned.length > 0 ||
 		layout.handoffs.length > 0
 	);
@@ -389,6 +407,16 @@ function layoutAssistant(
 		),
 		grouped,
 		groupExpandedByDefault: streaming || !hasText,
+		artifacts: reuseList(
+			prior?.artifacts,
+			[...host.artifacts.values()].map((artifact, i) => {
+				const before = prior?.artifacts[i];
+				return reuse(before, {
+					...artifact,
+					tools: reuseList(before?.tools, artifact.tools)
+				});
+			})
+		),
 		pinned: reuseList(prior?.pinned, host.pinned),
 		handoffs: reuseList(
 			prior?.handoffs,

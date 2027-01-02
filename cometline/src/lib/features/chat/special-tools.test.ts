@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { askTool, handoffTool, jobTool, tool, user } from './chat-items.test-helper';
+import { artifactTool, askTool, handoffTool, jobTool, tool, user } from './chat-items.test-helper';
 import {
 	latestTool,
 	recognizeTool,
@@ -19,6 +19,11 @@ describe('recognizeTool', () => {
 		expect(recognizeTool(jobTool('j'))).toEqual({ kind: 'job-proposal', placement: 'pinned' });
 		expect(recognizeTool(askTool('q'))).toEqual({ kind: 'ask-user', placement: 'pinned' });
 		expect(recognizeTool(todos('d', 'x'))).toEqual({ kind: 'todos', placement: 'inline' });
+		expect(recognizeTool(artifactTool('p', { toolId: 'call' }))).toEqual({
+			kind: 'artifact',
+			placement: 'preview',
+			preview: { id: 'call', title: 'Chart', html: '<p>Data</p>' }
+		});
 		expect(recognizeTool(handoffTool('h'))).toEqual({
 			kind: 'handoff',
 			placement: 'chip',
@@ -34,6 +39,8 @@ describe('recognizeTool', () => {
 		askTool('q', { pending: false }),
 		askTool('q', { error: 'x' }),
 		{ ...todos('d', 'x'), pending: true },
+		artifactTool('p', { input: '{"title":"a","html":"b"}' }),
+		artifactTool('p', { input: { title: 'a', html: 1 } }),
 		handoffTool('h', 'kitty', { pending: true }),
 		handoffTool('h', 'kitty', { output: undefined }),
 		handoffTool('h', 'kitty', { output: '{"session_id":"chat"}' }),
