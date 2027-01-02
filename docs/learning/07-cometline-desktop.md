@@ -5,11 +5,11 @@
 
 ## Purpose
 
-The Electron layer owns work the browser sandbox cannot do. That work is process management, file access, native dialogs, auto-update, and OS integration.
+The browser sandbox limits what a web page can do. When the desktop app needs to start a process, read a file, or install an update, Electron handles that work.
 
-A **sandbox** here is the limit on what a web page can do. A **native dialog** is a system window, such as a file picker. **OS integration** means operating-system features, such as login items and the tray icon.
+Electron also opens native dialogs such as the system file picker. It works with the operating system to show a tray icon and let you start the app at login.
 
-The SvelteKit renderer is a web app. It talks to CometMind over HTTP. It talks to Electron over IPC. The **renderer** is the page the user sees. **IPC** means inter-process communication. It is the message channel between the page and Electron main.
+The page you see runs as a SvelteKit web app in the renderer. It sends HTTP requests to CometMind and uses inter-process communication (IPC) to exchange messages with Electron’s main process.
 
 ## Three-process model
 
@@ -31,13 +31,13 @@ The SvelteKit renderer is a web app. It talks to CometMind over HTTP. It talks t
          └──── BrowserWindow ─┘
 ```
 
-**Main** is the Electron Node.js process. The **sidecar** is the CometMind program that Electron starts beside itself. **Chromium** is the browser engine inside Electron. **Node** is the JavaScript runtime that can read files and start processes. The renderer must not use Node. **SSE** means Server-Sent Events. The server pushes events on one open connection. A **preload** script runs before the page and exposes a small API.
+Electron’s **main process** uses Node.js to read files and start programs, including the CometMind **sidecar**. The renderer runs in Chromium, Electron’s browser engine, and must not use Node directly. Before the page loads, a **preload** script gives it a small API for calls to the main process. To receive live updates from CometMind, the page keeps an HTTP connection open for Server-Sent Events (SSE).
 
 ## Security posture
 
-**Posture** means the security rules this app chooses.
+Even if a page script needs to open a file picker, it should never have direct access to Node.
 
-`BrowserWindow` webPreferences are set in `electron/src/domains/windows.ts`. **webPreferences** are the security settings for that window.
+To see how Electron enforces this rule, check the **webPreferences** for `BrowserWindow` in `electron/src/domains/windows.ts`.
 
 | Setting            | Value                     | Why                        |
 | ------------------ | ------------------------- | -------------------------- |
@@ -45,45 +45,45 @@ The SvelteKit renderer is a web app. It talks to CometMind over HTTP. It talks t
 | `nodeIntegration`  | `false`                   | No `require()` in the renderer |
 | Preload only       | `electron/src/preload.ts` | Only a small API is exposed |
 
-**contextIsolation** keeps page scripts away from Electron objects. The page sees only what preload exposes.
+With **contextIsolation** enabled, page scripts cannot access Electron objects directly. They can use only the methods the preload script exposes.
 
-Native access goes only through `window.electronAPI`. `electron/src/app.ts` is only the entrypoint. `electron/src/domains/runtime.ts` connects the domains. Those domains cover the sidecar lifecycle, settings, IPC, and windows. They also cover the updater, the terminal, personas, screen capture, and the workspace watcher.
+All native requests go through `window.electronAPI`. To trace one, start in `electron/src/domains/runtime.ts` rather than `electron/src/app.ts`, which only starts the app. The runtime connects the modules that manage the sidecar, settings, IPC, windows, and updates. It also connects the terminal, personas, screen capture, and the workspace watcher.
 
-A **persona** is one assistant character, and one space. A **workspace** is one project folder. `selectSpace` writes `app.personaId` only. It does not move a running session.
+Each assistant persona has its own space. When you switch spaces, `selectSpace` updates only `app.personaId`. It does not move a running session or change the workspace, the project folder the app uses.
 
 ## Preload bridge
 
-`electron/src/preload.ts` calls `contextBridge.exposeInMainWorld('electronAPI', { ... })`. The `ElectronAPI` type lives in `electron/src/shared/api.ts`.
+Before the page loads, `electron/src/preload.ts` calls `contextBridge.exposeInMainWorld('electronAPI', { ... })`.
 
-**contextBridge** is the Electron API that exposes a limited object to the page.
+Through **contextBridge**, Electron shares a limited set of methods with the page. You can check their signatures in the `ElectronAPI` type in `electron/src/shared/api.ts`.
 
-The renderer checks `window.electronAPI` before it calls a method. That check lets `pnpm run dev` work in a normal browser, with no Electron.
+The renderer checks for `window.electronAPI` before calling a method. That way, you can also use `pnpm run dev` in a normal browser without Electron.
 
 ## IPC contract
 
-A few names in the table need a short note. **Debounced** means the app waits briefly, then runs once. **Traffic lights** are the red, yellow, and green window buttons on macOS. **Sparkle** is a macOS update library. A **side effect** is a follow-up action after save, such as reload. A **renderer surface** is a part of the UI that shows workspace data.
+Most of the methods below let the renderer ask Electron for help with desktop tasks. For example, when several files change at once, the workspace watcher waits briefly and refreshes the affected parts of the UI once. This avoids a separate refresh for every change.
 
 | Method                                                                    | Purpose                                              |
 | ------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `restartCometMind()`                                                      | Full sidecar restart. Rare. Used mainly for host or port. |
+| `restartCometMind()`                                                      | Restart the entire sidecar, usually only after a host or port change. |
 | `getWorkspacePath()` / `selectWorkspacePath()` / `setWorkspacePath(path)` | Workspace path management                            |
-| `getProviderSettings()` / `saveProviderSettings(settings)`                | Read and write settings. Merge and split the two files. Apply side effects. |
+| `getProviderSettings()` / `saveProviderSettings(settings)`                | Merge the two files on read, split them on save, and apply changes such as a reload. |
 | `fetchProviderModels(config)`                                             | Model list for providers that use an API key         |
 | Codex / xAI auth helpers                                                  | Subscription session sign-in, or auth path discovery |
 | MCP OAuth                                                                 | CometMind HTTP OAuth flow, not Electron IPC          |
 | `readCursorMcpConfig()`                                                   | Import a Cursor-style MCP config                     |
 | `notifyJob()`                                                             | Desktop notifications for job changes                |
-| `watchWorkspace()` / `onWorkspaceChanged()`                               | Debounced refresh of renderer surfaces after outside file or Git changes |
+| `watchWorkspace()` / `onWorkspaceChanged()`                               | Debounce UI refreshes after external file or Git changes. |
 | Screen-capture access / preference methods                                | Read permission state and open OS settings           |
-| `setSidebarOpen(payload)`                                                 | macOS traffic-light animation                        |
+| `setSidebarOpen(payload)`                                                 | Animate the red, yellow, and green window buttons (traffic lights) on macOS. |
 | `getFullScreen()` / `onFullScreenChange`                                  | Sync full-screen window state                        |
 | `getAppVersion()`                                                         | Version string                                       |
-| `checkForUpdates()` / `installUpdate()`                                   | Sparkle and electron-updater                         |
+| `checkForUpdates()` / `installUpdate()`                                   | Check for and install updates with the Sparkle library for macOS and electron-updater. |
 | `setOpenAtLogin(enabled)`                                                 | macOS login item                                     |
 
-**OAuth** is a browser login flow. The user approves access, and the app receives a token. **MCP** means Model Context Protocol. It connects outside tool servers.
+Authorization for external tool servers that use the Model Context Protocol (MCP) takes a different path. CometMind handles OAuth over HTTP rather than Electron IPC. You approve access in your browser, and the app receives a token.
 
-The stable renderer contract lives in `electron/src/shared/api.ts` and `electron/src/preload.ts`. Handler composition lives in `electron/src/domains/runtime-ipc.ts`. Channel registration lives in `electron/src/domains/ipc.ts`. Prefer those modules. Do not rely on line-number maps.
+To trace an IPC call, start with the stable renderer contract in `electron/src/shared/api.ts` and `electron/src/preload.ts`. Then follow how `electron/src/domains/runtime-ipc.ts` connects the handlers and `electron/src/domains/ipc.ts` registers the channels. Use these module names rather than line numbers, which can change.
 
 ## Sidecar lifecycle
 
@@ -94,7 +94,7 @@ Development:  ../cometmind/dist/cometmind (built by make dev)
 Production:   extraResources/cometmind (bundled by electron-builder)
 ```
 
-**extraResources** is the electron-builder folder for files shipped beside the app. **electron-builder** is the tool that packages the desktop app.
+When electron-builder packages the desktop app, it uses **extraResources** to include the CometMind binary alongside the app.
 
 ### Start sequence
 
@@ -104,7 +104,7 @@ spawn(cometmind, ["serve", "--port", "7700", "--watch-parent"])
   → mark runtime as connected
 ```
 
-`--watch-parent` makes the sidecar exit if Electron main dies. It does not take a parent process id as an argument. A **process id** is the number the operating system gives a running program.
+With `--watch-parent`, the sidecar exits if Electron’s main process stops. The flag takes no argument, so leave out the parent process id (the number the operating system assigns to Electron’s main process).
 
 ### Stop sequence
 
@@ -114,18 +114,18 @@ SIGTERM sidecar
   → resolve stop promise
 ```
 
-**SIGTERM** is the signal that asks a process to exit. The stop code must wait for that exit. Port 7700 must be free before a restart. The SQLite WAL lock must also be released. **SQLite** is the local database. **WAL** means write-ahead log. SQLite uses it while writing. If a new sidecar starts before the old one exits, the connection fails.
+Electron sends **SIGTERM** to ask the sidecar to stop, then waits for it to exit. The old process must free port 7700 and release the lock on the local SQLite database’s write-ahead log (WAL). SQLite uses this log when it writes data. If the new sidecar starts too soon, the connection fails.
 
 ### Reload vs restart vs gateway recycle
 
 | Change class                                                                                                    | Behavior                                                |
 | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Almost all runtime settings (providers, memory, MCP, ACP/harness, storage cleanup, jobs reconcile, autonomy, and more) | In-place `Runtime.Reload`. The chat turn can continue. |
-| `cometmind.gateway.*` (Discord token or env)                                                                    | Recycle the gateway process only. Main `serve` stays up. |
-| Listen host or port (the process bind)                                                                          | Full restart of the main sidecar                        |
+| Most runtime settings, including providers, memory, MCP, ACP/harness, storage cleanup, jobs, and autonomy | `Runtime.Reload` applies changes in place, so the process keeps running and the chat turn can continue. |
+| `cometmind.gateway.*` (Discord token or env) | Stop and restart only the gateway (a recycle). The main `serve` process keeps running. |
+| The host address or port the server listens on (the process bind) | Restart the main sidecar. |
 | Desktop-only fields (`appearance`, `shortcuts`, `app`)                                                          | CometMind does not apply these. Only Electron handles them. |
 
-**In place** means the running process loads the new settings and does not exit. **Recycle** means stop that one process and start it again. **Bind** means the address and port the server listens on. **ACP** is the coding-harness setting. A **harness** is an outside coding program. **Reconcile** means the jobs worker checks the queue on its interval. **Autonomy** means jobs can start with no new user message.
+For example, you can switch the external coding program (the ACP harness) without restarting CometMind. You can also change the jobs reconcile interval to control how often the worker checks the queue, or enable autonomy so jobs can start without a new user message.
 
 A manual `restartCometMind()` IPC call still forces a full restart. Details are in the Restart Rules section of [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md).
 
@@ -138,11 +138,11 @@ A manual `restartCometMind()` IPC call still forces a full restart. Details are 
 | `~/.cometmind/cometline-settings.json` | Runtime settings: providers and `cometmind.*` (ACP, MCP, memory, jobs, gateway, and more). Mode `0600`.         |
 | `~/.cometmind/cometline-desktop.json`  | Desktop UI: `appearance`, `shortcuts`, `app`, plus a stamped `systemPromptPath`. `patch_settings` rejects these keys. `save_persona` is the exception: Orb writes another persona into `app.personas`. |
 
-**Mode `0600`** means only the file owner can read and write the file. **Stamped** means the app writes `systemPromptPath` into that file.
+Electron writes `systemPromptPath` into the desktop file. It protects the runtime file with mode `0600`, so only the file owner can read and write it.
 
-Electron merges both files for the Settings UI. On every write, it splits them again.
+When you open Settings, Electron combines the two files into one view. When you save, it splits the settings between the files again.
 
-The first read of an old settings JSON file moves desktop keys into the desktop file. That old file held both runtime and desktop settings. This migration is idempotent. **Idempotent** means running it again does not change the result. A **migration** updates old data to the current shape. CometMind loads only the runtime file. If that file is missing, CometMind creates it from defaults.
+Older versions kept both groups of settings in one JSON file. The first time Electron reads that file, it moves the desktop keys into the desktop file. This migration is idempotent: running it again leaves the result unchanged. CometMind reads only the runtime file and creates it with default values if it’s missing.
 
 ### Save flow
 
@@ -156,13 +156,13 @@ Renderer draft → saveProviderSettings IPC
   → renderer reconnects only when a full restart was requested
 ```
 
-A **blob** here means the full settings object. **Normalize** means rewrite values into one standard shape. **Classify** means choose reload, gateway recycle, or full restart.
+Before writing either file, Electron normalizes the full settings object (the blob) so its values follow a common format. The classification rules then determine whether to reload settings, restart just the gateway, or restart the entire sidecar.
 
-An outside writer of `~/.cometmind/cometline-desktop.json` does not leave an open window stale until refresh. `watchSettingsFile` in `electron/src/domains/runtime.ts` watches that file. A change is read and sent on the existing `onProviderSettingsChanged` broadcast. The layout applies it with `settingsStore.apply`. A missing file waits for the next launch. It is not an error.
+If another program edits `~/.cometmind/cometline-desktop.json`, you don’t have to refresh the window. `watchSettingsFile` in `electron/src/domains/runtime.ts` detects the change, reads the file, and broadcasts the new settings through `onProviderSettingsChanged`. The layout applies them with `settingsStore.apply`. If the file is missing, the app waits until the next launch without reporting an error.
 
 ### Normalization
 
-`electron/src/domains/settings.ts` and `settings/schema.ts` both normalize settings. Electron is authoritative on save. The renderer checks values when it loads them. **Authoritative** means the copy Electron writes is the one that counts.
+Both `electron/src/domains/settings.ts` and `settings/schema.ts` normalize settings. The renderer checks values when it loads them, but Electron makes the final decision about which values to save.
 
 Split and merge helpers live in `electron/src/domains/settings-domain.ts`. Classify logic stays on the Go side, in `cometmind/internal/settingsapply/`.
 
@@ -176,23 +176,23 @@ Key sections:
 | desktop  | `shortcuts`                                           | Keyboard bindings                                                                |
 | desktop  | `app`                                                 | openAtLogin, intro completion, `personaId` (the open space), and more            |
 
-A **provider** is one model service configuration. Hero glow and caret trail are visual settings.
+To change how the app connects to a model service, edit its provider configuration. For visual effects such as the hero glow or caret trail, use the appearance settings instead.
 
 ## Model discovery
 
-Electron main owns model discovery. CometMind does not.
+Electron’s main process finds the available models for each provider. CometMind does not handle this step.
 
 | Provider method                | Discovery                                                            |
 | ------------------------------ | -------------------------------------------------------------------- |
-| `opencode-go`                  | Hardcoded list                                                       |
+| `opencode-go`                  | Uses a list built into the source code instead of fetching it over the network. |
 | `anthropic`                    | `GET {baseURL}/v1/models` with header `x-api-key`                    |
-| `openai` / `openai-compatible` | `GET {baseURL}/models` with a bearer token                           |
+| `openai` / `openai-compatible` | Sends a secret bearer token with `GET {baseURL}/models` to prove access. |
 | `codex`                        | ChatGPT subscription session (`~/.codex/auth.json` or `$CODEX_HOME`) |
-| `xai`                          | Borrowed Grok session (`~/.cometmind/xai/auth.json`)                 |
+| `xai`                          | Reuses the local Grok session (`~/.cometmind/xai/auth.json`). |
 
-**Hardcoded** means the list is written in the source. It is not fetched from the network. A **bearer** token is a secret sent with the request to prove access. **Borrowed** means the token comes from the local Grok login. It is not an API key.
+For example, if you’ve already signed in to Grok locally, xAI can use that session’s token instead of an API key.
 
-The Settings UI calls `fetchProviderModels` IPC for API-key providers. Codex and xAI use their own auth IPC. A transient fetch retries four times, then stops. Models typed by hand live on that provider's `manualModels` and survive the next fetch.
+For providers that use API keys, Settings calls `fetchProviderModels` over IPC. Codex and xAI have their own authentication calls. If a temporary error interrupts a fetch, the app retries four times before stopping. Models you enter by hand stay in the provider’s `manualModels` list after the next fetch.
 
 ## Workspace management
 
@@ -208,7 +208,7 @@ setWorkspacePath(path):
   → renderer reloads session list
 ```
 
-**Persist** means save to disk. **env** means an environment variable. That is a value set outside the program.
+To set the workspace from outside the app, define the `COMETMIND_WORKSPACE_PATH` environment variable before launch. It takes priority over the path the app saved to disk in `cometline-workspace.json`.
 
 ## Logs and other paths
 
@@ -216,14 +216,14 @@ setWorkspacePath(path):
 | ----------------------------------------- | ----------------------------------------- |
 | `~/.cometmind/logs/cometline.log`         | Main sidecar log. At 10MB it rotates to `.log.1`. |
 | `~/.cometmind/logs/cometline-gateway.log` | Discord gateway log                       |
-| `~/.cometmind/tool-output/`               | Spilled tool output                       |
+| `~/.cometmind/tool-output/`               | Full results that were too large to show in chat |
 | `~/.cometmind/agent-tmp/`                 | Shared temporary files for the agent      |
 
-**Rotate** means rename the full log to `.log.1` and start a new log. **Spilled** tool output is text that was too large for the tool result. The full text is saved in this folder.
+When the main log reaches 10MB, the app renames it to `.log.1` and starts a new log. If a tool result looks incomplete, check the tool output folder for the full text.
 
 ## Production URL scheme
 
-The packaged app registers the custom protocol `app://bundle`. A **protocol** here is the `app://` name at the start of a URL.
+The packaged app registers `app://bundle` so Electron can use the `app://` protocol to load pages and files from the bundle.
 
 ```text
 app://bundle/index.html     → SPA entry
@@ -231,18 +231,16 @@ app://bundle/_app/...       → static assets
 Fallback to index.html for client-side routes (/session/{id})
 ```
 
-**SPA** means single-page app. The package is one HTML page. The client changes the route. **Static assets** are built files such as scripts and styles. **Fallback** means an unknown path still returns `index.html`.
+The desktop UI runs as a single-page app (SPA). It loads one HTML page, then changes routes in the browser. Scripts and styles load as static files. If a URL does not match a file, Electron returns `index.html` so the client can handle the route.
 
-Without that fallback, reloading a session URL in the packaged app returns 404.
+Without this fallback, reloading a session URL in the packaged app would return 404.
 
 ## Auto-update
 
-- On macOS, updates use electron-updater and notarization.
-- The IPC methods are `checkForUpdates` and `installUpdate`.
-- `UpdateButton.svelte` draws the update control over the page.
-- Update state is pushed to the renderer through the `onUpdateState` callback.
-
-**Notarization** is Apple's check of the app before a user opens it. A **callback** is a function Electron calls when the state changes.
+- On macOS, updates use electron-updater and Apple’s notarization process, which checks the app before you open it.
+- The renderer calls `checkForUpdates` and `installUpdate` over IPC.
+- `UpdateButton.svelte` displays the update control over the page.
+- Whenever the update state changes, Electron calls `onUpdateState` to notify the renderer.
 
 ## Native macOS features
 
@@ -250,10 +248,8 @@ Without that fallback, reloading a session URL in the packaged app returns 404.
 | ----------------------- | ---------------------------------------- |
 | Traffic light animation | Opening or closing the sidebar moves the window controls |
 | Hide on close           | The window hides instead of quitting     |
-| Tray icon               | Optional icon in the system tray         |
+| Tray icon               | Optionally show the app alongside the other status icons in the system tray. |
 | Login item              | `setOpenAtLogin`                         |
-
-The **system tray** is the row of small status icons on the desktop.
 
 ## Packaging pipeline
 
@@ -264,36 +260,36 @@ make package
   → electron-builder (DMG/ZIP)
 ```
 
-The `extraResources` field in `package.json` includes the sidecar binary. That binary stays outside the asar archive. **asar** is Electron's app archive.
+The `extraResources` field in `package.json` tells electron-builder to ship the sidecar binary outside Electron’s asar archive so it can run as a separate program.
 
-`pnpm run build:electron-main` runs `scripts/build-electron.mjs`. It bundles the ESM main-process source from `electron/src/main.ts` to `electron/dist/main.js`. It also bundles the TypeScript preload from `electron/src/preload.ts` to the CommonJS preload file that Electron loads.
+`pnpm run build:electron-main` runs `scripts/build-electron.mjs`. It combines the main process source files into one bundle, starting at `electron/src/main.ts` and writing the result to `electron/dist/main.js`. The source uses ESM, the modern JavaScript module format.
 
-**ESM** is the modern JavaScript module format. **CommonJS** is the older module format used by the preload. A **bundle** is one output file built from many source files.
+The same script builds a separate bundle from the TypeScript preload script at `electron/src/preload.ts`. For this file, Electron loads the older CommonJS module format.
 
 ## Electron concern map
 
-Prefer module and symbol names over line numbers.
+Use module and symbol names to find the code you need. Line numbers can change between releases.
 
 | Concern                                    | Where to look                                                                |
 | ------------------------------------------ | ---------------------------------------------------------------------------- |
-| ESM main entrypoint and composition        | `electron/src/main.ts`, `app.ts`, `domains/runtime.ts`                       |
-| Sidecar spawn / stop / health              | `domains/cometmind-lifecycle.ts`                                             |
+| Where the ESM main process starts and connects the modules | `electron/src/main.ts`, `app.ts`, `domains/runtime.ts` |
+| Starting, stopping, and checking the sidecar | `domains/cometmind-lifecycle.ts` |
 | Settings merge / split / normalize         | `domains/settings.ts`, `domains/settings-domain.ts`                          |
 | Outside desktop-settings write             | `watchSettingsFile` in `domains/runtime.ts`                                  |
 | Reload / restart / gateway apply           | `domains/runtime-ipc.ts`, `domains/cometmind-lifecycle.ts`                   |
 | Workspace                                  | `domains/settings.ts`, `domains/runtime-ipc.ts`                              |
 | Model discovery and subscription auth      | `domains/provider-auth.ts`                                                   |
-| Ollama health, model management, and pulls | `services/ollama.ts`                                                         |
+| Ollama health checks, model management, and downloads | `services/ollama.ts` |
 | Cursor `mcp.json` import                   | `domains/provider-auth.ts`, `domains/runtime-ipc.ts`                         |
 | Auto-updater                               | `domains/auto-updater.ts`                                                    |
 | Window / tray / traffic lights             | `domains/windows.ts`, `domains/app-menu-tray.ts`, `domains/window-chrome.ts` |
 | Preload and typed IPC contract             | `preload.ts`, `shared/api.ts`, `domains/ipc.ts`                              |
 
-**Composition** means how the main process connects its parts. **Spawn** means start a process. A **pull** here means download an Ollama model.
+To trace a model pull, for example, start in the Ollama service to see how it downloads the model. To see how Electron starts the sidecar, follow the lifecycle module instead.
 
 ## Invariants
 
-An **invariant** is a rule that must stay true.
+When you change the desktop shell, check that these rules still hold. The second column shows what can go wrong if you break one.
 
 | Rule                                             | If broken                   |
 | ------------------------------------------------ | --------------------------- |
