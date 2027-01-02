@@ -104,6 +104,14 @@ type Deps struct {
 	Events *event.Hub
 	// Config selects the model that refines titles. Nil keeps plain titles.
 	Config *config.Config
+	// Supervisor tracks follow-up turns so shutdown can wait for them. It
+	// returns false once stopped. Optional.
+	Supervisor Supervisor
+}
+
+// Supervisor runs fn in the background and cancels its context on shutdown.
+type Supervisor interface {
+	Go(parent context.Context, fn func(context.Context)) bool
 }
 
 // Service runs at most one turn per session.
@@ -116,6 +124,7 @@ type Service struct {
 	events    *event.Hub
 	stream    *event.SessionHub
 	titler    func(ctx context.Context, message string) (string, error)
+	spawn     func(parent context.Context, fn func(context.Context)) bool
 
 	// mu makes admission, queueing and release one decision per process.
 	mu       sync.Mutex
@@ -146,6 +155,13 @@ func New(ctx context.Context, deps Deps) *Service {
 		active:    make(map[string]*hold),
 		queues:    make(map[string][]queued),
 		draining:  make(map[string]bool),
+		spawn: func(parent context.Context, fn func(context.Context)) bool {
+			go fn(parent)
+			return true
+		},
+	}
+	if deps.Supervisor != nil {
+		s.spawn = deps.Supervisor.Go
 	}
 	if deps.Config != nil {
 		s.titler = modelTitler(deps.Config)

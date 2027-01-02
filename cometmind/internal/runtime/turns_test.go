@@ -1,11 +1,16 @@
 package runtime
 
 import (
+	"context"
+	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Cometline/cometline/cometmind/internal/agent"
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 	"github.com/Cometline/cometline/cometmind/internal/session"
+	"github.com/Cometline/cometline/cometmind/internal/sqlite"
 	"github.com/Cometline/cometline/cometmind/internal/turn"
 )
 
@@ -60,5 +65,98 @@ func TestStartTurnsWiresRunnersToTheQueue(t *testing.T) {
 	inbox := build(turn.Inbox)
 	if inbox.MaxSteps != 5 || inbox.Registry == nil || !strings.Contains(inbox.SystemPrompt, "inbox note") {
 		t.Fatalf("inbox runner = %+v", inbox)
+	}
+}
+
+func TestTurnsNotifyReviewService(t *testing.T) {
+	ctx := context.Background()
+	rt, ws := modelRuntime(t, func(*http.Request, string) string { return stopStream })
+	turns := rt.StartTurns(ctx)
+	sess := dueSession(t, rt, ws, "seed")
+	if err := rt.Sessions.SetSkillReviewCounter(ctx, sess.ID, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := turns.Run(ctx, turn.Request{Session: sess, Message: turn.Message{Text: "direct"}}); err != nil {
+		t.Fatal(err)
+	}
+	waitForCounter(t, rt, sess.ID, 1)
+
+	turns.Notify(sess.ID, turn.Notice{Marker: "marker"})
+	waitForCounter(t, rt, sess.ID, 2)
+
+	exec, err := rt.turnRunner(turn.RunnerSpec{Session: sess, WorkspacePath: ws.Path, Mode: session.AgentModeAuto, Kind: turn.Inbox})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exec.(*agent.Runner).OnTurnFinished != nil {
+		t.Fatal("inbox turn must not notify the review service")
+	}
+}
+
+func TestCloseStopsFollowUpTurnAndReview(t *testing.T) {
+	ctx := context.Background()
+	reviews := make(chan string, 1)
+	started := make(chan struct{}, 1)
+	rt, ws := modelRuntime(t, func(r *http.Request, body string) string {
+		switch {
+		case strings.Contains(body, reviewMarker):
+			reviews <- body
+			<-r.Context().Done()
+		case strings.Contains(body, "blocked-follow-up"):
+			started <- struct{}{}
+			<-r.Context().Done()
+		}
+		return stopStream
+	})
+	turns := rt.StartTurns(ctx)
+
+	reviewed := dueSession(t, rt, ws, "reviewed")
+	if err := turns.Run(ctx, turn.Request{Session: reviewed, Message: turn.Message{Text: "go"}}); err != nil {
+		t.Fatal(err)
+	}
+	nextReview(t, reviews)
+
+	other := dueSession(t, rt, ws, "other")
+	turns.Notify(other.ID, turn.Notice{Marker: "marker", Nudge: "blocked-follow-up"})
+	select {
+	case <-started:
+	case <-time.After(10 * time.Second):
+		t.Fatal("follow-up did not start")
+	}
+
+	closed := make(chan error, 1)
+	go func() { closed <- rt.Close() }()
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Close() did not stop the follow-up and the review")
+	}
+
+	path, err := paths.DBPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := sqlite.Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	var leases int
+	if err := conn.QueryRow(`SELECT COUNT(*) FROM session_runs`).Scan(&leases); err != nil {
+		t.Fatal(err)
+	}
+	if leases != 0 {
+		t.Fatalf("%d leases left after Close()", leases)
+	}
+	children, err := session.New(conn).ListChildSessions(ctx, reviewed.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(children) != 0 {
+		t.Fatalf("review child left behind: %+v", children)
 	}
 }

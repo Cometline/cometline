@@ -206,11 +206,13 @@ func (s *Service) drainLocked(sessionID string) {
 		return
 	}
 	s.draining[sessionID] = true
-	go s.followUp(sessionID)
+	if !s.spawn(s.base, func(ctx context.Context) { s.followUp(ctx, sessionID) }) {
+		delete(s.draining, sessionID)
+	}
 }
 
-func (s *Service) followUp(sessionID string) {
-	t, err := s.prepareFollowUp(sessionID)
+func (s *Service) followUp(ctx context.Context, sessionID string) {
+	t, err := s.prepareFollowUp(ctx, sessionID)
 	s.mu.Lock()
 	delete(s.draining, sessionID)
 	if t == nil && (err == nil || errors.Is(err, ErrBusy)) {
@@ -236,8 +238,7 @@ func (s *Service) followUp(sessionID string) {
 
 // prepareFollowUp admits a turn for the next queued entry. It returns nil
 // when the queue emptied in the meantime.
-func (s *Service) prepareFollowUp(sessionID string) (*Turn, error) {
-	ctx := s.base
+func (s *Service) prepareFollowUp(ctx context.Context, sessionID string) (*Turn, error) {
 	sess, err := s.sessions.GetSession(ctx, sessionID)
 	if err != nil {
 		return nil, err

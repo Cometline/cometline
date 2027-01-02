@@ -18,15 +18,14 @@ func (r *Runtime) StartTurns(ctx context.Context) *turn.Service {
 		return r.turns
 	}
 	r.turns = turn.New(ctx, turn.Deps{
-		Sessions:  r.Sessions,
-		Leases:    runstate.New(r.DB),
-		NewRunner: r.turnRunner,
-		Jobs:      r.Jobs,
-		Events:    r.Events,
-		Config:    r.Config,
+		Sessions:   r.Sessions,
+		Leases:     runstate.New(r.DB),
+		NewRunner:  r.turnRunner,
+		Jobs:       r.Jobs,
+		Events:     r.Events,
+		Config:     r.Config,
+		Supervisor: r.workers,
 	})
-	r.ConsumeSteer = r.turns.Take
-	r.HasSteer = r.turns.HasQueued
 	r.isRunning = r.turns.Running
 	return r.turns
 }
@@ -42,6 +41,10 @@ func (r *Runtime) turnRunner(spec turn.RunnerSpec) (agent.TurnExecutor, error) {
 		runner, err = r.RunnerForInbox(spec.Session, spec.WorkspacePath, registry, spec.MaxSteps)
 	} else {
 		runner, err = r.runnerFor(spec.Session, spec.WorkspacePath, RunnerOptions{MaxSteps: spec.MaxSteps, AgentMode: spec.Mode})
+		if err == nil {
+			runner.ConsumeSteer = r.turns.Take
+			runner.HasSteer = r.turns.HasQueued
+		}
 	}
 	if err != nil {
 		return nil, err
