@@ -15,44 +15,29 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
+	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
 	"github.com/Cometline/cometline/cometmind/internal/tools"
+	"github.com/Cometline/cometline/cometmind/internal/turn"
 	"github.com/Cometline/cometline/cometmind/internal/usage"
 )
 
-type testRunGuard struct {
-	mu      sync.Mutex
-	running map[string]bool
-}
+type testFactory func(sess session.Session, workspacePath string, maxSteps int) (*agent.Runner, error)
 
-func newTestRunGuard() *testRunGuard {
-	return &testRunGuard{running: make(map[string]bool)}
-}
-
-func (g *testRunGuard) Start(parent context.Context, sessionID string) (context.Context, func(), error) {
-	g.mu.Lock()
-	if g.running[sessionID] {
-		g.mu.Unlock()
-		return nil, nil, fmt.Errorf("session %s already running", sessionID)
-	}
-	g.running[sessionID] = true
-	g.mu.Unlock()
-
-	ctx, cancel := context.WithCancel(parent)
-	finish := func() {
-		cancel()
-		g.mu.Lock()
-		delete(g.running, sessionID)
-		g.mu.Unlock()
-	}
-	return ctx, finish, nil
-}
-
-func (g *testRunGuard) Running(sessionID string) bool {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	return g.running[sessionID]
+func (fx workerFixture) turns(factory testFactory) *turn.Service {
+	return turn.New(context.Background(), turn.Deps{
+		Sessions: fx.sessions,
+		Leases:   fx.leases,
+		Jobs:     fx.jobs,
+		NewRunner: func(spec turn.RunnerSpec) (agent.TurnExecutor, error) {
+			runner, err := factory(spec.Session, spec.WorkspacePath, spec.MaxSteps)
+			if err != nil {
+				return nil, err
+			}
+			return runner, nil
+		},
+	})
 }
 
 type staticProvider struct{}
@@ -110,7 +95,9 @@ func (p *blockingProvider) Stream(ctx context.Context, req *cometsdk.Request) (<
 type workerFixture struct {
 	jobs     *jobs.Service
 	sessions *session.Service
+	leases   *runstate.Service
 	root     string
+	factory  *testFactory
 }
 
 func newWorkerFixture(t *testing.T) workerFixture {
@@ -125,27 +112,31 @@ func newWorkerFixture(t *testing.T) workerFixture {
 	return workerFixture{
 		jobs:     jobs.NewService(db, nil, nil),
 		sessions: session.New(db),
+		leases:   runstate.New(db),
+		factory:  new(testFactory),
 		root:     filepath.Join(dir, "workspace"),
 	}
 }
 
 func newWorker(t *testing.T, fx workerFixture, provider cometsdk.Provider, cfg config.AutonomousJobsConfig) *Worker {
 	t.Helper()
+	*fx.factory = func(sess session.Session, workspacePath string, maxSteps int) (*agent.Runner, error) {
+		registry := tools.NewRegistry(t.TempDir(), tools.RegistryOptions{Jobs: fx.jobs})
+		tools.RegisterJobTools(registry, tools.JobsDeps{Service: fx.jobs, SessionID: sess.ID})
+		return &agent.Runner{
+			Provider: provider,
+			Sessions: fx.sessions,
+			Registry: registry,
+			Jobs:     fx.jobs,
+			MaxSteps: maxSteps,
+		}, nil
+	}
 	return &Worker{
 		Jobs:     fx.jobs,
 		Sessions: fx.sessions,
-		NewRunner: func(sess session.Session, workspacePath string, maxSteps int) (*agent.Runner, error) {
-			registry := tools.NewRegistry(t.TempDir(), tools.RegistryOptions{Jobs: fx.jobs})
-			tools.RegisterJobTools(registry, tools.JobsDeps{Service: fx.jobs, SessionID: sess.ID})
-			return &agent.Runner{
-				Provider: provider,
-				Sessions: fx.sessions,
-				Registry: registry,
-				Jobs:     fx.jobs,
-				MaxSteps: maxSteps,
-			}, nil
-		},
-		Guard:             newTestRunGuard(),
+		Turns: fx.turns(func(sess session.Session, workspacePath string, maxSteps int) (*agent.Runner, error) {
+			return (*fx.factory)(sess, workspacePath, maxSteps)
+		}),
 		Config:            cfg,
 		DefaultModelID:    "test-model",
 		DefaultProviderID: "test-provider",
@@ -161,7 +152,7 @@ func TestWorkerRunsJobInOwningSpace(t *testing.T) {
 	}
 	w := newWorker(t, fx, &staticProvider{}, config.AutonomousJobsConfig{})
 	var owner string
-	w.NewRunner = func(sess session.Session, _ string, _ int) (*agent.Runner, error) {
+	(*fx.factory) = func(sess session.Session, _ string, _ int) (*agent.Runner, error) {
 		owner = sess.PersonaID
 		return nil, fmt.Errorf("stop before provider")
 	}
@@ -262,8 +253,8 @@ func TestWorkerRunJobReleasesWhenAgentDoesNotCompleteJob(t *testing.T) {
 	})
 	var runnerMaxSteps int
 	var runSessionID string
-	newRunner := w.NewRunner
-	w.NewRunner = func(sess session.Session, workspacePath string, maxSteps int) (*agent.Runner, error) {
+	newRunner := (*fx.factory)
+	(*fx.factory) = func(sess session.Session, workspacePath string, maxSteps int) (*agent.Runner, error) {
 		runnerMaxSteps = maxSteps
 		runSessionID = sess.ID
 		return newRunner(sess, workspacePath, maxSteps)
@@ -349,8 +340,8 @@ func TestWorkerRunJobDiscardsSessionWhenJobCompletes(t *testing.T) {
 		MaxStepsPerRun:      4,
 	})
 	var runSessionID string
-	newRunner := w.NewRunner
-	w.NewRunner = func(sess session.Session, workspacePath string, maxSteps int) (*agent.Runner, error) {
+	newRunner := (*fx.factory)
+	(*fx.factory) = func(sess session.Session, workspacePath string, maxSteps int) (*agent.Runner, error) {
 		runSessionID = sess.ID
 		return newRunner(sess, workspacePath, maxSteps)
 	}

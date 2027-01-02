@@ -38,6 +38,7 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
 	"github.com/Cometline/cometline/cometmind/internal/subagent"
 	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
+	"github.com/Cometline/cometline/cometmind/internal/turn"
 	"github.com/Cometline/cometline/cometmind/internal/usage"
 	"github.com/Cometline/cometline/cometmind/internal/wakeup"
 	"go.uber.org/zap"
@@ -83,6 +84,7 @@ type Runtime struct {
 	jobsChanged        chan struct{}
 	retentionChanged   chan struct{}
 	backupChanged      chan struct{}
+	turns              *turn.Service
 	autonomyWorker     *autonomy.Worker
 	inboxWorker        *inboxworker.Worker
 	workers            *supervisor

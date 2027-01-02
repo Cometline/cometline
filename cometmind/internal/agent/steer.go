@@ -12,7 +12,7 @@ import (
 // started because a queued item is waiting. The in-flight tool is not cancelled.
 const SteerSkipToolResult = "Skipped: read the new message first."
 
-// SteerConsumption is one popped queue item, already persisted by the server.
+// SteerConsumption is one popped queue item, already persisted by the turn lifecycle.
 // HandoffNudge is model context only. It is not a chat message.
 type SteerConsumption struct {
 	Applied      bool
