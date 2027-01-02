@@ -15,7 +15,7 @@ describe('settings route', () => {
 		runtime.get.mockRejectedValueOnce(new Error('down'));
 		runtime.get.mockResolvedValue({ settings: {}, revision: 'r1' });
 		render(Page);
-		expect(await screen.findByText('Waiting for CometMind...')).toBeTruthy();
+		expect(await screen.findByText('Settings are unavailable')).toBeTruthy();
 		expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
 		expect(
 			await screen.findByRole('button', { name: 'Save changes' }, { timeout: 5000 })

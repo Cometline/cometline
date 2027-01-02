@@ -44,5 +44,8 @@
 {:else if settingsStore.runtimeLoaded}
 	<SettingsPanel mode="window" onClose={closeSettingsWindow} />
 {:else}
-	<div class="settings-loading" role="status">Waiting for CometMind...</div>
+	<div class="settings-load-error" role="status">
+		<h1>Settings are unavailable</h1>
+		<p>Waiting for CometMind. Settings open here as soon as it responds.</p>
+	</div>
 {/if}
