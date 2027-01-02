@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -41,17 +42,20 @@ func init() {
 func runServe(_ *cobra.Command, _ []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	parentPID := originalParentPID()
 	if serveWatchParent {
 		watchCtx, cancel := context.WithCancel(ctx)
 		defer cancel()
-		watchParent(watchCtx, cancel)
+		watchParentPID(watchCtx, parentPID, cancel)
 		ctx = watchCtx
+	} else {
+		parentPID = 0
 	}
 	restart, err := serveOnce(ctx)
 	if err != nil || !restart || ctx.Err() != nil {
 		return err
 	}
-	return reexec()
+	return reexec(parentPID)
 }
 
 // serveOnce runs the server until ctx ends or a settings change asks for a
@@ -62,6 +66,13 @@ func serveOnce(parent context.Context) (restart bool, err error) {
 	hupCh := make(chan os.Signal, 1)
 	signal.Notify(hupCh, syscall.SIGHUP)
 	defer signal.Stop(hupCh)
+
+	// Claim the port first, so a second serve touches nothing the first owns.
+	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", servePort))
+	if err != nil {
+		return false, err
+	}
+	defer listener.Close()
 
 	if err := runtime.SeedSettings(); err != nil {
 		return false, err
@@ -90,7 +101,7 @@ func serveOnce(parent context.Context) (restart bool, err error) {
 
 	cleanupStartupSessions(ctx, rt)
 
-	gateways, err := rt.StartGateways(ctx, fmt.Sprintf("http://127.0.0.1:%d", servePort))
+	gateways, err := rt.StartGateways(ctx, "http://"+listener.Addr().String())
 	if err != nil {
 		return false, err
 	}
@@ -101,7 +112,7 @@ func serveOnce(parent context.Context) (restart bool, err error) {
 
 	startServeWorkers(ctx, rt)
 
-	err = listenAndServe(ctx, engine)
+	err = serveHTTP(ctx, listener, engine)
 	if restarting.Load() {
 		return true, nil
 	}
@@ -183,12 +194,11 @@ func startServeWorkers(ctx context.Context, rt *runtime.Runtime) {
 	rt.StartInboxWorker(ctx)
 }
 
-func listenAndServe(ctx context.Context, handler http.Handler) error {
+func serveHTTP(ctx context.Context, listener net.Listener, handler http.Handler) error {
 	// Event streams never end on their own; closing them lets shutdown finish.
 	streams, endStreams := context.WithCancel(context.Background())
 	defer endStreams()
 	httpServer := &http.Server{
-		Addr:              fmt.Sprintf("127.0.0.1:%d", servePort),
 		Handler:           endStreamsOn(streams, handler),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
@@ -196,7 +206,7 @@ func listenAndServe(ctx context.Context, handler http.Handler) error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		errCh <- httpServer.ListenAndServe()
+		errCh <- httpServer.Serve(listener)
 	}()
 
 	select {

@@ -153,3 +153,64 @@ func TestExecLauncher(t *testing.T) {
 	p.Stop()
 	<-p.Done()
 }
+
+type crashLauncher struct {
+	mu     sync.Mutex
+	starts []time.Time
+}
+
+func (l *crashLauncher) Start(string) (Process, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.starts = append(l.starts, time.Now())
+	p := &fakeProc{done: make(chan struct{})}
+	p.Stop()
+	return p, nil
+}
+
+func (l *crashLauncher) count() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.starts)
+}
+
+func TestCrashedGatewayRestartsWithBoundedBackoff(t *testing.T) {
+	src := &fakeSource{want: map[string]persona.Discord{"orb": {Enabled: true, BotToken: "a"}}}
+	l := &crashLauncher{}
+	s := New(src, l)
+	defer s.Close()
+	s.backoff = backoff{base: 5 * time.Millisecond, max: 10 * time.Millisecond, attempts: 3, stable: time.Hour}
+	if err := s.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for l.count() < 4 {
+		if time.Now().After(deadline) {
+			t.Fatalf("starts = %d", l.count())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	time.Sleep(60 * time.Millisecond)
+	if l.count() != 4 {
+		t.Fatalf("starts = %d, want the limit to hold", l.count())
+	}
+	if st := s.Status(); st[0].Running || !strings.Contains(st[0].Error, "cometline-gateway.log") {
+		t.Fatalf("status %+v", st)
+	}
+	if got := defaultBackoff.delay(20); got != time.Minute {
+		t.Fatalf("delay = %s", got)
+	}
+}
+
+func TestCloseCancelsPendingRestart(t *testing.T) {
+	src := &fakeSource{want: map[string]persona.Discord{"orb": {Enabled: true, BotToken: "a"}}}
+	l := &crashLauncher{}
+	s := New(src, l)
+	s.backoff = backoff{base: 50 * time.Millisecond, max: time.Second, attempts: 3, stable: time.Hour}
+	_ = s.Sync(t.Context())
+	s.Close()
+	time.Sleep(100 * time.Millisecond)
+	if l.count() != 1 {
+		t.Fatalf("starts = %d", l.count())
+	}
+}

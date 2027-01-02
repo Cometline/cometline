@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/Cometline/cometline/cometmind/internal/logging"
 	"github.com/Cometline/cometline/cometmind/internal/persona"
@@ -44,9 +45,13 @@ type Status struct {
 }
 
 type child struct {
-	config persona.Discord
-	proc   Process
-	err    string
+	config   persona.Discord
+	proc     Process
+	err      string
+	started  time.Time
+	failures int
+	// gone closes when the supervisor lets go of this child.
+	gone chan struct{}
 }
 
 func (c *child) running() bool {
@@ -61,12 +66,31 @@ func (c *child) running() bool {
 	}
 }
 
+// backoff bounds automatic restarts of a gateway that keeps exiting.
+type backoff struct {
+	base, max time.Duration
+	attempts  int
+	// stable is how long a gateway must run to clear its failures.
+	stable time.Duration
+}
+
+var defaultBackoff = backoff{base: time.Second, max: time.Minute, attempts: 5, stable: time.Minute}
+
+func (b backoff) delay(failures int) time.Duration {
+	d := b.base
+	for i := 0; i < failures && d < b.max; i++ {
+		d *= 2
+	}
+	return min(d, b.max)
+}
+
 // Supervisor reconciles running gateways with stored settings. Calls are
 // serialized.
 type Supervisor struct {
 	source   Source
 	launcher Launcher
 	getenv   func(string) string
+	backoff  backoff
 
 	mu       sync.Mutex
 	children map[string]*child
@@ -75,7 +99,7 @@ type Supervisor struct {
 
 // New returns a Supervisor that has started nothing.
 func New(source Source, launcher Launcher) *Supervisor {
-	return &Supervisor{source: source, launcher: launcher, getenv: os.Getenv, children: map[string]*child{}}
+	return &Supervisor{source: source, launcher: launcher, getenv: os.Getenv, backoff: defaultBackoff, children: map[string]*child{}}
 }
 
 // Sync runs exactly the enabled gateways. A gateway reads its settings once,
@@ -98,22 +122,68 @@ func (s *Supervisor) Sync(ctx context.Context) error {
 		if _, ok := s.children[id]; ok {
 			continue
 		}
-		c := &child{config: cfg}
+		c := &child{config: cfg, gone: make(chan struct{})}
 		s.children[id] = c
 		if !s.hasToken(cfg) {
 			c.err = "bot token is not configured"
 			logging.L().Warn("gateway.no_token", zap.String("persona", id))
 			continue
 		}
-		proc, err := s.launcher.Start(id)
-		if err != nil {
-			c.err = err.Error()
-			logging.L().Error("gateway.start_failed", zap.String("persona", id), zap.Error(err))
-			continue
-		}
-		c.proc = proc
+		s.launch(id, c)
 	}
 	return nil
+}
+
+func (s *Supervisor) launch(id string, c *child) {
+	c.proc, c.err = nil, ""
+	proc, err := s.launcher.Start(id)
+	if err != nil {
+		c.err = err.Error()
+		logging.L().Error("gateway.start_failed", zap.String("persona", id), zap.Error(err))
+		return
+	}
+	c.proc, c.started = proc, time.Now()
+	go s.watch(id, c, proc)
+}
+
+// watch restarts a gateway that exited on its own.
+func (s *Supervisor) watch(id string, c *child, proc Process) {
+	select {
+	case <-c.gone:
+		return
+	case <-proc.Done():
+	}
+	s.mu.Lock()
+	if s.children[id] != c {
+		s.mu.Unlock()
+		return
+	}
+	if time.Since(c.started) >= s.backoff.stable {
+		c.failures = 0
+	}
+	if c.failures >= s.backoff.attempts {
+		logging.L().Error("gateway.gave_up", zap.String("persona", id), zap.Int("attempts", c.failures))
+		s.mu.Unlock()
+		return
+	}
+	delay := s.backoff.delay(c.failures)
+	c.failures++
+	c.err = fmt.Sprintf("gateway exited; restarting in %s", delay.Round(time.Second))
+	s.mu.Unlock()
+	logging.L().Warn("gateway.exited", zap.String("persona", id), zap.Duration("restart_in", delay))
+
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-c.gone:
+		return
+	case <-timer.C:
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.children[id] == c {
+		s.launch(id, c)
+	}
 }
 
 func (s *Supervisor) hasToken(cfg persona.Discord) bool {
@@ -134,6 +204,7 @@ func (s *Supervisor) stopWhere(drop func(string, *child) bool) {
 			continue
 		}
 		delete(s.children, id)
+		close(c.gone)
 		if c.proc != nil {
 			wg.Go(c.proc.Stop)
 		}
