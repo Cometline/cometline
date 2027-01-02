@@ -397,6 +397,15 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 		});
 	}
 
+	/** True until this profile has stored desktop settings. Ask before initializing. */
+	function isFreshProfile() {
+		const runtime = readSettingsFile(fs, settingsPath());
+		return (
+			readSettingsFile(fs, desktopSettingsPath()).text === null &&
+			!['app', 'appearance', 'shortcuts'].some((key) => key in runtime.data)
+		);
+	}
+
 	function initializeProviderSettings() {
 		const snapshot = loadSettings();
 		persist(snapshot, snapshot.current, true);
@@ -615,6 +624,7 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 		filterExistingWorkspacePaths,
 		getWorkspacePath,
 		initializeProviderSettings,
+		isFreshProfile,
 		listRecentWorkspacePaths,
 		loadComposerHistoryEntries,
 		pruneWorkspaceStore,

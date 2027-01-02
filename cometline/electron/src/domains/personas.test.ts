@@ -151,6 +151,46 @@ async function content(id: string) {
 	return result.ok ? result.content : result.error;
 }
 
+describe('starter personas', () => {
+	it('treats only a profile without desktop settings as fresh', () => {
+		expect(settings.isFreshProfile()).toBe(false);
+		fs.rmSync(path.join(data, 'cometline-desktop.json'));
+		expect(settings.isFreshProfile()).toBe(true);
+		fs.writeFileSync(
+			path.join(data, 'cometline-settings.json'),
+			JSON.stringify({ app: { personaId: 'minako' } })
+		);
+		expect(settings.isFreshProfile()).toBe(false);
+	});
+
+	it('installs Minako and Souma beside Orb and lets the user delete them', async () => {
+		await personas.installStarterPersonas();
+		expect(createPersonaRoster(rows()).members.map(({ id }) => id)).toEqual([
+			'orb',
+			'minako',
+			'souma'
+		]);
+		expect(desktop().app.personaId).toBe('orb');
+		expect(row('minako')).toMatchObject({ avatarToken: 'f:minako:cobalt', job: '' });
+		expect(row('souma')).toMatchObject({ avatarToken: 'f:souma:cobalt', job: '' });
+		expect(soul('souma')).toBe('souma shipped soul\n');
+		expect(desktop().systemPromptPaths.minako).toBe(path.join(dir('minako'), 'SOUL.md'));
+
+		expect(await personas.deleteCustomPersona('souma')).toEqual({ ok: true });
+		expect(settings.isFreshProfile()).toBe(false);
+	});
+
+	it('keeps existing rows and skips a missing SOUL', async () => {
+		const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+		await personas.saveCustomPersona({ ...draft, name: 'Ren' });
+		fs.rmSync(path.join(home, 'shipped', 'SOUL.md'));
+		await personas.installStarterPersonas();
+		expect(rows().map(({ name }) => name)).toEqual(['Ren']);
+		expect(errors).toHaveBeenCalledOnce();
+		errors.mockRestore();
+	});
+});
+
 describe('persona profiles', () => {
 	it('writes files, prompt paths and broadcasts without touching other personas', async () => {
 		const saved = await personas.saveCustomPersona({

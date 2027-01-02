@@ -270,6 +270,25 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		}
 	}
 
+	/** Installs the shipped companions once, on a new profile. Later deletions stick. */
+	async function installStarterPersonas() {
+		const roster = createPersonaRoster(read().app.personas.custom);
+		for (const { id, name, avatarToken, canInstall } of roster.spaces) {
+			if (!canInstall) continue;
+			const soul = await readPersonaSoul(id);
+			const result = soul.ok
+				? await saveCustomPersona({
+						id,
+						name,
+						avatarToken,
+						soulMarkdown: soul.content,
+						installOnly: true
+					})
+				: soul;
+			if (!result.ok) console.error(`Could not install persona ${id}:`, result.error);
+		}
+	}
+
 	async function resetBuiltinPersona(id: unknown): Promise<DeleteCustomPersonaResult> {
 		const cleanId = normalizePersonaSlug(id);
 		if (!isBuiltinPersonaId(cleanId)) return { ok: false, error: 'Persona is not built in.' };
@@ -383,6 +402,7 @@ export function createPersonas(dependencies: PersonaDependencies) {
 	return {
 		listCustomPersonas: () => customPersonasFromSettings(read()),
 		deleteCustomPersona,
+		installStarterPersonas,
 		readPersonaAvatar,
 		readPersonaSoul,
 		resetBuiltinPersona,

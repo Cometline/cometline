@@ -451,7 +451,9 @@ export function initializeRuntime() {
 			applicationMenuTray.ensureTray();
 		}
 		let startupSettings: ProviderSettings;
+		let freshProfile: boolean;
 		try {
+			freshProfile = settingsDomain.isFreshProfile();
 			startupSettings = settingsDomain.initializeProviderSettings();
 		} catch {
 			dialog.showErrorBox(
@@ -460,6 +462,13 @@ export function initializeRuntime() {
 			);
 			app.exit(1);
 			return;
+		}
+		if (freshProfile) {
+			try {
+				await personas.installStarterPersonas();
+			} catch (error) {
+				console.error('Could not install starter personas:', error);
+			}
 		}
 		watchDesktopSettings();
 		cometMind.installCliShim();
