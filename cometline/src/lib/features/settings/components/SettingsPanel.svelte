@@ -20,7 +20,8 @@
 	import SettingsPanelPersonaSection from './settings-panel/SettingsPanelPersonaSection.svelte';
 	import SettingsPanelPersonaDialogs from './settings-panel/SettingsPanelPersonaDialogs.svelte';
 	import { onMount } from 'svelte';
-	import { refreshOrbSoulProposalPending } from '../orb-soul-proposal-client.svelte.js';
+	import { watchSoulReviews } from '../soul-reviews.svelte.js';
+	import { personaEditorBackend } from '../persona-editor-backend';
 	import { createSettingsController } from '../settings-controller.svelte';
 	import { createSettingsPanelController } from '../settings-panel-controller.svelte';
 	import { createSettingsPanelPersonaEditor } from '../settings-panel-persona-editor.svelte';
@@ -76,27 +77,14 @@
 		settingsController
 	});
 
-	const personaEditor = createSettingsPanelPersonaEditor({
-		getApp: () => settingsStore.settings.app,
-		patchPersonaPreferences: (id, changes, expected) =>
-			settingsStore.patchPersonaPreferences(id, changes, expected),
-		saveCustomPersona: panelController.saveCustomPersona,
-		deleteCustomPersona: panelController.deleteCustomPersona
-	});
+	const personaEditor = createSettingsPanelPersonaEditor(personaEditorBackend);
 
 	onMount(() => {
-		void refreshOrbSoulProposalPending();
-		const detachProposal = window.electronAPI?.onOrbSoulProposalChanged?.(() => {
-			void refreshOrbSoulProposalPending();
-			void personaEditor.checkPersonaEditorSoulStale();
-		});
-		const detachSettings = window.electronAPI?.onProviderSettingsChanged?.((settings) => {
-			void refreshOrbSoulProposalPending();
-			void personaEditor.refreshOpenProfile(settings.app);
-		});
+		const stopReviews = watchSoulReviews();
+		const stopEditor = personaEditor.watchExternalChanges();
 		return () => {
-			detachProposal?.();
-			detachSettings?.();
+			stopReviews();
+			stopEditor();
 		};
 	});
 

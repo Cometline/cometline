@@ -111,8 +111,6 @@ export function createSettingsPanelController(deps: SettingsPanelControllerDeps)
 		removeProvider: providers.removeProvider,
 		pickGatewayWorkspace: app.pickGatewayWorkspace,
 		persistMemoryEmbedding: persistence.persistMemoryEmbedding,
-		saveCustomPersona: persistence.saveCustomPersona,
-		deleteCustomPersona: persistence.deleteCustomPersona,
 		discardSettings: persistence.discardSettings,
 		selectSection: persistence.selectSection
 	};

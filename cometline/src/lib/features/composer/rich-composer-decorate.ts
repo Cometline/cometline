@@ -1,12 +1,12 @@
 import { isHttpUrl, fileMentionText } from '#lib/markdown/embed.js';
 import {
-	currentPersonaChoices,
 	makeChip,
 	makeSkillChip,
 	personaChipForLabel
 } from '#lib/features/composer/rich-composer-chips.js';
 import { pastedDisplayToken } from '#lib/features/composer/rich-composer-paste.js';
 import { personaMentionRegex } from '#lib/personas/people.js';
+import { personaRoster } from '#lib/personas/roster.svelte.js';
 
 export type DecorateOptions = { allowCaretEnd?: boolean };
 
@@ -218,7 +218,7 @@ export function skillifyEditor(
 }
 
 export function personifyEditor(editor: HTMLElement | null, opts?: DecorateOptions) {
-	const re = personaMentionRegex(currentPersonaChoices());
+	const re = personaMentionRegex(personaRoster.members);
 	if (!editor || !re) return;
 	const allowCaretEnd = opts?.allowCaretEnd ?? false;
 	const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);

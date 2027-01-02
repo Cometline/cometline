@@ -1,0 +1,13 @@
+{
+  "request": {
+    "id": "kitty",
+    "name": "Kitty",
+    "job": "merge a green PR",
+    "soul_markdown": "first"
+  },
+  "saved": {
+    "ok": true,
+    "persona": { "id": "kitty", "name": "Kitty", "job": "merge a green PR" }
+  },
+  "rejected": { "ok": false, "error": "Persona name is required." }
+}

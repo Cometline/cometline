@@ -42,6 +42,15 @@ describe('handoff reply card', () => {
 		expect(switchSpace).not.toHaveBeenCalled();
 	});
 
+	it.each([
+		['minako', 'Minako'],
+		['ghost', 'ghost']
+	])('names %s as %s and still draws an avatar', (personaId, name) => {
+		const { container } = render(Card, { handoff: { ...handoff, personaId } });
+		expect(screen.getByRole('button', { name: `Open conversation with ${name}` })).toBeTruthy();
+		expect(container.querySelector('svg')).toBeTruthy();
+	});
+
 	it.each(['completed', 'failed', 'cancelled'] as const)(
 		'opens the originating conversation for a %s handoff',
 		async (status) => {

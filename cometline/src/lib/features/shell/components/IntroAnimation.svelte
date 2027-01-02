@@ -67,12 +67,12 @@
 		>
 			<div class="glow" style:opacity={pose.glow}></div>
 			<div
-				class={['mark', { image: actor.image }]}
+				class={['mark', { image: actor.persona.hasImageAvatar }]}
 				style:transform="rotate({pose.rotate}deg) scale({pose.scaleX}, {pose.scaleY})"
 			>
 				<PersonaMark
-					avatarSrc={intro.avatarSrc(actor)}
-					avatarToken={actor.avatarToken}
+					avatarSrc={actor.persona.avatarSrc}
+					avatarToken={actor.persona.avatarToken}
 					seed={actor.id}
 					animated={!intro.still}
 					active={!intro.still && !intro.exit}
