@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsButton from '#lib/features/settings/components/SettingsButton.svelte';
 	import { ChevronDown, FolderOpen } from '@lucide/svelte';
 	import { tick } from 'svelte';
 	import { filterWorkspaceOptions } from '#lib/features/skills/slash-commands.js';
@@ -96,9 +97,8 @@
 			aria-readonly="true"
 			onclick={() => void togglePanel()}
 		/>
-		<button
-			type="button"
-			class="secondary icon-only"
+		<SettingsButton
+			class="icon-only"
 			{disabled}
 			aria-expanded={panelOpen}
 			aria-label={panelOpen ? 'Hide workspaces' : 'Show workspaces'}
@@ -107,7 +107,7 @@
 			<span class="chevron" class:expanded={panelOpen}>
 				<ChevronDown size={14} />
 			</span>
-		</button>
+		</SettingsButton>
 	</div>
 
 	{#if showCurrentShortcut && currentWorkspace}

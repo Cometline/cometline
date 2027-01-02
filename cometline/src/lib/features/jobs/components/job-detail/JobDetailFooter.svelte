@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsButton from '#lib/features/settings/components/SettingsButton.svelte';
 	import { Archive, RotateCcw, Trash2, RefreshCw } from '@lucide/svelte';
 	import type { JobResource } from '#lib/client/cometmind.js';
 
@@ -25,43 +26,28 @@
 
 <footer class="drawer-footer">
 	{#if isBlocked && !isArchived}
-		<button type="button" class="primary" disabled={saving} onclick={() => void onRetry?.(job)}>
+		<SettingsButton variant="primary" disabled={saving} onclick={() => void onRetry?.(job)}>
 			<RefreshCw size={14} />
 			Retry now
-		</button>
+		</SettingsButton>
 	{/if}
 	{#if job.status === 'done' && !isArchived}
-		<button
-			type="button"
-			class="secondary"
-			disabled={saving}
-			onclick={() => void onArchive?.(job)}
-		>
+		<SettingsButton disabled={saving} onclick={() => void onArchive?.(job)}>
 			<Archive size={14} />
 			Archive
-		</button>
+		</SettingsButton>
 	{/if}
 	{#if isArchived}
-		<button
-			type="button"
-			class="secondary"
-			disabled={saving}
-			onclick={() => void onUnarchive?.(job)}
-		>
+		<SettingsButton disabled={saving} onclick={() => void onUnarchive?.(job)}>
 			<RotateCcw size={14} />
 			Unarchive
-		</button>
+		</SettingsButton>
 	{/if}
 	{#if !isArchived}
-		<button
-			type="button"
-			class="secondary danger"
-			disabled={saving}
-			onclick={() => void onDelete?.(job)}
-		>
+		<SettingsButton variant="danger" disabled={saving} onclick={() => void onDelete?.(job)}>
 			<Trash2 size={14} />
 			Delete
-		</button>
+		</SettingsButton>
 	{/if}
 </footer>
 

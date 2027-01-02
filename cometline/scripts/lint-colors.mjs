@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import colors from 'color-name';
 import postcss from 'postcss';
 import { parse } from 'svelte/compiler';
+import { unstyled } from './lint-styles.mjs';
 
 const root = fileURLToPath(new URL('../src/', import.meta.url));
 const baseline = 'scripts/design-baseline.json';
@@ -220,15 +221,13 @@ function checkBaseline(base, allowed) {
 }
 
 export function scan() {
-	return readdirSync(root, { recursive: true, withFileTypes: true })
+	const files = readdirSync(root, { recursive: true, withFileTypes: true })
 		.filter((entry) => entry.isFile())
-		.flatMap((entry) => {
+		.map((entry) => {
 			const path = join(entry.parentPath, entry.name);
-			return inspect(
-				path.slice(root.length).replaceAll('\\', '/'),
-				readFileSync(path, 'utf8')
-			);
+			return [path.slice(root.length).replaceAll('\\', '/'), readFileSync(path, 'utf8')];
 		});
+	return [...files.flatMap(([file, source]) => inspect(file, source)), ...unstyled(files)];
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

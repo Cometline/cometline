@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsButton from '#lib/features/settings/components/SettingsButton.svelte';
 	import { fly, fade } from 'svelte/transition';
 	import { onMount } from 'svelte';
 	import { X } from '@lucide/svelte';
@@ -94,9 +95,9 @@
 				{mode === 'create' ? 'Create job' : (job?.description ?? 'Job')}
 			</h2>
 		</div>
-		<button type="button" class="secondary icon-only" aria-label="Close" onclick={onClose}>
+		<SettingsButton class="icon-only" aria-label="Close" onclick={onClose}>
 			<X size={16} />
-		</button>
+		</SettingsButton>
 	</header>
 
 	<div class="drawer-body scrollbar-none">
