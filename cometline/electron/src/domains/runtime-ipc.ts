@@ -94,6 +94,7 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 				body: typeof notification.body === 'string' ? notification.body : ''
 			}).show();
 		},
+		getClientToken: () => dependencies.cometMind.clientToken,
 		restartCometMind: async () => {
 			await dependencies.cometMind.stop();
 			dependencies.cometMind.start();

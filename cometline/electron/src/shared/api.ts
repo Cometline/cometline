@@ -4,6 +4,7 @@ import type { TerminalSnapshot } from '#lib/types.js';
 
 export interface ElectronAPI {
 	restartCometMind(): void;
+	getClientToken(): Promise<string>;
 	openExternal(url: string): Promise<boolean>;
 	copyMediaFile(sessionId: string, mediaId: string): Promise<CopyMediaFileResult>;
 	getDesktopSettings(): Promise<DesktopSettings>;

@@ -155,6 +155,7 @@ import type {
 	UsageSeriesResponse,
 	UsageEventsResponse
 } from '#lib/generated/cometmind-api/index.js';
+import { authHeaders } from './client-token';
 import { BASE_URL, CometMindApiError } from './transport';
 import { activeSpaceId } from '#lib/space-id.js';
 import { createSSEParser } from '#lib/sse/parser.js';
@@ -1363,8 +1364,11 @@ export interface MemoryReembedJob {
 
 async function memoryJSON<T>(path: string, init?: RequestInit): Promise<T> {
 	const res = await fetch(`${BASE_URL}${path}`, {
-		headers: { 'Content-Type': 'application/json' },
-		...init
+		...init,
+		headers: {
+			'Content-Type': 'application/json',
+			...(init?.method ? await authHeaders() : {})
+		}
 	});
 	if (!res.ok) {
 		const text = await res.text();

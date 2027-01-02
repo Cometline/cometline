@@ -1,6 +1,7 @@
 import * as api from '#lib/generated/cometmind-api/index.js';
 import type { MCPServerConfig } from '#lib/cometmind-settings.js';
 import type { ProviderConfig, ProviderSettings } from '#lib/types.js';
+import { authHeaders } from './client-token';
 import { BASE_URL, request } from './transport';
 
 /** The part of the settings document CometMind owns. */
@@ -86,7 +87,7 @@ export async function pullOllamaModel(
 ): Promise<api.OllamaPullEvent> {
 	const res = await fetch(`${BASE_URL}/api/v1/ollama/pulls`, {
 		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
+		headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
 		body: JSON.stringify(body)
 	});
 	if (!res.ok || !res.body) throw new Error(`Ollama pull failed: HTTP ${res.status}`);

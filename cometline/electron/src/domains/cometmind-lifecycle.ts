@@ -1,11 +1,15 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { Writable } from 'node:stream';
 import type { RuntimeContext } from './runtime-context.js';
 
 const COMETMIND_PORT = 7700;
 const HEALTH_URL = `http://127.0.0.1:${COMETMIND_PORT}/api/v1/health`;
+/** Descriptor the sidecar reads its client token from. */
+const CLIENT_TOKEN_FD = 3;
 const MAX_RETRIES = 50;
 const POLL_MS = 100;
 const RESPAWN_BASE_MS = 500;
@@ -25,6 +29,8 @@ export interface CometMindLifecycleDeps {
 }
 
 export interface CometMindLifecycle {
+	/** Authorizes this launch's windows to change runtime configuration. */
+	readonly clientToken: string;
 	installCliShim(): void;
 	start(): void;
 	stop(): Promise<void>;
@@ -77,6 +83,8 @@ function createRotatingLogWriter(logPath: string) {
 }
 
 export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMindLifecycle {
+	// Kept in memory only, so agent shell commands cannot read it.
+	const clientToken = randomBytes(32).toString('hex');
 	let process: ChildProcess | null = null;
 	let respawnTimer: NodeJS.Timeout | null = null;
 	let respawnAttempts = 0;
@@ -170,11 +178,23 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 			return;
 		}
 		const logStream = createRotatingLogWriter(deps.getLogPath());
-		const child = spawn(binary, ['serve', '--port', String(COMETMIND_PORT), '--watch-parent'], {
-			stdio: ['ignore', 'pipe', 'pipe'],
-			env: environment()
-		});
+		const child = spawn(
+			binary,
+			[
+				'serve',
+				'--port',
+				String(COMETMIND_PORT),
+				'--watch-parent',
+				'--client-token-fd',
+				String(CLIENT_TOKEN_FD)
+			],
+			{ stdio: ['ignore', 'pipe', 'pipe', 'pipe'], env: environment() }
+		);
 		process = child;
+		const tokenPipe = child.stdio[CLIENT_TOKEN_FD] as Writable | null;
+		// A sidecar that died early is reported by its exit handler.
+		tokenPipe?.on('error', () => {});
+		tokenPipe?.end(`${clientToken}\n`);
 		child.stdout?.on('data', (data: Buffer) => logStream.write(data));
 		child.stderr?.on('data', (data: Buffer) => logStream.write(data));
 		child.on('exit', (code) => {
@@ -249,6 +269,7 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 	}
 
 	return {
+		clientToken,
 		installCliShim() {
 			if (globalThis.process.platform === 'win32') return;
 			let binary = deps.resolveBinary();

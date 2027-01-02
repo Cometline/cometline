@@ -1,8 +1,11 @@
 import { client } from '#lib/generated/cometmind-api/client.gen.js';
+import { adoptTokenFromLocation, clientToken, needsOperatorToken } from './client-token';
 
 export const BASE_URL = 'http://127.0.0.1:7700';
 
-client.setConfig({ baseUrl: BASE_URL });
+adoptTokenFromLocation();
+// The generated client asks for this only on operations marked with security.
+client.setConfig({ baseUrl: BASE_URL, auth: async () => (await clientToken()) || undefined });
 
 export class CometMindApiError extends Error {
 	status: number;
@@ -27,5 +30,12 @@ export async function request<T>(pending: Promise<ApiResult<T>>): Promise<T> {
 		?.error;
 	const message = typeof detail === 'string' ? detail : detail?.message;
 	const code = typeof detail === 'string' ? '' : (detail?.code ?? '');
+	if (code === 'unauthenticated' && needsOperatorToken()) {
+		throw new CometMindApiError(
+			response.status,
+			code,
+			'Enter the client token from `cometmind token` in Settings → App.'
+		);
+	}
 	throw new CometMindApiError(response.status, code, message || `HTTP ${response.status}`);
 }

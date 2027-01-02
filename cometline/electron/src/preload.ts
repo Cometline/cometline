@@ -36,6 +36,7 @@ const subscribeSignal = (method: EventMethod, callback: () => void) => {
 
 const electronAPI: ElectronAPI = {
 	restartCometMind: () => send('restartCometMind'),
+	getClientToken: () => invoke('getClientToken'),
 	openExternal: (url) => invoke('openExternal', url),
 	copyMediaFile: (sessionId, mediaId) => invoke('copyMediaFile', sessionId, mediaId),
 	getWorkspacePath: () => invoke('getWorkspacePath'),

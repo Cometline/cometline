@@ -56,10 +56,14 @@ type CometMindLifecycle = ReturnType<typeof createCometMindLifecycle>;
 const MINI_WINDOW_PREWARM_DELAY_MS = 300;
 const MCP_WAKE_RECOVERY_URL = 'http://127.0.0.1:7700/api/v1/mcp/recovery-runs';
 
-function recoverMcpAfterWake() {
+function recoverMcpAfterWake(clientToken: string) {
 	const request = http.request(
 		MCP_WAKE_RECOVERY_URL,
-		{ method: 'POST', timeout: 3_000 },
+		{
+			method: 'POST',
+			timeout: 3_000,
+			headers: { Authorization: `Bearer ${clientToken}` }
+		},
 		(response) => {
 			response.resume();
 		}
@@ -448,7 +452,7 @@ export function initializeRuntime() {
 		app.on('second-instance', () => windows?.showMainWindow());
 		app.on('activate', () => windows?.handleAppActivate());
 		powerMonitor.on('resume', () => {
-			void recoverMcpAfterWake();
+			void recoverMcpAfterWake(cometMind.clientToken);
 		});
 	});
 

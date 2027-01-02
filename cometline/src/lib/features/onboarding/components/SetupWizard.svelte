@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ClientTokenField from '#lib/features/settings/components/ClientTokenField.svelte';
 	import { fade, scale } from 'svelte/transition';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
 	import {
@@ -44,6 +45,7 @@
 		/>
 
 		<div class="step-body scrollbar-none">
+			<ClientTokenField onlyWhenMissing />
 			{#if wizard.step === 'provider'}
 				<ProviderStep
 					providers={wizard.draft.providers}

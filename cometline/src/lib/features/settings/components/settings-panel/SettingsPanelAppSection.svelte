@@ -1,5 +1,6 @@
 <script lang="ts">
 	import SettingsButton from '../SettingsButton.svelte';
+	import ClientTokenField from '../ClientTokenField.svelte';
 	import {
 		Download,
 		FolderOpen,
@@ -16,6 +17,8 @@
 
 <section class="settings-panel-frame">
 	<div class="settings-panel-body">
+		<ClientTokenField />
+
 		<div class="settings-row align-start">
 			<div class="settings-row-copy">
 				<span class="settings-row-label">Workspace</span>

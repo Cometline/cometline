@@ -1,6 +1,7 @@
 import type { ElectronAPI } from './api.js';
 
 export const INVOKE_CHANNELS = {
+	getClientToken: 'cometline:get-client-token',
 	openExternal: 'cometline:open-external',
 	copyMediaFile: 'cometline:copy-media-file',
 	getWorkspacePath: 'cometline:get-workspace-path',
