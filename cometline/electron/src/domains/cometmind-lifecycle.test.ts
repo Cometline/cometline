@@ -59,17 +59,20 @@ it.skipIf(process.platform === 'win32')('reports a taken port and waits for a re
 	vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
 	dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cometline-sidecar-'));
 	const binary = path.join(dir, 'cometmind');
-	fs.writeFileSync(binary, '#!/bin/sh\nexit 98\n', { mode: 0o755 });
+	const tries = path.join(dir, 'tries');
+	fs.writeFileSync(binary, `#!/bin/sh\necho x >> "${tries}"\nexit 98\n`, { mode: 0o755 });
 	const onPortInUse = vi.fn();
 	const lifecycle = createCometMindLifecycle({
 		context: { shouldSuppressSidecarRespawn: () => false } as never,
 		resolveBinary: () => binary,
 		environment: () => ({ PATH: process.env.PATH }),
 		getLogPath: () => path.join(dir, 'log'),
-		onPortInUse
+		onPortInUse,
+		portRetryMs: 10
 	});
 	lifecycle.start();
 	await vi.waitFor(() => expect(onPortInUse).toHaveBeenCalledTimes(1), { timeout: 5000 });
+	expect(fs.readFileSync(tries, 'utf8').trim().split('\n')).toHaveLength(6);
 	expect(lifecycle.portInUse()).toBe(true);
 	expect(await lifecycle.waitForHealth()).toBe(false);
 	fs.writeFileSync(binary, '#!/bin/sh\nexec sleep 30\n', { mode: 0o755 });

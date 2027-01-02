@@ -28,6 +28,9 @@ func (r *Runtime) openPersonas(ctx context.Context) error {
 	home, _ := paths.Home()
 	r.Personas = persona.New(persona.NewSQLiteStore(r.DB))
 	r.syncFallbackSoul()
+	// Retention may prune the evidence before starters are considered.
+	used, err := r.Personas.UsedBefore(ctx)
+	r.usedBefore = used || err != nil
 	if err := r.Personas.ImportLegacy(ctx, persona.LegacySource{DataDir: dir, Home: home}); err != nil {
 		return err
 	}
@@ -51,7 +54,7 @@ func (r *Runtime) syncFallbackSoul() {
 func (r *Runtime) InstallStarterPersonas(ctx context.Context, desktopCreated bool) {
 	dir, err := paths.DataDir()
 	if err == nil {
-		err = r.Personas.InstallStarters(ctx, persona.ProfileSource{DataDir: dir, DesktopCreated: desktopCreated})
+		err = r.Personas.InstallStarters(ctx, persona.ProfileSource{DataDir: dir, DesktopCreated: desktopCreated, UsedBefore: r.usedBefore})
 	}
 	if err != nil {
 		logging.L().Error("persona.starters_failed", zap.Error(err))

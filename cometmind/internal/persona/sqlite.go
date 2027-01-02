@@ -144,3 +144,8 @@ func (t *sqlTx) State(key string) (int64, error) {
 func (t *sqlTx) SetState(key string, value int64) error {
 	return t.q.SetPersonaState(t.ctx, db.SetPersonaStateParams{Key: key, Value: value})
 }
+
+func (t *sqlTx) Used() (bool, error) {
+	v, err := t.q.HasRuntimeHistory(t.ctx)
+	return v != 0, err
+}

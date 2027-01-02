@@ -12,6 +12,8 @@ const HEALTH_URL = `http://127.0.0.1:${COMETMIND_PORT}/api/v1/health`;
 const CLIENT_TOKEN_FD = 3;
 /** Exit code of `cometmind serve` when another process holds the port. */
 const EXIT_PORT_IN_USE = 98;
+const PORT_RETRIES = 5;
+const PORT_RETRY_MS = 500;
 const MAX_RETRIES = 50;
 const POLL_MS = 100;
 const RESPAWN_BASE_MS = 500;
@@ -32,6 +34,7 @@ export interface CometMindLifecycleDeps {
 	createdDesktopSettings?(): boolean;
 	/** Called when another process holds the port. The sidecar stays down until `start`. */
 	onPortInUse?(): void;
+	portRetryMs?: number;
 }
 
 export interface CometMindLifecycle {
@@ -97,6 +100,7 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 	let respawnTimer: NodeJS.Timeout | null = null;
 	let respawnAttempts = 0;
 	let portInUse = false;
+	let portRetries = 0;
 
 	function cliBinDirs() {
 		const home = os.homedir();
@@ -180,6 +184,29 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 
 	function start() {
 		if (isRunning()) return;
+		if (respawnTimer) clearTimeout(respawnTimer);
+		respawnTimer = null;
+		portRetries = 0;
+		launch();
+	}
+
+	/** A sidecar from an earlier launch may still be releasing the port. */
+	function portTaken() {
+		if (deps.context.shouldSuppressSidecarRespawn()) return;
+		if (portRetries < PORT_RETRIES) {
+			portRetries += 1;
+			respawnTimer = setTimeout(() => {
+				respawnTimer = null;
+				if (!deps.context.shouldSuppressSidecarRespawn() && !isRunning()) launch();
+			}, deps.portRetryMs ?? PORT_RETRY_MS);
+			return;
+		}
+		portInUse = true;
+		console.error(`Port ${COMETMIND_PORT} is held by another process`);
+		deps.onPortInUse?.();
+	}
+
+	function launch() {
 		portInUse = false;
 		if (process && process.exitCode !== null) process = null;
 		const binary = deps.resolveBinary();
@@ -214,11 +241,10 @@ export function createCometMindLifecycle(deps: CometMindLifecycleDeps): CometMin
 			if (process === child) {
 				process = null;
 				if (code === EXIT_PORT_IN_USE) {
-					portInUse = true;
-					console.error(`Port ${COMETMIND_PORT} is held by another process`);
-					if (!deps.context.shouldSuppressSidecarRespawn()) deps.onPortInUse?.();
+					portTaken();
 					return;
 				}
+				portRetries = 0;
 				scheduleRespawn(`exit code ${code}`);
 			}
 		});

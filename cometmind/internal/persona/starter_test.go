@@ -6,6 +6,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/Cometline/cometline/cometmind/internal/session"
+	"github.com/Cometline/cometline/cometmind/internal/sqlite"
 )
 
 func writeIn(t *testing.T, dir, name, body string) {
@@ -82,5 +85,31 @@ func TestInstallStarters(t *testing.T) {
 	}
 	if got := must[string](t)(kept.PromptOr(ctx, "minako", "host")); got != "host" {
 		t.Fatalf("prompt = %q", got)
+	}
+}
+
+func TestInstallStartersSkipsUsedProfiles(t *testing.T) {
+	ctx := t.Context()
+	src := ProfileSource{DataDir: t.TempDir()}
+	conn, err := sqlite.Open(ctx, filepath.Join(src.DataDir, "p.db"))
+	ok(t, err)
+	defer conn.Close()
+	s := New(NewSQLiteStore(conn))
+	sessions := session.New(conn)
+	ws := must[session.Workspace](t)(sessions.EnsureWorkspace(ctx, src.DataDir))
+	if must[bool](t)(s.UsedBefore(ctx)) {
+		t.Fatal("a registered workspace counted as use")
+	}
+	must[session.Session](t)(sessions.NewSession(ctx, ws.ID, "m", "p"))
+	if !must[bool](t)(s.UsedBefore(ctx)) {
+		t.Fatal("a session did not count as use")
+	}
+	ok(t, s.InstallStarters(ctx, src))
+	pruned := newService(t)
+	ok(t, pruned.InstallStarters(ctx, ProfileSource{DataDir: src.DataDir, UsedBefore: true}))
+	for _, svc := range []*Service{s, pruned} {
+		if got := ids(must[Roster](t)(svc.Roster(ctx)).Members); !slices.Equal(got, []string{"orb"}) {
+			t.Fatalf("members = %v", got)
+		}
 	}
 }

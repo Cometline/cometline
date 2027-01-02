@@ -105,7 +105,7 @@ func WriteMetadata(mode string) error {
 		StartedAt:    time.Now().UTC().Format(time.RFC3339),
 		DataDir:      dataDir,
 		SettingsPath: settingsPath,
-		CmdArgs:      os.Args,
+		CmdArgs:      recordedArgs(os.Args),
 	}
 	data, err := json.MarshalIndent(meta, "", "  ")
 	if err != nil {

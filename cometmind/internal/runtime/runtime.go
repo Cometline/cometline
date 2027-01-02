@@ -69,6 +69,7 @@ type Runtime struct {
 	Curator          *skillcurator.Service
 	Personas         *persona.Service
 	options          Options
+	usedBefore       bool
 	Settings         *runtimesettings.Service
 	restart          func()
 	Scheduler        *scheduler.Service

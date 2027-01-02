@@ -95,6 +95,25 @@ func (q *Queries) GetPersonaState(ctx context.Context, key string) (int64, error
 	return value, err
 }
 
+const hasRuntimeHistory = `-- name: HasRuntimeHistory :one
+SELECT CAST(
+    EXISTS (SELECT 1 FROM sessions)
+    OR EXISTS (SELECT 1 FROM memories)
+    OR EXISTS (SELECT 1 FROM jobs)
+    OR EXISTS (SELECT 1 FROM scheduled_jobs)
+    OR EXISTS (SELECT 1 FROM inbox_messages)
+    OR EXISTS (SELECT 1 FROM session_media)
+    OR EXISTS (SELECT 1 FROM usage_events)
+AS INTEGER)
+`
+
+func (q *Queries) HasRuntimeHistory(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, hasRuntimeHistory)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const listPersonaPreferences = `-- name: ListPersonaPreferences :many
 SELECT persona_id, preferences FROM persona_preferences
 `

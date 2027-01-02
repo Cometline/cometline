@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { fade, fly, scale } from 'svelte/transition';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import ClientTokenField from '#lib/features/settings/components/ClientTokenField.svelte';
@@ -15,6 +16,7 @@
 	import DoneStep from './setup-wizard/DoneStep.svelte';
 
 	const wizard = createSetupWizardController();
+	onMount(wizard.personas.awaitRoster);
 	const motion = (ms: number) => (prefersReducedMotion.current ? 0 : ms);
 
 	function handleKeydown(event: KeyboardEvent) {
@@ -52,7 +54,9 @@
 		{#key wizard.step}
 			<div class="step-body" in:fly={{ x: 12, duration: motion(180) }}>
 				<div class="setup-wizard-fields">
-					{#if wizard.step === 'personas'}
+					{#if wizard.step === 'personas' && wizard.personas.loading}
+						<p class="settings-field-hint" role="status">Loading your team…</p>
+					{:else if wizard.step === 'personas'}
 						<PersonasStep personas={wizard.personas} />
 					{:else if wizard.step === 'provider'}
 						<ProviderStep

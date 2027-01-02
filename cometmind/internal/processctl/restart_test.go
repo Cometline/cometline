@@ -4,12 +4,27 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/Cometline/cometline/cometmind/internal/paths"
 )
+
+func TestRecordedWorkspace(t *testing.T) {
+	dir, _ := filepath.Abs("proj")
+	for _, in := range [][]string{{"cm", "serve", "-w", "proj"}, {"cm", "serve", "--workspace=proj"}} {
+		rec := recordedArgs(in)
+		if !strings.HasSuffix(rec[len(rec)-1], dir) {
+			t.Errorf("recorded %v", rec)
+		}
+		if !runsArgs(strings.Join(in, " "), rec[1:]) || runsArgs("sleep 30", rec[1:]) || runsArgs("cm chat x y", rec[1:]) {
+			t.Errorf("misjudged %v", in)
+		}
+	}
+}
 
 func TestRelaunchArgs(t *testing.T) {
 	for _, c := range []struct {
@@ -23,6 +38,10 @@ func TestRelaunchArgs(t *testing.T) {
 		{ModeGatewayDiscord, []string{"gateway", "run", "--serve-url=http://example.com:80"}, nil},
 		{ModeGatewayDiscord, []string{"gateway", "run", "--serve-url=http://127.0.0.1:80@example.com:80"}, nil},
 		{ModeGatewayDiscord, []string{"gateway", "run", "--persona=orb"}, nil},
+		{ModeServe, []string{"serve", "-w", "proj", "--log-level", "warning"}, []string{"serve", "--workspace=proj", "--log-level=warning"}},
+		{ModeServe, []string{"serve", "--workspace=proj"}, []string{"serve", "--workspace=proj"}},
+		{ModeServe, []string{"serve", "--workspace="}, nil},
+		{ModeServe, []string{"serve", "--log-level=loud"}, nil},
 		{ModeServe, []string{"serve", "--port"}, nil},
 		{ModeServe, []string{"serve", "--port=0"}, nil},
 		{ModeServe, []string{"serve", "--client-token-fd", "3"}, nil},

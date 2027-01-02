@@ -68,3 +68,14 @@ SELECT value FROM persona_state WHERE key = ?;
 INSERT INTO persona_state (key, value)
 VALUES (?, ?)
 ON CONFLICT (key) DO UPDATE SET value = excluded.value;
+
+-- name: HasRuntimeHistory :one
+SELECT CAST(
+    EXISTS (SELECT 1 FROM sessions)
+    OR EXISTS (SELECT 1 FROM memories)
+    OR EXISTS (SELECT 1 FROM jobs)
+    OR EXISTS (SELECT 1 FROM scheduled_jobs)
+    OR EXISTS (SELECT 1 FROM inbox_messages)
+    OR EXISTS (SELECT 1 FROM session_media)
+    OR EXISTS (SELECT 1 FROM usage_events)
+AS INTEGER);

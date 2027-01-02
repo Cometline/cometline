@@ -20,6 +20,8 @@ type ProfileSource struct {
 	// DesktopCreated says the desktop app created cometline-desktop.json
 	// during this launch, just before starting the runtime.
 	DesktopCreated bool
+	// UsedBefore says the runtime held content before startup cleanup.
+	UsedBefore bool
 }
 
 // isNewProfile reports whether no desktop settings were stored before this
@@ -53,7 +55,18 @@ func isNewProfile(src ProfileSource) (bool, error) {
 	return true, nil
 }
 
-// InstallStarters installs the shipped companions once, on a new profile.
+// UsedBefore reports whether the runtime holds content from earlier use.
+func (s *Service) UsedBefore(ctx context.Context) (bool, error) {
+	var used bool
+	err := s.store.View(ctx, func(r Reader) (err error) {
+		used, err = r.Used()
+		return err
+	})
+	return used, err
+}
+
+// InstallStarters installs the shipped companions once, on a new profile
+// without earlier content.
 // The decision is recorded either way, so existing profiles keep their
 // roster and later deletions stick. Call it after ImportLegacy.
 func (s *Service) InstallStarters(ctx context.Context, src ProfileSource) error {
@@ -78,7 +91,11 @@ func (s *Service) InstallStarters(ctx context.Context, src ProfileSource) error 
 		if err != nil {
 			return err
 		}
-		if fresh && rev == 0 {
+		used, err := tx.Used()
+		if err != nil {
+			return err
+		}
+		if fresh && rev == 0 && !used && !src.UsedBefore {
 			profiles, err := tx.Profiles()
 			if err != nil {
 				return err

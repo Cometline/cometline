@@ -98,10 +98,17 @@ afterEach(() => {
 });
 
 describe('SetupWizard', () => {
-	it('works before the roster has loaded', async () => {
+	it('waits for the roster before offering the team', async () => {
 		settingsStore.apply(defaultSettings());
+		let arrive = () => {};
+		vi.mocked(settingsStore.refreshPersonas).mockImplementationOnce(
+			() => new Promise<void>((resolve) => (arrive = resolve))
+		);
 		render(SetupWizard);
-		expect(screen.queryByRole('switch')).toBeNull();
+		expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+		install([starter('minako', 'Minako')]);
+		arrive();
+		expect(await screen.findByRole('switch', { name: 'Keep Minako on the team' })).toBeTruthy();
 		await click('Next');
 		expect(screen.getByRole('dialog', { name: 'Choose your providers' })).toBeTruthy();
 	});

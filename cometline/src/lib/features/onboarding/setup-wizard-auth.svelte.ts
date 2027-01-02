@@ -14,6 +14,20 @@ type XaiAuthStatus = {
 	error?: string;
 };
 
+/** Runs one check at a time. `fresh` waits out a check already running and asks again. */
+function singleCheck(run: () => Promise<void>) {
+	let running: Promise<void> | undefined;
+	return async (fresh = false) => {
+		if (running) {
+			await running;
+			if (!fresh) return;
+			if (running) return running;
+		}
+		running = run().finally(() => (running = undefined));
+		await running;
+	};
+}
+
 export function createSetupWizardAuth() {
 	let codexAuthStatus = $state<CodexAuthStatus | undefined>();
 	let checkingCodexAuth = $state(false);
@@ -22,22 +36,22 @@ export function createSetupWizardAuth() {
 	let checkingXaiAuth = $state(false);
 	let startingXaiLogin = $state(false);
 
-	async function refreshCodexAuthStatus() {
-		if (checkingCodexAuth) return;
+	const checkCodex = singleCheck(async () => {
 		checkingCodexAuth = true;
 		try {
 			codexAuthStatus = await providerAuth.getCodexAuthStatus();
 		} finally {
 			checkingCodexAuth = false;
 		}
-	}
+	});
+	const refreshCodexAuthStatus = () => checkCodex();
 
 	async function startCodexLogin() {
 		if (startingCodexLogin) return;
 		startingCodexLogin = true;
 		try {
 			await providerAuth.startCodexLogin();
-			setTimeout(() => void refreshCodexAuthStatus(), 1500);
+			await checkCodex(true);
 		} catch (err) {
 			codexAuthStatus = {
 				authenticated: false,
@@ -49,22 +63,22 @@ export function createSetupWizardAuth() {
 		}
 	}
 
-	async function refreshXaiAuthStatus() {
-		if (checkingXaiAuth) return;
+	const checkXai = singleCheck(async () => {
 		checkingXaiAuth = true;
 		try {
 			xaiAuthStatus = await providerAuth.getXaiAuthStatus();
 		} finally {
 			checkingXaiAuth = false;
 		}
-	}
+	});
+	const refreshXaiAuthStatus = () => checkXai();
 
 	async function startXaiLogin() {
 		if (startingXaiLogin) return;
 		startingXaiLogin = true;
 		try {
 			await providerAuth.startXaiLogin();
-			setTimeout(() => void refreshXaiAuthStatus(), 1500);
+			await checkXai(true);
 		} catch (err) {
 			xaiAuthStatus = {
 				authenticated: false,

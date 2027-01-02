@@ -12,6 +12,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/Cometline/cometline/cometmind/internal/logging"
 )
 
 // Restart stops the running process for mode and relaunches the current
@@ -39,7 +41,7 @@ func Restart(mode string, timeout time.Duration) error {
 		return fmt.Errorf("cannot relaunch %s: %w", mode, err)
 	}
 	out, err := exec.Command("ps", "-ww", "-p", strconv.Itoa(pid), "-o", "args=").Output()
-	if err != nil || !strings.HasSuffix(strings.TrimSpace(string(out)), " "+strings.Join(recorded, " ")) {
+	if err != nil || !runsArgs(strings.TrimSpace(string(out)), recorded) {
 		return fmt.Errorf("pid %d is not the recorded %s process", pid, mode)
 	}
 	binary, err := os.Executable()
@@ -89,8 +91,8 @@ func validServeURL(v string) bool {
 // relaunchArgs checks recorded arguments and returns them in canonical form.
 func relaunchArgs(mode string, args []string) ([]string, error) {
 	flags := map[string]func(string) bool{
-		"log-level": func(v string) bool { return slices.Contains([]string{"debug", "info", "warn", "error"}, v) },
-		"workspace": filepath.IsAbs,
+		"log-level": func(v string) bool { _, err := logging.ParseLevel(v); return err == nil },
+		"workspace": func(v string) bool { return v != "" },
 	}
 	var command []string
 	switch mode {
@@ -139,4 +141,53 @@ func relaunchArgs(mode string, args []string) ([]string, error) {
 		return nil, fmt.Errorf("recorded command is not %q", strings.Join(command, " "))
 	}
 	return append(command, checked...), nil
+}
+
+// recordedArgs returns args with a relative workspace made absolute, so a
+// later restart from another directory finds the same one.
+func recordedArgs(args []string) []string {
+	out := slices.Clone(args)
+	abs := func(v string) string {
+		if a, err := filepath.Abs(v); v != "" && err == nil {
+			return a
+		}
+		return v
+	}
+	for i := 1; i < len(out); i++ {
+		switch {
+		case (out[i] == "-w" || out[i] == "--workspace") && i+1 < len(out):
+			i++
+			out[i] = abs(out[i])
+		case strings.HasPrefix(out[i], "--workspace="):
+			out[i] = "--workspace=" + abs(strings.TrimPrefix(out[i], "--workspace="))
+		}
+	}
+	return out
+}
+
+// runsArgs reports whether a process command line carries the recorded
+// arguments. A workspace may have been relative when the process started.
+func runsArgs(cmdline string, recorded []string) bool {
+	if strings.HasSuffix(cmdline, " "+strings.Join(recorded, " ")) {
+		return true
+	}
+	fields := strings.Fields(cmdline)
+	if len(fields) <= len(recorded) {
+		return false
+	}
+	live := fields[len(fields)-len(recorded):]
+	for i, want := range recorded {
+		got := live[i]
+		if got == want {
+			continue
+		}
+		if i > 0 && (recorded[i-1] == "-w" || recorded[i-1] == "--workspace") && !filepath.IsAbs(got) {
+			continue
+		}
+		if v, ok := strings.CutPrefix(got, "--workspace="); ok && strings.HasPrefix(want, "--workspace=") && !filepath.IsAbs(v) {
+			continue
+		}
+		return false
+	}
+	return true
 }

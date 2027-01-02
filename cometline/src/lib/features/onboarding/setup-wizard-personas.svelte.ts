@@ -15,17 +15,50 @@ export interface WizardPersona {
 	editable: boolean;
 }
 
+const ROSTER_ATTEMPTS = 5;
+const ROSTER_RETRY_MS = 1000;
+
 export function createSetupWizardPersonas() {
+	const loaded = $derived(isRosterLoaded(settingsStore.settings.app.personas));
 	// The placeholder roster shown before CometMind answers cannot be edited.
-	const canWrite = isRosterLoaded(settingsStore.settings.app.personas);
+	let gaveUp = $state(false);
+	const canWrite = $derived(loaded && !gaveUp);
 	const firstRun = !settingsStore.settings.app.hasCompletedSetup;
 	// Only untouched starters from this first run can be left out. Later
 	// removals belong in Settings, which warns before deleting chats.
-	const removable: readonly string[] = firstRun
-		? personaRoster.members
-				.filter(({ builtin, canDelete, job }) => canDelete && !job && builtin)
-				.map(({ id }) => id)
-		: [];
+	let removable: readonly string[] | undefined;
+	function removableIds() {
+		if (!canWrite) return [];
+		removable ??= firstRun
+			? personaRoster.members
+					.filter(({ builtin, canDelete, job }) => canDelete && !job && builtin)
+					.map(({ id }) => id)
+			: [];
+		return removable;
+	}
+	removableIds();
+
+	/** Loads the roster if it is missing, retrying a few times. Returns a stop function. */
+	function awaitRoster() {
+		if (loaded) return () => {};
+		let stopped = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const attempt = async (left: number) => {
+			try {
+				await settingsStore.refreshPersonas();
+			} catch {
+				/* retried below */
+			}
+			if (stopped || loaded) return;
+			if (left > 1) timer = setTimeout(() => void attempt(left - 1), ROSTER_RETRY_MS);
+			else gaveUp = true;
+		};
+		void attempt(ROSTER_ATTEMPTS);
+		return () => {
+			stopped = true;
+			clearTimeout(timer);
+		};
+	}
 
 	const included = $state<Record<string, boolean>>({});
 	const jobs = $state<Record<string, string>>({});
@@ -40,7 +73,7 @@ export function createSetupWizardPersonas() {
 		];
 		return offered.map((persona) => {
 			const installed = !persona.canInstall;
-			const optional = canWrite && (!installed || removable.includes(persona.id));
+			const optional = canWrite && (!installed || removableIds().includes(persona.id));
 			return {
 				persona,
 				included: optional
@@ -117,7 +150,13 @@ export function createSetupWizardPersonas() {
 	}
 
 	return {
-		canWrite,
+		awaitRoster,
+		get canWrite() {
+			return canWrite;
+		},
+		get loading() {
+			return !loaded && !gaveUp;
+		},
 		get people() {
 			return people;
 		},

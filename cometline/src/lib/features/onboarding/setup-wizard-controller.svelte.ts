@@ -93,9 +93,11 @@ export function createSetupWizardController() {
 	);
 	const stepIndex = $derived(STEP_ORDER.indexOf(step));
 	const blocker = $derived(
-		step === 'embedding' && memory.pullingPrivateMemory
-			? 'Wait for the download or cancel it.'
-			: stepBlocker(step, selectedProviders, providerIsConnected)
+		step === 'personas' && personas.loading
+			? 'Loading your team…'
+			: step === 'embedding' && memory.pullingPrivateMemory
+				? 'Wait for the download or cancel it.'
+				: stepBlocker(step, selectedProviders, providerIsConnected)
 	);
 	const memoryLabel = $derived(
 		memory.keptEmbedding

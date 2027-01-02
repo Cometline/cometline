@@ -58,7 +58,7 @@ has a working roster.
 - Before `save_persona` replaces a SOUL, the previous text goes to SOUL history in the same transaction. Users restore earlier versions in Settings → Personas.
 - SOUL proposals are retired. A proposal that was still pending is kept in history, marked as proposed.
 - File tools, the workspace file API, and sandboxed commands cannot write `cometmind.db` and its journal files, `cometline-desktop.json`, or the old `personas/` directory.
-- The first `serve` on a new profile installs Minako and Souma. A profile is new when it had no `cometline-desktop.json` and no desktop keys in `cometline-settings.json`. Electron creates that file before starting CometMind, so it says so with `--created-desktop-settings`. CometMind records the decision once, so later deletions stick.
+- The first `serve` on a new profile installs Minako and Souma. A profile is new when it had no `cometline-desktop.json` and no desktop keys in `cometline-settings.json`, and its database holds no chats, memories, jobs, or other earlier content. Electron creates that file before starting CometMind, so it says so with `--created-desktop-settings`. CometMind records the decision once, so later deletions stick.
 - Backups include personas because they include the database.
 - The TypeScript roster (`cometline/src/lib/personas/roster.ts`) only indexes what CometMind served. Its placeholder for the time before the first answer and its face vocabulary are checked against `cometmind/internal/persona/testdata/`.
 

@@ -43,6 +43,9 @@ type Reader interface {
 	// History lists earlier SOUL versions, newest first, without their text.
 	History(id string) ([]HistoryEntry, error)
 	HistoryEntry(id, entryID string) (HistoryEntry, bool, error)
+	// Used reports whether the runtime holds chats, memories, jobs, or other
+	// content from earlier use.
+	Used() (bool, error)
 	// State reads a named counter. An unset counter is 0.
 	State(key string) (int64, error)
 }
