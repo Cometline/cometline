@@ -15,6 +15,12 @@ export interface AssistantStackFoldController {
 	toggleSubagent: (id: string) => void;
 }
 
+export interface ArtifactFoldController {
+	collapsed: (key: string) => boolean;
+	inPanel: (key: string) => boolean;
+	toggle: (key: string) => void;
+}
+
 export interface AssistantStackContext {
 	sessionId: string;
 	now: number;
@@ -27,4 +33,5 @@ export interface AssistantStackContext {
 	onStartJob?: (job: JobResource) => void | Promise<void>;
 	/** Absent where no workspace panel exists. */
 	onOpenArtifact?: (artifact: InlinePreview) => void;
+	artifactFold?: ArtifactFoldController;
 }

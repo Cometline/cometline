@@ -481,6 +481,12 @@ export function artifactTabsFor(state: WorkspacePanelState): string[] {
 	return tabsFor(state, 'artifact').filter((id) => state.artifacts?.[id]);
 }
 
+/** Artifact tabs held by a panel that is showing, whichever surface is in front. */
+export function openArtifactTabs(state: WorkspacePanelState): string[] {
+	const shown = state.surface === 'terminal' ? state.terminalVisible : state.visible;
+	return shown ? artifactTabsFor(state) : [];
+}
+
 /** The artifact surface has nothing to browse, so an empty one is left behind. */
 function leaveEmptyArtifactSurface(
 	state: WorkspacePanelState,

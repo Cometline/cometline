@@ -151,3 +151,27 @@ it('offers the workspace panel only when one is available', async () => {
 	await fireEvent.click(getByRole('button', { name: 'Open in workspace panel' }));
 	expect(onOpenInPanel).toHaveBeenCalledOnce();
 });
+
+it('collapses to the header row and keeps the same frame', async () => {
+	const { container, getByRole, queryByRole } = render(InlineArtifact, { props });
+	const frame = container.querySelector('iframe')!;
+	await report(frame, { height: 320 });
+	await fireEvent.click(getByRole('button', { name: 'View source' }));
+
+	const collapse = getByRole('button', { name: 'Collapse inline preview' });
+	expect(collapse).toHaveAttribute('aria-expanded', 'true');
+	await fireEvent.click(collapse);
+	const dialog = container.querySelector('dialog')!;
+	expect(dialog).toHaveTextContent('Demo');
+	expect(container.querySelector('pre')).toBeNull();
+	expect(queryByRole('button', { name: 'Expand preview' })).toBeNull();
+	expect(container.querySelector('iframe')).toBe(frame);
+	expect(frame.hidden).toBe(true);
+
+	await fireEvent.click(getByRole('button', { name: 'Expand inline preview' }));
+	expect(container.querySelector('pre')).not.toBeNull();
+	await fireEvent.click(getByRole('button', { name: 'Show preview' }));
+	expect(container.querySelector('iframe')).toBe(frame);
+	expect(frame.hidden).toBe(false);
+	expect(frame.style.height).toBe('320px');
+});

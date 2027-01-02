@@ -1,4 +1,5 @@
 import { sessionStore } from '#lib/stores/session.svelte.js';
+import { createArtifactFolds } from '#lib/stores/shell/artifact-folds.svelte.js';
 import { createArtifactTabs } from '#lib/stores/shell/artifact-tabs.svelte.js';
 import { createShellChromeStore } from '#lib/stores/shell/chrome.svelte.js';
 import { createFilePreview } from '#lib/stores/shell/file-preview.svelte.js';
@@ -31,7 +32,8 @@ export type {
 function createShellStore() {
 	const chrome = createShellChromeStore();
 	const paths = createWorkspacePathsStore();
-	const panel = createWorkspacePanelStore();
+	const artifactFolds = createArtifactFolds();
+	const panel = createWorkspacePanelStore(artifactFolds.sync);
 	const history = createPanelHistoryStore();
 	const fileTree = createFileTreeStore();
 	const webContext = createWebContextStore();
@@ -46,6 +48,7 @@ function createShellStore() {
 		history,
 		focus,
 		navigation,
+		folds: artifactFolds,
 		confirmLeave: filePreview.confirmWorkspacePanelLeave
 	});
 
@@ -240,7 +243,10 @@ function createShellStore() {
 		requestTerminalFocus: terminal.requestTerminalFocus,
 		closeWorkspacePanel: navigation.closeWorkspacePanel,
 		closeTerminalPanelForSession: terminal.closeTerminalPanelForSession,
-		clearWorkspacePanelForSession: navigation.clearWorkspacePanelForSession,
+		clearWorkspacePanelForSession(sessionId: string) {
+			navigation.clearWorkspacePanelForSession(sessionId);
+			artifactFolds.clear(sessionId);
+		},
 		getFileTreeExpanded: fileTree.getFileTreeExpanded,
 		setFileTreeExpanded: fileTree.setFileTreeExpanded,
 		getFileTreeFilter: fileTree.getFileTreeFilter,

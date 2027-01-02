@@ -65,7 +65,7 @@ The renderer is no longer only the chat route. Current first-class routes are:
 | `/settings`                      | Direct settings route outside `AppShell`  |
 | `/mini` and `/mini/session/[id]` | Compact mini-window chat                  |
 
-Shared shell state is exposed through the `shellStore` facade in [`shell.svelte.ts`](../src/lib/stores/shell.svelte.ts). The facade re-exports the same API while the implementation lives in `src/lib/stores/shell/*.svelte.ts` (chrome, file tree, file preview, focus, panel history, panel navigation, terminal, web context, web tabs, artifact tabs, and workspace panel). Route-local state should stay in route components or feature controllers.
+Shared shell state is exposed through the `shellStore` facade in [`shell.svelte.ts`](../src/lib/stores/shell.svelte.ts). The facade re-exports the same API while the implementation lives in `src/lib/stores/shell/*.svelte.ts` (chrome, file tree, file preview, focus, panel history, panel navigation, terminal, web context, web tabs, artifact tabs, artifact folds, and workspace panel). Route-local state should stay in route components or feature controllers.
 
 ## Workspace Panel Pattern
 
