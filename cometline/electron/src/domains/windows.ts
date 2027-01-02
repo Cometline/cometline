@@ -14,6 +14,7 @@ import type os from 'node:os';
 import type path from 'node:path';
 
 import { EVENT_CHANNELS, type EventChannel } from '../shared/ipc-channels.js';
+import { PDF_PREVIEW_HOST, PDF_PREVIEW_SCHEME } from './pdf-preview.js';
 import { APP_ORIGIN } from './app-protocol.js';
 import {
 	mainWindowMinWidthForWorkArea,
@@ -95,6 +96,9 @@ function windowCanShow(window: BrowserWindow | null): window is BrowserWindow {
 	return Boolean(window && !window.isDestroyed());
 }
 
+const PDF_PREFIX = `${PDF_PREVIEW_SCHEME}://${PDF_PREVIEW_HOST}/`;
+const PDF_VIEWER = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/';
+
 export function createWindows(dependencies: WindowsDependencies) {
 	const {
 		app,
@@ -123,12 +127,21 @@ export function createWindows(dependencies: WindowsDependencies) {
 	let ignoreActivateUntil = 0;
 	let miniNeedsActivation = true;
 
+	const appOrigin = app.isPackaged ? APP_ORIGIN : 'http://127.0.0.1:5173';
+	const isAppUrl = (url: string) => url.startsWith(`${appOrigin}/`);
+
+	function isAppContents(contents: WebContents) {
+		return (
+			[mainWindow, miniWindow, settingsWindow].some(
+				(window) => window && !window.isDestroyed() && window.webContents === contents
+			) && isAppUrl(contents.getURL())
+		);
+	}
+
 	function loadAppRoute(window: BrowserWindow, route = '/') {
 		const requestedRoute = String(route || '/');
 		const cleanRoute = requestedRoute.startsWith('/') ? requestedRoute : `/${requestedRoute}`;
-		return window.loadURL(
-			app.isPackaged ? `${APP_ORIGIN}${cleanRoute}` : `http://127.0.0.1:5173${cleanRoute}`
-		);
+		return window.loadURL(`${appOrigin}${cleanRoute}`);
 	}
 
 	function attachExternalNavigationGuards(window: BrowserWindow) {
@@ -141,16 +154,45 @@ export function createWindows(dependencies: WindowsDependencies) {
 			webPreferences.sandbox = true;
 			webPreferences.devTools = !app.isPackaged;
 		});
-		window.webContents.setWindowOpenHandler(({ url }) => {
-			if (isExternallyOpenableUrl(url)) void shell.openExternal(url);
-			return { action: 'deny' };
+		const contents = window.webContents;
+		// Popup details have no trustworthy initiating frame. App links use openExternal IPC.
+		contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+		contents.on('will-frame-navigate', (event) => {
+			const { initiator, frame, url } = event;
+			if (event.isMainFrame) {
+				if (initiator && initiator !== contents.mainFrame) event.preventDefault();
+				return;
+			}
+			if (
+				initiator &&
+				initiator === contents.mainFrame &&
+				frame?.parent === initiator &&
+				(url === 'about:srcdoc' || url === 'about:blank' || url.startsWith(PDF_PREFIX))
+			)
+				return;
+			// Chromium's built-in PDF viewer opens its stream in a nested frame.
+			if (
+				initiator &&
+				frame?.parent === initiator &&
+				initiator.url === `${PDF_VIEWER}index.html` &&
+				initiator.parent?.url.startsWith(PDF_PREFIX) &&
+				url.startsWith(PDF_VIEWER)
+			)
+				return;
+			event.preventDefault();
 		});
-		window.webContents.on('will-navigate', (event, url) => {
-			const allowed =
-				url.startsWith(`${APP_ORIGIN}/`) || url.startsWith('http://127.0.0.1:5173');
-			if (!allowed) {
+		contents.on('will-redirect', (event) => {
+			if (!event.isMainFrame || !isAppUrl(event.url)) event.preventDefault();
+		});
+		contents.on('will-navigate', (event) => {
+			if (!event.isMainFrame || (event.initiator && event.initiator !== contents.mainFrame)) {
 				event.preventDefault();
-				if (isExternallyOpenableUrl(url)) void shell.openExternal(url);
+				return;
+			}
+			if (isAppUrl(event.url)) return;
+			event.preventDefault();
+			if (event.initiator && isAppContents(contents) && isExternallyOpenableUrl(event.url)) {
+				void shell.openExternal(event.url);
 			}
 		});
 	}
@@ -491,7 +533,7 @@ export function createWindows(dependencies: WindowsDependencies) {
 		const contents = window.webContents;
 		if (!contents || contents.isDestroyed?.() || contents.isLoading?.()) return false;
 		const url = contents.getURL?.() ?? '';
-		return url.startsWith(`${APP_ORIGIN}/`) || url.startsWith('http://127.0.0.1:5173/');
+		return isAppUrl(url);
 	}
 
 	async function openSessionInMainWindow(sessionId: unknown) {
@@ -622,6 +664,7 @@ export function createWindows(dependencies: WindowsDependencies) {
 	}
 
 	return {
+		isAppContents,
 		applyOpenAtLoginSetting,
 		createMainWindow,
 		getMainWindow: () => mainWindow,

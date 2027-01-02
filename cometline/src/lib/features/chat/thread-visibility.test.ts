@@ -1,3 +1,4 @@
+import { itemsFromTranscript } from '#lib/stores/chat-transcript.js';
 import { describe, expect, it } from 'vitest';
 import {
 	firstAssistantInNormalList,
@@ -247,5 +248,32 @@ describe('selectFirstAssistantItem', () => {
 		const attribution = buildThinkingAttribution(threadItems);
 		expect(attribution.toolIdsInBuffer.has('t1')).toBe(true);
 		expect(selectFirstAssistantItem(threadItems, attribution)?.id).toBe('a1');
+	});
+});
+
+describe('artifact history', () => {
+	it('keeps a preview-only assistant visible without a duplicate tool row or fold', () => {
+		const input = { title: 'Chart', html: '<p>Points</p>' };
+		const threadItems = itemsFromTranscript([
+			{
+				type: 'tool',
+				tool_name: 'render_artifact',
+				tool_input: input,
+				tool_output: 'Preview ready'
+			},
+			{ type: 'user', text: 'next' },
+			{ type: 'assistant', text: 'reply' }
+		]);
+		const thinkingForAssistant = buildThinkingAttribution(threadItems);
+		const first = selectFirstAssistantItem(threadItems, thinkingForAssistant);
+		expect(first).toBe(threadItems[0]);
+		if (!first) throw new Error('missing preview host');
+		expect(showAssistantRow(first, ctx({ threadItems, thinkingForAssistant }))).toBe(true);
+		expect(thinkingForAssistant.map.get(first.id)?.artifacts).toEqual([
+			{ id: threadItems[1].id, ...input }
+		]);
+		expect(thinkingForAssistant.toolIdsInBuffer.has(threadItems[1].id)).toBe(true);
+		expect(thinkingForAssistant.map.get(first.id)?.tools).toEqual([]);
+		expect(thinkingForAssistant.map.get(threadItems[3].id)?.artifacts).toBeUndefined();
 	});
 });
