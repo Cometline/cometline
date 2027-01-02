@@ -1697,7 +1697,7 @@ export const exportRuntimeSettings = <ThrowOnError extends boolean = false>(opti
 
 /**
  * Replace runtime settings with an exported document
- * Omitted or redacted secrets keep their stored values. Client-only keys are ignored.
+ * Omitted or redacted secrets keep their stored values, or stay unset when none is stored. Client-only keys are ignored.
  */
 export const importRuntimeSettings = <ThrowOnError extends boolean = false>(options: Options<ImportRuntimeSettingsData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).post<ImportRuntimeSettingsResponse, ImportRuntimeSettingsError, ThrowOnError>({
@@ -1712,7 +1712,7 @@ export const importRuntimeSettings = <ThrowOnError extends boolean = false>(opti
 
 /**
  * Read MCP servers from the Cursor config on the runtime host
- * Nothing is saved. Secret values come back redacted and are filled in when the client saves these servers.
+ * Nothing is saved. Secret values come back redacted and are filled in when the client saves these servers with their importToken. Ids of stored servers are never reused.
  */
 export const previewCursorMcpImport = <ThrowOnError extends boolean = false>(options: Options<PreviewCursorMcpImportData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).post<PreviewCursorMcpImportResponse, PreviewCursorMcpImportError, ThrowOnError>({

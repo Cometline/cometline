@@ -102,8 +102,7 @@ type Deps struct {
 type Service struct {
 	deps Deps
 
-	mu     sync.Mutex
-	staged map[string]Doc
+	mu sync.Mutex
 }
 
 // New returns a Service.
@@ -111,7 +110,7 @@ func New(deps Deps) *Service {
 	if deps.Changed == nil {
 		deps.Changed = func(string) {}
 	}
-	return &Service{deps: deps, staged: map[string]Doc{}}
+	return &Service{deps: deps}
 }
 
 func revision(doc Doc) string {
@@ -169,8 +168,12 @@ func (s *Service) Patch(ctx context.Context, req PatchRequest) (Result, error) {
 	if err := checkClientDoc(req.Patch); err != nil {
 		return Result{}, err
 	}
-	return s.write(ctx, req.BaseRevision, req.Exception, func(before Doc) Doc {
-		return settingsapply.MergeClientPatch(before, req.Patch, s.stagedSecret)
+	return s.write(ctx, req.BaseRevision, req.Exception, func(before Doc) (Doc, error) {
+		after, err := settingsapply.MergeClientPatch(before, req.Patch, s.importSource())
+		if err != nil {
+			return nil, invalidf("%v", err)
+		}
+		return after, nil
 	})
 }
 
@@ -184,8 +187,8 @@ func (s *Service) Import(ctx context.Context, doc Doc) (Result, error) {
 	if cm, ok := doc["cometmind"].(Doc); ok {
 		delete(cm, "systemPromptPath")
 	}
-	return s.write(ctx, "", "", func(before Doc) Doc {
-		return s.complete(settingsapply.ReplaceClientDocument(before, doc))
+	return s.write(ctx, "", "", func(before Doc) (Doc, error) {
+		return settingsapply.ReplaceClientDocument(before, doc), nil
 	})
 }
 
@@ -215,7 +218,7 @@ func validate(doc Doc) error {
 	return nil
 }
 
-func (s *Service) write(ctx context.Context, base, exception string, change func(Doc) Doc) (Result, error) {
+func (s *Service) write(ctx context.Context, base, exception string, change func(Doc) (Doc, error)) (Result, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before, legacy, err := s.load()
@@ -225,7 +228,11 @@ func (s *Service) write(ctx context.Context, base, exception string, change func
 	if base != "" && base != revision(before) {
 		return Result{}, ErrConflict
 	}
-	after := s.complete(change(before))
+	merged, err := change(before)
+	if err != nil {
+		return Result{}, err
+	}
+	after := s.complete(merged)
 	if revision(after) != revision(before) {
 		normalizeProviders(after, before)
 	}

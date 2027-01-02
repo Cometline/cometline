@@ -20,8 +20,11 @@ type Gateways interface {
 
 // rejectForeignOrigin keeps web pages on other origins from changing
 // settings or spending credentials. CORS alone does not stop simple requests.
+// The app is always served from a loopback or app:// origin, so the opaque
+// "null" origin of sandboxed frames and local files is refused too.
 func rejectForeignOrigin(c *gin.Context) bool {
-	if isAllowedLocalOrigin(c.GetHeader("Origin")) {
+	origin := c.GetHeader("Origin")
+	if origin != "null" && origin != "file://" && isAllowedLocalOrigin(origin) {
 		return false
 	}
 	writeError(c, http.StatusForbidden, "forbidden", "origin is not allowed")
@@ -224,19 +227,6 @@ func (a *App) restoreEmbeddingKey(emb config.MemoryEmbeddingConfig) config.Memor
 	if emb.APIKey != "" && !settingsapply.IsSecretSentinel(emb.APIKey) {
 		return emb
 	}
-	sentinel := emb.APIKey != ""
-	emb.APIKey = ""
-	stored := a.config.Memory.Embedding
-	id := strings.TrimSpace(emb.ProviderID)
-	if p := a.config.FindProvider(id); id != "" && p != nil {
-		if sentinel || id == stored.ProviderID {
-			emb.APIKey = p.APIKey
-		}
-		return emb
-	}
-	sameTarget := id == strings.TrimSpace(stored.ProviderID) && strings.TrimSpace(emb.BaseURL) == strings.TrimSpace(stored.BaseURL)
-	if sameTarget && strings.TrimSpace(emb.Model) != "" {
-		emb.APIKey = stored.APIKey
-	}
+	emb.APIKey = a.config.StoredEmbeddingKey(emb, emb.APIKey != "")
 	return emb
 }

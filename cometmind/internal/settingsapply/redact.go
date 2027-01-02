@@ -15,8 +15,15 @@ func RedactSecrets(doc map[string]any) map[string]any {
 		redactMemoryEmbedding(cm)
 		redactDiscord(cm)
 		for _, server := range mcpServers(cm) {
-			for field := range secretMaps {
-				values, _ := server[field].(map[string]any)
+			for field, child := range server {
+				if raw, ok := isServerURL(field, child); ok {
+					server[field] = redactURL(raw)
+					continue
+				}
+				if !isSecretMap(field) {
+					continue
+				}
+				values, _ := child.(map[string]any)
 				for name, value := range values {
 					if s, _ := value.(string); s != "" {
 						values[name] = SecretSentinel
@@ -117,6 +124,11 @@ func mergeInto(dst, patch map[string]any) {
 			continue
 		}
 		if IsSecretSentinel(pv) {
+			continue
+		}
+		if raw, ok := isServerURL(k, pv); ok {
+			stored, _ := dst[k].(string)
+			dst[k] = restoreURL(raw, stored, func(string) {})
 			continue
 		}
 		dv, exists := dst[k]
@@ -271,8 +283,16 @@ func restoreMCPSecrets(merged, before map[string]any) {
 	known := byID(list)
 	cm, _ := merged["cometmind"].(map[string]any)
 	for _, server := range mcpServers(cm) {
-		for field := range secretMaps {
-			values, _ := server[field].(map[string]any)
+		for field, child := range server {
+			if raw, ok := isServerURL(field, child); ok {
+				stored, _ := known[itemID(server)][field].(string)
+				server[field] = restoreURL(raw, stored, func(string) {})
+				continue
+			}
+			if !isSecretMap(field) {
+				continue
+			}
+			values, _ := child.(map[string]any)
 			prev, _ := known[itemID(server)][field].(map[string]any)
 			for name, value := range values {
 				if !IsSecretSentinel(value) {

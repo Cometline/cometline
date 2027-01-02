@@ -3765,7 +3765,7 @@ paths:
       tags: [Settings]
       summary: Replace runtime settings with an exported document
       description: >-
-        Omitted or redacted secrets keep their stored values. Client-only keys are ignored.
+        Omitted or redacted secrets keep their stored values, or stay unset when none is stored. Client-only keys are ignored.
       operationId: importRuntimeSettings
       requestBody:
         required: true
@@ -3790,7 +3790,7 @@ paths:
       tags: [Settings]
       summary: Read MCP servers from the Cursor config on the runtime host
       description: >-
-        Nothing is saved. Secret values come back redacted and are filled in when the client saves these servers.
+        Nothing is saved. Secret values come back redacted and are filled in when the client saves these servers with their importToken. Ids of stored servers are never reused.
       operationId: previewCursorMcpImport
       requestBody:
         required: true
@@ -7283,7 +7283,7 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        patch is a JSON merge patch (RFC 7386). providers and cometmind.mcp.servers also accept an object keyed by id, which merges into single items and removes items set to null. base_revision rejects the patch with 409 if settings changed since. exception setup-wizard always restarts.
+        patch is a JSON merge patch (RFC 7386). providers and cometmind.mcp.servers also accept an object keyed by id, which merges into single items and removes items set to null. base_revision rejects the patch with 409 if settings changed since. exception setup-wizard always restarts. A redacted secret with no stored value is rejected.
       required: [patch]
       properties:
         patch:
@@ -7343,7 +7343,7 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        MCP server entries in the settings document shape.
+        MCP server entries in the settings document shape, each with an importToken to send back when saving.
       required: [servers]
       properties:
         servers:

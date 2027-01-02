@@ -95,11 +95,13 @@ func TestSettingsAPI(t *testing.T) {
 		t.Fatalf("embedding key = %q", cfg.Memory.Embedding.APIKey)
 	}
 
-	req := httptest.NewRequest("PATCH", "/api/v1/settings", strings.NewReader(`{"patch":{}}`))
-	req.Header.Set("Origin", "https://evil.test")
-	rec := httptest.NewRecorder()
-	engine.ServeHTTP(rec, req)
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("foreign origin = %d", rec.Code)
+	for _, origin := range []string{"https://evil.test", "null", "file://"} {
+		req := httptest.NewRequest("PATCH", "/api/v1/settings", strings.NewReader(`{"patch":{}}`))
+		req.Header.Set("Origin", origin)
+		rec := httptest.NewRecorder()
+		engine.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("origin %s = %d", origin, rec.Code)
+		}
 	}
 }

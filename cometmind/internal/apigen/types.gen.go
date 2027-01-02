@@ -1546,7 +1546,7 @@ type CursorMcpImportRequest struct {
 	ExistingIds *[]string `json:"existing_ids,omitempty"`
 }
 
-// CursorMcpImportResponse MCP server entries in the settings document shape.
+// CursorMcpImportResponse MCP server entries in the settings document shape, each with an importToken to send back when saving.
 type CursorMcpImportResponse struct {
 	Servers []map[string]interface{} `json:"servers"`
 }
@@ -2228,7 +2228,7 @@ type OllamaPullRequest struct {
 	Model     *string `json:"model,omitempty"`
 }
 
-// PatchRuntimeSettingsRequest patch is a JSON merge patch (RFC 7386). providers and cometmind.mcp.servers also accept an object keyed by id, which merges into single items and removes items set to null. base_revision rejects the patch with 409 if settings changed since. exception setup-wizard always restarts.
+// PatchRuntimeSettingsRequest patch is a JSON merge patch (RFC 7386). providers and cometmind.mcp.servers also accept an object keyed by id, which merges into single items and removes items set to null. base_revision rejects the patch with 409 if settings changed since. exception setup-wizard always restarts. A redacted secret with no stored value is rejected.
 type PatchRuntimeSettingsRequest struct {
 	BaseRevision *string                               `json:"base_revision,omitempty"`
 	Exception    *PatchRuntimeSettingsRequestException `json:"exception,omitempty"`

@@ -1927,7 +1927,7 @@ export type RuntimeSettingsSnapshot = {
 };
 
 /**
- * patch is a JSON merge patch (RFC 7386). providers and cometmind.mcp.servers also accept an object keyed by id, which merges into single items and removes items set to null. base_revision rejects the patch with 409 if settings changed since. exception setup-wizard always restarts.
+ * patch is a JSON merge patch (RFC 7386). providers and cometmind.mcp.servers also accept an object keyed by id, which merges into single items and removes items set to null. base_revision rejects the patch with 409 if settings changed since. exception setup-wizard always restarts. A redacted secret with no stored value is rejected.
  */
 export type PatchRuntimeSettingsRequest = {
     patch: RuntimeSettingsDocument;
@@ -1957,7 +1957,7 @@ export type CursorMcpImportRequest = {
 };
 
 /**
- * MCP server entries in the settings document shape.
+ * MCP server entries in the settings document shape, each with an importToken to send back when saving.
  */
 export type CursorMcpImportResponse = {
     servers: Array<{

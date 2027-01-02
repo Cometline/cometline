@@ -304,3 +304,91 @@ func TestProviderKey(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func (f *fixture) cursor(raw string) []any {
+	f.t.Helper()
+	if err := os.WriteFile(f.deps.CursorConfig, []byte(raw), 0o600); err != nil {
+		f.t.Fatal(err)
+	}
+	servers, err := f.CursorServers(nil)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return servers
+}
+
+func (f *fixture) rejects(raw string) {
+	f.t.Helper()
+	if _, err := f.Patch(f.t.Context(), PatchRequest{Patch: doc(f.t, raw)}); !errors.Is(err, ErrInvalid) {
+		f.t.Fatalf("%s: err = %v", raw, err)
+	}
+}
+
+func TestImportedServerKeepsSecretsAcrossRenameAndReimport(t *testing.T) {
+	f := newFixture(t, "")
+	servers := f.cursor(`{"mcpServers":{"fs":{"command":"npx","env":{"TOKEN":"one"}},"web":{"url":"https://x/mcp?api_key=q1&org=a"}}}`)
+	if obj(servers[1])["url"] != "https://x/mcp?api_key="+sentinel+"&org=a" {
+		t.Fatalf("url = %v", obj(servers[1])["url"])
+	}
+	obj(servers[0])["name"] = "Renamed"
+	// A draft survives a restart of the runtime.
+	f.Service = New(f.deps)
+	f.patch(`{"cometmind":{"mcp":{"servers":{"fs":` + encode(servers[0]) + `,"web":` + encode(servers[1]) + `}}}}`)
+	stored := encode(f.stored())
+	if !strings.Contains(stored, `"one"`) || !strings.Contains(stored, "api_key=q1") || strings.Contains(stored, "importToken") {
+		t.Fatalf("stored = %s", stored)
+	}
+
+	again := f.cursor(`{"mcpServers":{"fs":{"command":"npx","env":{"TOKEN":"two"}}}}`)
+	if id := obj(again[0])["id"]; id != "fs-2" {
+		t.Fatalf("reimport reused id %v", id)
+	}
+	// Even under the stored id, an import replaces the old server.
+	f.patch(`{"cometmind":{"mcp":{"servers":{"fs":` + encode(again[0]) + `}}}}`)
+	got := objects(at(f.stored(), "cometmind.mcp.servers"))[0]
+	if encode(got["env"]) != `{"TOKEN":"two"}` || got["name"] != "fs" {
+		t.Fatalf("server = %v", got)
+	}
+	f.rejects(`{"cometmind":{"mcp":{"servers":{"x":{"importToken":"cursor:bm9wZQ","env":{"A":"__REDACTED__"}}}}}}`)
+}
+
+func TestUnresolvableSecretIsRejected(t *testing.T) {
+	f := newFixture(t, "")
+	f.rejects(`{"providers":{"openai":{"apiKey":"__REDACTED__"}}}`)
+	f.rejects(`{"providers":[{"id":"new","apiKey":"__REDACTED__"}]}`)
+	f.rejects(`{"cometmind":{"mcp":{"servers":{"s":{"env":{"A":"__REDACTED__"}}}}}}`)
+	f.rejects(`{"cometmind":{"mcp":{"servers":[{"id":"s","url":"https://x/?token=__REDACTED__"}]}}}`)
+
+	res, err := f.Import(t.Context(), doc(t, `{"providers":[{"id":"openai","apiKey":"__REDACTED__"}],"cometmind":{"mcp":{"servers":[{"id":"s","url":"https://x/?token=__REDACTED__&a=1"}]}}}`))
+	if err != nil || strings.Contains(encode(res), sentinel) {
+		t.Fatalf("import = %s, %v", encode(res), err)
+	}
+}
+
+func TestSecretRedactionIgnoresCaseAndCoversURLs(t *testing.T) {
+	f := newFixture(t, `{"cometmind":{"mcp":{"servers":[{"id":"s","Headers":{"A":"hid1"},"ENV":{"B":"hid2"},"url":"https://x/mcp?TYPEFULLY_API_KEY=hid3&org=a#f"}]}}}`)
+	snap, err := f.Get()
+	if err != nil || strings.Contains(encode(snap), "hid") {
+		t.Fatalf("snap = %s, %v", encode(snap), err)
+	}
+	if _, err := f.Patch(t.Context(), PatchRequest{Patch: doc(t, encode(snap.Settings))}); err != nil {
+		t.Fatal(err)
+	}
+	f.patch(`{"cometmind":{"mcp":{"servers":{"s":{"url":"https://x/v2?TYPEFULLY_API_KEY=__REDACTED__&org=b"}}}}}`)
+	stored := encode(f.stored())
+	for _, want := range []string{"hid1", "hid2", "https://x/v2?TYPEFULLY_API_KEY=hid3"} {
+		if !strings.Contains(stored, want) {
+			t.Fatalf("lost %s: %s", want, stored)
+		}
+	}
+	redacted := settingsapply.RedactSecrets(f.stored())
+	if strings.Contains(encode(redacted), "hid") {
+		t.Fatalf("agent view = %s", encode(redacted))
+	}
+	if _, err := f.AgentPatch(t.Context(), redacted); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(encode(f.stored()), sentinel) {
+		t.Fatalf("agent patch stored a sentinel: %s", encode(f.stored()))
+	}
+}

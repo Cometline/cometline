@@ -2,6 +2,7 @@ package runtimesettings
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -111,46 +112,63 @@ func readCursor(path string, taken map[string]bool) ([]Doc, error) {
 			continue
 		}
 		server["id"] = slugID(name, taken)
+		server[settingsapply.ImportTokenKey] = importTokenPrefix + base64.RawURLEncoding.EncodeToString([]byte(name))
 		out = append(out, server)
 	}
 	return out, nil
 }
 
+// importTokenPrefix starts a token naming one entry of Cursor's config. The
+// token outlives a restart and does not depend on what the client edits.
+const importTokenPrefix = "cursor:"
+
 // CursorServers reads Cursor's MCP servers for a client to add to its draft.
-// Their secrets stay here and fill in when the client saves those servers.
+// Their secrets stay here and fill in when the client saves those servers
+// with their import tokens.
 func (s *Service) CursorServers(existing []string) ([]any, error) {
 	taken := map[string]bool{}
 	for _, id := range existing {
 		taken[id] = true
 	}
+	// A stored server the draft removed must not lend its id to a new one.
+	stored, _, err := s.load()
+	if err != nil {
+		return nil, err
+	}
+	for _, server := range objects(obj(obj(stored["cometmind"])["mcp"])["servers"]) {
+		taken[str(server["id"])] = true
+	}
 	servers, err := readCursor(s.deps.CursorConfig, taken)
 	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
 	list := make([]any, 0, len(servers))
 	for _, server := range servers {
-		s.staged[str(server["id"])] = server
 		list = append(list, server)
 	}
-	s.mu.Unlock()
 	redacted := settingsapply.RedactForClient(Doc{"servers": list})
 	out, _ := redacted["servers"].([]any)
 	return out, nil
 }
 
-// stagedSecret runs under s.mu.
-func (s *Service) stagedSecret(item map[string]any, field, name string) string {
-	server := s.staged[str(item["id"])]
-	if server == nil || str(server["name"]) != str(item["name"]) {
-		// The draft may predate a restart of this process.
-		server = nil
-		servers, _ := readCursor(s.deps.CursorConfig, map[string]bool{})
-		for _, candidate := range servers {
-			if str(candidate["name"]) == str(item["name"]) {
-				server = candidate
+// importSource reads Cursor's config at most once per save.
+func (s *Service) importSource() settingsapply.ImportSource {
+	var byToken map[string]Doc
+	return func(token string) (map[string]any, error) {
+		if byToken == nil {
+			servers, err := readCursor(s.deps.CursorConfig, map[string]bool{})
+			if err != nil && !errors.Is(err, ErrNoCursorConfig) {
+				return nil, err
+			}
+			byToken = map[string]Doc{}
+			for _, server := range servers {
+				byToken[str(server[settingsapply.ImportTokenKey])] = server
 			}
 		}
+		server, ok := byToken[token]
+		if !ok {
+			return nil, invalidf("an imported MCP server is no longer in Cursor's config; remove it and import again")
+		}
+		return server, nil
 	}
-	return str(obj(server[field])[name])
 }

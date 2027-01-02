@@ -1,6 +1,7 @@
 package settingsapply
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -38,8 +39,11 @@ var secretNames = map[string]bool{
 	"refreshtoken": true, "refresh_token": true, "authtoken": true, "bearertoken": true,
 }
 
-// secretMaps hold MCP environment and header values, all treated as secret.
-var secretMaps = map[string]bool{"env": true, "headers": true}
+// isSecretMap reports a map of MCP environment or header values, all treated
+// as secret. encoding/json matches field names without regard to case.
+func isSecretMap(key string) bool {
+	return strings.EqualFold(key, "env") || strings.EqualFold(key, "headers")
+}
 
 // LooksLikeDiscordToken reports a bot token pasted where an env var name belongs.
 func LooksLikeDiscordToken(value string) bool {
@@ -52,7 +56,7 @@ func isSecretField(key string, value any) bool {
 		_, isString := value.(string)
 		return isString || value == nil
 	}
-	if key == "botTokenEnv" {
+	if strings.EqualFold(key, "botTokenEnv") {
 		s, _ := value.(string)
 		return LooksLikeDiscordToken(s) || IsSecretSentinel(s)
 	}
@@ -71,7 +75,11 @@ func redactClient(v any) {
 	switch t := v.(type) {
 	case map[string]any:
 		for k, child := range t {
-			if secretMaps[k] {
+			if raw, ok := isServerURL(k, child); ok {
+				t[k] = redactURL(raw)
+				continue
+			}
+			if isSecretMap(k) {
 				if m, ok := child.(map[string]any); ok {
 					for name, value := range m {
 						s, _ := value.(string)
@@ -94,29 +102,35 @@ func redactClient(v any) {
 	}
 }
 
-// SecretFallback finds a secret for a list item that has none stored, such
-// as an MCP server imported from another tool. field is "env" or "headers".
-type SecretFallback func(item map[string]any, field, name string) string
+// ImportTokenKey marks an MCP server in a patch as newly imported. The item
+// replaces any stored server with the same id and takes its redacted secrets
+// from the import. The key is never stored.
+const ImportTokenKey = "importToken"
+
+// ImportSource returns the imported server, with its secrets, that token names.
+type ImportSource func(token string) (map[string]any, error)
 
 // MergeClientPatch applies a JSON merge patch (RFC 7386) from a client:
 // objects merge, null removes a key, and other values replace. A secret that
-// is omitted or holds the sentinel keeps its stored value; "" clears it.
+// is omitted or holds the sentinel keeps its stored value; "" clears it. A
+// sentinel with no stored value behind it is an error.
 //
 // Two lists accept per-item patches: providers and cometmind.mcp.servers. An
 // object keyed by item id merges into each named item, adds unknown ids, and
 // removes items patched with null.
-func MergeClientPatch(base, patch map[string]any, fallback SecretFallback) map[string]any {
-	m := merger{fallback: fallback}
+func MergeClientPatch(base, patch map[string]any, imports ImportSource) (map[string]any, error) {
+	m := &merger{imports: imports, strict: true}
 	out := m.object(deepCloneMap(base), patch, "")
 	stripHasValueKeys(out)
 	resolveEmbeddingSecret(out, base, patch)
-	return out
+	return out, m.err
 }
 
 // ReplaceClientDocument replaces base with doc, keeping stored secrets that
-// doc omits or sends as the sentinel.
+// doc omits or sends as the sentinel. Redacted secrets with nothing stored
+// are dropped, so an export from another machine can be imported.
 func ReplaceClientDocument(base, doc map[string]any) map[string]any {
-	m := merger{replace: true}
+	m := &merger{replace: true}
 	out := m.object(deepCloneMap(base), doc, "")
 	stripHasValueKeys(out)
 	resolveEmbeddingSecret(out, base, doc)
@@ -124,9 +138,28 @@ func ReplaceClientDocument(base, doc map[string]any) map[string]any {
 }
 
 type merger struct {
-	fallback SecretFallback
-	replace  bool
+	imports ImportSource
+	replace bool
+	strict  bool
+	err     error
 }
+
+func (m *merger) fail(err error) {
+	if m.err == nil {
+		m.err = err
+	}
+}
+
+func (m *merger) missing(what string) {
+	if m.strict {
+		m.fail(fmt.Errorf("no saved value for %s; enter it again", what))
+	}
+}
+
+const (
+	embeddingKeyPath = "cometmind.memory.embedding.apiKey"
+	serverPath       = "cometmind.mcp.servers[]"
+)
 
 func keyedList(path string) bool {
 	return path == "providers" || path == "cometmind.mcp.servers"
@@ -139,7 +172,7 @@ func join(path, key string) string {
 	return path + "." + key
 }
 
-func (m merger) object(base, patch map[string]any, path string) map[string]any {
+func (m *merger) object(base, patch map[string]any, path string) map[string]any {
 	if base == nil {
 		base = map[string]any{}
 	}
@@ -147,7 +180,7 @@ func (m merger) object(base, patch map[string]any, path string) map[string]any {
 	if m.replace {
 		out = map[string]any{}
 		for k, v := range base {
-			if _, given := patch[k]; !given && (isSecretField(k, v) || secretMaps[k]) {
+			if _, given := patch[k]; !given && (isSecretField(k, v) || isSecretMap(k)) {
 				out[k] = v
 			}
 		}
@@ -155,13 +188,23 @@ func (m merger) object(base, patch map[string]any, path string) map[string]any {
 	for k, pv := range patch {
 		child := join(path, k)
 		prev := base[k]
+		if raw, ok := isServerURL(k, pv); ok {
+			stored, _ := prev.(string)
+			out[k] = restoreURL(raw, stored, func(name string) { m.missing(child + "?" + name) })
+			continue
+		}
 		switch {
-		case secretMaps[k]:
+		case isSecretMap(k):
 			if pm, ok := pv.(map[string]any); ok {
-				out[k] = m.secretMap(base, k, pm)
+				out[k] = m.secretMap(base, k, child, pm)
 				continue
 			}
 		case IsSecretSentinel(pv):
+			// The embedding key is derived, and clients echo one that may
+			// come from the environment.
+			if s, _ := prev.(string); strings.TrimSpace(s) == "" && child != embeddingKeyPath {
+				m.missing(child)
+			}
 			if prev == nil {
 				prev = ""
 			}
@@ -211,9 +254,14 @@ func byID(list []any) map[string]map[string]any {
 }
 
 // list replaces a whole list, matching items to earlier ones by id.
-func (m merger) list(prev, next []any, path string) []any {
+func (m *merger) list(prev, next []any, path string) []any {
 	known := byID(prev)
-	whole := merger{fallback: m.fallback, replace: true}
+	whole := merger{imports: m.imports, replace: true, strict: m.strict}
+	defer func() {
+		if whole.err != nil {
+			m.fail(whole.err)
+		}
+	}()
 	out := make([]any, 0, len(next))
 	for _, v := range next {
 		item, ok := v.(map[string]any)
@@ -226,7 +274,7 @@ func (m merger) list(prev, next []any, path string) []any {
 	return out
 }
 
-func (m merger) keyed(prev []any, patch map[string]any, path string) []any {
+func (m *merger) keyed(prev []any, patch map[string]any, path string) []any {
 	out := make([]any, 0, len(prev)+len(patch))
 	seen := map[string]bool{}
 	for _, v := range prev {
@@ -253,18 +301,38 @@ func (m merger) keyed(prev []any, patch map[string]any, path string) []any {
 	return out
 }
 
-func (m merger) item(prev, patch map[string]any, path string) map[string]any {
-	base := cloneMap(prev)
-	// The fallback identifies a new item by its incoming fields.
-	for _, k := range []string{"id", "name"} {
-		if v, ok := patch[k]; ok {
-			base[k] = v
+func (m *merger) item(prev, patch map[string]any, path string) map[string]any {
+	child := path + "[]"
+	raw, imported := patch[ImportTokenKey]
+	if !imported || child != serverPath {
+		return m.object(cloneMap(prev), patch, child)
+	}
+	patch = cloneMap(patch)
+	delete(patch, ImportTokenKey)
+	if m.imports == nil {
+		return m.object(cloneMap(prev), patch, child)
+	}
+	token, _ := raw.(string)
+	source, err := m.imports(token)
+	if err != nil {
+		m.fail(err)
+		return map[string]any{}
+	}
+	base := map[string]any{"id": patch["id"]}
+	for _, k := range []string{"env", "headers", "url"} {
+		if v, ok := source[k]; ok {
+			base[k] = deepCloneValue(v)
 		}
 	}
-	return m.object(base, patch, path+"[]")
+	whole := merger{replace: true, strict: m.strict}
+	out := whole.object(base, patch, child)
+	if whole.err != nil {
+		m.fail(whole.err)
+	}
+	return out
 }
 
-func (m merger) secretMap(owner map[string]any, field string, patch map[string]any) map[string]any {
+func (m *merger) secretMap(owner map[string]any, field, path string, patch map[string]any) map[string]any {
 	prev, _ := owner[field].(map[string]any)
 	out := map[string]any{}
 	if !m.replace {
@@ -275,13 +343,10 @@ func (m merger) secretMap(owner map[string]any, field string, patch map[string]a
 		case v == nil:
 			delete(out, name)
 		case IsSecretSentinel(v):
-			stored, _ := prev[name].(string)
-			if stored == "" && m.fallback != nil {
-				stored = m.fallback(owner, field, name)
-			}
-			if stored != "" {
+			if stored, _ := prev[name].(string); stored != "" {
 				out[name] = stored
 			} else {
+				m.missing(join(path, name))
 				delete(out, name)
 			}
 		default:
@@ -309,8 +374,11 @@ func resolveEmbeddingSecret(out, base, patch map[string]any) {
 	keyOf := func(doc map[string]any) (string, bool) {
 		list, _ := doc["providers"].([]any)
 		p, ok := byID(list)[id]
+		if !ok || !embedsWithKey(p) {
+			return "", false
+		}
 		key, _ := p["apiKey"].(string)
-		return key, ok
+		return key, true
 	}
 	key, known := keyOf(out)
 	if !known {
@@ -323,6 +391,16 @@ func resolveEmbeddingSecret(out, base, patch map[string]any) {
 	if id != prevID || prevKey == oldKey || (present && prevKey == "") {
 		emb["apiKey"] = key
 	}
+}
+
+// embedsWithKey reports a provider whose API key can serve embeddings.
+func embedsWithKey(p map[string]any) bool {
+	method, _ := p["method"].(string)
+	switch strings.TrimSpace(method) {
+	case "openai", "openai-compatible", "opencode-go":
+		return true
+	}
+	return false
 }
 
 func sortedKeys(m map[string]any) []string {

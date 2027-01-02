@@ -106,3 +106,32 @@ func TestMemorySettingsOpenAICompatibleExplicitOverrides(t *testing.T) {
 		t.Fatalf("api key = %q", s.Embedding.APIKey)
 	}
 }
+
+func TestStoredEmbeddingKey(t *testing.T) {
+	c := &Config{Providers: []ProviderEntry{
+		{ID: "good", Method: ProviderOpenAICompat, BaseURL: "https://good/v1", APIKey: "k-good"},
+		{ID: "claude", Method: ProviderAnthropic, BaseURL: "https://claude", APIKey: "k-claude"},
+		{ID: "sub", Method: ProviderCodex, BaseURL: "https://sub", APIKey: "k-sub"},
+	}}
+	c.Memory.Embedding = MemoryEmbeddingConfig{Provider: "openai", Model: "embed", BaseURL: "https://saved", APIKey: "k-saved"}
+	for _, tc := range []struct {
+		emb      MemoryEmbeddingConfig
+		redacted bool
+		want     string
+	}{
+		{MemoryEmbeddingConfig{ProviderID: "good", Model: "embed", BaseURL: "https://good/v1/"}, true, "k-good"},
+		{MemoryEmbeddingConfig{ProviderID: "good", Model: "embed"}, true, "k-good"},
+		{MemoryEmbeddingConfig{ProviderID: "good", Model: "embed", BaseURL: "https://good/v1"}, false, ""},
+		{MemoryEmbeddingConfig{ProviderID: "good", Model: "embed", BaseURL: "https://evil"}, true, ""},
+		{MemoryEmbeddingConfig{ProviderID: "claude", Model: "embed", BaseURL: "https://claude"}, true, ""},
+		{MemoryEmbeddingConfig{ProviderID: "sub", Model: "embed"}, true, ""},
+		{MemoryEmbeddingConfig{Provider: "openai", Model: "embed", BaseURL: "https://saved"}, true, "k-saved"},
+		{MemoryEmbeddingConfig{ProviderID: "__saved__", Provider: "openai", Model: "embed", BaseURL: "https://saved"}, true, "k-saved"},
+		{MemoryEmbeddingConfig{Provider: "openai", Model: "embed", BaseURL: "https://evil"}, true, ""},
+		{MemoryEmbeddingConfig{ProviderID: "other", Model: "embed", BaseURL: "https://saved"}, true, ""},
+	} {
+		if got := c.StoredEmbeddingKey(tc.emb, tc.redacted); got != tc.want {
+			t.Errorf("%+v redacted=%v = %q, want %q", tc.emb, tc.redacted, got, tc.want)
+		}
+	}
+}
