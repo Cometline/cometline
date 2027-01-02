@@ -209,7 +209,7 @@ Skills are configured under `cometmind.skills` in `cometline-settings.json`:
 
 ### Personas
 
-`internal/persona` owns the roster and each persona's profile, SOUL, avatar, and preferences, stored in SQLite. Built-in SOUL text is embedded in the binary. Clients use `/api/v1/personas` and receive `personas_changed` events. On first start, CometMind imports personas that older desktop releases kept in `cometline-desktop.json` and `personas/`. `COMETMIND_SYSTEM_PROMPT_PATH` replaces every persona SOUL for that process.
+`internal/persona` owns the roster and each persona's profile, SOUL, avatar, and preferences, stored in SQLite. Built-in SOUL text is embedded in the binary. Clients use `/api/v1/personas` and receive `personas_changed` events. On first start, CometMind imports personas that older desktop releases kept in `cometline-desktop.json` and `personas/`. `COMETMIND_SYSTEM_PROMPT_PATH` replaces every persona SOUL for that process. `cometmind.systemPromptPath` in a headless settings file supplies the SOUL of every persona without a saved profile.
 
 ### Discord gateway
 
@@ -221,7 +221,7 @@ go run . gateway run --platform discord
 
 Features: allowlisted users/channels, `@mention` gating, per-thread sessions, typing indicators, reply chunking, `/thread` and `/create-skill` slash commands.
 
-Each persona has its own Discord settings under Cometline Settings → Personas → Agent. `cometmind serve` starts a `gateway run --persona <id>` child for every enabled one, restarts it when its settings change, and stops it at shutdown. `GET /api/v1/gateways` reports status. A standalone `gateway run` without `--persona` reads the shared `cometmind.gateway.discord` JSON settings subtree.
+Each persona has its own Discord settings under Cometline Settings → Personas → Agent. `cometmind serve` starts a `gateway run --persona <id>` child for every enabled one, restarts it when its settings change or it crashes (with bounded backoff), and stops it at shutdown. `GET /api/v1/gateways` reports status. A standalone `gateway run` without `--persona` reads the shared `cometmind.gateway.discord` JSON settings subtree.
 
 ## Local serve API
 

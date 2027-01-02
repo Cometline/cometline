@@ -58,7 +58,9 @@ has a working roster.
 - Backups include personas because they include the database.
 - The TypeScript roster (`cometline/src/lib/personas/roster.ts`) only indexes what CometMind served. Its placeholder for the time before the first answer and its face vocabulary are checked against `cometmind/internal/persona/testdata/`.
 
-`cometmind.systemPromptPath` is retired and ignored. `COMETMIND_SYSTEM_PROMPT_PATH` still replaces every persona SOUL for that process.
+`COMETMIND_SYSTEM_PROMPT_PATH` replaces every persona SOUL for that process.
+
+A headless runtime can still set `cometmind.systemPromptPath` in the settings file. That file stands in for the SOUL of every persona without a saved profile, and `cometmind settings reload` picks up changes. The API hides the key and keeps it across client writes. A path an older desktop release stamped is ignored: CometMind recognizes one by desktop keys in the same file or a `systemPromptPath` copy in `cometline-desktop.json`.
 
 ### Importing personas from older releases
 
@@ -77,11 +79,12 @@ Secrets are write-only for clients: provider and embedding API keys, MCP `env`
 and `headers` values, Discord bot tokens, and other token or password fields.
 
 - A stored secret is served as `__REDACTED__`. An unset one is `""`.
-- Omitting a secret or sending `__REDACTED__` keeps the stored value. `""` clears it.
+- Omitting a secret or sending `__REDACTED__` keeps the stored value. `""` clears it. A patch that sends `__REDACTED__` for a secret with nothing stored is rejected. The embedding key is exempt because it is derived from a provider or the environment.
 - Anything that needs the real value runs in CometMind: model lookups (`POST /api/v1/providers/model-lookups`), Ollama (`/api/v1/ollama/*`), and Cursor MCP import (`POST /api/v1/settings/mcp/cursor-imports`).
 - A model lookup uses a stored key only for the method and base URL it was stored with. After changing either, the user enters the key again or saves first.
-- An embedding key copied from a provider follows that provider's key.
-- Credentials inside a URL query string are part of the URL and are not redacted.
+- Each server previewed from Cursor carries an `importToken`. Sending it back with the server fills in that server's secrets, even after a rename or a restart. Previewed ids never reuse the id of a stored server.
+- An embedding key copied from a provider follows that provider's key. Only providers that support embeddings lend a key, and the memory API lends it only for the provider's own endpoint.
+- Credential query parameters in MCP URLs, such as `?API_KEY=...`, are redacted too. The settings UI moves an API-key header into the URL, and CometMind hides its value there.
 
 Rule:
 
@@ -90,7 +93,7 @@ Rule:
 ### Import and export
 
 - `GET /api/v1/settings/export` returns the runtime settings with secrets redacted.
-- `POST /api/v1/settings/import` replaces the runtime settings. Redacted or omitted secrets keep the values already stored, so moving to a new machine this way needs the secrets entered again.
+- `POST /api/v1/settings/import` replaces the runtime settings. Redacted or omitted secrets keep the values already stored. A redacted secret with nothing stored stays unset, so moving to a new machine this way needs the secrets entered again.
 - `cometmind settings export` and `cometmind settings import` on the host copy the file with its secrets.
 - The app has no import or export screen.
 
@@ -237,7 +240,7 @@ Rule:
 - fetches runtime settings and the roster from CometMind
 - normalizes the joined settings and updates `modelStore`
 
-CometMind may still be starting. The layout then fetches again when it is ready, and the setup wizard waits for runtime settings. `settings_changed` and `personas_changed` events keep every client current, and a reconnect refetches both.
+CometMind may still be starting. `settingsStore.awaitRuntime()` then retries every second, and the settings panel and setup wizard wait for runtime settings. `settings_changed` and `personas_changed` events keep every client current, and a reconnect refetches both.
 
 Key file:
 
@@ -343,8 +346,8 @@ current chat turn survives. That includes:
 - autonomy worker config
 
 `cometmind serve` supervises one Discord gateway process per persona that enabled
-one (`cometmind/internal/gatewaysup`). It starts them at startup, restarts one
-when its settings change, and stops them at shutdown. `GET /api/v1/gateways`
+one (`cometmind/internal/gatewaysup`). It starts them once the port is bound, restarts one
+when its settings change, retries a crashed one up to five times with backoff, and stops them at shutdown. `GET /api/v1/gateways`
 reports their status. A change under `cometmind.gateway` restarts every gateway
 (`gateway` apply class) while `serve` stays up. New gateway platforms should plug
 into the same `cometmind.gateway.*` tree and `processctl.GatewayModes()`.
