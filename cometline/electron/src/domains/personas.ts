@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import type { App, BrowserWindow, Tray } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import {
-	builtinSoulFilename,
 	createPersonaRoster,
 	DEFAULT_PERSONA_ID,
 	isBuiltinPersonaId
 } from '../../../src/lib/personas/roster.js';
-import type { CustomPersona, ProviderSettings } from '../../../src/lib/types.js';
+import type { AppSettings, CustomPersona, ProviderSettings } from '../../../src/lib/types.js';
 import {
 	PERSONA_AVATAR_MAX_BYTES,
 	sanitizeAvatarToken,
@@ -19,24 +19,13 @@ import type {
 	ReadPersonaSoulResult,
 	SaveCustomPersonaResult
 } from '../shared/api.js';
+import { EVENT_CHANNELS, type EventChannel } from '../shared/ipc-channels.js';
+import type { CometMindLifecycle } from './cometmind-lifecycle.js';
+import { createChangeRequestInbox } from './persona-change-requests.js';
+import { applyPreferencePatch } from './persona-preferences.js';
+import { normalizePersonaSlug, type PersonaResolution } from './persona-resolution.js';
+import { createSoulReview } from './persona-soul-review.js';
 import { cometmindDataDir } from './terminal-env.js';
-
-type PersonaFileSystem = Pick<
-	typeof import('node:fs'),
-	| 'existsSync'
-	| 'mkdirSync'
-	| 'readFileSync'
-	| 'statSync'
-	| 'writeFileSync'
-	| 'renameSync'
-	| 'rmSync'
-	| 'promises'
->;
-type PersonaPath = Pick<
-	typeof import('node:path'),
-	'dirname' | 'extname' | 'join' | 'resolve' | 'sep'
->;
-type NativeImageService = Pick<typeof import('electron').nativeImage, 'createFromPath'>;
 
 const PERSONA_IMAGE_MIME_BY_EXT: Record<string, string> = {
 	'.png': 'image/png',
@@ -46,32 +35,16 @@ const PERSONA_IMAGE_MIME_BY_EXT: Record<string, string> = {
 };
 
 export interface PersonaDependencies {
-	fs: PersonaFileSystem;
-	path: PersonaPath;
 	homedir: () => string;
 	environment: Record<string, string | undefined>;
-	platform: NodeJS.Platform;
-	app: Pick<App, 'getAppPath' | 'isPackaged' | 'dock'>;
-	resourcesPath: string;
-	nativeImage: NativeImageService;
-	runtimeDirectory: string;
-	getMainWindow: () => BrowserWindow | null;
-	getMiniWindow: () => BrowserWindow | null;
-	getTray: () => Tray | null;
-	getSettings: () => ProviderSettings;
-	writeSettings: (settings: Pick<ProviderSettings, 'app'>) => ProviderSettings;
-	broadcastProviderSettingsChanged: (settings: ProviderSettings) => void;
-	broadcastPersonaAvatarChanged: (personaId: string) => void;
-	now?: () => number;
-}
-
-export function normalizePersonaSlug(value: unknown) {
-	return String(value || '')
-		.trim()
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, '-')
-		.replace(/^-+|-+$/g, '')
-		.slice(0, 48);
+	resolution: PersonaResolution;
+	settings: {
+		readProviderSettings: () => ProviderSettings;
+		readSavedProviderSettings: () => ProviderSettings;
+		writeProviderSettings: (settings: Pick<ProviderSettings, 'app'>) => ProviderSettings;
+	};
+	broadcast: (channel: EventChannel, ...payload: unknown[]) => void;
+	syncDiscordGateway: CometMindLifecycle['syncDiscordGateway'];
 }
 
 export function decodePersonaAvatarDataUrl(dataUrl: unknown) {
@@ -109,224 +82,55 @@ export function nextCustomPersonaId(
 	return `${base}-${now()}`;
 }
 
+/** The only writer of persona state. Every write broadcasts and keeps gateways in step. */
 export function createPersonas(dependencies: PersonaDependencies) {
-	const { app, fs, nativeImage, path } = dependencies;
-	const now = dependencies.now ?? Date.now;
+	const { broadcast, settings: store } = dependencies;
+	const {
+		customPersonasFromSettings,
+		findCustomPersona,
+		resolveBuiltinSoulPath,
+		resolveSystemPromptPath
+	} = dependencies.resolution;
+	const read = () => store.readProviderSettings();
+	const personasRoot = path.resolve(
+		cometmindDataDir(dependencies.environment, dependencies.homedir()),
+		'personas'
+	);
+	let stopped = false;
 
-	function expandHomePath(filePath: unknown) {
-		const clean = String(filePath || '').trim();
-		if (clean === '~') return dependencies.homedir();
-		if (clean.startsWith(`~${path.sep}`) || clean.startsWith('~/')) {
-			return path.join(dependencies.homedir(), clean.slice(2));
-		}
-		return clean;
+	function commit(app: AppSettings) {
+		store.writeProviderSettings({ app });
+		const saved = read();
+		broadcast(EVENT_CHANNELS.onProviderSettingsChanged, saved);
+		return saved;
 	}
 
-	function getPersonasDir() {
-		const directory = path.join(
-			cometmindDataDir(dependencies.environment, dependencies.homedir()),
-			'personas'
-		);
-		if (!fs.existsSync(directory)) fs.mkdirSync(directory, { recursive: true });
-		return directory;
+	function avatarChanged(personaId: string) {
+		broadcast(EVENT_CHANNELS.onPersonaAvatarChanged, personaId);
+	}
+
+	function soulReviewsChanged() {
+		broadcast(EVENT_CHANNELS.onSoulReviewsChanged);
+	}
+
+	async function syncGateways() {
+		if (stopped) return;
+		try {
+			await dependencies.syncDiscordGateway(read());
+		} catch (error) {
+			console.error('Could not sync Discord gateways:', error);
+		}
 	}
 
 	function getPersonaDir(id: unknown) {
 		const slug = normalizePersonaSlug(id);
 		if (!slug) return '';
-		const root = getPersonasDir();
-		const directory = path.resolve(root, slug);
-		if (directory !== root && directory.startsWith(root + path.sep)) return directory;
-		return '';
-	}
-
-	function resolveBuiltinSoulPath(personaId: unknown = 'minako') {
-		const filename = builtinSoulFilename(personaId);
-		if (app.isPackaged) return path.join(dependencies.resourcesPath, filename);
-		return path.join(dependencies.runtimeDirectory, '..', filename);
-	}
-
-	function normalizeCustomPersonaEntry(value: unknown): CustomPersona | null {
-		if (!value || typeof value !== 'object') return null;
-		const entry = value as Partial<CustomPersona>;
-		const id = normalizePersonaSlug(entry.id);
-		const name = String(entry.name || '').trim();
-		const soulPath = path.resolve(expandHomePath(entry.soulPath));
-		if (!id || !name || !soulPath) return null;
-		const avatarPath = String(entry.avatarPath || '').trim()
-			? path.resolve(expandHomePath(entry.avatarPath))
-			: '';
-		const avatarToken = sanitizeAvatarToken(entry.avatarToken);
-		return {
-			id,
-			name,
-			avatarPath,
-			avatarToken,
-			job: typeof entry.job === 'string' ? entry.job : '',
-			soulPath,
-			createdAt: Number.isFinite(entry.createdAt) ? Number(entry.createdAt) : now()
-		};
-	}
-
-	function customPersonasFromSettings(settings: unknown) {
-		const custom = (settings as ProviderSettings | undefined)?.app?.personas?.custom;
-		if (!Array.isArray(custom)) return [];
-		return custom
-			.map(normalizeCustomPersonaEntry)
-			.filter((persona): persona is CustomPersona => Boolean(persona));
-	}
-
-	function personaDisplayName(
-		personaId: unknown,
-		settings: unknown = dependencies.getSettings()
-	) {
-		const override = findCustomPersona(settings, personaId);
-		const roster = createPersonaRoster(override ? [override] : []);
-		return roster.findSpace(override?.id ?? personaId)?.name ?? '';
-	}
-
-	function findCustomPersona(settings: unknown, personaId: unknown) {
-		const id = normalizePersonaSlug(personaId);
-		return customPersonasFromSettings(settings).find((persona) => persona.id === id) ?? null;
-	}
-
-	// Saved rows match by slug, and callers keep the id exactly as requested.
-	function isAddressableSpace(settings: unknown, requested: string) {
-		const row = findCustomPersona(settings, requested);
-		return Boolean(createPersonaRoster(row ? [row] : []).findSpace(row?.id ?? requested));
-	}
-
-	function readSavedPersonaId(saved: unknown) {
-		const settings = saved as ProviderSettings | undefined;
-		const requested = String(settings?.app?.personaId || '').trim();
-		return isAddressableSpace(saved, requested) ? requested : DEFAULT_PERSONA_ID;
-	}
-
-	function resolveNextPersonaId(settings: Partial<ProviderSettings>, current: ProviderSettings) {
-		const merged = { app: { ...(current.app ?? {}), ...(settings.app ?? {}) } };
-		const requested = String(settings.app?.personaId || '').trim();
-		if (isAddressableSpace(merged, requested)) return requested;
-		return readSavedPersonaId(current);
-	}
-
-	function resolveSystemPromptPath(personaId: unknown = 'minako', settings: unknown = undefined) {
-		if (dependencies.environment.COMETMIND_SYSTEM_PROMPT_PATH) {
-			return path.resolve(dependencies.environment.COMETMIND_SYSTEM_PROMPT_PATH);
-		}
-		const customPersona = findCustomPersona(settings, personaId);
-		if (customPersona?.soulPath) return path.resolve(expandHomePath(customPersona.soulPath));
-		return resolveBuiltinSoulPath(personaId);
-	}
-
-	function resolveTrayResourcePath(filename: string) {
-		if (app.isPackaged) return path.join(dependencies.resourcesPath, filename);
-		return path.join(app.getAppPath(), 'buildResources', filename);
-	}
-
-	function loadMacOSTrayImage(baseFilename: string, { template = false } = {}) {
-		const imagePath = resolveTrayResourcePath(baseFilename);
-		if (!fs.existsSync(imagePath)) return null;
-		const image = nativeImage.createFromPath(imagePath);
-		if (image.isEmpty()) return null;
-		const size = image.getSize();
-		const scaleFactors = image.getScaleFactors();
-		if (scaleFactors.length === 1 && scaleFactors[0] === 1 && size.width > 18) {
-			const resized = image.resize({ width: 16, height: 16, quality: 'best' });
-			if (resized.isEmpty()) return null;
-			if (template) resized.setTemplateImage(true);
-			return resized;
-		}
-		if (template) image.setTemplateImage(true);
-		return image;
-	}
-
-	function resolveTrayIconCandidates() {
-		if (dependencies.platform === 'darwin') {
-			return ['trayIcon.png', 'trayTemplate.png'];
-		}
-		return ['trayIcon.png', 'icon.png'];
-	}
-
-	function resolveTrayIcon() {
-		const candidates = resolveTrayIconCandidates();
-		for (const filename of candidates) {
-			const resourcePath = resolveTrayResourcePath(filename);
-			if (!fs.existsSync(resourcePath)) continue;
-			if (dependencies.platform === 'darwin') {
-				const isTemplateAsset = filename === 'trayTemplate.png';
-				const image = loadMacOSTrayImage(filename, { template: isTemplateAsset });
-				if (image) {
-					if (!app.isPackaged) {
-						console.log(
-							'[tray] Using',
-							resourcePath,
-							image.getSize(),
-							image.getScaleFactors()
-						);
-					}
-					return image;
-				}
-				continue;
-			}
-			const source = nativeImage.createFromPath(resourcePath);
-			if (source.isEmpty()) continue;
-			return source.resize({ width: 18, height: 18, quality: 'best' });
-		}
-		const checked = candidates.map((name) => resolveTrayResourcePath(name));
-		console.warn('[tray] No tray icon found; checked:', checked.join(', '));
-		return null;
-	}
-
-	function resolveAppIconPaths() {
-		if (app.isPackaged) return [path.join(dependencies.resourcesPath, 'icon.png')];
-		return [
-			path.join(app.getAppPath(), 'static', 'app_icon.png'),
-			path.join(dependencies.runtimeDirectory, '..', 'static', 'app_icon.png'),
-			path.join(app.getAppPath(), 'buildResources', 'icon.png'),
-			path.join(dependencies.runtimeDirectory, '..', 'buildResources', 'icon.png')
-		];
-	}
-
-	function getAppIconPath() {
-		return resolveAppIconPaths().find((candidate) => fs.existsSync(candidate));
-	}
-
-	function getAppIconImage() {
-		const iconPath = getAppIconPath();
-		if (!iconPath) return null;
-		const image = nativeImage.createFromPath(iconPath);
-		return image.isEmpty() ? null : image;
-	}
-
-	function resolveTrayImageSource() {
-		const trayIconPath = resolveTrayResourcePath('trayIcon.png');
-		if (fs.existsSync(trayIconPath)) return trayIconPath;
-		return resolveTrayIcon();
-	}
-
-	function applyProductIcon() {
-		const image = getAppIconImage();
-		if (!image) {
-			console.warn('[icon] No product app icon found');
-			return;
-		}
-		if (dependencies.platform === 'darwin') app.dock?.setIcon(image);
-		const mainWindow = dependencies.getMainWindow();
-		if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setIcon(image);
-		const miniWindow = dependencies.getMiniWindow();
-		if (miniWindow && !miniWindow.isDestroyed()) miniWindow.setIcon(image);
-		const tray = dependencies.getTray();
-		if (!tray) return;
-		const trayImageSource = resolveTrayImageSource();
-		if (typeof trayImageSource === 'string') {
-			tray.setImage(trayImageSource);
-			return;
-		}
-		if (trayImageSource) tray.setImage(trayImageSource);
+		if (!fs.existsSync(personasRoot)) fs.mkdirSync(personasRoot, { recursive: true });
+		return path.join(personasRoot, slug);
 	}
 
 	async function readPersonaSoul(personaId: unknown): Promise<ReadPersonaSoulResult> {
-		const settings = dependencies.getSettings();
+		const settings = read();
 		const customPersona = findCustomPersona(settings, personaId);
 		const soulPath = customPersona?.soulPath ?? resolveBuiltinSoulPath(personaId);
 		try {
@@ -340,10 +144,10 @@ export function createPersonas(dependencies: PersonaDependencies) {
 	}
 
 	async function readPersonaAvatar(id: unknown): Promise<ReadPersonaAvatarResult> {
-		const settings = dependencies.getSettings();
+		const settings = read();
 		const customPersona = findCustomPersona(settings, id);
 		if (!customPersona?.avatarPath) return { ok: false, error: 'Avatar image not found' };
-		const avatarPath = path.resolve(expandHomePath(customPersona.avatarPath));
+		const { avatarPath } = customPersona;
 		let stat;
 		try {
 			stat = await fs.promises.stat(avatarPath);
@@ -398,12 +202,12 @@ export function createPersonas(dependencies: PersonaDependencies) {
 			}
 			if (!decoded) return { ok: false, error: 'Avatar image must be PNG, JPEG, or WebP.' };
 		}
-		const settings = dependencies.getSettings();
+		const settings = read();
 		const customPersonas = customPersonasFromSettings(settings);
 		const requestedId = normalizePersonaSlug(payload.id);
 		const id = isBuiltinPersonaId(requestedId)
 			? requestedId
-			: nextCustomPersonaId(payload.id, name, customPersonas, now);
+			: nextCustomPersonaId(payload.id, name, customPersonas);
 		const original = customPersonas.find((row) => row.id === id);
 		const job = typeof payload.job === 'string' ? payload.job.trim() : undefined;
 		function checkTarget(row: CustomPersona | undefined) {
@@ -434,7 +238,7 @@ export function createPersonas(dependencies: PersonaDependencies) {
 				await fs.promises.writeFile(imagePath + suffix, decoded.buffer, { mode: 0o600 });
 
 			// No await between the final read, conflict check and settings write.
-			const latest = dependencies.getSettings();
+			const latest = read();
 			const custom = latest.app.personas?.custom ?? [];
 			const existing = custom.find((row) => row.id === id);
 			const conflict = checkTarget(existing);
@@ -448,19 +252,16 @@ export function createPersonas(dependencies: PersonaDependencies) {
 				job:
 					job ?? createPersonaRoster(existing ? [existing] : []).findSpace(id)?.job ?? '',
 				soulPath,
-				createdAt: existing?.createdAt ?? now()
+				createdAt: existing?.createdAt ?? Date.now()
 			};
 			const rows = existing
 				? custom.map((row) => (row.id === id ? persona : row))
 				: [...custom, persona];
 			fs.renameSync(soulPath + suffix, soulPath);
 			if (decoded) fs.renameSync(imagePath + suffix, imagePath);
-			const saved = dependencies.writeSettings({
-				app: { ...latest.app, personas: { ...latest.app.personas, custom: rows } }
-			});
-			dependencies.broadcastProviderSettingsChanged(saved);
+			commit({ ...latest.app, personas: { ...latest.app.personas, custom: rows } });
 			if (payload.avatarDataUrl || payload.avatarToken !== undefined) {
-				dependencies.broadcastPersonaAvatarChanged(persona.id);
+				avatarChanged(persona.id);
 			}
 			return { ok: true, persona };
 		} finally {
@@ -472,28 +273,26 @@ export function createPersonas(dependencies: PersonaDependencies) {
 	async function resetBuiltinPersona(id: unknown): Promise<DeleteCustomPersonaResult> {
 		const cleanId = normalizePersonaSlug(id);
 		if (!isBuiltinPersonaId(cleanId)) return { ok: false, error: 'Persona is not built in.' };
-		const settings = dependencies.getSettings();
+		const settings = read();
 		const roster = settings.app.personas;
-		const saved = dependencies.writeSettings({
-			app: {
-				...settings.app,
-				personas: {
-					...roster,
-					custom: (roster?.custom ?? []).filter((row) => row.id !== cleanId)
-				}
+		commit({
+			...settings.app,
+			personas: {
+				...roster,
+				custom: (roster?.custom ?? []).filter((row) => row.id !== cleanId)
 			}
 		});
-		dependencies.broadcastProviderSettingsChanged(saved);
 		const personaDir = getPersonaDir(cleanId);
 		if (personaDir) await fs.promises.rm(personaDir, { recursive: true, force: true });
-		dependencies.broadcastPersonaAvatarChanged(cleanId);
+		avatarChanged(cleanId);
+		soulReviewsChanged();
 		return { ok: true };
 	}
 
 	async function deleteCustomPersona(id: unknown): Promise<DeleteCustomPersonaResult> {
 		const cleanId = normalizePersonaSlug(id);
 		if (!cleanId) return { ok: false, error: 'Invalid persona id.' };
-		const settings = dependencies.getSettings();
+		const settings = read();
 		const roster = settings.app.personas;
 		const member = createPersonaRoster(roster?.custom).findMember(cleanId);
 		if (!member) return { ok: false, error: 'Persona not found.' };
@@ -505,36 +304,100 @@ export function createPersonas(dependencies: PersonaDependencies) {
 			personas.preferences = { ...roster.preferences };
 			delete personas.preferences[cleanId];
 		}
-		const saved = dependencies.writeSettings({
-			app: {
-				...settings.app,
-				personaId:
-					settings.app.personaId === cleanId
-						? DEFAULT_PERSONA_ID
-						: settings.app.personaId,
-				personas
-			}
+		commit({
+			...settings.app,
+			personaId:
+				settings.app.personaId === cleanId ? DEFAULT_PERSONA_ID : settings.app.personaId,
+			personas
 		});
-		dependencies.broadcastProviderSettingsChanged(saved);
-		const personaDir = getPersonaDir(cleanId);
-		if (personaDir) await fs.promises.rm(personaDir, { recursive: true, force: true });
+		// Remove before yielding so a persona recreated under this id keeps its files.
+		fs.rmSync(getPersonaDir(cleanId), { recursive: true, force: true });
+		soulReviewsChanged();
+		if (roster.preferences?.[cleanId]?.discord) await syncGateways();
 		return { ok: true };
 	}
 
+	async function patchPersonaPreferences(payload: unknown) {
+		const patched = applyPreferencePatch(store.readSavedProviderSettings().app, payload);
+		if (!patched) return read();
+		const saved = commit(patched.app);
+		if (!patched.touchesDiscord) return saved;
+		await syncGateways();
+		return read();
+	}
+
+	function selectSpace(id: unknown) {
+		const { app } = store.readSavedProviderSettings();
+		if (
+			typeof id !== 'string' ||
+			!id ||
+			!createPersonaRoster(app.personas.custom).findSpace(id)
+		) {
+			throw new Error('Space no longer exists.');
+		}
+		// Only change the foreground preference. Active runs keep their own persona.
+		return commit({ ...app, personaId: id });
+	}
+
+	const review = createSoulReview({
+		targets: () => {
+			const settings = read();
+			return createPersonaRoster(settings.app.personas.custom).members.map(
+				({ id, name }) => ({
+					id,
+					name,
+					directory: getPersonaDir(id),
+					livePath: resolveSystemPromptPath(id, settings)
+				})
+			);
+		},
+		readSoul: readPersonaSoul,
+		replaceSoul: async (id, soulMarkdown) => {
+			const member = createPersonaRoster(read().app.personas.custom).findMember(id);
+			if (!member) return { ok: false, error: 'Persona not found.' };
+			const { saved, canDelete } = member;
+			// A permanent member stores its default face; others keep what they have.
+			const bare = !canDelete && !saved?.avatarToken && !saved?.avatarPath;
+			return saveCustomPersona({
+				id,
+				name: member.name,
+				soulMarkdown,
+				requireExisting: canDelete,
+				...(bare ? { avatarToken: member.avatarToken } : {})
+			});
+		},
+		changed: soulReviewsChanged
+	});
+
+	const inbox = createChangeRequestInbox(
+		path.join(personasRoot, '.requests'),
+		async (request) => {
+			const id = normalizePersonaSlug(request.id);
+			if (!id) return { ok: false, error: 'Invalid persona id.' };
+			if (createPersonaRoster().findMember(id)?.canDelete === false)
+				return { ok: false, error: `${id} cannot be edited` };
+			return saveCustomPersona({ ...request, id });
+		}
+	);
+
 	return {
-		applyProductIcon,
-		customPersonasFromSettings,
-		personaDisplayName,
+		listCustomPersonas: () => customPersonasFromSettings(read()),
 		deleteCustomPersona,
-		getAppIconImage,
 		readPersonaAvatar,
 		readPersonaSoul,
 		resetBuiltinPersona,
-		readSavedPersonaId,
-		resolveNextPersonaId,
-		resolveSystemPromptPath,
-		resolveTrayIcon,
-		resolveTrayResourcePath,
-		saveCustomPersona
+		saveCustomPersona,
+		patchPersonaPreferences,
+		selectSpace,
+		...review,
+		/** Accept change requests from CometMind. Call before the sidecar starts. */
+		acceptChangeRequests: () => inbox.start(),
+		/** Run the Discord gateways enabled in the current settings. */
+		syncGateways,
+		async stop() {
+			stopped = true;
+			inbox.stop();
+			await dependencies.syncDiscordGateway({ app: { personas: { preferences: {} } } });
+		}
 	};
 }

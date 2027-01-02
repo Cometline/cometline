@@ -25,6 +25,7 @@ type Adapter struct {
 	Config               config.DiscordGatewayConfig
 	Session              *discordgo.Session
 	onInbound            func(context.Context, gateway.InboundMessage)
+	allowed              func(gateway.InboundMessage) bool
 	onThread             func(context.Context, string, string, string) error
 	onChange             func(context.Context, gateway.InboundMessage, string) (string, error)
 	onClear              func(context.Context, gateway.InboundMessage) (string, error)
@@ -88,6 +89,12 @@ func looksLikeDiscordBotToken(value string) bool {
 
 func (a *Adapter) SetInboundHandler(fn func(context.Context, gateway.InboundMessage)) {
 	a.onInbound = fn
+}
+
+// SetAuthorizer registers the check every slash command, autocomplete and
+// button interaction must pass before it runs.
+func (a *Adapter) SetAuthorizer(fn func(gateway.InboundMessage) bool) {
+	a.allowed = fn
 }
 
 // SetThreadCreatedHandler registers a callback invoked when /thread creates a new thread.

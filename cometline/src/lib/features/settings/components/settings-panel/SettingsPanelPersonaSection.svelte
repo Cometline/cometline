@@ -4,7 +4,7 @@
 	import { personaRoster, type PersonaView } from '#lib/personas/roster.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import SettingsButton from '../SettingsButton.svelte';
-	import SettingsPanelOrbSoulReview from './SettingsPanelOrbSoulReview.svelte';
+	import SettingsPanelSoulReview from './SettingsPanelSoulReview.svelte';
 	import type { createSettingsPanelPersonaEditor } from '../../settings-panel-persona-editor.svelte';
 
 	let {
@@ -103,7 +103,7 @@
 			</div>
 		{/if}
 	</SettingsSection>
-	<SettingsPanelOrbSoulReview />
+	<SettingsPanelSoulReview />
 </section>
 
 <style>

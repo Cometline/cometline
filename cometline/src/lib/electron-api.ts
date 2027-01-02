@@ -3,10 +3,8 @@ export type {
 	DeleteCustomPersonaResult,
 	ElectronAPI,
 	MiniWindowState,
-	OrbSoulHistoryEntry,
-	OrbSoulProposalMeta,
-	OrbSoulProposalState,
 	RuntimeReloadOutcome,
 	SaveCustomPersonaResult,
+	SoulReview,
 	UpdateState
 } from '../../electron/src/shared/api';

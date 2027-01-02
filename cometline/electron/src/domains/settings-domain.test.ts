@@ -67,7 +67,6 @@ function createTestDomain(
 		environment,
 		processId: 9876,
 		now: () => 1_700_000_000_000,
-		readSavedPersonaId: () => 'minako',
 		resolveNextPersonaId: (settings, current) =>
 			settings.app?.personaId ?? current.app.personaId,
 		resolveSystemPromptPath: (personaId) => `/souls/${personaId}.md`,

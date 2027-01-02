@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/paths"
 )
 
@@ -51,45 +52,8 @@ func personaProposalDir(personaID string) (string, error) {
 	return dir, nil
 }
 
-func liveSoulPathFor(personaID string) (string, error) {
-	if override := strings.TrimSpace(os.Getenv("COMETMIND_SYSTEM_PROMPT_PATH")); override != "" {
-		return override, nil
-	}
-	path, err := paths.DesktopSettingsPath()
-	if err != nil {
-		return "", err
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return "", err
-	}
-	var desktop struct {
-		Paths map[string]string `json:"systemPromptPaths"`
-		App   struct {
-			Personas struct {
-				Custom []struct {
-					ID       string `json:"id"`
-					SoulPath string `json:"soulPath"`
-				} `json:"custom"`
-			} `json:"personas"`
-		} `json:"app"`
-	}
-	if len(raw) > 0 {
-		_ = json.Unmarshal(raw, &desktop)
-	}
-	if prompt := strings.TrimSpace(desktop.Paths[personaID]); prompt != "" {
-		return prompt, nil
-	}
-	for _, row := range desktop.App.Personas.Custom {
-		if strings.TrimSpace(row.ID) == personaID && strings.TrimSpace(row.SoulPath) != "" {
-			return strings.TrimSpace(row.SoulPath), nil
-		}
-	}
-	return "", errors.New("live SOUL could not be read")
-}
-
 func liveSoulHashFor(personaID string) (string, error) {
-	soulPath, err := liveSoulPathFor(personaID)
+	soulPath, err := config.PersonaSoulPath(personaID)
 	if err != nil {
 		return "", err
 	}
@@ -100,7 +64,7 @@ func liveSoulHashFor(personaID string) (string, error) {
 	return hashBytes(raw), nil
 }
 
-// writeOrbSoulProposal stores a pending SOUL edit for Settings review.
+// writePersonaSoulProposal stores a pending SOUL edit for Settings review.
 func writePersonaSoulProposal(personaID, proposedSoul, reason string) (proposalMeta, error) {
 	trimmed := strings.TrimSpace(proposedSoul)
 	if trimmed == "" {

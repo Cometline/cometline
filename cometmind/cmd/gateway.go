@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -15,6 +16,7 @@ import (
 	discordgw "github.com/Cometline/cometline/cometmind/internal/gateway/discord"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
 	"github.com/Cometline/cometline/cometmind/internal/logging"
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 	"github.com/Cometline/cometline/cometmind/internal/processctl"
 	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/runtime"
@@ -93,6 +95,11 @@ func runGateway(_ *cobra.Command, _ []string) error {
 	rt.StartRetentionMaintenance(ctx)
 
 	router := newGatewayRouter(rt, turns)
+	if id := strings.TrimSpace(gatewayPersona); id != "" {
+		if err := scopeGatewayToPersona(router, id); err != nil {
+			return err
+		}
+	}
 	switch gatewayPlatform {
 	case "discord":
 		return runDiscordGateway(ctx, rt, router)
@@ -126,15 +133,33 @@ func newGatewayRouter(rt *runtime.Runtime, turns *gateway.TurnRunTracker) *gatew
 	}
 }
 
-func runDiscordGateway(ctx context.Context, rt *runtime.Runtime, router *gateway.Router) error {
-	cfg := rt.Config.Gateway.Discord
-	if id := strings.TrimSpace(gatewayPersona); id != "" {
-		personaCfg, err := config.DiscordConfigForPersona(id)
-		if err != nil {
-			return err
-		}
-		cfg = personaCfg
+// scopeGatewayToPersona gives the router one persona's Discord settings. Only
+// an unset workspace falls back to the shared default; allowlists never do.
+func scopeGatewayToPersona(router *gateway.Router, personaID string) error {
+	cfg, err := config.DiscordConfigForPersona(personaID)
+	if err != nil {
+		return fmt.Errorf("load discord config for persona %q: %w", personaID, err)
 	}
+	if cfg.WorkspacePath == "" {
+		cfg.WorkspacePath = router.Config.Gateway.Discord.WorkspacePath
+	}
+	if cfg.WorkspacePath == "" {
+		home, err := paths.Home()
+		if err != nil {
+			return fmt.Errorf("default discord workspace: %w", err)
+		}
+		cfg.WorkspacePath = filepath.Join(home, "Cometline")
+		if err := os.MkdirAll(cfg.WorkspacePath, 0o755); err != nil {
+			return fmt.Errorf("default discord workspace: %w", err)
+		}
+	}
+	router.PersonaID = personaID
+	router.PersonaConfig = &cfg
+	return nil
+}
+
+func runDiscordGateway(ctx context.Context, rt *runtime.Runtime, router *gateway.Router) error {
+	cfg := router.DiscordConfig()
 	adapter, err := discordgw.New(cfg)
 	if err != nil {
 		return err
@@ -143,7 +168,7 @@ func runDiscordGateway(ctx context.Context, rt *runtime.Runtime, router *gateway
 	if err := adapter.Start(ctx); err != nil {
 		return err
 	}
-	fmt.Printf("cometmind gateway: discord connected (workspace %q)\n", rt.Config.Gateway.Discord.WorkspacePath)
+	fmt.Printf("cometmind gateway: discord connected (workspace %q)\n", cfg.WorkspacePath)
 	<-ctx.Done()
 	return adapter.Stop(context.Background())
 }
@@ -152,7 +177,7 @@ func runDiscordGateway(ctx context.Context, rt *runtime.Runtime, router *gateway
 // and inbound messages to the router.
 func wireDiscordAdapter(rt *runtime.Runtime, router *gateway.Router, adapter *discordgw.Adapter) {
 	if n := rt.Jobs.Notifier(); n != nil {
-		n.Register(gateway.DiscordJobNotifier{Reply: func(ctx context.Context, msg gateway.OutboundMessage) error {
+		n.Register(gateway.DiscordJobNotifier{PersonaID: router.PersonaID, Reply: func(ctx context.Context, msg gateway.OutboundMessage) error {
 			return adapter.Deliver(ctx, msg)
 		}})
 	}
@@ -160,6 +185,7 @@ func wireDiscordAdapter(rt *runtime.Runtime, router *gateway.Router, adapter *di
 		return adapter.Deliver(ctx, msg)
 	})
 	router.Typing = adapter
+	adapter.SetAuthorizer(router.Allowed)
 	adapter.SetThreadCreatedHandler(func(ctx context.Context, userID, parentChannelID, threadID string) error {
 		return router.EnsureThreadSession(ctx, discordgw.PlatformName, userID, parentChannelID, threadID)
 	})
@@ -182,7 +208,7 @@ func wireDiscordAdapter(rt *runtime.Runtime, router *gateway.Router, adapter *di
 		return router.HandleJobsSlash(ctx, msg, jobID)
 	})
 	adapter.SetJobSuggestHandler(func(ctx context.Context, query string) ([]jobs.Job, error) {
-		items, err := rt.Jobs.ListReady(ctx)
+		items, err := router.ListReadyJobs(ctx)
 		if err != nil {
 			return nil, err
 		}

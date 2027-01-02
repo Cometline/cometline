@@ -63,7 +63,6 @@ export interface SettingsDomainDependencies {
 	environment: Record<string, string | undefined>;
 	processId: number;
 	now: () => number;
-	readSavedPersonaId: (saved: unknown) => string;
 	resolveNextPersonaId: (
 		settings: Partial<ProviderSettings>,
 		current: ProviderSettings
