@@ -106,9 +106,11 @@
 				{/key}
 			</SettingsField>
 			{#if isStoredSecret(provider.apiKey)}
-				<SettingsButton variant="link" onclick={() => onUpdate({ apiKey: '' })}
-					>Remove saved key</SettingsButton
-				>
+				<div>
+					<SettingsButton variant="link" onclick={() => onUpdate({ apiKey: '' })}
+						>Remove saved key</SettingsButton
+					>
+				</div>
 			{/if}
 		</div>
 	{:else if provider.method === 'codex'}
@@ -185,12 +187,7 @@
 	.secret-field {
 		display: grid;
 		align-content: start;
-		justify-items: start;
 		gap: var(--space-4);
-	}
-
-	.secret-field :global(.settings-field) {
-		justify-self: stretch;
 	}
 
 	.form-grid {

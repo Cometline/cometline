@@ -2,7 +2,6 @@ import { lookupModelCatalog } from '#lib/client/cometmind.js';
 import { getRuntimeSettings, type RuntimeSnapshot } from '#lib/client/settings.js';
 import type { InputModality } from '#lib/model-modalities.js';
 import type { PersonaPreferences, ProviderConfig } from '#lib/types.js';
-import { LOCAL_SETTINGS_KEY } from './desktop-settings';
 import { modelStore, type ModelLimitEntry } from './model.svelte';
 
 export const RESTART_POLL_MS = 250;
@@ -73,28 +72,6 @@ export async function refreshModelLimits(providers: ProviderConfig[]) {
 		/* ignore */
 	}
 	/* ignore */
-}
-
-export function readHasSeenIntroSync(): boolean {
-	try {
-		const raw = localStorage.getItem(LOCAL_SETTINGS_KEY);
-		if (!raw) return false;
-		const parsed = JSON.parse(raw) as { app?: { hasSeenIntro?: unknown } };
-		return parsed?.app?.hasSeenIntro === true;
-	} catch {
-		return false;
-	}
-}
-
-export function readHasDismissedSetupWizardSync(): boolean {
-	try {
-		const raw = localStorage.getItem(LOCAL_SETTINGS_KEY);
-		if (!raw) return false;
-		const parsed = JSON.parse(raw) as { app?: { hasDismissedSetupWizard?: unknown } };
-		return parsed?.app?.hasDismissedSetupWizard === true;
-	} catch {
-		return false;
-	}
 }
 
 export function legacyModel(providers: ProviderConfig[], key: string) {

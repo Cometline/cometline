@@ -29,12 +29,8 @@ import { runStorageRetentionAndSyncSessions } from '#lib/retention/storage-reten
 import { createPersonaRoster, isRosterLoaded, type PersonaSnapshot } from '#lib/personas/roster.js';
 import { notifyPersonasChanged } from '#lib/personas/changes.js';
 import { listPersonas, patchPersonaPreferences as patchPreferences } from '#lib/client/personas.js';
-import type {
-	PersonaPreferenceChanges,
-	ProviderConfig,
-	ProviderSettings
-} from '#lib/types.js';
-import { readDesktopSettings, writeDesktopSettings } from './desktop-settings';
+import type { PersonaPreferenceChanges, ProviderConfig, ProviderSettings } from '#lib/types.js';
+import { LOCAL_SETTINGS_KEY, readDesktopSettings, writeDesktopSettings } from './desktop-settings';
 import { modelStore } from './model.svelte';
 import { awaitRestart, legacyModel, refreshModelLimits, toLimitEntry } from './settings-helpers';
 import { connectionState } from './runtime.svelte';
@@ -44,7 +40,27 @@ import {
 	ModelFetchFailure
 } from '#lib/features/settings/model-fetch-retry.js';
 
-export { readHasSeenIntroSync, readHasDismissedSetupWizardSync } from './settings-helpers';
+export function readHasSeenIntroSync(): boolean {
+	try {
+		const raw = localStorage.getItem(LOCAL_SETTINGS_KEY);
+		if (!raw) return false;
+		const parsed = JSON.parse(raw) as { app?: { hasSeenIntro?: unknown } };
+		return parsed?.app?.hasSeenIntro === true;
+	} catch {
+		return false;
+	}
+}
+
+export function readHasDismissedSetupWizardSync(): boolean {
+	try {
+		const raw = localStorage.getItem(LOCAL_SETTINGS_KEY);
+		if (!raw) return false;
+		const parsed = JSON.parse(raw) as { app?: { hasDismissedSetupWizard?: unknown } };
+		return parsed?.app?.hasDismissedSetupWizard === true;
+	} catch {
+		return false;
+	}
+}
 
 export interface SaveSettingsOptions {
 	memory?: MemorySettings;
