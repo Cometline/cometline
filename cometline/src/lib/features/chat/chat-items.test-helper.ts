@@ -1,4 +1,5 @@
 import type { ChatItem } from '#lib/types.js';
+import { layoutThread, type ThreadLayoutOptions } from './thread-layout';
 
 type Item<T extends ChatItem['type']> = Extract<ChatItem, { type: T }>;
 
@@ -87,4 +88,14 @@ export function failure(id: string): Item<'error'> {
 
 export function status(id: string): Item<'status'> {
 	return { id, type: 'status', text: `note ${id}` };
+}
+
+export function assistantLayouts(items: readonly ChatItem[], options?: ThreadLayoutOptions) {
+	return layoutThread(items, options).turns.flatMap((turn) =>
+		turn.rows.flatMap((row) => (row.kind === 'assistant' ? [row.assistant] : []))
+	);
+}
+
+export function assistantLayout(items: readonly ChatItem[], options?: ThreadLayoutOptions) {
+	return assistantLayouts(items, options)[0];
 }

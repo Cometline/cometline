@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/svelte';
+import { assistant, assistantLayout, thoughts } from '../chat-items.test-helper';
 import AssistantActivityGroupHarness from './AssistantActivityGroup.harness.svelte';
+
+function timelineOf(...texts: string[]) {
+	return assistantLayout([assistant('a1', 'Hello', { reasoning: thoughts(...texts) })]).timeline;
+}
 
 describe('AssistantActivityGroup', () => {
 	it('toggles aria-expanded when parent toggle is clicked', async () => {
@@ -12,7 +17,7 @@ describe('AssistantActivityGroup', () => {
 
 		const { container, rerender } = render(AssistantActivityGroupHarness, {
 			props: {
-				timeline: [{ kind: 'reasoning', segmentIndex: 0, text: 'Planning…' }],
+				timeline: timelineOf('Planning…'),
 				parentExpanded: expanded,
 				onToggleParent
 			}
@@ -25,7 +30,7 @@ describe('AssistantActivityGroup', () => {
 		expect(onToggleParent).toHaveBeenCalledOnce();
 
 		await rerender({
-			timeline: [{ kind: 'reasoning', segmentIndex: 0, text: 'Planning…' }],
+			timeline: timelineOf('Planning…'),
 			parentExpanded: true,
 			onToggleParent
 		});
@@ -37,11 +42,7 @@ describe('AssistantActivityGroup', () => {
 	it('shows one collapsed Thinking block for consecutive segments', async () => {
 		const { container } = render(AssistantActivityGroupHarness, {
 			props: {
-				timeline: [
-					{ kind: 'reasoning', segmentIndex: 0, text: 'first thought' },
-					{ kind: 'reasoning', segmentIndex: 1, text: 'second thought' },
-					{ kind: 'reasoning', segmentIndex: 2, text: 'third thought' }
-				],
+				timeline: timelineOf('first thought', 'second thought', 'third thought'),
 				parentExpanded: true
 			}
 		});

@@ -119,6 +119,7 @@ function row(node: Element): string {
 	if (has('user-row')) return `user${run}(${text(node.querySelector('.user-bubble'))})`;
 	if (has('tool-row')) return `row${run} ${entry(node.querySelector('.tool-fold-panel')!)}`;
 	if (has('subagent-row')) return `row${run} ${entry(node.querySelector('.subagent-panel')!)}`;
+	if (has('handoff-row')) return `row chip(${text(node)})`;
 	if (has('status')) return `status(${text(node)})`;
 	if (node.querySelector('.memory-card')) return `row memory(${memories(node)})`;
 	if (node.querySelector('.error-card'))
@@ -373,7 +374,7 @@ describe('ChatThread placement', () => {
 		]);
 	});
 
-	it('places several memories around one assistant', async () => {
+	it('leaves superseded memories as standalone rows', async () => {
 		expect(
 			await rendered([
 				user('u1'),
@@ -385,7 +386,9 @@ describe('ChatThread placement', () => {
 		).toEqual([
 			'# u1',
 			'  user(ask u1)',
+			'  row memory(alpha)',
 			'  assistant<avatar>[group[memory(gamma)] text(reply a1) copy]',
+			'  row memory(beta)',
 			'  latest'
 		]);
 	});
@@ -521,7 +524,7 @@ describe('ChatThread placement', () => {
 		]);
 	});
 
-	it('places a handoff that follows a status row', async () => {
+	it('attaches a handoff across a status row', async () => {
 		expect(
 			await rendered([user('u1'), assistant('a1'), status('s1'), handoffTool('h1')])
 		).toEqual([
@@ -533,26 +536,28 @@ describe('ChatThread placement', () => {
 		]);
 	});
 
-	it('places a handoff with no assistant before it', async () => {
+	it('shows a handoff with no assistant before it in its own row', async () => {
 		expect(await rendered([user('u1'), handoffTool('h1'), assistant('a1')])).toEqual([
 			'# u1',
 			'  user(ask u1)',
+			'  row chip(Messaged kitty)',
 			'  assistant+<gutter>[text(reply a1) copy]',
 			'  latest'
 		]);
 	});
 
-	it('places a tool whose segment is out of range', async () => {
+	it('places tools with a missing or out-of-range segment once', async () => {
 		expect(
 			await rendered([
 				user('u1'),
 				assistant('a1', 'done', { reasoning: thoughts('one') }),
-				tool('t1', { afterSegment: 4 })
+				tool('t1', { afterSegment: 4 }),
+				tool('t2')
 			])
 		).toEqual([
 			'# u1',
 			'  user(ask u1)',
-			'  assistant<avatar>[group[think(one)] text(done) copy]',
+			'  assistant<avatar>[group[think(one), tool(t1:success), tool(t2:success)] text(done) copy]',
 			'  latest'
 		]);
 	});
@@ -745,14 +750,14 @@ describe('ChatThread placement', () => {
 		]);
 	});
 
-	it('handles an orphan reply during the first turn with no user message', async () => {
+	it('renders an orphan reply once when the first turn has no user message', async () => {
 		expect(
 			await rendered([assistant('a1')], {
 				awaitingFirstAssistant: true,
 				firstTurnFlightDone: true
 			})
 		).toEqual([
-			'slot<avatar placeholder aria-hidden>[text(reply a1) copy]',
+			'slot<avatar placeholder aria-hidden>[]',
 			'# orphan:a1',
 			'  assistant<avatar>[text(reply a1) copy]'
 		]);

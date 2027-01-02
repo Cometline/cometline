@@ -34,7 +34,7 @@ ChatThread.svelte          — thin orchestrator + {#each} dispatch
 ├── createThreadVirtual    — measure cache, virtual window, find jump
 ├── createSessionFindController — find UI + shell/session wiring
 ├── createThreadClocks     — copy feedback, memory cycle tick
-├── thread-visibility.ts   — pure show/hide predicates
+├── layoutThread           — pure placement, visibility, and avatar runs
 └── Row components         — UserMessageRow, AssistantMessageRow, …
 ```
 

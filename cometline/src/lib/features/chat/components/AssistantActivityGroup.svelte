@@ -14,31 +14,22 @@
 	import MemoryCard from '#lib/features/chat/components/MemoryCard.svelte';
 	import TimelineEntryRow from '#lib/features/chat/components/TimelineEntryRow.svelte';
 	import { getChatTurnContext } from '#lib/features/chat/chat-turn-context.js';
-	import type { ChatItem } from '#lib/stores/chat.svelte.js';
-	import {
-		coalesceReasoningEntries,
-		type TimelineEntry,
-		type InjectedMemory
-	} from '#lib/features/chat/thinking-attribution.js';
+	import type { TimelineEntry } from '#lib/features/chat/thread-layout.js';
 	import { subagentProgressLabel } from '#lib/features/chat/subagent-display.js';
 
 	let {
-		assistant,
 		assistantId,
 		timeline,
 		parentExpanded,
 		onToggleParent,
-		timelineEntryKey,
 		showThinkingSpinner,
 		maxVisibleReasoning = 0,
 		cycling = false
 	}: {
-		assistant: Extract<ChatItem, { type: 'assistant' }>;
 		assistantId: string;
 		timeline: TimelineEntry[];
 		parentExpanded: boolean;
 		onToggleParent: () => void;
-		timelineEntryKey: (entry: TimelineEntry) => string;
 		showThinkingSpinner: boolean;
 		maxVisibleReasoning?: number;
 		cycling?: boolean;
@@ -46,10 +37,9 @@
 
 	const ctx = $derived(getChatTurnContext());
 	const bodyId = $derived(`activity-group-body-${assistantId}`);
-	const displayTimeline = $derived(coalesceReasoningEntries(timeline));
 
-	let firstEntry = $derived(displayTimeline[0]);
-	let childEntries = $derived(displayTimeline.slice(1));
+	let firstEntry = $derived(timeline[0]);
+	let childEntries = $derived(timeline.slice(1));
 
 	let slidingWindow = $derived(maxVisibleReasoning > 0 && parentExpanded);
 	let visibleChildren = $derived(
@@ -59,20 +49,12 @@
 		slidingWindow ? Math.max(0, childEntries.length - maxVisibleReasoning) : 0
 	);
 
-	function memoryLabel(memories: InjectedMemory[]) {
-		return `Memories used · ${memories.length}`;
-	}
-
 	function parentLabel(entry: TimelineEntry) {
 		if (entry.kind === 'reasoning') return 'Thinking';
-		if (entry.kind === 'memory') return memoryLabel(entry.memories);
+		if (entry.kind === 'memory') return `Memories used · ${entry.memory.memories.length}`;
 		if (entry.kind === 'tool') return ctx.toolFoldLabel(entry.tool);
 		if (entry.kind === 'subagent') return subagentProgressLabel(entry.subagent);
 		return 'Error';
-	}
-
-	function thinkingActive(pending?: boolean) {
-		return pending === true;
 	}
 
 	const CHILD_FADE = { duration: 500 };
@@ -115,7 +97,7 @@
 				<Terminal size={13} />
 			{/if}
 			<span>{parentLabel(firstEntry)}</span>
-			{#if firstEntry.kind === 'reasoning' && showThinkingSpinner && thinkingActive(firstEntry.pending)}
+			{#if firstEntry.kind === 'reasoning' && showThinkingSpinner && firstEntry.pending}
 				<ThinkingSpinner size={12} label="Thinking" />
 			{:else if firstEntry.kind === 'tool'}
 				{#if firstEntry.tool.pending}
@@ -148,7 +130,7 @@
 			>
 				{#if firstEntry.kind === 'memory'}
 					<MemoryCard
-						memories={firstEntry.memories}
+						memories={firstEntry.memory.memories}
 						expanded={true}
 						contentOnly={true}
 						nested={true}
@@ -158,14 +140,13 @@
 				{:else}
 					<TimelineEntryRow
 						entry={firstEntry}
-						{assistant}
 						{assistantId}
 						nested={true}
 						{showThinkingSpinner}
 						{cycling}
 					/>
 				{/if}
-				{#each visibleChildren as entry (timelineEntryKey(entry))}
+				{#each visibleChildren as entry (entry.key)}
 					<div
 						class="timeline-child"
 						transition:timelineChildTransition={{
@@ -175,7 +156,6 @@
 					>
 						<TimelineEntryRow
 							{entry}
-							{assistant}
 							{assistantId}
 							nested={true}
 							{showThinkingSpinner}

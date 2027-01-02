@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { fade, slide } from 'svelte/transition';
 	import { Brain, ChevronDown } from '@lucide/svelte';
-	import type { InjectedMemory } from '#lib/features/chat/thinking-attribution.js';
+	import type { MemoryWire } from '#lib/types.js';
 	import { bucketMemories, memoryKindLabel, resolveMemoryBucket } from '#lib/memory/buckets.js';
 
 	const FOLD_IN = { duration: 180 };
@@ -16,7 +16,7 @@
 		cycling = false,
 		cycleTick
 	}: {
-		memories: InjectedMemory[];
+		memories: MemoryWire[];
 		expanded: boolean;
 		onToggle: () => void;
 		nested?: boolean;

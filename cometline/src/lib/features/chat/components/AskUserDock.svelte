@@ -1,6 +1,7 @@
 <script lang="ts">
 	import AskUserCard from '#lib/features/chat/components/AskUserCard.svelte';
 	import { parseAskUser, type AskUserRequest } from '#lib/features/chat/parse-ask-user.js';
+	import { latestTool } from '#lib/features/chat/special-tools.js';
 	import { playAskUserSound } from '#lib/sound/response-complete.js';
 	import { chatStore } from '#lib/stores/chat.svelte.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
@@ -11,17 +12,8 @@
 	let playedRequestId = '';
 
 	$effect(() => {
-		const pending = [...chatStore.items]
-			.reverse()
-			.find(
-				(item) =>
-					item.type === 'tool' &&
-					item.toolName === 'ask_user' &&
-					item.pending &&
-					!item.error
-			);
-		const next =
-			pending && pending.type === 'tool' ? parseAskUser(pending.input, pending.id) : null;
+		const pending = latestTool(chatStore.items, 'ask-user');
+		const next = pending ? parseAskUser(pending.input, pending.id) : null;
 		if (next && next.id !== playedRequestId) {
 			playedRequestId = next.id;
 			playAskUserSound(settingsStore.settings.appearance.responseCompleteSound);

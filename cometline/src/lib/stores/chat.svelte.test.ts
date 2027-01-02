@@ -1,11 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StreamEvent } from '#lib/types.js';
 import { getReasoningSegments } from '#lib/features/chat/reasoning.js';
-import {
-	buildAssistantTimeline,
-	buildThinkingAttribution,
-	shouldGroupAssistantTimeline
-} from '#lib/features/chat/thinking-attribution.js';
+import { assistantLayout } from '#lib/features/chat/chat-items.test-helper.js';
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 const { createNewSession } = vi.hoisted(() => ({ createNewSession: vi.fn() }));
@@ -944,12 +940,10 @@ describe('chatStore session switching', () => {
 		expect(memoryIndex).toBeGreaterThan(assistantIndex);
 		expect(firstToolIndex).toBeGreaterThan(assistantIndex);
 
-		const attribution = buildThinkingAttribution(chatStore.items);
-		const timeline = buildAssistantTimeline(assistant!.id, chatStore.items, attribution);
-		expect(timeline.map((entry) => entry.kind)).toEqual(['memory', 'tool', 'tool']);
-		expect(shouldGroupAssistantTimeline(assistant as never, timeline)).toBe(true);
-		expect(attribution.toolIdsInBuffer.size).toBe(2);
-		expect(attribution.memoryIdsInBuffer.size).toBe(1);
+		const layout = assistantLayout(chatStore.items);
+		expect(layout.item.id).toBe(assistant!.id);
+		expect(layout.timeline.map((entry) => entry.kind)).toEqual(['memory', 'tool', 'tool']);
+		expect(layout.grouped).toBe(true);
 
 		// The auto-created assistant placeholder must not collide with the id of
 		// the row that triggered it, or the keyed transcript throws

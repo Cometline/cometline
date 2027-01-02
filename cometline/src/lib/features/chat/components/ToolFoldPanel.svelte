@@ -8,9 +8,7 @@
 		CircleCheck
 	} from '@lucide/svelte';
 	import type { ChatItem } from '#lib/stores/chat.svelte.js';
-	import { parseHandoffReply } from '#lib/features/chat/parse-handoff-reply.js';
 	import JobProposeCard from '#lib/features/chat/components/JobProposeCard.svelte';
-	import { parseJobProposal } from '#lib/features/jobs/parse-job-proposal.js';
 	import {
 		dismissJobProposal,
 		getJobProposalDismissal,
@@ -22,12 +20,8 @@
 	import type { JobResource } from '#lib/client/cometmind.js';
 	import EditDiffBlock from '#lib/features/chat/components/EditDiffBlock.svelte';
 	import TodoCard from '#lib/features/chat/components/TodoCard.svelte';
-	import { parseTodos } from '#lib/features/chat/parse-ask-user.js';
-	import {
-		looksLikeDiffArtifact,
-		parseEditDiff,
-		shouldRenderEditDiff
-	} from '#lib/tools/parse-edit-diff.js';
+	import { toolEditDiff, toolJobProposal, toolTodos } from '#lib/features/chat/special-tools.js';
+	import { looksLikeDiffArtifact } from '#lib/tools/parse-edit-diff.js';
 
 	const FOLD_IN = { duration: 180 };
 
@@ -55,30 +49,9 @@
 		onStartJob?: (job: JobResource) => void | Promise<void>;
 	} = $props();
 
-	const handoff = $derived(parseHandoffReply(item));
-	const isProposeJob = $derived(item.toolName === 'propose_job');
-	const todos = $derived(
-		item.toolName === 'update_todos' && !item.pending && !item.error
-			? parseTodos(typeof item.output === 'string' ? item.output : '')
-			: []
-	);
-	const jobProposal = $derived(
-		isProposeJob && !item.pending && !item.error
-			? parseJobProposal(item.input, item.output)
-			: null
-	);
-	const editDiff = $derived.by(() => {
-		if (item.pending || item.error) return null;
-		const output = typeof item.output === 'string' ? item.output : '';
-		if (shouldRenderEditDiff(item.toolName, output)) {
-			const parsed = parseEditDiff(output);
-			if (parsed) return parsed;
-		}
-		if (typeof item.input === 'string' && looksLikeDiffArtifact(item.input)) {
-			return parseEditDiff(item.input);
-		}
-		return null;
-	});
+	const todos = $derived(toolTodos(item));
+	const jobProposal = $derived(toolJobProposal(item));
+	const editDiff = $derived(toolEditDiff(item));
 	const editInputSummary = $derived.by(() => {
 		if (!editDiff) return '';
 		if (editDiff.path) return `path: ${editDiff.path}`;
@@ -133,7 +106,7 @@
 		}
 	]}
 >
-	{#if !contentOnly && !handoff}
+	{#if !contentOnly}
 		<button
 			type="button"
 			class="fold-toggle tool-fold-toggle"
