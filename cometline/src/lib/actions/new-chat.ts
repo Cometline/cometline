@@ -1,6 +1,6 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
-import { chatStore } from '#lib/stores/chat.svelte.js';
+import { chatStore, sessionTurns } from '#lib/stores/chat.svelte.js';
 import { sessionStore } from '#lib/stores/session.svelte.js';
 import { shellStore } from '#lib/stores/shell.svelte.js';
 import { appToastStore } from '#lib/stores/app-toasts.svelte.js';
@@ -14,24 +14,7 @@ export function reportNewChatStartError(error: unknown) {
 
 export async function startNewChat(workspacePath?: string) {
 	const currentSessionId = sessionStore.current?.id ?? chatStore.sessionID;
-	if (currentSessionId) {
-		const pending = sessionStore.takePendingMessage(currentSessionId);
-		if (pending) {
-			void chatStore
-				.send(
-					currentSessionId,
-					{
-						text: pending.text,
-						images: pending.images,
-						filePaths: pending.filePaths,
-						webContexts: pending.webContexts,
-						agentMode: pending.agentMode
-					},
-					{ skipUser: false }
-				)
-				.catch(() => {});
-		}
-	}
+	if (currentSessionId) sessionTurns.startDeferred(currentSessionId);
 	const session = await createNewSession(workspacePath);
 	chatStore.detachActiveSession();
 	await goto(resolve('/session/[id]', { id: session.id }));

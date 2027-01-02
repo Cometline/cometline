@@ -31,7 +31,6 @@ it('keeps an external runtime change when a stale renderer saves a preference', 
 		environment: {},
 		processId: 4242,
 		now: () => 1_700_000_000_000,
-		readSavedPersonaId: () => 'orb',
 		resolveNextPersonaId: (next, current) => next.app?.personaId ?? current.app.personaId,
 		resolveSystemPromptPath: () => '/souls/a.md',
 		getFocusedWindow: () => null,
@@ -45,13 +44,13 @@ it('keeps an external runtime change when a stale renderer saves a preference', 
 		start: vi.fn(),
 		stop: vi.fn(async () => {}),
 		reload: vi.fn(async () => ({ action: 'reload' as const, healthy: true })),
-		waitForHealth: vi.fn(async () => true),
-		syncDiscordGateway: vi.fn(async () => {})
+		waitForHealth: vi.fn(async () => true)
 	};
 	const saveProviderSettings = vi.fn(
 		createSettingsSaver({
 			settings,
 			cometMind,
+			personas: { syncGateways: vi.fn(async () => {}) },
 			shortcuts: { refreshGlobalShortcuts: vi.fn() },
 			applicationMenuTray: { configureApplicationMenu: vi.fn() },
 			windows: { applyOpenAtLoginSetting: vi.fn() },

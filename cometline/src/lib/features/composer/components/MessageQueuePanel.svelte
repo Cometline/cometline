@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { fly } from 'svelte/transition';
 	import { ChevronDown, X } from '@lucide/svelte';
-	import type { QueuedMessage } from '#lib/actions/chat-turn-queue.js';
+	import type { QueuedMessage } from '#lib/types.js';
 
 	let {
 		queuedCount,
@@ -9,7 +9,7 @@
 		onRemove
 	}: {
 		queuedCount: number;
-		queuedMessages: QueuedMessage[];
+		queuedMessages: readonly QueuedMessage[];
 		onRemove: (id: string) => void;
 	} = $props();
 

@@ -7,11 +7,11 @@
 	import { connectionState } from '#lib/stores/runtime.svelte.js';
 	import { modelStore } from '#lib/stores/model.svelte.js';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
-	import { chatStore } from '#lib/stores/chat.svelte.js';
+	import { chatStore, sessionTurns } from '#lib/stores/chat.svelte.js';
 	import { openSettings } from '#lib/actions/open-settings.js';
 	import { bootstrapHomeSession } from '#lib/actions/bootstrap-home-session.js';
 	import { createNewSession } from '#lib/actions/create-new-session.js';
-	import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+	import type { ChatTurnPayload } from '#lib/types.js';
 	import { foreground } from '#lib/stores/foreground.svelte.js';
 	import { composerHistoryStore } from '#lib/stores/composer-history.svelte.js';
 	import { gotoSession } from '#lib/routes/session-route.js';
@@ -40,16 +40,7 @@
 		bootstrapError = null;
 		try {
 			const session = await createNewSession(shellStore.workspacePath, true);
-			sessionStore.queuePendingMessage(
-				session.id,
-				payload.text,
-				payload.images,
-				payload.filePaths,
-				payload.displayText,
-				payload.webContexts,
-				payload.agentMode,
-				payload.reasoningEffort
-			);
+			sessionTurns.defer(session.id, payload);
 			await gotoSession(session.id);
 		} catch (error) {
 			const draft = { text: payload.displayText ?? payload.text, images: payload.images };

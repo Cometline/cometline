@@ -9,10 +9,7 @@ import type { RuntimeReloadOutcome, SaveProviderSettingsResult } from '../shared
 import type { CometMindLifecycle } from './cometmind-lifecycle.js';
 import type { createSettingsDomain } from './settings.js';
 
-type Runtime = Pick<
-	CometMindLifecycle,
-	'start' | 'stop' | 'reload' | 'waitForHealth' | 'syncDiscordGateway'
->;
+type Runtime = Pick<CometMindLifecycle, 'start' | 'stop' | 'reload' | 'waitForHealth'>;
 
 export interface SettingsApplyDependencies {
 	settings: Pick<
@@ -20,6 +17,7 @@ export interface SettingsApplyDependencies {
 		'readProviderSettings' | 'writeProviderSettings'
 	>;
 	cometMind: Runtime;
+	personas: { syncGateways(): Promise<void> };
 	shortcuts: { refreshGlobalShortcuts(): void };
 	applicationMenuTray: { configureApplicationMenu(): void };
 	windows: { applyOpenAtLoginSetting(openAtLogin: boolean): unknown };
@@ -80,7 +78,7 @@ async function saveAndApplySettings(
 	deps.shortcuts.refreshGlobalShortcuts();
 	deps.applicationMenuTray.configureApplicationMenu();
 	const reload = await applyToRuntime(deps.cometMind, action);
-	await deps.cometMind.syncDiscordGateway(saved);
+	await deps.personas.syncGateways();
 	deps.windows.applyOpenAtLoginSetting(saved.app?.openAtLogin);
 	const latest = deps.settings.readProviderSettings();
 	deps.broadcastProviderSettingsChanged(latest);

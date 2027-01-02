@@ -4,7 +4,7 @@
 	import { createJob, type JobResource } from '#lib/client/cometmind.js';
 	import type { JobProposal } from '#lib/features/jobs/parse-job-proposal.js';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
-	import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+	import type { ChatTurnPayload } from '#lib/types.js';
 
 	import type { JobProposalDismissAction } from '#lib/features/jobs/job-proposal-dismissals.js';
 

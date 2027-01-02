@@ -1,5 +1,3 @@
-import { notifyQueuePopped } from '#lib/actions/queue-popped.js';
-import { contextCompactionStore } from '#lib/features/chat/context-compaction.svelte.js';
 import type { Session, StreamEvent } from '#lib/types.js';
 
 export interface SessionRuntimeEventDeps {
@@ -9,6 +7,8 @@ export interface SessionRuntimeEventDeps {
 	resumeRun: (sessionId: string) => Promise<void>;
 	refreshSession: (sessionId: string) => Promise<Session>;
 	updateSession: (session: Session) => void;
+	notePopped: (sessionId: string, id: string) => void;
+	ownsCompaction: (sessionId: string) => boolean;
 	isStreamingFor?: (sessionId: string) => boolean;
 	hasLocalStream?: (sessionId: string) => boolean;
 	/**
@@ -24,7 +24,7 @@ export async function applySessionRuntimeEvent(
 ): Promise<boolean> {
 	if (event.type === 'queue_popped') {
 		if (event.source === 'user' && event.session_id && event.id) {
-			notifyQueuePopped(event.session_id, event.id);
+			deps.notePopped(event.session_id, event.id);
 		}
 		return true;
 	}
@@ -39,7 +39,7 @@ export async function applySessionRuntimeEvent(
 		return true;
 	}
 	if (event.type === 'run_finished') {
-		if (contextCompactionStore.isCompacting(event.session_id)) return true;
+		if (deps.ownsCompaction(event.session_id)) return true;
 		deps.setRunning(event.session_id, false);
 		const locallySettled = deps.consumeLocalRunSettled?.(event.session_id) ?? false;
 		if (deps.getActiveSessionId() !== event.session_id) return true;

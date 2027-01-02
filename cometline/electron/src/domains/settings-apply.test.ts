@@ -37,7 +37,6 @@ function setup(environment: Record<string, string> = {}) {
 		environment,
 		processId: 4242,
 		now: () => 1_700_000_000_000,
-		readSavedPersonaId: () => 'orb',
 		resolveNextPersonaId: (next, current) => next.app?.personaId ?? current.app.personaId,
 		resolveSystemPromptPath: () => promptPath,
 		getFocusedWindow: () => null,
@@ -66,12 +65,13 @@ function setup(environment: Record<string, string> = {}) {
 		waitForHealth: vi.fn(async () => {
 			calls.push('health');
 			return true;
-		}),
-		syncDiscordGateway: vi.fn(async (_settings: unknown) => void calls.push('gateway'))
+		})
 	};
+	const personas = { syncGateways: vi.fn(async () => void calls.push('gateway')) };
 	const deps = {
 		settings,
 		cometMind,
+		personas,
 		shortcuts: { refreshGlobalShortcuts: record('shortcuts') },
 		applicationMenuTray: { configureApplicationMenu: record('menu') },
 		windows: { applyOpenAtLoginSetting: record('login'), isAppContents: () => true },
@@ -170,7 +170,7 @@ describe('saving settings over IPC', () => {
 	});
 
 	it('syncs only the gateway for gateway changes', async () => {
-		const { cometMind, draft, save } = setup();
+		const { deps, cometMind, draft, save } = setup();
 		const next = draft();
 		next.cometmind.gateway.discord.botToken = 'token';
 		expect(await save(next)).toMatchObject({
@@ -178,7 +178,7 @@ describe('saving settings over IPC', () => {
 			reload: { action: 'gateway', healthy: true }
 		});
 		expect(cometMind.reload).not.toHaveBeenCalled();
-		expect(cometMind.syncDiscordGateway).toHaveBeenCalledOnce();
+		expect(deps.personas.syncGateways).toHaveBeenCalledOnce();
 	});
 
 	it('reloads when the packaged prompt path moves', async () => {
@@ -263,11 +263,11 @@ describe('saving settings over IPC', () => {
 	});
 
 	it('accepts the next save after one fails', async () => {
-		const { cometMind, draft, save } = setup();
-		cometMind.syncDiscordGateway.mockRejectedValueOnce(new Error('gateway down'));
-		const failed = save(draft());
+		const { cometMind, save } = setup();
+		cometMind.reload.mockRejectedValueOnce(new Error('reload down'));
+		const failed = save({ defaultModelId: 'two' });
 		const next = save({ app: { hasSeenIntro: true } });
-		await expect(failed).rejects.toThrow('gateway down');
+		await expect(failed).rejects.toThrow('reload down');
 		expect((await next).settings.app.hasSeenIntro).toBe(true);
 	});
 

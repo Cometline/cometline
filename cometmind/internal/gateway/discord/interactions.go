@@ -9,6 +9,17 @@ import (
 )
 
 func (a *Adapter) onInteractionCreate(s *discordgo.Session, i *discordgo.InteractionCreate) {
+	if a.allowed != nil && !a.allowed(routingInboundMessage(s, i)) {
+		if i.Type == discordgo.InteractionApplicationCommandAutocomplete {
+			_ = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+				Type: discordgo.InteractionApplicationCommandAutocompleteResult,
+				Data: &discordgo.InteractionResponseData{Choices: []*discordgo.ApplicationCommandOptionChoice{}},
+			})
+			return
+		}
+		respondEphemeral(s, i, "You are not allowed to use this bot here.")
+		return
+	}
 	switch i.Type {
 	case discordgo.InteractionApplicationCommandAutocomplete:
 		a.handleAutocomplete(s, i)

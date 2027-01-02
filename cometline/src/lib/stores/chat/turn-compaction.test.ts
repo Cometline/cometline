@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compactionFeedback } from './context-compaction';
+import { compactionFeedback } from './turn-compaction';
 
 describe('compactionFeedback', () => {
 	it('toasts a successful compaction', () => {

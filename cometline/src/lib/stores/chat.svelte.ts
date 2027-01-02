@@ -8,8 +8,11 @@ import { createSessionBinding } from '#lib/stores/chat/session-binding.svelte.js
 import { createTranscriptLoader } from '#lib/stores/chat/transcript-loader.svelte.js';
 import { createTurnEvents } from '#lib/stores/chat/turn-events.svelte.js';
 import { createStreamRunner } from '#lib/stores/chat/stream-runner.svelte.js';
+import { createSessionTurns } from '#lib/stores/chat/session-turns.svelte.js';
+import type { ServerQueueEvents } from '#lib/stores/chat/turn-queue.svelte.js';
 
 export type { ChatItem } from '#lib/types.js';
+export type { FirstTurnFlight, TurnView } from '#lib/stores/chat/session-turns.svelte.js';
 
 export function revealRemoteUserItems(items: ChatItem[]): ChatItem[] {
 	return items.map((item) =>
@@ -22,8 +25,19 @@ function createChatStore() {
 	const cache = createSessionCache(state);
 	const binding = createSessionBinding(state, cache);
 	const loader = createTranscriptLoader(state, cache, binding);
-	const turns = createTurnEvents(state, cache);
-	const runner = createStreamRunner(state, cache, binding, loader, turns);
+	const serverQueue: ServerQueueEvents = {
+		admitted: (...args) => sessionTurns.serverQueue.admitted(...args),
+		popped: (...args) => sessionTurns.serverQueue.popped(...args)
+	};
+	const turns = createTurnEvents(state, cache, serverQueue);
+	const runner = createStreamRunner(state, cache, binding, loader, turns, serverQueue);
+	const sessionTurns = createSessionTurns({
+		...cache,
+		...loader,
+		...turns,
+		...runner,
+		boundSession: () => state.sessionID
+	});
 
 	if (browser) {
 		subscribeWindowSync((message) => {
@@ -52,7 +66,7 @@ function createChatStore() {
 		});
 	}
 
-	return {
+	const store = {
 		get sessionID() {
 			return state.sessionID;
 		},
@@ -100,6 +114,7 @@ function createChatStore() {
 		cancelSubagent: runner.cancelSubagent,
 		noteContextBudget: turns.noteContextBudget
 	};
+	return { store, sessionTurns: sessionTurns.api };
 }
 
-export const chatStore = createChatStore();
+export const { store: chatStore, sessionTurns } = createChatStore();

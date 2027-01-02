@@ -7,14 +7,16 @@ INSERT INTO gateway_sessions (
     thread_id,
     cometmind_session_id,
     workspace_id,
+    persona_id,
     last_active_at
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, unixepoch ('now', 'subsec') * 1000)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, unixepoch ('now', 'subsec') * 1000)
 ON CONFLICT (
     platform,
     platform_user_id,
     platform_channel_id,
-    thread_id
+    thread_id,
+    persona_id
 ) DO UPDATE SET
     cometmind_session_id = excluded.cometmind_session_id,
     workspace_id = excluded.workspace_id,
@@ -29,6 +31,7 @@ WHERE
     AND platform_user_id = ?
     AND platform_channel_id = ?
     AND thread_id = ?
+    AND persona_id = ?
 LIMIT 1;
 
 -- name: UpdateGatewaySessionWorkspace :exec

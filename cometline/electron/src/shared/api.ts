@@ -134,11 +134,11 @@ export interface ElectronAPI {
 	readPersonaAvatar(id: string): Promise<ReadPersonaAvatarResult>;
 	readBuiltinSoul(personaId: string): Promise<ReadPersonaSoulResult>;
 	resetBuiltinPersona(id: string): Promise<DeleteCustomPersonaResult>;
-	getOrbSoulProposal(): Promise<OrbSoulProposalState>;
-	approveOrbSoulProposal(): Promise<SaveCustomPersonaResult>;
-	rejectOrbSoulProposal(): Promise<{ ok: true } | { ok: false; error: string }>;
-	restoreOrbSoulHistory(id: string): Promise<SaveCustomPersonaResult | DeleteCustomPersonaResult>;
-	onOrbSoulProposalChanged(callback: () => void): () => void;
+	listSoulReviews(): Promise<SoulReview[]>;
+	approveSoulProposal(personaId: string): Promise<SaveCustomPersonaResult>;
+	rejectSoulProposal(personaId: string): Promise<{ ok: true } | { ok: false; error: string }>;
+	restoreSoulHistory(personaId: string, entryId: string): Promise<SaveCustomPersonaResult>;
+	onSoulReviewsChanged(callback: () => void): () => void;
 }
 
 export type CopyMediaFileResult = { ok: true } | { ok: false; error: string };
@@ -267,29 +267,31 @@ export type PdfPreviewResult =
 
 export type ReadPersonaSoulResult = { ok: true; content: string } | { ok: false; error: string };
 
-export interface OrbSoulProposalMeta {
+export interface SoulProposalMeta {
 	reason: string;
 	proposed_at: number;
 	base_hash: string;
 }
 
-export type OrbSoulProposalState =
-	| { ok: true; hasProposal: false; history: OrbSoulHistoryEntry[] }
-	| {
-			ok: true;
-			hasProposal: true;
-			meta: OrbSoulProposalMeta;
-			currentContent: string;
-			proposedContent: string;
-			stale: boolean;
-			oversized: boolean;
-			history: OrbSoulHistoryEntry[];
-	  }
-	| { ok: false; error: string };
+export interface SoulProposal {
+	meta: SoulProposalMeta;
+	currentContent: string;
+	proposedContent: string;
+	stale: boolean;
+	oversized: boolean;
+}
 
-export interface OrbSoulHistoryEntry {
+export interface SoulHistoryEntry {
 	id: string;
 	createdAt: number;
+}
+
+/** One persona's pending SOUL proposal and earlier versions. */
+export interface SoulReview {
+	personaId: string;
+	personaName: string;
+	proposal: SoulProposal | null;
+	history: SoulHistoryEntry[];
 }
 
 export type ReadPersonaAvatarResult = { ok: true; dataUrl: string } | { ok: false; error: string };

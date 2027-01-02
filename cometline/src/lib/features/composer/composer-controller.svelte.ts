@@ -1,5 +1,4 @@
-import type { AgentMode, ImageAttachment } from '#lib/types.js';
-import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+import type { AgentMode, ChatTurnPayload, ImageAttachment } from '#lib/types.js';
 import { expandBuiltinSlashCommand } from '#lib/features/skills/slash-commands.js';
 import type { PendingUnsentDraft } from '#lib/features/composer/composer-history.js';
 

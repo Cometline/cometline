@@ -46,7 +46,7 @@ import {
 	streamMessage,
 	streamSessionEvents
 } from '#lib/client/cometmind.js';
-import { chatStore, revealRemoteUserItems } from './chat.svelte';
+import { chatStore, revealRemoteUserItems, sessionTurns } from './chat.svelte';
 import { sessionStore } from './session.svelte';
 import { unreadSessionOutputStore } from './unread-session-output.svelte';
 import { startNewChat } from '#lib/actions/new-chat.js';
@@ -321,7 +321,11 @@ describe('chatStore session switching', () => {
 			created_at: 0,
 			updated_at: 0
 		});
-		sessionStore.queuePendingMessage('sess-a', 'question A', undefined);
+		sessionTurns.defer('sess-a', {
+			text: 'question A',
+			displayText: 'shown A',
+			reasoningEffort: 'high'
+		});
 		vi.mocked(streamMessage).mockImplementation(async function* (sessionId) {
 			if (sessionId === 'sess-a') {
 				yield { type: 'text_delta', delta: 'answer A' };
@@ -334,16 +338,20 @@ describe('chatStore session switching', () => {
 		await vi.waitFor(() =>
 			expect(streamMessage).toHaveBeenCalledWith(
 				'sess-a',
-				expect.objectContaining({ text: 'question A' }),
+				expect.objectContaining({
+					text: 'question A',
+					display_text: 'shown A',
+					reasoning_effort: 'high'
+				}),
 				expect.any(AbortSignal)
 			)
 		);
 		await vi.waitFor(() => expect(chatStore.isStreamingFor('sess-a')).toBe(false));
-		expect(sessionStore.hasPendingMessage('sess-a')).toBe(false);
+		expect(sessionTurns.startDeferred('sess-a')).toBe(false);
 
 		chatStore.bindSession('sess-a');
 		expect(chatStore.items).toEqual([
-			expect.objectContaining({ type: 'user', text: 'question A' }),
+			expect.objectContaining({ type: 'user', text: 'shown A' }),
 			expect.objectContaining({ type: 'assistant', text: 'answer A' })
 		]);
 	});

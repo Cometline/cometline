@@ -1,20 +1,11 @@
 <script lang="ts">
-	import { createConversationController } from './conversation-controller';
 	import { createSessionPhase } from './session-phase.svelte';
 
 	let { sessionId }: { sessionId: string } = $props();
 
-	const conversation = createConversationController({
-		getSessionId: () => sessionId,
-		send: async () => {},
-		refreshSession: async () => {}
-	});
-
 	const phase = createSessionPhase({
 		getSessionId: () => sessionId,
-		abortFlights: () => {},
-		syncQueueState: () => {},
-		syncComposerPhase: (opts) => conversation.syncComposerPhase(opts)
+		abortFlights: () => {}
 	});
 
 	$effect.pre(() => {
