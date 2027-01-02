@@ -169,7 +169,7 @@ export function layoutThread(
 			prior?.kind === 'assistant' ? prior.assistant : undefined
 		);
 		layouts.set(host, layout);
-		if (!firstReply && hasReplyBody(layout)) firstReply = layout;
+		if (!firstReply && hasContent(layout)) firstReply = layout;
 	}
 
 	const holdingFirstTurn =
@@ -362,12 +362,14 @@ function assignItems(items: readonly ChatItem[]) {
 	return { turns, hosts };
 }
 
-function hasReplyBody(layout: AssistantLayout) {
-	return layout.hasText || (layout.item.images?.length ?? 0) > 0 || layout.timeline.length > 0;
-}
-
 function hasContent(layout: AssistantLayout) {
-	return hasReplyBody(layout) || layout.pinned.length > 0 || layout.handoffs.length > 0;
+	return (
+		layout.hasText ||
+		(layout.item.images?.length ?? 0) > 0 ||
+		layout.timeline.length > 0 ||
+		layout.pinned.length > 0 ||
+		layout.handoffs.length > 0
+	);
 }
 
 function layoutAssistant(

@@ -720,7 +720,7 @@ describe('ChatThread placement', () => {
 		]);
 	});
 
-	it('handles a pinned-only first reply during the first turn', async () => {
+	it('releases the first-turn slot for a pinned-only reply', async () => {
 		expect(
 			await rendered([user('u1'), assistant('a1', ''), askTool('q1')], {
 				streaming: true,
@@ -730,12 +730,12 @@ describe('ChatThread placement', () => {
 		).toEqual([
 			'# u1',
 			'  user(ask u1)',
-			'  slot<avatar placeholder aria-hidden>[wait]',
+			'  assistant<avatar>[tool(ask_user:running) wait]',
 			'  latest'
 		]);
 	});
 
-	it('handles a handoff-only first reply during the first turn', async () => {
+	it('releases the first-turn slot for a handoff-only reply', async () => {
 		expect(
 			await rendered([user('u1'), assistant('a1', ''), handoffTool('h1')], {
 				streaming: true,
@@ -745,7 +745,7 @@ describe('ChatThread placement', () => {
 		).toEqual([
 			'# u1',
 			'  user(ask u1)',
-			'  slot<avatar placeholder aria-hidden>[wait]',
+			'  assistant<avatar>[chip(Messaged kitty) wait]',
 			'  latest'
 		]);
 	});

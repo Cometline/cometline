@@ -549,7 +549,10 @@ describe('first-turn slot', () => {
 	it.each([
 		['text', [assistant('a1')]],
 		['reasoning', [assistant('a1', '', { reasoning: thoughts('hm') })]],
-		['a tool', [assistant('a1', ''), tool('t1')]]
+		['a tool', [assistant('a1', ''), tool('t1')]],
+		['a pinned card', [assistant('a1', ''), askTool('q1')]],
+		['a sent handoff', [assistant('a1', ''), handoffTool('h1')]],
+		['a received handoff', [assistant('a1', '', { handoff: received('r1') })]]
 	])('releases the slot for a reply with %s', (_name, reply) => {
 		const layout = layoutThread([user('u1'), ...reply], landed);
 		expect(layout.holdingFirstTurn).toBe(false);
