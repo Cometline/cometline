@@ -1,7 +1,7 @@
 import { tick } from 'svelte';
 import { createMenuHighlight } from '#lib/features/composer/menu-highlight.svelte.js';
-import { filterPersonaChoices, listPersonaChoices } from '#lib/personas/people.js';
-import { settingsStore } from '#lib/stores/settings.svelte.js';
+import { filterPersonaChoices } from '#lib/personas/people.js';
+import { personaRoster } from '#lib/personas/roster.svelte.js';
 import type { ComposerInputRef } from '#lib/features/composer/composer-input-ref.js';
 
 export function createComposerPersonasController(deps: {
@@ -12,11 +12,7 @@ export function createComposerPersonasController(deps: {
 	let personaMenuOpen = $state(false);
 
 	const choices = $derived(
-		filterPersonaChoices(
-			listPersonaChoices(settingsStore.settings.app.personas.custom),
-			settingsStore.settings.app.personaId,
-			personaQuery
-		)
+		filterPersonaChoices(personaRoster.members, personaRoster.current.id, personaQuery)
 	);
 
 	const highlight = createMenuHighlight({

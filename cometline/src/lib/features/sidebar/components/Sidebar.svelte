@@ -19,7 +19,7 @@
 	import { activeSpaceId, switchSpace } from '#lib/actions/switch-space.js';
 	import { createSidebarController } from '#lib/features/sidebar/sidebar-controller.svelte.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
-	import { resolvePersona } from '#lib/personas/index.js';
+	import { personaRoster } from '#lib/personas/roster.svelte.js';
 	import SpacePicker from './sidebar/SpacePicker.svelte';
 
 	const WORKSPACE_GROUP_FLIP = { duration: 240 };
@@ -43,13 +43,9 @@
 		openSession: (session) => navigateToSession(session),
 		startChat: () => startNewChat()
 	});
-	const custom = $derived(settingsStore.settings.app.personas.custom);
-	const options = $derived.by(() => {
-		const ids = new Set(['orb', ...custom.map(({ id }) => id)]);
-		return Array.from(ids, (id) => resolvePersona(id, custom));
-	});
+	const options = $derived(personaRoster.members);
 	const spaceId = $derived(activeSpaceId());
-	const active = $derived(resolvePersona(spaceId, custom));
+	const active = $derived(personaRoster.resolveSpace(spaceId));
 	const tint = $derived(spaceTint(spaceId, settingsStore.settings.app.personas));
 	let searchInput = $state<HTMLInputElement | null>(null);
 
