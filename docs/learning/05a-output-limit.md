@@ -4,17 +4,17 @@ Read this after [05-cometmind-runtime.md](./05-cometmind-runtime.md).
 
 ## The problem
 
-A model reply has a size limit. That limit is called the **output limit**. It counts the tokens in one step. A **token** is a small piece of text. About four characters is one token.
+The **output limit** controls how much text a model can generate in one step. Models count text in small units called tokens. In English, one token is roughly four characters.
 
-If the limit is too small, the model stops in the middle. This can cut a thought, a tool call, or the final answer. An old hidden default of 4096 tokens was too small for many models.
+If the limit is too low, the model may stop halfway through its reasoning, a tool call, or the final answer. The old hidden default of 4096 tokens often caused this problem.
 
-If the limit is too large, the app must reserve that space in the **context window**. The context window is the total space for the prompt plus the reply. A huge reserve leaves less room for the conversation.
+A higher limit has a cost, too. The prompt and reply share the model's **context window**. The more space the app reserves for the reply, the less conversation history it can include in the prompt.
 
 ## The rule we use
 
-CometMind does not ask you to type a token number.
+CometMind chooses the limit automatically.
 
-For each step it uses the **current model**, not the default model. You can change the model in the middle of a chat. The next step uses the new model.
+Each step uses the **current model** rather than the default. If you switch models during a chat, the new model's limit applies from the next step.
 
 The formula is in `cometmind/internal/agent/contextwindow.go`:
 
@@ -22,7 +22,7 @@ The formula is in `cometmind/internal/agent/contextwindow.go`:
 step limit = min(this model's output limit, 32,000)
 ```
 
-`min` means "the smaller number".
+With `min`, a model that supports fewer than 32,000 output tokens keeps its own limit. CometMind uses 32,000 if the model supports more or its limit is unknown.
 
 | Model output limit | Step limit |
 | --- | --- |
@@ -31,25 +31,25 @@ step limit = min(this model's output limit, 32,000)
 | 128,000 | 32,000 |
 | unknown | 32,000 |
 
-32,000 is the same ceiling OpenCode uses (`OUTPUT_TOKEN_MAX`). It is large enough for a normal thought and one tool call. It does not reserve a 128,000-token reply inside the context window.
+OpenCode uses the same 32,000-token ceiling (`OUTPUT_TOKEN_MAX`). That usually leaves enough room for reasoning and one tool call without reserving space for a 128,000-token reply.
 
 ## What the settings file does not do
 
 `cometmind.maxTokens` may still appear in `~/.cometmind/cometline-settings.json`. The agent does **not** use that number as the step limit. The Settings screen no longer shows a "Max output tokens" field.
 
-Do not add a new slider for this. The limit follows the model on the turn.
+Keep the limit tied to the model for each step rather than adding a slider to Settings.
 
 ## Thinking is not a second wallet
 
-**Thinking** is the model's private reasoning. On the screen it appears as a Thinking block.
+The **Thinking** block in the chat shows when the model is working through its private reasoning.
 
-On most current models, thinking tokens and answer tokens share the same step limit. There is no separate thinking budget.
+On most current models, reasoning and the answer count toward the same step limit. The more tokens the model spends thinking, the fewer it has left for the answer.
 
-- Claude 4.5 and older can take `thinking.budget_tokens`. We do not send that field. Those models are rarely used now.
-- Claude 4.6, Claude 4.7, and Claude 5 (including Opus 5 and Opus 5.5) reject `budget_tokens`. They use **effort** (`low`, `medium`, `high`, …). Effort changes how hard the model thinks. It is not a token count. The hard stop is still the step limit.
-- OpenAI and xAI also have no separate thinking-token field. Reasoning uses the same 32,000 cap.
+- Claude 4.5 and older models accept `thinking.budget_tokens`, but CometMind does not send it. These models are rarely used now.
+- Claude 4.6, Claude 4.7, and Claude 5 (including Opus 5 and Opus 5.5) reject `budget_tokens`. Instead, **effort** (`low`, `medium`, `high`, …) guides how much reasoning the model does without setting a token count. The step limit still applies.
+- OpenAI and xAI have no separate field for thinking tokens. Reasoning counts toward the same 32,000-token cap.
 
-So a model can still spend the whole step on thinking. The step then ends with finish reason `max_tokens`. CometMind may ask the model to continue, up to 8 extra steps, and only while the turn is still under `MaxSteps` (default 100). A cut tool call can be retried up to 4 times. The extra steps are a safety net, not the normal path.
+If the model spends the entire step on reasoning, the step ends with the finish reason `max_tokens`. CometMind can ask the model to continue for up to 8 extra steps, but only while the turn stays below `MaxSteps` (default 500). It can retry an incomplete tool call up to 4 times. CometMind uses these extra steps for recovery, not as part of a normal turn.
 
 ## Context reserve
 
@@ -58,15 +58,15 @@ Before a step, CometMind reserves space for the reply. The reserve is the larger
 - the step limit, and
 - 20,000 tokens
 
-The rest of the context window is available for the prompt. If the prompt is too big, the runtime **compacts** older messages into a short summary. Compaction is not the same as memory compaction.
+The prompt can use whatever space remains. If it does not fit, the runtime **compacts** the conversation by replacing older messages in the prompt with a short summary. Memory compaction runs separately.
 
 Code: `EffectiveMaxTokens` and `ComputeReserveAndAvailable` in `contextwindow.go`.
 
 ## What the chat UI does
 
-If a continuation creates several reasoning pieces in a row, the UI joins them into one Thinking block. You should not see a stack of Thinking buttons for one thought.
+If the model continues the same line of reasoning across several steps, the UI combines consecutive reasoning entries into one Thinking block. You see one Thinking button instead of a stack of buttons.
 
-Code: `coalesceReasoningEntries` in `cometline/src/lib/conversation/thinking-attribution.ts`.
+Code: `mergeReasoning` in `cometline/src/lib/features/chat/thread-layout.ts`.
 
 ## Exercise
 

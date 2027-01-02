@@ -2,12 +2,17 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
+
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 )
 
 func loadCometlineSettingsJSON(path string) (*Config, error) {
-	data, err := os.ReadFile(path)
+	data, err := paths.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
@@ -15,7 +20,29 @@ func loadCometlineSettingsJSON(path string) (*Config, error) {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("parse cometline settings: %w", err)
 	}
+	if raw.Cometmind.SystemPromptPath != "" && desktopInstall(path, data) {
+		raw.Cometmind.SystemPromptPath = ""
+	}
 	return adaptCometlineSettings(raw)
+}
+
+// desktopInstall reports whether the desktop app uses this data directory.
+// There personas own every SOUL, and older desktop releases stamped
+// cometmind.systemPromptPath themselves.
+func desktopInstall(path string, data []byte) bool {
+	if _, err := os.Lstat(filepath.Join(filepath.Dir(path), "cometline-desktop.json")); !errors.Is(err, fs.ErrNotExist) {
+		return true
+	}
+	var doc map[string]json.RawMessage
+	if json.Unmarshal(data, &doc) != nil {
+		return false
+	}
+	for _, k := range []string{"app", "appearance", "shortcuts"} {
+		if _, ok := doc[k]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 // ValidateCometlineSettingsJSON checks whether data can be used as Cometline's
@@ -46,7 +73,6 @@ func writeMinimalCometlineSettingsJSON(path string, def *Config) error {
 		DefaultProviderID: def.DefaultProviderID,
 		DefaultModelID:    def.DefaultModelID,
 		Cometmind: cometlineCometmindJSON{
-			SystemPromptPath: def.SystemPromptPath,
 			ACP: cometlineACPJSON{
 				Enabled:        boolPtr(false),
 				DefaultHarness: "opencode",
@@ -63,4 +89,26 @@ func writeMinimalCometlineSettingsJSON(path string, def *Config) error {
 		return err
 	}
 	return os.WriteFile(path, data, 0o600)
+}
+
+// SavedLogLevel returns cometmind.logLevel from the settings file without
+// creating one.
+func SavedLogLevel() string {
+	path, err := paths.SettingsPath()
+	if err != nil {
+		return ""
+	}
+	data, err := paths.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	var raw struct {
+		Cometmind struct {
+			LogLevel string `json:"logLevel"`
+		} `json:"cometmind"`
+	}
+	if json.Unmarshal(data, &raw) != nil {
+		return ""
+	}
+	return raw.Cometmind.LogLevel
 }

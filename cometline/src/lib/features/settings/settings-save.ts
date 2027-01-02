@@ -1,57 +1,5 @@
-import type { RuntimeReloadOutcome } from '#lib/electron-api.js';
-import type { ProviderSettings } from '#lib/types.js';
-import type { SettingsSection } from '#lib/features/settings/settings-controller.svelte.js';
-
-export type RuntimeApplyAction = 'none' | 'reload' | 'restart' | 'gateway';
-
-function gatewayChanged(persisted: ProviderSettings, next: ProviderSettings): boolean {
-	return (
-		JSON.stringify(persisted.cometmind.gateway ?? null) !==
-		JSON.stringify(next.cometmind.gateway ?? null)
-	);
-}
-
-function processLevelServeChanged(persisted: ProviderSettings, next: ProviderSettings): boolean {
-	const before = persisted.cometmind as ProviderSettings['cometmind'] & {
-		host?: string;
-		port?: number;
-	};
-	const after = next.cometmind as ProviderSettings['cometmind'] & {
-		host?: string;
-		port?: number;
-	};
-	return (
-		before.host !== after.host ||
-		before.port !== after.port ||
-		before.logLevel !== after.logLevel
-	);
-}
-
-export function runtimeActionForSettingsSave(
-	persisted: ProviderSettings,
-	next: ProviderSettings
-): RuntimeApplyAction {
-	const providersChanged = JSON.stringify(persisted.providers) !== JSON.stringify(next.providers);
-	const cometmindChanged = JSON.stringify(persisted.cometmind) !== JSON.stringify(next.cometmind);
-	if (!providersChanged && !cometmindChanged) return 'none';
-
-	if (processLevelServeChanged(persisted, next)) {
-		return 'restart';
-	}
-
-	const gatewaysChanged = gatewayChanged(persisted, next);
-	const withoutGateway = (settings: ProviderSettings) => {
-		const { gateway: _gateway, ...rest } = settings.cometmind;
-		return rest;
-	};
-	const otherCometmindEqual =
-		JSON.stringify(withoutGateway(persisted)) === JSON.stringify(withoutGateway(next));
-	if (gatewaysChanged && otherCometmindEqual && !providersChanged) {
-		return 'gateway';
-	}
-
-	return 'reload';
-}
+import type { RuntimeApplyAction, RuntimeReloadOutcome } from '#lib/client/settings.js';
+import type { SettingsSection } from './pending-settings.js';
 
 function runtimeNoteFor(
 	runtimeAction: RuntimeApplyAction,
@@ -83,19 +31,14 @@ function runtimeNoteFor(
 export function saveStatusMessage(
 	section: SettingsSection,
 	runtimeAction: RuntimeApplyAction,
-	personaIdChanged = false,
 	reload?: RuntimeReloadOutcome | null
 ): string {
-	const runtimeNote = runtimeNoteFor(runtimeAction, reload);
+	if (runtimeAction === 'none') return 'Changes saved.';
 	switch (section) {
 		case 'models':
-			return runtimeAction === 'none' ? 'Changes saved.' : `Changes saved.${runtimeNote}`;
 		case 'app':
-			return runtimeAction === 'none' && !personaIdChanged
-				? 'Changes saved.'
-				: `Changes saved.${runtimeNote}`;
 		case 'memory':
-			return `Changes saved.${runtimeNote}`;
+			return `Changes saved.${runtimeNoteFor(runtimeAction, reload)}`;
 		default:
 			return 'Changes saved.';
 	}

@@ -2,93 +2,43 @@ import {
 	cloneProvider,
 	defaultSettings,
 	normalizeSettings,
-	parseAndNormalizeSettings
+	validateSettings
 } from '#lib/features/settings/schema.js';
-import type { RuntimeApplyAction } from '#lib/features/settings/settings-save.js';
+import {
+	desktopPart,
+	desktopPatch,
+	runtimePart,
+	runtimePatch,
+	type DesktopPatch,
+	type DesktopSettings
+} from '#lib/features/settings/settings-patch.js';
+import type { InstantPreferences } from '#lib/features/settings/pending-settings.js';
 import type { MemorySettings } from '#lib/client/cometmind.js';
-import { lookupModelCatalog } from '#lib/client/cometmind.js';
-import { DEFAULT_PERSONA_ID } from '#lib/personas/builtins.js';
-import type {
-	PersonaPreferences,
-	PersonaPreferenceChanges,
-	FetchProviderModelsResult,
-	ProviderConfig,
-	ProviderSettings
-} from '#lib/types.js';
-import type { InputModality } from '#lib/model-modalities.js';
-import { modelStore, type ModelLimitEntry } from './model.svelte';
-import { persistSettings } from '#lib/features/settings/persist.js';
+import { lookupModelCatalog, putMemorySettings } from '#lib/client/cometmind.js';
+import {
+	fetchProviderModels,
+	getRuntimeSettings,
+	patchRuntimeSettings,
+	type RuntimeApplyAction,
+	type RuntimeReloadOutcome,
+	type RuntimeSettings,
+	type RuntimeSnapshot,
+	type SettingsApplyException
+} from '#lib/client/settings.js';
+import { runStorageRetentionAndSyncSessions } from '#lib/retention/storage-retention-sync.js';
+import { createPersonaRoster, isRosterLoaded, type PersonaSnapshot } from '#lib/personas/roster.js';
+import { notifyPersonasChanged } from '#lib/personas/changes.js';
+import { listPersonas, patchPersonaPreferences as patchPreferences } from '#lib/client/personas.js';
+import type { PersonaPreferenceChanges, ProviderConfig, ProviderSettings } from '#lib/types.js';
+import { LOCAL_SETTINGS_KEY, readDesktopSettings, writeDesktopSettings } from './desktop-settings';
+import { modelStore } from './model.svelte';
+import { awaitRestart, legacyModel, refreshModelLimits, toLimitEntry } from './settings-helpers';
+import { connectionState } from './runtime.svelte';
 import {
 	fetchWithModelRetry,
 	modelFetchEndpointKey,
 	ModelFetchFailure
 } from '#lib/features/settings/model-fetch-retry.js';
-
-const LOCAL_SETTINGS_KEY = 'cometline-settings';
-
-function toLimitEntry(
-	providerId: string,
-	entry: {
-		model_id: string;
-		context: number;
-		output: number;
-		limit_source: 'catalog' | 'fallback';
-		vision: boolean;
-		vision_known: boolean;
-		input_modalities?: Array<'text' | 'image' | 'video' | 'audio' | 'pdf'>;
-		reasoning_effort_options?: Array<string>;
-	}
-): ModelLimitEntry {
-	return {
-		providerId,
-		modelId: entry.model_id,
-		context: entry.context,
-		output: entry.output,
-		limitSource: entry.limit_source,
-		vision: entry.vision,
-		visionKnown: entry.vision_known,
-		inputModalities: (entry.input_modalities ?? []) as InputModality[],
-		reasoningEffortOptions: entry.reasoning_effort_options ?? []
-	};
-}
-
-async function refreshModelLimits(providers: ProviderConfig[]) {
-	try {
-		const batches = await Promise.all(
-			providers.map(async (provider) => {
-				const modelIds = provider.models.filter((id) => id.trim());
-				if (modelIds.length === 0) return [] as ModelLimitEntry[];
-				try {
-					const looked = await lookupModelCatalog({
-						method: provider.method,
-						providerId: provider.id,
-						modelIds
-					});
-					return looked.map((entry) => toLimitEntry(provider.id, entry));
-				} catch {
-					return [] as ModelLimitEntry[];
-				}
-			})
-		);
-		const entries = batches.flat();
-		if (entries.length > 0) {
-			modelStore.applyLimits(entries);
-		}
-	} catch {
-		/* ignore */
-	}
-	/* ignore */
-}
-
-function readLocalSettings(): ProviderSettings {
-	try {
-		const raw = localStorage.getItem(LOCAL_SETTINGS_KEY);
-		if (!raw) return defaultSettings();
-		return parseAndNormalizeSettings(JSON.parse(raw) as Partial<ProviderSettings>);
-	} catch {
-		return defaultSettings();
-	}
-}
 
 export function readHasSeenIntroSync(): boolean {
 	try {
@@ -112,8 +62,20 @@ export function readHasDismissedSetupWizardSync(): boolean {
 	}
 }
 
-function writeLocalSettings(settings: ProviderSettings) {
-	localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(settings));
+const RUNTIME_RETRY_MS = 1000;
+
+export interface SaveSettingsOptions {
+	memory?: MemorySettings;
+	exception?: SettingsApplyException;
+	/** The document the draft started from. Only differences from it are sent. */
+	base?: ProviderSettings;
+}
+
+export interface SaveSettingsResult {
+	settings: ProviderSettings;
+	action: RuntimeApplyAction;
+	memory?: MemorySettings;
+	reload?: RuntimeReloadOutcome | null;
 }
 
 export interface ModelFetchStatus {
@@ -127,28 +89,28 @@ interface ModelFetchRecord {
 	failure: { message: string; attempts: number; endpoint: string } | null;
 }
 
-function legacyModel(providers: ProviderConfig[], key: string) {
-	// Both halves can contain colons. An ambiguous key is not safe to migrate.
-	let match: PersonaPreferences['defaultModel'] | null = null;
-	for (const provider of providers) {
-		for (const modelId of new Set(provider.models)) {
-			if (`${provider.id}:${modelId}` !== key) continue;
-			if (match) return null;
-			match = { providerId: provider.id, modelId };
-		}
-	}
-	return match;
-}
-
 function createSettingsStore() {
-	let settings = $state<ProviderSettings>(defaultSettings());
+	const initial = defaultSettings();
+	let settings = $state<ProviderSettings>(initial);
 	let isLoading = $state(false);
 	let isSaving = $state(false);
 	let modelFetches = $state<Record<string, ModelFetchRecord>>({});
 	let error = $state('');
 
-	function install(next: ProviderSettings) {
-		settings = normalizeSettings(next);
+	let roster: PersonaSnapshot = initial.app.personas;
+
+	let runtime: Partial<RuntimeSettings> = runtimePart(initial);
+	let desktop: DesktopSettings = desktopPart(initial);
+	/** The revision of `runtime`. Empty until CometMind has answered. */
+	let revision = '';
+	let runtimeLoaded = $state(false);
+
+	function install() {
+		settings = normalizeSettings({
+			...runtime,
+			...desktop,
+			app: { ...desktop.app, personas: roster }
+		});
 		modelStore.setProviders(
 			settings.providers,
 			settings.defaultProviderId,
@@ -158,30 +120,51 @@ function createSettingsStore() {
 		void refreshModelLimits(settings.providers);
 	}
 
+	/** Installs a roster unless a newer one already arrived. */
+	function installRoster(next: PersonaSnapshot, force = false) {
+		if (!force && next.revision < roster.revision) return;
+		roster = next;
+		install();
+	}
+
+	async function refreshPersonas(force = false): Promise<void> {
+		installRoster(await listPersonas(), force);
+		notifyPersonasChanged();
+		void importLegacyModels();
+	}
+
 	async function patchPersonaPreferences(
 		id: string,
 		changes: PersonaPreferenceChanges,
 		expected?: PersonaPreferenceChanges
 	): Promise<void> {
-		const before = settings;
-		if (!window.electronAPI?.patchPersonaPreferences) {
-			throw new Error('Persona preferences unavailable');
-		}
-		const saved = await window.electronAPI.patchPersonaPreferences(
-			$state.snapshot({ id, changes, ...(expected ? { expected } : {}) })
+		installRoster(
+			await patchPreferences(id, $state.snapshot(changes), {
+				expected: expected ? $state.snapshot(expected) : undefined
+			})
 		);
-		// A settings broadcast may already have installed this save or a newer one.
-		if (settings === before) apply(saved);
 	}
 
-	// A broadcast during an import invalidates both the reply and the remaining roster.
-	// Restart from current settings rather than racing two whole-document replies.
+	function compose(next: DesktopSettings): ProviderSettings {
+		return normalizeSettings({
+			...runtime,
+			...next,
+			app: { ...next.app, personas: roster }
+		});
+	}
+
+	/** Remembers which space this client has open. Apply the result to show it. */
+	async function selectSpace(id: string): Promise<ProviderSettings> {
+		if (!createPersonaRoster(roster).findSpace(id)) throw new Error('Space no longer exists.');
+		return compose(await writeDesktopSettings({ app: { personaId: id } }));
+	}
+
+	// A change during an import restarts the scan from the current roster.
 	let importing = false;
 	let rescan = false;
 
 	async function importLegacyModels() {
-		const api = window.electronAPI;
-		if (!api?.patchPersonaPreferences || typeof localStorage === 'undefined') return;
+		if (!isRosterLoaded(roster) || typeof localStorage === 'undefined') return;
 		if (importing) {
 			rescan = true;
 			return;
@@ -190,18 +173,13 @@ function createSettingsStore() {
 		try {
 			do {
 				rescan = false;
-				const ids = new Set([
-					DEFAULT_PERSONA_ID,
-					...settings.app.personas.custom.map((row) => row.id)
-				]);
-				for (const id of ids) {
+				for (const { id } of roster.members) {
 					const key = 'cometline:default-model:' + id;
 					const importKey = localStorage.getItem(key);
 					if (!importKey) continue;
-					const before = settings;
-					const pref = before.app.personas.preferences?.[id];
+					const pref = roster.preferences?.[id];
 					if (pref?.defaultModel) continue;
-					const defaultModel = legacyModel(before.providers, importKey);
+					const defaultModel = legacyModel(settings.providers, importKey);
 					if (
 						pref?.modelImported &&
 						(!defaultModel || pref.legacyModelId !== importKey)
@@ -209,13 +187,8 @@ function createSettingsStore() {
 						continue;
 					}
 
-					const saved = await api.patchPersonaPreferences({
-						id,
-						changes: { defaultModel },
-						importKey
-					});
-					if (settings === before) install(saved);
-					const confirmed = settings.app.personas.preferences?.[id];
+					installRoster(await patchPreferences(id, { defaultModel }, { importKey }));
+					const confirmed = roster.preferences?.[id];
 					if (
 						defaultModel &&
 						confirmed?.modelImported &&
@@ -235,19 +208,81 @@ function createSettingsStore() {
 		}
 	}
 
+	/** Shows a whole document without saving it. */
 	function apply(next: ProviderSettings) {
-		install(next);
+		const carried = next.app?.personas;
+		if (isRosterLoaded(carried) && carried.revision >= roster.revision) roster = carried;
+		runtime = runtimePart(next);
+		desktop = desktopPart(next);
+		install();
 		if (typeof window !== 'undefined') {
 			void importLegacyModels();
 		}
+	}
+
+	/** Shows client preferences another window saved. */
+	function applyDesktop(next: DesktopSettings) {
+		desktop = next;
+		install();
+	}
+
+	function adopt(next: RuntimeSnapshot) {
+		runtime = next.settings;
+		revision = next.revision;
+		runtimeLoaded = true;
+	}
+
+	/** Reloads runtime settings unless `known` is the revision already shown. */
+	async function refreshRuntime(known?: string): Promise<void> {
+		if (known && known === revision) return;
+		let next: RuntimeSnapshot;
+		let before: string;
+		// Read again when a save finished meanwhile, so an older reply cannot win.
+		do {
+			before = revision;
+			next = await getRuntimeSettings();
+		} while (revision !== before);
+		if (next.revision === revision) return;
+		adopt(next);
+		apply(compose(desktop));
+	}
+
+	/** Keeps trying until CometMind first serves its settings. Returns a stop function. */
+	function awaitRuntime(): () => void {
+		let stopped = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const attempt = async () => {
+			if (stopped || revision) return;
+			try {
+				await refreshRuntime();
+			} catch {
+				if (!stopped) timer = setTimeout(attempt, RUNTIME_RETRY_MS);
+			}
+		};
+		if (!revision) timer = setTimeout(attempt, RUNTIME_RETRY_MS);
+		return () => {
+			stopped = true;
+			clearTimeout(timer);
+		};
 	}
 
 	async function load() {
 		isLoading = true;
 		error = '';
 		try {
-			const next = (await window.electronAPI?.getProviderSettings?.()) ?? readLocalSettings();
-			apply(next);
+			// The runtime may still be starting; the layout retries once it is ready.
+			const remote = Promise.all([
+				getRuntimeSettings().then(adopt, () => {}),
+				listPersonas().then(
+					(next) => {
+						if (next.revision >= roster.revision) roster = next;
+					},
+					() => {}
+				)
+			]);
+			desktop = await readDesktopSettings();
+			await remote;
+			apply(compose(desktop));
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to load settings';
 		} finally {
@@ -280,13 +315,10 @@ function createSettingsStore() {
 		let failure: ModelFetchRecord['failure'] = null;
 		setModelFetch(provider.id, { attempt: 1, failure: null });
 		try {
-			const result = await fetchWithModelRetry(
-				async () =>
-					(await window.electronAPI?.fetchProviderModels?.(cloneProvider(provider))) ??
-					({ models: [] } satisfies FetchProviderModelsResult),
+			const fetched = await fetchWithModelRetry(
+				() => fetchProviderModels(cloneProvider(provider)),
 				{ onAttempt: (attempt) => setModelFetch(provider.id, { attempt, failure: null }) }
 			);
-			const fetched = Array.isArray(result) ? result : result.models;
 			const modelIds = [
 				...fetched,
 				...(provider.manualModels ?? []).filter((model) => !fetched.includes(model))
@@ -317,19 +349,47 @@ function createSettingsStore() {
 
 	async function save(
 		draft: ProviderSettings,
-		options: {
-			runtimeAction?: RuntimeApplyAction;
-			restartCometMind?: boolean;
-			memory?: MemorySettings;
-		} = {}
-	) {
+		options: SaveSettingsOptions = {}
+	): Promise<SaveSettingsResult> {
 		isSaving = true;
 		error = '';
 		try {
-			const result = await persistSettings(draft, options);
-			apply(result.settings);
-			return result;
+			const next = validateSettings(normalizeSettings(draft));
+			const base = normalizeSettings(options.base ?? settings);
+			const patch = runtimePatch(base, next);
+			if (!revision && (Object.keys(patch).length > 0 || options.exception)) {
+				throw new Error('CometMind settings have not loaded yet. Try again in a moment.');
+			}
+			let action: RuntimeApplyAction = 'none';
+			let reload: RuntimeReloadOutcome | null = null;
+			if (Object.keys(patch).length > 0 || options.exception) {
+				const result = await patchRuntimeSettings(patch, options.exception);
+				adopt(result);
+				action = result.action;
+				reload = result.reload;
+			}
+			const local = desktopPatch(base, next);
+			if (Object.keys(local).length > 0) desktop = await writeDesktopSettings(local);
+			if (reload?.action === 'restart' || reload?.action === 'restart-fallback') {
+				connectionState.reconnect();
+				const back = await awaitRestart();
+				if (back) adopt(back);
+				reload = { ...reload, healthy: back !== null };
+				void connectionState.check();
+			}
+			const memory = options.memory ? await putMemorySettings(options.memory) : undefined;
+			if (connectionState.status === 'ready') {
+				await runStorageRetentionAndSyncSessions();
+			}
+			apply(compose(desktop));
+			return {
+				settings: $state.snapshot(settings) as ProviderSettings,
+				action,
+				memory,
+				reload
+			};
 		} catch (err) {
+			install();
 			error = err instanceof Error ? err.message : 'Failed to save settings';
 			throw err;
 		} finally {
@@ -337,175 +397,39 @@ function createSettingsStore() {
 		}
 	}
 
-	async function markIntroSeen() {
-		if (settings.app.hasSeenIntro) return;
-		const next: ProviderSettings = {
-			...settings,
-			app: { ...settings.app, hasSeenIntro: true }
-		};
-		await save(next, { restartCometMind: false });
-	}
-
-	async function markSetupComplete() {
-		if (settings.app.hasCompletedSetup) return;
-		const next: ProviderSettings = {
-			...settings,
-			app: { ...settings.app, hasCompletedSetup: true }
-		};
-		await save(next, { restartCometMind: false });
-	}
-
-	async function markSetupDismissed() {
-		if (settings.app.hasDismissedSetupWizard) return;
-		const next: ProviderSettings = {
-			...settings,
-			app: { ...settings.app, hasDismissedSetupWizard: true }
-		};
-		await save(next, { restartCometMind: false });
-	}
-
-	async function saveWorkspacePanelLayout(width: number, ratio: number) {
-		const nextWidth = Math.max(0, Math.floor(width));
-		const normalized = normalizeSettings({
-			...settings,
-			app: { ...settings.app, workspacePanelWidth: nextWidth, workspacePanelRatio: ratio }
-		});
-		if (
-			settings.app.workspacePanelWidth === normalized.app.workspacePanelWidth &&
-			settings.app.workspacePanelRatio === normalized.app.workspacePanelRatio
-		) {
-			return;
+	/**
+	 * Saves desktop preferences at once. Only the changed fields are written, so a
+	 * stale copy here cannot revert runtime settings changed elsewhere.
+	 */
+	async function savePreferences(changes: InstantPreferences): Promise<void> {
+		const { shortcuts, ...app } = changes;
+		const previous = settings;
+		const next = validateSettings(
+			normalizeSettings({
+				...previous,
+				shortcuts: shortcuts ?? previous.shortcuts,
+				app: { ...previous.app, ...app }
+			})
+		);
+		const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+		const changedApp = Object.fromEntries(
+			(Object.keys(app) as (keyof typeof app)[])
+				.filter((key) => differs(next.app[key], previous.app[key]))
+				.map((key) => [key, next.app[key]])
+		);
+		const patch: DesktopPatch = {};
+		if (Object.keys(changedApp).length > 0) patch.app = changedApp;
+		if (shortcuts && differs(next.shortcuts, previous.shortcuts)) {
+			patch.shortcuts = next.shortcuts;
 		}
+		if (!patch.app && !patch.shortcuts) return;
 		error = '';
+		desktop = desktopPart(next);
+		install();
 		try {
-			if (window.electronAPI?.saveProviderSettings) {
-				const result = await window.electronAPI.saveProviderSettings(normalized, {
-					restartCometMind: false
-				});
-				apply(result.settings);
-				return;
-			}
-			writeLocalSettings(normalized);
-			apply(normalized);
+			applyDesktop(await writeDesktopSettings(patch));
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to save panel width';
-			throw err;
-		}
-	}
-
-	async function saveShortcuts(shortcuts: ProviderSettings['shortcuts']) {
-		error = '';
-		try {
-			const normalized = normalizeSettings({ ...settings, shortcuts });
-			if (window.electronAPI?.saveProviderSettings) {
-				const result = await window.electronAPI.saveProviderSettings(normalized, {
-					restartCometMind: false
-				});
-				apply(result.settings);
-				return;
-			}
-			writeLocalSettings(normalized);
-			apply(normalized);
-		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to save shortcuts';
-			throw err;
-		}
-	}
-
-	async function saveConfirmCloseOnCmdW(enabled: boolean) {
-		if (settings.app.confirmCloseOnCmdW === enabled) return;
-		error = '';
-		const normalized = normalizeSettings({
-			...settings,
-			app: { ...settings.app, confirmCloseOnCmdW: enabled }
-		});
-		// Apply immediately so Always close / Don't ask again feel instant.
-		apply(normalized);
-		try {
-			if (window.electronAPI?.saveProviderSettings) {
-				const result = await window.electronAPI.saveProviderSettings(normalized, {
-					restartCometMind: false
-				});
-				apply(result.settings);
-				return;
-			}
-			writeLocalSettings(normalized);
-		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to save close preference';
-			throw err;
-		}
-	}
-
-	async function saveConfirmBeforeDeletingChats(enabled: boolean) {
-		if (settings.app.confirmBeforeDeletingChats === enabled) return;
-		error = '';
-		const normalized = normalizeSettings({
-			...settings,
-			app: { ...settings.app, confirmBeforeDeletingChats: enabled }
-		});
-		// Apply immediately so Don't ask again feels instant.
-		apply(normalized);
-		try {
-			if (window.electronAPI?.saveProviderSettings) {
-				const result = await window.electronAPI.saveProviderSettings(normalized, {
-					restartCometMind: false
-				});
-				apply(result.settings);
-				return;
-			}
-			writeLocalSettings(normalized);
-		} catch (err) {
-			error =
-				err instanceof Error
-					? err.message
-					: 'Failed to save delete confirmation preference';
-			throw err;
-		}
-	}
-
-	async function saveConfirmBeforeDeletingMedia(enabled: boolean) {
-		if (settings.app.confirmBeforeDeletingMedia === enabled) return;
-		error = '';
-		const normalized = normalizeSettings({
-			...settings,
-			app: { ...settings.app, confirmBeforeDeletingMedia: enabled }
-		});
-		apply(normalized);
-		try {
-			if (window.electronAPI?.saveProviderSettings) {
-				const result = await window.electronAPI.saveProviderSettings(normalized, {
-					restartCometMind: false
-				});
-				apply(result.settings);
-				return;
-			}
-			writeLocalSettings(normalized);
-		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to save media delete preference';
-			throw err;
-		}
-	}
-
-	async function saveFileSearchSource(source: 'wiki' | 'workspace' | 'content') {
-		const next = source === 'workspace' || source === 'content' ? source : 'wiki';
-		if (settings.app.fileSearchSource === next) return;
-		error = '';
-		const normalized = normalizeSettings({
-			...settings,
-			app: { ...settings.app, fileSearchSource: next }
-		});
-		apply(normalized);
-		try {
-			if (window.electronAPI?.saveProviderSettings) {
-				const result = await window.electronAPI.saveProviderSettings(normalized, {
-					restartCometMind: false
-				});
-				apply(result.settings);
-				return;
-			}
-			writeLocalSettings(normalized);
-		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to save file search preference';
+			error = err instanceof Error ? err.message : 'Failed to save preference';
 			throw err;
 		}
 	}
@@ -513,6 +437,10 @@ function createSettingsStore() {
 	return {
 		get settings() {
 			return settings;
+		},
+		/** Whether CometMind has served its settings. */
+		get runtimeLoaded() {
+			return runtimeLoaded;
 		},
 		get isLoading() {
 			return isLoading;
@@ -528,20 +456,17 @@ function createSettingsStore() {
 			return error;
 		},
 		apply,
+		compose,
+		refreshRuntime,
+		awaitRuntime,
+		refreshPersonas,
+		selectSpace,
 		patchPersonaPreferences,
 		load,
 		refreshModelLimits: () => refreshModelLimits(settings.providers),
 		fetchModelsFor,
 		save,
-		markIntroSeen,
-		markSetupComplete,
-		markSetupDismissed,
-		saveShortcuts,
-		saveConfirmCloseOnCmdW,
-		saveConfirmBeforeDeletingChats,
-		saveConfirmBeforeDeletingMedia,
-		saveFileSearchSource,
-		saveWorkspacePanelLayout
+		savePreferences
 	};
 }
 

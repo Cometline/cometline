@@ -327,7 +327,7 @@ The older names (`NewAnthropicProvider`, `NewOpenAIProvider`, `NewOpenAICompatib
 
 ### ChatGPT Codex
 
-`provider/codex` talks to ChatGPT Codex's `/responses` endpoint and reuses the local Codex CLI login. Run `codex login` first so `~/.codex/auth.json` exists. The provider refreshes the borrowed access token when possible and does not use an API key. Streaming uses the HTTP/SSE transport.
+`provider/codex` talks to ChatGPT Codex's `/responses` endpoint and reuses the local Codex CLI login. Run `codex login` first so `~/.codex/auth.json` exists. The provider refreshes the borrowed access token when possible and does not use an API key. Streaming uses the HTTP/SSE transport. `codex.Login` creates that session through the browser flow or the device-code flow, and `codex.Status` reports it.
 
 ### OpenAI Responses
 
@@ -335,7 +335,7 @@ The older names (`NewAnthropicProvider`, `NewOpenAIProvider`, `NewOpenAICompatib
 
 ### xAI Grok
 
-`provider/xai` wraps the OpenAI-compatible provider pointed at `https://api.x.ai`, authenticating with a borrowed token from the local Grok subscription session (`provider/xai/auth.go`) instead of an API key.
+`provider/xai` wraps the OpenAI-compatible provider pointed at `https://api.x.ai`, authenticating with a borrowed token from the local Grok subscription session (`provider/xai/auth.go`) instead of an API key. `xai.Login` creates the session through the device-code flow.
 
 ---
 

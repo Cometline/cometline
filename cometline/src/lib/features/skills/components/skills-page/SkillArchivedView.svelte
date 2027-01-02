@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsButton from '#lib/features/settings/components/SettingsButton.svelte';
 	import type { SkillsPageController } from '#lib/features/skills/skills-page-controller.svelte.js';
 	import type { SkillResource } from '#lib/types.js';
 	import { skillExpiryLabel } from '#lib/features/skills/skill-expiry.js';
@@ -48,13 +49,12 @@
 	value={controller.archivedContent}
 >
 	{#snippet actions()}
-		<button
-			type="button"
-			class="primary"
+		<SettingsButton
+			variant="primary"
 			disabled={controller.busy || !controller.selectedArchivedId}
 			onclick={() => void controller.restoreArchived(controller.selectedArchivedId)}
 		>
 			Restore
-		</button>
+		</SettingsButton>
 	{/snippet}
 </SkillsPreviewPanel>

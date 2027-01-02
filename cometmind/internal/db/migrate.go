@@ -54,6 +54,12 @@ var skipIfApplied = map[int]func(context.Context, *sql.DB) (bool, error){
 		err := conn.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'memories'`).Scan(&n)
 		return n == 0, err
 	},
+	// Partial upgrade fixtures can reach v50 without a gateway_sessions table.
+	51: func(ctx context.Context, conn *sql.DB) (bool, error) {
+		var n int
+		err := conn.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'gateway_sessions'`).Scan(&n)
+		return n == 0, err
+	},
 }
 
 // sessionRebuildColumns are the pre-0038 sessions columns the rebuild copies.
@@ -158,6 +164,15 @@ func EnsureSchema(ctx context.Context, conn *sql.DB) error {
 		return fmt.Errorf("pragma foreign_keys: %w", err)
 	}
 	return nil
+}
+
+// SchemaCurrent reports whether the database needs no migration.
+func SchemaCurrent(ctx context.Context, conn *sql.DB) (bool, error) {
+	var v int
+	if err := conn.QueryRowContext(ctx, "PRAGMA user_version").Scan(&v); err != nil {
+		return false, fmt.Errorf("read user_version: %w", err)
+	}
+	return v == schemaVersion, nil
 }
 
 func applyMigration(ctx context.Context, conn *sql.DB, m migration) error {

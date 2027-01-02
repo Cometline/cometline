@@ -6,8 +6,7 @@ import {
 	blinkWindow,
 	faceToken,
 	resolveAvatarToken,
-	sanitizeAvatarToken,
-	validAvatarToken
+	sanitizeAvatarToken
 } from './face-token';
 
 describe('resolveAvatarToken', () => {
@@ -60,8 +59,8 @@ describe('resolveAvatarToken', () => {
 		});
 		expect(sanitizeAvatarToken('f:circle:curious:berry')).toBe('f:circle:curious:berry');
 		expect(sanitizeAvatarToken('f:circle:curious:nope')).toBe('');
-		expect(validAvatarToken('f:cloud:curious:berry')).toBe(true);
-		expect(validAvatarToken('f:jellyfish:curious:berry')).toBe(true);
+		expect(sanitizeAvatarToken('f:cloud:curious:berry')).toBe('f:cloud:curious:berry');
+		expect(sanitizeAvatarToken('f:jellyfish:curious:berry')).toBe('f:jellyfish:curious:berry');
 		expect(resolveAvatarToken('f:circle:orb', 'seed')).toMatchObject({
 			shape: 'circle',
 			expression: 'curious',

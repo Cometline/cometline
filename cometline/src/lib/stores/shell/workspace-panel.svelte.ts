@@ -4,6 +4,10 @@ import {
 	writeWorkspacePanelTreeSource,
 	type WorkspacePanelTreeSource
 } from '#lib/features/workspace/workspace-panel-prefs.js';
+import {
+	isTabSurface,
+	repairWorkspacePanelArtifacts
+} from '#lib/features/workspace/workspace-panel-state.js';
 import type {
 	ContentSurface,
 	SurfaceContent,
@@ -23,13 +27,16 @@ export function ownerSurfaceForFile(filePath: string): FileTreeExpandSource {
 	return isWikiUiPath(filePath) ? 'wiki' : 'workspace';
 }
 
-export function createWorkspacePanelStore() {
+export function createWorkspacePanelStore(
+	onChange?: (sessionId: string, state: WorkspacePanelState) => void
+) {
 	let workspacePanelVisibleBySession = $state<Record<string, boolean>>({});
 	let contentBySessionSurface = $state<
 		Record<string, Partial<Record<SurfaceContentKey, SurfaceContent>>>
 	>({});
 	let tabsBySession = $state<Record<string, Partial<Record<TabSurfaceKey, string[]>>>>({});
 	let urlTabMetaBySession = $state<Record<string, WorkspacePanelState['urlTabMeta']>>({});
+	let artifactsBySession = $state.raw<Record<string, WorkspacePanelState['artifacts']>>({});
 	let terminalPanelsBySession = $state<Record<string, boolean>>({});
 	let workspacePanelSurfaceBySession = $state<Record<string, WorkspacePanelSurface>>({});
 	let contentSurfaceBySession = $state<Record<string, ContentSurface>>({});
@@ -49,11 +56,16 @@ export function createWorkspacePanelStore() {
 			contentSurface: contentSurfaceFor(sessionId),
 			content: contentBySessionSurface[sessionId] ?? {},
 			tabs: tabsBySession[sessionId] ?? {},
-			urlTabMeta: urlTabMetaBySession[sessionId] ?? {}
+			urlTabMeta: urlTabMetaBySession[sessionId] ?? {},
+			artifacts: artifactsBySession[sessionId]
 		};
 	}
 
-	function applyPanelState(sessionId: string, state: WorkspacePanelState) {
+	function applyPanelState(sessionId: string, next: WorkspacePanelState) {
+		const state = repairWorkspacePanelArtifacts(next, defaultContentSurfaceFor(sessionId));
+		if (state.artifacts !== artifactsBySession[sessionId]) {
+			artifactsBySession = { ...artifactsBySession, [sessionId]: state.artifacts };
+		}
 		workspacePanelVisibleBySession = {
 			...workspacePanelVisibleBySession,
 			[sessionId]: state.visible
@@ -82,6 +94,7 @@ export function createWorkspacePanelStore() {
 			...urlTabMetaBySession,
 			[sessionId]: state.urlTabMeta
 		};
+		onChange?.(sessionId, state);
 	}
 
 	function isOpenForActive() {
@@ -100,7 +113,7 @@ export function createWorkspacePanelStore() {
 		writeWorkspacePanelTreeSource(source);
 	}
 
-	function defaultContentSurfaceFor(sessionId: string): ContentSurface {
+	function defaultContentSurfaceFor(sessionId: string): WorkspacePanelTreeSource {
 		const source = browseSourceFor(sessionId);
 		if (source === 'workspace' || source === 'changes') return source;
 		return 'wiki';
@@ -124,6 +137,11 @@ export function createWorkspacePanelStore() {
 			delete nextTabs[sessionId];
 			tabsBySession = nextTabs;
 		}
+		if (sessionId in artifactsBySession) {
+			const nextArtifacts = { ...artifactsBySession };
+			delete nextArtifacts[sessionId];
+			artifactsBySession = nextArtifacts;
+		}
 		if (sessionId in urlTabMetaBySession) {
 			const nextMeta = { ...urlTabMetaBySession };
 			delete nextMeta[sessionId];
@@ -139,6 +157,12 @@ export function createWorkspacePanelStore() {
 		const next = { ...terminalPanelsBySession };
 		delete next[sessionId];
 		terminalPanelsBySession = next;
+		notify(sessionId);
+	}
+
+	function notify(sessionId: string) {
+		if (onChange && artifactsBySession[sessionId])
+			onChange(sessionId, panelStateFor(sessionId));
 	}
 
 	return {
@@ -172,7 +196,7 @@ export function createWorkspacePanelStore() {
 					...contentBySessionSurface,
 					[sessionId]: nextSurface
 				};
-				if (surface === 'wiki' || surface === 'workspace' || surface === 'web-search') {
+				if (isTabSurface(surface)) {
 					const tabs = { ...(tabsBySession[sessionId] ?? {}) };
 					delete tabs[surface];
 					tabsBySession = { ...tabsBySession, [sessionId]: tabs };
@@ -214,6 +238,7 @@ export function createWorkspacePanelStore() {
 				...workspacePanelVisibleBySession,
 				[sessionId]: true
 			};
+			notify(sessionId);
 		},
 		showTerminalSurface(sessionId: string) {
 			terminalPanelsBySession = { ...terminalPanelsBySession, [sessionId]: true };
@@ -221,6 +246,7 @@ export function createWorkspacePanelStore() {
 				...workspacePanelSurfaceBySession,
 				[sessionId]: 'terminal'
 			};
+			notify(sessionId);
 		},
 		softHide(sessionId: string) {
 			if (!hasSession(sessionId)) return;
@@ -228,6 +254,7 @@ export function createWorkspacePanelStore() {
 				...workspacePanelVisibleBySession,
 				[sessionId]: false
 			};
+			notify(sessionId);
 		},
 		removeTerminal,
 		clearForSession(sessionId: string) {
@@ -246,6 +273,9 @@ export function createWorkspacePanelStore() {
 				delete next[sessionId];
 				contentSurfaceBySession = next;
 			}
+		},
+		hasArtifacts(sessionId: string) {
+			return Object.keys(artifactsBySession[sessionId] ?? {}).length > 0;
 		},
 		webTabs() {
 			return Object.entries(tabsBySession).flatMap(([sessionId, tabs]) =>

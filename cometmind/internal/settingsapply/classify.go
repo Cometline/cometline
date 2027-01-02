@@ -1,5 +1,5 @@
-// Package settingsapply classifies and redacts Cometline settings documents
-// for agent tools and shared apply semantics with the desktop UI.
+// Package settingsapply classifies, merges, and redacts runtime settings
+// documents for agent tools and for clients of the settings API.
 package settingsapply
 
 import (
@@ -43,6 +43,8 @@ func Catalog() []FieldMeta {
 		{Path: "cometmind.memory.embedding.apiKey", Secret: true, ApplyClass: ApplyReload, Description: "Embedding API key override"},
 		{Path: "cometmind.storage", Secret: false, ApplyClass: ApplyReload, Description: "Storage retention and cleanup"},
 		{Path: "cometmind.mcp", Secret: false, ApplyClass: ApplyReload, Description: "MCP servers"},
+		{Path: "cometmind.mcp.servers[].env", Secret: true, ApplyClass: ApplyReload, Description: "MCP server environment values"},
+		{Path: "cometmind.mcp.servers[].headers", Secret: true, ApplyClass: ApplyReload, Description: "MCP server header values"},
 		{Path: "cometmind.jobs", Secret: false, ApplyClass: ApplyReload, Description: "Jobs queue settings"},
 		{Path: "cometmind.autonomy", Secret: false, ApplyClass: ApplyReload, Description: "Autonomous job worker"},
 		{Path: "cometmind.scheduler", Secret: false, ApplyClass: ApplyReload, Description: "Scheduled jobs"},
@@ -52,10 +54,10 @@ func Catalog() []FieldMeta {
 		{Path: "cometmind.gateway", Secret: false, ApplyClass: ApplyGateway, Description: "Gateway platforms (restarts gateway process(es) only; serve stays up)"},
 		{Path: "cometmind.gateway.discord", Secret: false, ApplyClass: ApplyGateway, Description: "Discord gateway platform settings"},
 		{Path: "cometmind.gateway.discord.botToken", Secret: true, ApplyClass: ApplyGateway, Description: "Discord bot token"},
-		{Path: "cometmind.systemPromptPath", Secret: false, ApplyClass: ApplyUnsupported, Description: "Packaged prompt path — lives in cometline-desktop.json; use Settings UI"},
-		{Path: "cometmind.host", Secret: false, ApplyClass: ApplyUnsupported, Description: "Listen host — not in settings files (Electron/CLI bind)"},
-		{Path: "cometmind.port", Secret: false, ApplyClass: ApplyUnsupported, Description: "Listen port — not in settings files (Electron/CLI bind)"},
-		{Path: "app", Secret: false, ApplyClass: ApplyUnsupported, Description: "Desktop app/persona — lives in cometline-desktop.json"},
+		{Path: "cometmind.systemPromptPath", Secret: false, ApplyClass: ApplyUnsupported, Description: "Set only in the settings file on the host; personas own their SOUL"},
+		{Path: "cometmind.host", Secret: false, ApplyClass: ApplyUnsupported, Description: "Listen host — fixed to loopback"},
+		{Path: "cometmind.port", Secret: false, ApplyClass: ApplyUnsupported, Description: "Listen port — set with serve --port"},
+		{Path: "app", Secret: false, ApplyClass: ApplyUnsupported, Description: "Client-only app preferences; personas change through save_persona"},
 		{Path: "appearance", Secret: false, ApplyClass: ApplyUnsupported, Description: "Desktop appearance — lives in cometline-desktop.json"},
 		{Path: "shortcuts", Secret: false, ApplyClass: ApplyUnsupported, Description: "Desktop shortcuts — lives in cometline-desktop.json"},
 	}
@@ -71,6 +73,7 @@ type ClassifyResult struct {
 // Classify compares before/after settings JSON objects and returns how to apply.
 // Unsupported path changes win. Gateway may combine with Reload when
 // cometmind.gateway and other runtime fields both change.
+// testdata/apply-cases.json pins its results and those of ClassifyClient.
 func Classify(before, after map[string]any) (ClassifyResult, error) {
 	out := ClassifyResult{Action: ApplyNone}
 	if before == nil {
@@ -97,6 +100,9 @@ func Classify(before, after map[string]any) (ClassifyResult, error) {
 	}
 	if changedAt(before, after, "cometmind", "systemPromptPath") {
 		unsupported = append(unsupported, "cometmind.systemPromptPath")
+	}
+	if changedAt(before, after, "personas") {
+		unsupported = append(unsupported, "personas")
 	}
 	if changedAt(before, after, "app") {
 		unsupported = append(unsupported, "app")
@@ -243,7 +249,7 @@ func IsSecretSentinel(v any) bool {
 // FormatUnsupported explains why a patch cannot be applied by agent tools.
 func FormatUnsupported(paths []string) string {
 	if len(paths) == 0 {
-		return "unsupported settings change; use the Settings UI (desktop keys live in cometline-desktop.json)"
+		return "unsupported settings change; use the Settings UI"
 	}
-	return fmt.Sprintf("unsupported settings paths (use Settings UI / cometline-desktop.json): %s", strings.Join(paths, ", "))
+	return fmt.Sprintf("unsupported settings paths (use Settings UI): %s", strings.Join(paths, ", "))
 }

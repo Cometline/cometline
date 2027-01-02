@@ -1,11 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StreamEvent } from '#lib/types.js';
 import { getReasoningSegments } from '#lib/features/chat/reasoning.js';
-import {
-	buildAssistantTimeline,
-	buildThinkingAttribution,
-	shouldGroupAssistantTimeline
-} from '#lib/features/chat/thinking-attribution.js';
+import { assistantLayout } from '#lib/features/chat/chat-items.test-helper.js';
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 const { createNewSession } = vi.hoisted(() => ({ createNewSession: vi.fn() }));
@@ -46,7 +42,7 @@ import {
 	streamMessage,
 	streamSessionEvents
 } from '#lib/client/cometmind.js';
-import { chatStore, revealRemoteUserItems } from './chat.svelte';
+import { chatStore, revealRemoteUserItems, sessionTurns } from './chat.svelte';
 import { sessionStore } from './session.svelte';
 import { unreadSessionOutputStore } from './unread-session-output.svelte';
 import { startNewChat } from '#lib/actions/new-chat.js';
@@ -321,7 +317,11 @@ describe('chatStore session switching', () => {
 			created_at: 0,
 			updated_at: 0
 		});
-		sessionStore.queuePendingMessage('sess-a', 'question A', undefined);
+		sessionTurns.defer('sess-a', {
+			text: 'question A',
+			displayText: 'shown A',
+			reasoningEffort: 'high'
+		});
 		vi.mocked(streamMessage).mockImplementation(async function* (sessionId) {
 			if (sessionId === 'sess-a') {
 				yield { type: 'text_delta', delta: 'answer A' };
@@ -334,16 +334,20 @@ describe('chatStore session switching', () => {
 		await vi.waitFor(() =>
 			expect(streamMessage).toHaveBeenCalledWith(
 				'sess-a',
-				expect.objectContaining({ text: 'question A' }),
+				expect.objectContaining({
+					text: 'question A',
+					display_text: 'shown A',
+					reasoning_effort: 'high'
+				}),
 				expect.any(AbortSignal)
 			)
 		);
 		await vi.waitFor(() => expect(chatStore.isStreamingFor('sess-a')).toBe(false));
-		expect(sessionStore.hasPendingMessage('sess-a')).toBe(false);
+		expect(sessionTurns.startDeferred('sess-a')).toBe(false);
 
 		chatStore.bindSession('sess-a');
 		expect(chatStore.items).toEqual([
-			expect.objectContaining({ type: 'user', text: 'question A' }),
+			expect.objectContaining({ type: 'user', text: 'shown A' }),
 			expect.objectContaining({ type: 'assistant', text: 'answer A' })
 		]);
 	});
@@ -944,12 +948,10 @@ describe('chatStore session switching', () => {
 		expect(memoryIndex).toBeGreaterThan(assistantIndex);
 		expect(firstToolIndex).toBeGreaterThan(assistantIndex);
 
-		const attribution = buildThinkingAttribution(chatStore.items);
-		const timeline = buildAssistantTimeline(assistant!.id, chatStore.items, attribution);
-		expect(timeline.map((entry) => entry.kind)).toEqual(['memory', 'tool', 'tool']);
-		expect(shouldGroupAssistantTimeline(assistant as never, timeline)).toBe(true);
-		expect(attribution.toolIdsInBuffer.size).toBe(2);
-		expect(attribution.memoryIdsInBuffer.size).toBe(1);
+		const layout = assistantLayout(chatStore.items);
+		expect(layout.item.id).toBe(assistant!.id);
+		expect(layout.timeline.map((entry) => entry.kind)).toEqual(['memory', 'tool', 'tool']);
+		expect(layout.grouped).toBe(true);
 
 		// The auto-created assistant placeholder must not collide with the id of
 		// the row that triggered it, or the keyed transcript throws

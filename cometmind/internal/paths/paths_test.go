@@ -35,10 +35,6 @@ func TestProcessPathsUseDataDir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SettingsPath() error = %v", err)
 	}
-	desktopPath, err := DesktopSettingsPath()
-	if err != nil {
-		t.Fatalf("DesktopSettingsPath() error = %v", err)
-	}
 	if pidPath != filepath.Join(override, "serve.pid") {
 		t.Fatalf("pid path = %q", pidPath)
 	}
@@ -47,9 +43,6 @@ func TestProcessPathsUseDataDir(t *testing.T) {
 	}
 	if settingsPath != filepath.Join(override, "cometline-settings.json") {
 		t.Fatalf("settings path = %q", settingsPath)
-	}
-	if desktopPath != filepath.Join(override, "cometline-desktop.json") {
-		t.Fatalf("desktop path = %q", desktopPath)
 	}
 }
 

@@ -3,7 +3,7 @@ package agent
 import (
 	"strings"
 
-	"github.com/Cometline/cometline/cometmind/internal/config"
+	"github.com/Cometline/cometline/cometmind/internal/persona"
 	toolmcp "github.com/Cometline/cometline/cometmind/internal/tools/mcp"
 )
 
@@ -29,7 +29,13 @@ func (r *Runner) buildSystemPrompt(s *turnState, contextSummary string, maxToken
 	if block := FormatOutputBudgetPromptBlock(maxTokens); block != "" {
 		parts = append(parts, block)
 	}
-	if block := FormatPeoplePrompt(s); block != "" {
+	if block := FormatPeoplePrompt(s, r.people()); block != "" {
+		if r.Registry != nil && !r.Registry.Has("handoff_space") {
+			block = strings.Replace(block, "search_space, read_space_session, and handoff_space", "search_space and read_space_session", 1)
+		}
+		if r.Registry != nil && r.Registry.Has("save_persona") {
+			block += " When the user asks, use save_persona to create a persona or edit yourself or another persona."
+		}
 		parts = append(parts, block)
 	}
 	if block := FormatAgentModePrompt(r.AgentMode); block != "" {
@@ -62,15 +68,22 @@ func (r *Runner) mcpServerPrompt(s *turnState) string {
 	return reminder.Text
 }
 
+func (r *Runner) people() []persona.Person {
+	if r.People == nil {
+		return persona.DefaultPeople()
+	}
+	return r.People()
+}
+
 // FormatPeoplePrompt lists persona ids and display names for this turn.
-func FormatPeoplePrompt(s *turnState) string {
+func FormatPeoplePrompt(s *turnState, people []persona.Person) string {
 	you := "minako"
 	if s != nil && strings.TrimSpace(s.sess.PersonaID) != "" {
 		you = strings.TrimSpace(s.sess.PersonaID)
 	}
 	var b strings.Builder
 	b.WriteString("People:\n")
-	for _, person := range config.People() {
+	for _, person := range people {
 		b.WriteString("- ")
 		b.WriteString(person.Name)
 		b.WriteString(" (")

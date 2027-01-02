@@ -1,8 +1,5 @@
 import type { CometMindMCPSettings, MCPServerConfig } from '#lib/cometmind-settings.js';
-import {
-	mergeImportedMcpServers,
-	parseCursorMcpJson
-} from '#lib/features/settings/cursor-mcp-import.js';
+import { previewCursorMcpImport } from '#lib/client/settings.js';
 import { normalizeServerConnection } from '#lib/features/settings/mcp-url.js';
 import {
 	MCP_RELOADING_STATUS_MESSAGE,
@@ -121,30 +118,22 @@ export function createMcpPanelController(deps: McpPanelControllerDeps) {
 	}
 
 	async function importFromCursor() {
-		if (!window.electronAPI?.readCursorMcpConfig) {
-			mcpStatus = 'Import from Cursor is only available in the desktop app.';
-			return;
-		}
 		mcpBusy = true;
 		mcpStatus = '';
 		try {
-			const result = await window.electronAPI.readCursorMcpConfig();
-			if (!result.ok) {
-				mcpStatus = result.error;
-				return;
-			}
-			const existing = deps.getMcp().servers ?? [];
-			const imported = parseCursorMcpJson(
-				result.config,
-				existing.map((server) => server.id)
-			);
+			// A saved server removed in this draft still owns its id until the save.
+			const taken = [
+				...(deps.getMcp().servers ?? []),
+				...settingsStore.settings.cometmind.mcp.servers
+			];
+			const imported = await previewCursorMcpImport([...new Set(taken.map((s) => s.id))]);
 			if (imported.length === 0) {
 				mcpStatus = 'No MCP servers found in Cursor config.';
 				return;
 			}
 			updateMcp({
 				enabled: true,
-				servers: mergeImportedMcpServers(existing, imported)
+				servers: [...(deps.getMcp().servers ?? []), ...imported]
 			});
 			expandedServerId = imported[0]?.id ?? expandedServerId;
 			editingServerId = imported[0]?.id ?? editingServerId;

@@ -51,15 +51,16 @@
 	</div>
 	{#if label}
 		{#if renamable}
-			<button
-				type="button"
-				class="shell-titlebar-title"
-				title={titleAttr}
-				aria-label={`Rename session: ${label}`}
-				ondblclick={onRename}
-			>
-				{label}
-			</button>
+			<Tooltip label={titleAttr || label} wrap>
+				<button
+					type="button"
+					class="shell-titlebar-title"
+					aria-label={`Rename session: ${label}`}
+					ondblclick={onRename}
+				>
+					{label}
+				</button>
+			</Tooltip>
 		{:else}
 			<span class="shell-titlebar-title">{label}</span>
 		{/if}
@@ -96,7 +97,9 @@
 		height: var(--panel-header-height);
 		z-index: 40;
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+		/* Side columns never shrink below their controls; the title gives way. */
+		grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+		column-gap: var(--space-8);
 		align-items: center;
 		box-sizing: border-box;
 		padding: 0 var(--space-10);
@@ -119,7 +122,12 @@
 	}
 
 	.shell-titlebar-end {
+		grid-column: 3;
 		justify-self: end;
+	}
+
+	.shell-titlebar > :global(.tooltip-wrap) {
+		min-width: 0;
 	}
 
 	.shell-titlebar-title {

@@ -1,4 +1,6 @@
 import { sessionStore } from '#lib/stores/session.svelte.js';
+import { createArtifactFolds } from '#lib/stores/shell/artifact-folds.svelte.js';
+import { createArtifactTabs } from '#lib/stores/shell/artifact-tabs.svelte.js';
 import { createShellChromeStore } from '#lib/stores/shell/chrome.svelte.js';
 import { createFilePreview } from '#lib/stores/shell/file-preview.svelte.js';
 import { createFileTreeStore } from '#lib/stores/shell/file-tree.svelte.js';
@@ -30,7 +32,8 @@ export type {
 function createShellStore() {
 	const chrome = createShellChromeStore();
 	const paths = createWorkspacePathsStore();
-	const panel = createWorkspacePanelStore();
+	const artifactFolds = createArtifactFolds();
+	const panel = createWorkspacePanelStore(artifactFolds.sync);
 	const history = createPanelHistoryStore();
 	const fileTree = createFileTreeStore();
 	const webContext = createWebContextStore();
@@ -40,6 +43,14 @@ function createShellStore() {
 	const filePreview = createFilePreview({ panel, history, focus, fileTree, navigation });
 	const webTabs = createWebTabs({ panel, history, focus, navigation });
 	const terminal = createTerminalPanel({ panel, focus });
+	const artifacts = createArtifactTabs({
+		panel,
+		history,
+		focus,
+		navigation,
+		folds: artifactFolds,
+		confirmLeave: filePreview.confirmWorkspacePanelLeave
+	});
 
 	return {
 		get sidebarOpen() {
@@ -119,6 +130,12 @@ function createShellStore() {
 		},
 		get workspaceWebTabs() {
 			return view.workspaceWebTabs;
+		},
+		get workspacePanelArtifactId() {
+			return view.workspacePanelArtifactId;
+		},
+		get workspacePanelArtifacts() {
+			return view.workspacePanelArtifacts;
 		},
 		get workspacePanelGitDiffPath() {
 			return view.workspacePanelGitDiffPath;
@@ -226,7 +243,10 @@ function createShellStore() {
 		requestTerminalFocus: terminal.requestTerminalFocus,
 		closeWorkspacePanel: navigation.closeWorkspacePanel,
 		closeTerminalPanelForSession: terminal.closeTerminalPanelForSession,
-		clearWorkspacePanelForSession: navigation.clearWorkspacePanelForSession,
+		clearWorkspacePanelForSession(sessionId: string) {
+			navigation.clearWorkspacePanelForSession(sessionId);
+			artifactFolds.clear(sessionId);
+		},
 		getFileTreeExpanded: fileTree.getFileTreeExpanded,
 		setFileTreeExpanded: fileTree.setFileTreeExpanded,
 		getFileTreeFilter: fileTree.getFileTreeFilter,
@@ -237,6 +257,8 @@ function createShellStore() {
 		activateUrlTabForActive: webTabs.activateUrlTabForActive,
 		closeUrlTabForActive: webTabs.closeUrlTabForActive,
 		openGitDiffForActive: navigation.openGitDiffForActive,
+		...artifacts,
+		hasArtifactsForSession: panel.hasArtifacts,
 		openWorkspacePanelUrlForActive: webTabs.openWorkspacePanelUrlForActive
 	};
 }
@@ -244,7 +266,10 @@ function createShellStore() {
 export const shellStore = createShellStore();
 
 sessionStore.onSessionRemoved((sessionId) => {
-	if (shellStore.workspaceWebTabs.some((tab) => tab.sessionId === sessionId)) {
+	if (
+		shellStore.hasArtifactsForSession(sessionId) ||
+		shellStore.workspaceWebTabs.some((tab) => tab.sessionId === sessionId)
+	) {
 		shellStore.clearWorkspacePanelForSession(sessionId);
 	}
 });

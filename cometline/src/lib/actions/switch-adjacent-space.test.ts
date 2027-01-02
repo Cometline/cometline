@@ -1,3 +1,4 @@
+import { rosterWith } from '#lib/personas/roster.test-helper.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { foreground } from '#lib/stores/foreground.svelte.js';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
@@ -18,26 +19,20 @@ describe('switchAdjacentSpace', () => {
 			...settingsStore.settings,
 			app: {
 				...settingsStore.settings.app,
-				personas: {
-					custom: [
-						{
-							id: 'souma',
-							name: 'Souma',
-							avatarPath: '',
-							avatarToken: '',
-							soulPath: '/souma.md',
-							createdAt: 0
-						},
-						{
-							id: 'nova',
-							name: 'Nova',
-							avatarPath: '',
-							avatarToken: '',
-							soulPath: '/nova.md',
-							createdAt: 1
-						}
-					]
-				}
+				personas: rosterWith([
+					{
+						id: 'souma',
+						name: 'Souma',
+						avatarToken: '',
+						createdAt: 0
+					},
+					{
+						id: 'nova',
+						name: 'Nova',
+						avatarToken: '',
+						createdAt: 1
+					}
+				])
 			}
 		});
 	});

@@ -3,7 +3,10 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"net/url"
+	"os"
 	"path/filepath"
 
 	"github.com/Cometline/cometline/cometmind/internal/db"
@@ -54,4 +57,47 @@ func applyPragmas(ctx context.Context, conn *sql.DB) error {
 		}
 	}
 	return nil
+}
+
+// ErrNeedsMigration means the database is missing or has another schema
+// version, so only Open can prepare it.
+var ErrNeedsMigration = errors.New("database needs migration")
+
+// OpenReadOnly opens an up-to-date database without writing to it, so
+// inspection works where writes are forbidden.
+func OpenReadOnly(ctx context.Context, dbPath string) (*sql.DB, error) {
+	if _, err := os.Stat(dbPath); errors.Is(err, os.ErrNotExist) {
+		return nil, ErrNeedsMigration
+	}
+	abs, err := filepath.Abs(dbPath)
+	if err != nil {
+		return nil, fmt.Errorf("db path: %w", err)
+	}
+	uri := (&url.URL{Scheme: "file", Path: filepath.ToSlash(abs)}).String()
+	conn, err := openReader(ctx, uri+"?mode=ro&_pragma=busy_timeout(10000)")
+	if err != nil && !errors.Is(err, ErrNeedsMigration) {
+		// A WAL database whose side files cannot be created is still
+		// readable as an unchanging file when no writer left a log.
+		if _, statErr := os.Stat(abs + "-wal"); errors.Is(statErr, os.ErrNotExist) {
+			return openReader(ctx, uri+"?mode=ro&immutable=1")
+		}
+	}
+	return conn, err
+}
+
+func openReader(ctx context.Context, dsn string) (*sql.DB, error) {
+	conn, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("sql open: %w", err)
+	}
+	conn.SetMaxOpenConns(1)
+	current, err := db.SchemaCurrent(ctx, conn)
+	if err == nil && !current {
+		err = ErrNeedsMigration
+	}
+	if err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	return conn, nil
 }

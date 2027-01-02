@@ -76,16 +76,6 @@ func FormatWaitForSubagentsBlock() string {
 	return "You still have active subagents running for this turn. Before you finish, call wait_subagents to collect all remaining subagent results yourself. Do not ask the user whether you should wait unless they explicitly asked you to leave subagents running in the background."
 }
 
-// FormatHandoffResultsBlock injects a finished persona handoff into the next
-// model step. It is another reason to take one more step, not a second card.
-func FormatHandoffResultsBlock(results string) string {
-	results = strings.TrimSpace(results)
-	if results == "" {
-		return ""
-	}
-	return "A persona handoff finished. This is not a user message. Accept it or continue. Do not poll, do not repeat this block, and do not treat the earlier pending result as the answer.\n\n" + results
-}
-
 // FormatCollectedSubagentResultsBlock injects runtime-collected child results
 // back into the next parent model step for final synthesis.
 func FormatCollectedSubagentResultsBlock(results string) string {
@@ -131,7 +121,7 @@ func ContinueUserNudgeMessages(
 	jobID string,
 	subagentWaitNudge bool,
 	pendingSubagentResults string,
-	pendingHandoffResults string,
+	steerNudge string,
 ) []cometsdk.Message {
 	var parts []string
 	// Incomplete-tool truncation supersedes the generic text truncation nudge.
@@ -156,7 +146,7 @@ func ContinueUserNudgeMessages(
 	if block := FormatCollectedSubagentResultsBlock(pendingSubagentResults); block != "" {
 		parts = append(parts, block)
 	}
-	if block := FormatHandoffResultsBlock(pendingHandoffResults); block != "" {
+	if block := strings.TrimSpace(steerNudge); block != "" {
 		parts = append(parts, block)
 	}
 	if len(parts) == 0 {

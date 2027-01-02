@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ProviderSignInDialog from '#lib/components/ProviderSignInDialog.svelte';
 	import '../app.css';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
@@ -11,7 +12,7 @@
 	import { foreground } from '#lib/stores/foreground.svelte.js';
 	import { noteSpacePhase, noteSpaceRun, switchSpace } from '#lib/actions/switch-space.js';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
-	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+	import type { ProviderSettings } from '#lib/types.js';
 	import { heroComposerCssVars } from '#lib/hero-composer-appearance.js';
 	import {
 		ensureWorkspace,
@@ -22,7 +23,6 @@
 	import { memoryToastStore } from '#lib/stores/memory-toasts.svelte.js';
 	import { inboxStore } from '#lib/stores/inbox.svelte.js';
 	import { skillDraftsStore } from '#lib/stores/skill-drafts.svelte.js';
-	import { refreshOrbSoulProposalPending } from '#lib/features/settings/orb-soul-proposal-client.svelte.js';
 	import { skillUpdatesStore } from '#lib/stores/skill-updates.svelte.js';
 	import { startJobNotificationPoller } from '#lib/features/jobs/job-notifications.js';
 	import {
@@ -42,7 +42,7 @@
 		applyWorkspaceChange,
 		refreshWorkspace
 	} from '#lib/features/workspace/workspace-change.svelte.js';
-	import { chatStore } from '#lib/stores/chat.svelte.js';
+	import { chatStore, sessionTurns } from '#lib/stores/chat.svelte.js';
 	import {
 		applySessionRuntimeEvent,
 		reconcileActiveSession
@@ -75,12 +75,25 @@
 			resumeRun: chatStore.resumeRun,
 			refreshSession: getSession,
 			updateSession: sessionStore.updateSession,
+			notePopped: sessionTurns.notePopped,
+			ownsCompaction: sessionTurns.ownsCompaction,
 			isStreamingFor: chatStore.isStreamingFor,
 			hasLocalStream: chatStore.hasLocalStream,
 			consumeLocalRunSettled: chatStore.consumeLocalRunSettled
 		};
 		const stopRuntimeEvents = startRuntimeEventStream(
 			(event) => {
+				if (event.type === 'personas_changed') {
+					void refreshPersonas();
+					return;
+				}
+				if (event.type === 'settings_changed') {
+					void refreshRuntime(event.revision);
+					return;
+				}
+				if (event.type === 'session_cleared' && event.session_id) {
+					shellStore.clearArtifactsForSession(event.session_id);
+				}
 				if (event.type === 'run_started' || event.type === 'run_finished') {
 					void noteSpaceRun(event.session_id, event.type === 'run_started');
 				}
@@ -126,7 +139,11 @@
 					inboxStore.applyArchived(event.id, event.open_count);
 				}
 			},
-			() => reconcileActiveSession(runtimeEventDeps)
+			() => {
+				// Changes made while disconnected sent no event.
+				if (settingsLoaded) void refreshFromRuntime();
+				return reconcileActiveSession(runtimeEventDeps);
+			}
 		);
 		void inboxStore.refreshSummary();
 		let skillDraftsTimer: ReturnType<typeof setInterval> | null = null;
@@ -172,43 +189,22 @@
 							}
 						}
 					});
-		const unsubscribeSettingsChanged = window.electronAPI?.onProviderSettingsChanged?.(
-			(settings) => {
-				const id = settings.app.personaId;
-				if (id !== foreground.id) {
-					if (foreground.switching) return;
-					if (settingsLoaded && !isSettingsRoute) {
-						void switchSpace(id, undefined, settings);
-						return;
-					}
-					foreground.id = id;
-					if (settingsLoaded) void loadSessions();
-				}
-				settingsStore.apply(settings);
-			}
-		);
-		const unsubscribePersonaAvatar = window.electronAPI?.onPersonaAvatarChanged?.(
-			(personaId) => {
-				personaAvatarCache.invalidate(personaId);
-			}
+		const unsubscribeSettingsChanged = window.electronAPI?.onDesktopSettingsChanged?.(
+			(desktop) => followSettings(settingsStore.compose(desktop))
 		);
 		const unsubscribeWorkspaceChanged =
 			window.electronAPI?.onWorkspaceChanged?.(applyWorkspaceChange);
 		const refreshOnFocus = () => {
 			if (isMiniRoute || isSettingsRoute) return;
 			refreshWorkspace(shellStore.workspacePath);
-			void refreshOrbSoulProposalPending();
 		};
 		window.addEventListener('focus', refreshOnFocus);
-		const stopOrbSoulProposalChanged = window.electronAPI?.onOrbSoulProposalChanged?.(() => {
-			void refreshOrbSoulProposalPending();
-		});
-		if (!isMiniRoute && !isSettingsRoute) {
-			void refreshOrbSoulProposalPending();
-		}
+		let stopAwaitingRuntime = () => {};
+		let unmounted = false;
 		void settingsStore.load().then(() => {
 			foreground.id = settingsStore.settings.app.personaId;
 			settingsLoaded = true;
+			if (!unmounted) stopAwaitingRuntime = settingsStore.awaitRuntime();
 			stopStorageRetentionSync = startStorageRetentionSync(
 				() => settingsStore.settings.cometmind.storage
 			);
@@ -227,10 +223,10 @@
 			if (skillDraftsTimer) clearInterval(skillDraftsTimer);
 			stopSkillDraftToasts();
 			stopStorageRetentionSync?.();
+			unmounted = true;
+			stopAwaitingRuntime();
 			unsubscribeSettingsChanged?.();
-			unsubscribePersonaAvatar?.();
 			unsubscribeWorkspaceChanged?.();
-			stopOrbSoulProposalChanged?.();
 			window.removeEventListener('focus', refreshOnFocus);
 		};
 	});
@@ -249,6 +245,7 @@
 		},
 		refreshModelLimits: () => {
 			void settingsStore.refreshModelLimits();
+			void refreshFromRuntime();
 		},
 		ensureWorkspace: (path) => {
 			void ensureWorkspace(path).catch(() => {});
@@ -266,6 +263,7 @@
 		boot.sync({
 			connectionReady: settingsLoaded && connectionState.status === 'ready',
 			settingsLoaded,
+			runtimeLoaded: settingsStore.runtimeLoaded,
 			introOpen: shellStore.introOpen,
 			setupOpen: shellStore.setupOpen,
 			setupDismissed:
@@ -275,6 +273,40 @@
 			skipWatch: isMiniRoute || isSettingsRoute
 		});
 	});
+
+	async function refreshFromRuntime() {
+		await Promise.all([refreshRuntime(), refreshPersonas(true)]);
+	}
+
+	async function refreshRuntime(revision?: string) {
+		// The next reconnect tries again.
+		await settingsStore.refreshRuntime(revision).catch(() => {});
+	}
+
+	async function refreshPersonas(force = false) {
+		try {
+			await settingsStore.refreshPersonas(force);
+		} catch {
+			return;
+		}
+		// The open space was deleted.
+		if (settingsLoaded && settingsStore.settings.app.personaId !== foreground.id)
+			followSettings(settingsStore.settings);
+	}
+
+	function followSettings(settings: ProviderSettings) {
+		const id = settings.app.personaId;
+		if (id !== foreground.id) {
+			if (foreground.switching) return;
+			if (settingsLoaded && !isSettingsRoute) {
+				void switchSpace(id, undefined, settings);
+				return;
+			}
+			foreground.id = id;
+			if (settingsLoaded) void loadSessions();
+		}
+		settingsStore.apply(settings);
+	}
 
 	async function initializeWorkspace() {
 		try {
@@ -309,6 +341,8 @@
 </script>
 
 <AssistantMarkdownProse />
+<!-- Before the shell, so its key handler runs first. -->
+{#if !isMiniRoute}<ProviderSignInDialog />{/if}
 {#if isMiniRoute}
 	{#if settingsLoaded}
 		<MiniShell>

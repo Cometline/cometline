@@ -155,7 +155,8 @@ import type {
 	UsageSeriesResponse,
 	UsageEventsResponse
 } from '#lib/generated/cometmind-api/index.js';
-import { client } from '#lib/generated/cometmind-api/client.gen.js';
+import { authHeaders } from './client-token';
+import { BASE_URL, CometMindApiError } from './transport';
 import { activeSpaceId } from '#lib/space-id.js';
 import { createSSEParser } from '#lib/sse/parser.js';
 import {
@@ -230,9 +231,7 @@ export type MemorySettings = {
 	embedding: MemoryEmbeddingSettings;
 };
 
-const BASE_URL = 'http://127.0.0.1:7700';
-
-client.setConfig({ baseUrl: BASE_URL });
+export { CometMindApiError };
 
 export class QueuedTurnError extends Error {
 	readonly id?: string;
@@ -243,18 +242,6 @@ export class QueuedTurnError extends Error {
 		this.name = 'QueuedTurnError';
 		this.id = id;
 		this.status = status;
-	}
-}
-
-export class CometMindApiError extends Error {
-	status: number;
-	code: string;
-
-	constructor(status: number, code: string, message: string) {
-		super(message);
-		this.name = 'CometMindApiError';
-		this.status = status;
-		this.code = code;
 	}
 }
 
@@ -1360,14 +1347,6 @@ export function putMemorySettings(settings: MemorySettings): Promise<MemorySetti
 	);
 }
 
-export interface MemoryReembedPreview {
-	active_count: number;
-	needs_migration: number;
-	current_model: string;
-	requested_model: string;
-	migration_needed: boolean;
-}
-
 export interface MemoryReembedJob {
 	id?: string;
 	status?: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled' | string;
@@ -1385,8 +1364,11 @@ export interface MemoryReembedJob {
 
 async function memoryJSON<T>(path: string, init?: RequestInit): Promise<T> {
 	const res = await fetch(`${BASE_URL}${path}`, {
-		headers: { 'Content-Type': 'application/json' },
-		...init
+		...init,
+		headers: {
+			'Content-Type': 'application/json',
+			...(init?.method ? await authHeaders() : {})
+		}
 	});
 	if (!res.ok) {
 		const text = await res.text();
@@ -1394,15 +1376,6 @@ async function memoryJSON<T>(path: string, init?: RequestInit): Promise<T> {
 		throw new CometMindApiError(res.status, parsed.code, parsed.message);
 	}
 	return res.json();
-}
-
-export function previewMemoryReembed(
-	embedding: MemorySettings['embedding']
-): Promise<MemoryReembedPreview> {
-	return memoryJSON('/api/v1/memories/reembed-preview', {
-		method: 'POST',
-		body: JSON.stringify(embedding)
-	});
 }
 
 export function getMemoryReembedJob(): Promise<MemoryReembedJob> {

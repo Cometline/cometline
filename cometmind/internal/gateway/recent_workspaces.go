@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 )
 
 type cometlineWorkspaceStore struct {
@@ -30,7 +32,7 @@ func recentWorkspacePaths(fallback string) []string {
 
 	home, err := os.UserHomeDir()
 	if err == nil {
-		raw, err := os.ReadFile(filepath.Join(home, ".cometmind", "cometline-workspace.json"))
+		raw, err := paths.ReadFile(filepath.Join(home, ".cometmind", "cometline-workspace.json"))
 		if err == nil {
 			var store cometlineWorkspaceStore
 			if json.Unmarshal(raw, &store) == nil {

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { rosterWith } from '#lib/personas/roster.test-helper.js';
 import { describe, expect, it, vi } from 'vitest';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { createRichComposerInputController } from './rich-composer-input.svelte';
@@ -82,16 +83,14 @@ describe('createRichComposerInputController paste chips', () => {
 
 describe('createRichComposerInputController persona tags', () => {
 	it('inserts a hash name over the active query', () => {
-		settingsStore.settings.app.personas.custom = [
+		settingsStore.settings.app.personas = rosterWith([
 			{
 				id: 'souma',
 				name: 'Souma',
-				avatarPath: '',
 				avatarToken: '',
-				soulPath: '/souma.md',
 				createdAt: 0
 			}
-		];
+		]);
 		const mounted = mount();
 		mounted.editor.textContent = '#Sou';
 		const node = mounted.editor.firstChild!;
@@ -107,16 +106,14 @@ describe('createRichComposerInputController persona tags', () => {
 	});
 
 	it('shows the selected persona as a chip', () => {
-		settingsStore.settings.app.personas.custom = [
+		settingsStore.settings.app.personas = rosterWith([
 			{
 				id: 'souma',
 				name: 'Souma',
-				avatarPath: '',
 				avatarToken: '',
-				soulPath: '/souma.md',
 				createdAt: 0
 			}
-		];
+		]);
 		const mounted = mount();
 		mounted.editor.textContent = '#Sou';
 		const node = mounted.editor.firstChild!;

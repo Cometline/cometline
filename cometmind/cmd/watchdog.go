@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -25,7 +26,29 @@ const parentWatchInterval = 1 * time.Second
 // we call stop, which cancels the serve context and runs the same graceful
 // shutdown path as SIGTERM.
 func watchParent(ctx context.Context, stop context.CancelFunc) {
-	originalPPID := os.Getppid()
+	watchParentPID(ctx, os.Getppid(), stop)
+}
+
+// parentPIDEnv carries the launching parent's PID across a re-exec, so a
+// parent that died during the restart is still noticed.
+const parentPIDEnv = "COMETMIND_PARENT_PID"
+
+// originalParentPID returns the PID carried over a re-exec, or the current
+// parent. It clears the variable so child processes do not inherit it.
+func originalParentPID() int {
+	carried, err := strconv.Atoi(os.Getenv(parentPIDEnv))
+	_ = os.Unsetenv(parentPIDEnv)
+	if err == nil && carried > 0 {
+		return carried
+	}
+	return os.Getppid()
+}
+
+func watchParentPID(ctx context.Context, originalPPID int, stop context.CancelFunc) {
+	if os.Getppid() != originalPPID {
+		stop()
+		return
+	}
 
 	go func() {
 		ticker := time.NewTicker(parentWatchInterval)

@@ -40,9 +40,8 @@ cometline renderer
 
 Electron main process
   -> spawns cometmind serve --watch-parent
-  -> persists ~/.cometmind/cometline-settings.json (runtime) + cometline-desktop.json (desktop UI)
+  -> persists ~/.cometmind/cometline-desktop.json (desktop UI preferences)
   -> exposes OS/native capabilities over preload IPC
-  -> optionally spawns cometmind gateway run --platform discord
 ```
 
 The rule: Cometline is not the brain. CometMind is the brain. Comet SDK is only the model I/O boundary.
@@ -58,10 +57,10 @@ The rule: Cometline is not the brain. CometMind is the brain. Comet SDK is only 
 | Jobs and scheduler        | `cometmind/internal/jobs`, `scheduler`, `autonomy` | Durable jobs, leases, scheduled materialization, autonomous workers, Discord proposals                                                                                                        |
 | Coding-harness delegation | `cometmind/internal/acp`                           | `delegate_coding_task` spawns the selected OpenCode, Claude Code, or Codex CLI profile; child sessions stream progress SSE                                                                    |
 | Agent Skills              | `cometmind/internal/skills`                        | Discovery, system-prompt index, load/read/write tools, Cometline slash commands                                                                                                               |
-| Discord gateway           | `cometmind/internal/gateway`                       | Allowlisted bot with per-thread sessions; Cometline can start/stop subprocess                                                                                                                 |
-| Persistence               | `cometmind/internal/db`                            | SQLite workspaces, sessions, messages/context references, tool calls, memories, inbox, provider state, media metadata, gateway mappings                                                       |
+| Discord gateway           | `cometmind/internal/gateway`                       | Allowlisted bot with per-thread sessions; `serve` supervises one subprocess per persona                                                                                                       |
+| Persistence               | `cometmind/internal/db`                            | SQLite workspaces, sessions, messages/context references, tool calls, memories, inbox, provider state, media metadata, gateway mappings, personas                                             |
 | Local API                 | `cometmind/server`, `openapi.yaml`                 | REST/SSE contract for models, workspaces/Git/wiki, sessions/media, skills, MCP, memory, storage, jobs, and inbox                                                                              |
-| Desktop runtime           | `cometline/electron/src/domains`                   | Sidecar spawn, health polling, settings IPC, updater, tray, workspace picker/watcher, terminal, personas, and screen-capture bridge                                                           |
+| Desktop runtime           | `cometline/electron/src/domains`                   | Sidecar spawn, health polling, desktop preferences IPC, updater, tray, workspace picker/watcher, terminal, and screen-capture bridge                                                          |
 | Renderer UI               | `cometline/src`                                    | SvelteKit routes, sidebar, chat thread/context chips/image lightbox, composer, settings modal, workspace panel, and animations                                                                |
 | Secrets                   | Electron JSON settings                             | MVP-only. API keys in `~/.cometmind/cometline-settings.json`; move to OS keychain before wide distribution                                                                                    |
 | Tool permission gates     | Not implemented                                    | CometMind executes requested tools directly; harness permission behavior is controlled by each fixed CLI profile                                                                              |
@@ -132,11 +131,8 @@ subscriber, or sender.
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `restartCometMind()`                                                             | Restart the sidecar                                                      |
 | `getWorkspacePath()` / `selectWorkspacePath()` / `setWorkspacePath()`            | Workspace selection                                                      |
-| `getProviderSettings()` / `saveProviderSettings()`                               | Read/write full settings blob                                            |
-| `fetchProviderModels(config)`                                                    | Query provider model list from main process                              |
-| `getDiscordGatewayStatus()` / `setDiscordGatewayEnabled()`                       | Discord bot subprocess                                                   |
+| `getDesktopSettings()` / `saveDesktopSettings()`                                 | Read/write desktop-only preferences                                      |
 | MCP OAuth                                                                        | CometMind `POST /api/v1/mcp/servers/{id}/oauth-flows` (not Electron IPC) |
-| `readCursorMcpConfig()`                                                          | Import Cursor-style MCP config                                           |
 | `notifyJob()`                                                                    | Desktop notification for job events                                      |
 | `getOpenAtLogin()` / `setOpenAtLogin()`                                          | macOS login item                                                         |
 | `setSidebarOpen()`                                                               | Animate macOS traffic lights                                             |
@@ -149,17 +145,17 @@ subscriber, or sender.
 | `onShortcutAction()`                                                             | Shortcuts forwarded from a focused webview guest                         |
 | `onNavigateSession()`                                                            | Previous/next chat from main-process shortcuts                           |
 
-IPC is for OS/native capabilities only. Chat, session, memory, and skill data stay on REST/SSE.
+IPC is for OS/native capabilities only. Chat, session, memory, skill, persona, and runtime settings data stay on REST/SSE.
 
 ## Product Boundaries
 
 Cometline desktop may:
 
-- Start, stop, and restart the CometMind child process (and optional Discord gateway subprocess).
-- Persist desktop-level provider, CometMind, memory, appearance, and shortcut settings.
+- Start, stop, and restart the CometMind child process.
+- Persist desktop-only appearance, shortcut, and app preferences.
 - Render session/chat/tool/memory/subagent state from CometMind.
 - Render jobs, scheduled jobs, skill drafts, and workspace file previews from CometMind.
-- Fetch provider model lists through Electron IPC.
+- Edit runtime settings and personas, and fetch provider model lists, through the CometMind API.
 - Open external links and host an in-app webview panel.
 
 Cometline desktop must not:
@@ -168,7 +164,7 @@ Cometline desktop must not:
 - Build provider LLM requests itself.
 - Mutate the CometMind database directly.
 - Treat renderer state as source of truth for transcripts.
-- Store long-lived secrets in browser localStorage.
+- Store long-lived secrets in browser localStorage or read saved secrets back from CometMind.
 
 ## Current UX Shape
 
@@ -184,15 +180,16 @@ Cometline desktop must not:
 ### Chat flow
 
 1. Sending from `/` creates a session, queues the first user message, and navigates to `/session/[id]`.
-2. `ChatView` consumes the pending message through the turn queue and `startChat`.
+2. `ChatView` activates the session and `sessionTurns` sends the pending message.
 3. First turn plays a flight animation before revealing the real user bubble and starting the SSE stream.
 4. Subsequent turns stream immediately; the composer supports queuing while a turn is active.
 
 ### Settings sections
 
 - **Providers** — API keys, base URLs, model fetch/enable
-- **CometMind** — coding-harness selector, MCP config/status/OAuth, skills list/sync/export/delete, Discord gateway, jobs/autonomy/scheduler settings
+- **CometMind** — coding-harness selector, MCP config/status/OAuth, skills list/sync/export/delete, jobs/autonomy/scheduler settings
 - **Memory** — config, CRUD, search, compaction preview/run
+- **Personas** — profiles, SOUL, per-persona model, glow, and Discord gateway
 - **General** — open at login
 - **Hero glow** — composer appearance and caret trail
 - **Shortcuts** — rebindable keyboard shortcuts
@@ -206,7 +203,7 @@ Cometline desktop must not:
 - The workspace panel is per-session: Wiki, Workspace, Changes, Web, and Terminal retain independent content and history.
 - `Command+W` dismisses active panel content, advances to another open surface, then soft-hides the panel. Replacing a dirty file requires an in-app discard confirmation before navigation commits.
 - Narrow viewports (<900px) auto-collapse the sidebar.
-- `PersonaMark` renders live face tokens in chat, intro, and the space picker. Only user-supplied avatar images need the IPC cache.
+- `PersonaMark` renders live face tokens in chat, intro, and the space picker. User-supplied avatar images load from CometMind and are cached by revision.
 - `app_icon.png` / `buildResources/icon.*` for the desktop app and tray. These stay on Orb regardless of the active persona. From `cometline/`, run `pnpm run generate:icons:app` on macOS to rebuild them from `../static/orb-face.png`.
 
 ## Developer Commands
@@ -223,7 +220,7 @@ make port
 make clean-log
 ```
 
-Provider overrides can be passed at runtime:
+Provider overrides can be passed at runtime. They affect the CometMind process only and do not appear in Settings:
 
 ```bash
 COMETMIND_PROVIDER=openai \
@@ -237,18 +234,18 @@ Never commit real provider API keys to docs, Makefiles, source files, or tests.
 
 ## Runtime Files
 
-| Path                                          | Purpose                                                                          |
-| --------------------------------------------- | -------------------------------------------------------------------------------- |
-| `~/.cometmind/cometmind.db`                   | CometMind SQLite database                                                        |
-| `~/.cometmind/cometline-settings.json`        | Runtime settings (providers + CometMind); the only settings file CometMind reads |
-| `~/.cometmind/cometline-desktop.json`         | Desktop UI settings (appearance, shortcuts, app/persona); Electron only          |
-| `~/.cometmind/cometline-workspace.json`       | Selected workspace path                                                          |
-| `~/.cometmind/logs/cometline.log`             | Electron-spawned CometMind logs (rotates at 10 MB while running → `.log.1`)      |
-| `~/.cometmind/logs/cometline-gateway.log`     | Discord gateway logs (same rotation)                                             |
-| `~/.cometmind/mcp-oauth/{server}.json`        | MCP OAuth access/refresh token cache                                             |
-| `~/.cometmind/mcp-oauth/{server}.client.json` | MCP OAuth registered client metadata                                             |
+| Path                                          | Purpose                                                                     |
+| --------------------------------------------- | --------------------------------------------------------------------------- |
+| `~/.cometmind/cometmind.db`                   | CometMind SQLite database, including personas                               |
+| `~/.cometmind/cometline-settings.json`        | Runtime settings (providers + CometMind); owned by CometMind                |
+| `~/.cometmind/cometline-desktop.json`         | Desktop UI settings (appearance, shortcuts, app); Electron only             |
+| `~/.cometmind/cometline-workspace.json`       | Selected workspace path                                                     |
+| `~/.cometmind/logs/cometline.log`             | Electron-spawned CometMind logs (rotates at 10 MB while running → `.log.1`) |
+| `~/.cometmind/logs/cometline-gateway.log`     | Discord gateway logs (rotated at start past 10 MB)                          |
+| `~/.cometmind/mcp-oauth/{server}.json`        | MCP OAuth access/refresh token cache                                        |
+| `~/.cometmind/mcp-oauth/{server}.client.json` | MCP OAuth registered client metadata                                        |
 
-Default system prompt: packaged `SOUL.md` path is stored in `cometmind.systemPromptPath` inside `cometline-settings.json`.
+Each persona's system prompt is its SOUL, stored by CometMind. Built-in SOUL text is embedded in the CometMind binary.
 
 ## Manual Test Checklist
 
@@ -256,7 +253,7 @@ Default system prompt: packaged `SOUL.md` path is stored in `cometmind.systemPro
 2. Confirm the Dock/window icon is the Cometline app icon. If macOS shows a stale icon, fully quit Electron and relaunch.
 3. Press `Command+B`; sidebar should collapse/expand smoothly and traffic lights should animate.
 4. Press `Command+,`; settings modal should open with Providers, CometMind, Memory, and other sections.
-5. Configure provider base URL and API key, fetch models, select a model, then save. CometMind should restart cleanly.
+5. Configure provider base URL and API key, fetch models, select a model, then save. CometMind should reload, and the key field should show that a key is saved.
 6. Send a first message in a new chat; `/` should create a session, navigate to `/session/[id]`, play the flight animation, then stream the assistant reply live.
 7. Attach an image via paste or drag-drop; the user bubble should show it and the model should receive it.
 8. Type `/` in the composer; slash-command menu should appear (including `/create-skill` and discovered skills).
@@ -267,7 +264,7 @@ Default system prompt: packaged `SOUL.md` path is stored in `cometmind.systemPro
 13. Press `Command+C` during streaming; the turn should abort.
 14. Hover a session row and delete. First deletion should show the in-app confirmation sheet; "Don't ask again" should skip future confirms.
 15. Open Settings → Memory; verify list/search/compaction controls respond.
-16. Optional: enable Discord gateway in Settings → CometMind and confirm status updates.
+16. Optional: enable a Discord gateway in Settings → Personas → Agent and confirm status updates.
 
 ## Root-Cause Notes
 
@@ -349,34 +346,19 @@ Coding-harness permissions are handled by the selected CLI profile; CometMind do
 
 ### 2. Secret Storage
 
-Move API keys out of Electron JSON settings. Preferred direction:
+CometMind owns provider config and returns only redacted secrets to the renderer. Keys still sit in a `0600` JSON file; OS keychain integration remains open.
 
-- CometMind-owned provider config API
-- OS keychain integration
-- Renderer receives redacted secret state only
-
-### 3. Provider/Model API Ownership
-
-Cometline currently fetches `<baseURL>/models` via Electron IPC. Longer term, CometMind should own provider discovery through endpoints such as:
-
-- `GET /api/v1/config`
-- `PATCH /api/v1/config`
-- `GET /api/v1/providers`
-- `POST /api/v1/models/catalog-lookups`
-- `POST /api/v1/providers/test`
-
-### 4. Cross-Platform Desktop
+### 3. Cross-Platform Desktop
 
 Current polish targets macOS (traffic lights, tray, vibrancy, login item). Windows/Linux builds are not first-class yet.
 
-### 5. Gateway Surfaces Beyond Discord
+### 4. Gateway Surfaces Beyond Discord
 
 The gateway adapter interface supports additional platforms; only Discord is implemented today.
 
 ## Build Priorities
 
 1. Tool permission events and approval UX for built-in tools.
-2. Safer provider settings and OS keychain secret storage.
+2. OS keychain secret storage.
 3. Cross-platform desktop parity.
-4. CometMind-owned provider/model discovery API.
-5. Additional messaging gateway platforms.
+4. Additional messaging gateway platforms.

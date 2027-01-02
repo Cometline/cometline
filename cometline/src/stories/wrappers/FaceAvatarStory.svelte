@@ -1,6 +1,6 @@
 <script lang="ts">
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
-	import { BUILTIN_PERSONAS, builtinFaceToken } from '#lib/personas/builtins.js';
+	import { createPersonaRoster } from '#lib/personas/roster.js';
 	import {
 		FACE_ACTIONS as ACTIONS,
 		faceExpressionForAction,
@@ -16,7 +16,7 @@
 	} from '#lib/personas/face-token.js';
 
 	let { live = false, page }: { live?: boolean; page?: 'roster' | 'actions' | 'mcp' } = $props();
-	const BOTS = BUILTIN_PERSONAS.map((bot) => ({ ...bot, token: builtinFaceToken(bot.id) }));
+	const BOTS = createPersonaRoster().spaces;
 	let at = $state(0);
 
 	$effect(() => {
@@ -54,7 +54,7 @@
 			'cobalt',
 			action,
 			size,
-			bot.token,
+			bot.avatarToken,
 			`${page}-${bot.id}-${action}-${size}-${before}`
 		)}
 		{#if before}
@@ -80,7 +80,7 @@
 			<div class="matrix" style:--columns={ACTIONS.length + 1}>
 				<div></div>
 				{#each ACTIONS as action (action)}<strong>{action}</strong>{/each}
-				{#each BOTS as bot (bot.id)}<strong>{bot.label}</strong>
+				{#each BOTS as bot (bot.id)}<strong>{bot.name}</strong>
 					{#each ACTIONS as action (action)}<figure>
 							{@render sample(bot, action, 64)}{@render sample(bot, action, 32)}
 						</figure>{/each}
@@ -90,7 +90,7 @@
 			<div class="cards">
 				{#each BOTS as bot (bot.id)}
 					<figure>
-						<h3>{bot.label}</h3>
+						<h3>{bot.name}</h3>
 						<div class="pair">
 							{#each page === 'mcp' ? [true, false] : [false] as before (before)}
 								{@const action = page === 'mcp' ? 'mcp' : 'idle'}
@@ -102,7 +102,7 @@
 											? before
 												? 'Before · lines'
 												: 'After · wrench'
-											: bot.token}
+											: bot.avatarToken}
 									</figcaption>
 								</figure>
 							{/each}
@@ -131,10 +131,10 @@
 							'cobalt',
 							live ? ACTIONS[at]! : 'idle',
 							96,
-							bot.token,
+							bot.avatarToken,
 							bot.id
 						)}
-						<figcaption>{bot.label}</figcaption>
+						<figcaption>{bot.name}</figcaption>
 					</figure>
 				{/each}
 			</div>

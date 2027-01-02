@@ -31,7 +31,8 @@ type Result struct {
 	RemovedOld  int
 }
 
-// Archiver creates zip backups of the CometMind data directory.
+// Archiver creates zip backups of the CometMind data directory. Personas,
+// including their avatars and SOUL history, travel in the database snapshot.
 type Archiver struct {
 	DB *sql.DB
 }
@@ -151,18 +152,16 @@ func writeArchive(dataDir, dbSnapshot string, out io.Writer) error {
 			return walkErr
 		}
 		if d.IsDir() {
+			// Backups land where agent tools can read them.
+			if path == filepath.Join(dataDir, paths.PrivateDirName) {
+				return filepath.SkipDir
+			}
 			return nil
 		}
-		// WalkDir uses lstat and can discover a symlink even when its target no
-		// longer exists. The archiver follows symlinks when adding files, so skip
-		// only dangling links instead of failing the entire backup.
-		if d.Type()&os.ModeSymlink != 0 {
-			if _, err := os.Stat(path); err != nil {
-				if errors.Is(err, os.ErrNotExist) {
-					return nil
-				}
-				return err
-			}
+		// Following a link could pull in files from anywhere, including
+		// the private directory.
+		if !d.Type().IsRegular() {
+			return nil
 		}
 		rel, err := filepath.Rel(dataDir, path)
 		if err != nil {
@@ -172,6 +171,10 @@ func writeArchive(dataDir, dbSnapshot string, out io.Writer) error {
 		src := path
 		if rel == "cometmind.db" && dbSnapshot != "" {
 			src = dbSnapshot
+		}
+		// The snapshot is complete. A live WAL restored beside it would corrupt it.
+		if dbSnapshot != "" && (rel == "cometmind.db-wal" || rel == "cometmind.db-shm") {
+			return nil
 		}
 		if err := addFileToZip(zw, src, rel); err != nil {
 			return err
@@ -212,12 +215,17 @@ func pathWithin(path, root string) bool {
 }
 
 func addFileToZip(zw *zip.Writer, srcPath, entryName string) error {
-	info, err := os.Stat(srcPath)
+	src, err := paths.OpenForBackup(srcPath)
+	if errors.Is(err, paths.ErrPrivate) || errors.Is(err, paths.ErrNotRegular) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	if info.IsDir() {
-		return nil
+	defer src.Close()
+	info, err := src.Stat()
+	if err != nil {
+		return err
 	}
 	hdr, err := zip.FileInfoHeader(info)
 	if err != nil {
@@ -229,11 +237,6 @@ func addFileToZip(zw *zip.Writer, srcPath, entryName string) error {
 	if err != nil {
 		return err
 	}
-	src, err := os.Open(srcPath)
-	if err != nil {
-		return err
-	}
-	defer src.Close()
 	_, err = io.Copy(w, src)
 	return err
 }

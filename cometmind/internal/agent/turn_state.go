@@ -49,7 +49,7 @@ type continueNudges struct {
 	jobCompletionGate        bool
 	subagentWait             bool
 	subagentResults          string
-	handoffResults           string
+	steer                    string
 }
 
 func (n continueNudges) messages(jobID string) []cometsdk.Message {
@@ -61,7 +61,7 @@ func (n continueNudges) messages(jobID string) []cometsdk.Message {
 		jobID,
 		n.subagentWait,
 		n.subagentResults,
-		n.handoffResults,
+		n.steer,
 	)
 }
 

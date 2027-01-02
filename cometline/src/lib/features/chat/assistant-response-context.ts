@@ -1,41 +1,22 @@
-import type { WebContext } from '#lib/actions/start-chat.js';
-import type { ChatItem } from '#lib/types.js';
+import type { WebContext } from '#lib/types.js';
 
 const MAX_CONTEXT_TITLE_CHARS = 500;
-const responseOrdinals = new WeakMap<readonly ChatItem[], Map<string, number>>();
 
 export function normalizeAssistantSelection(text: string): string {
 	return text.replace(/\s+/g, ' ').trim();
 }
 
-export function assistantResponseSource(
-	sessionId: string,
-	itemId: string,
-	items: readonly ChatItem[]
-): string | null {
-	let ordinals = responseOrdinals.get(items);
-	if (!ordinals) {
-		ordinals = new Map();
-		let ordinal = 0;
-		for (const item of items) {
-			if (item.type !== 'assistant') continue;
-			ordinal += 1;
-			ordinals.set(item.id, ordinal);
-		}
-		responseOrdinals.set(items, ordinals);
-	}
-	const ordinal = ordinals.get(itemId) ?? 0;
+export function assistantResponseSource(sessionId: string, ordinal: number): string | null {
 	return ordinal > 0 ? `assistant-response://${sessionId}/${ordinal}` : null;
 }
 
 export function buildAssistantResponseContext(opts: {
 	sessionId: string;
-	itemId: string;
-	items: readonly ChatItem[];
+	ordinal: number;
 	selectedText: string;
 }): WebContext | null {
 	const content = opts.selectedText.trim();
-	const source = assistantResponseSource(opts.sessionId, opts.itemId, opts.items);
+	const source = assistantResponseSource(opts.sessionId, opts.ordinal);
 	if (!content || !source) return null;
 	const normalized = normalizeAssistantSelection(content);
 	return {

@@ -12,8 +12,7 @@ const turnEventBuffer = 64
 // TurnExecutor produces the events for one persisted agent turn.
 //
 // The interface is deliberately limited to the runner behavior shared by the
-// HTTP, gateway, and autonomous adapters. Each adapter retains ownership of
-// event delivery and completion policy.
+// turn lifecycle in internal/turn and the gateway adapter.
 type TurnExecutor interface {
 	Run(context.Context, session.AgentTurn, chan<- event.Event) error
 }

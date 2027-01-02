@@ -128,11 +128,13 @@ CREATE TABLE gateway_sessions (
     cometmind_session_id TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
     workspace_id         TEXT NOT NULL REFERENCES workspaces (id),
     last_active_at       INTEGER NOT NULL DEFAULT (unixepoch ('now', 'subsec') * 1000),
+    persona_id           TEXT NOT NULL DEFAULT 'minako',
     UNIQUE (
         platform,
         platform_user_id,
         platform_channel_id,
-        thread_id
+        thread_id,
+        persona_id
     )
 );
 
@@ -443,3 +445,39 @@ CREATE INDEX idx_usage_events_workspace ON usage_events (workspace_id, created_a
 CREATE INDEX idx_usage_events_kind ON usage_events (call_kind, created_at DESC);
 
 CREATE INDEX idx_usage_events_session ON usage_events (session_id);
+
+CREATE TABLE personas (
+    id           TEXT PRIMARY KEY,
+    position     INTEGER NOT NULL,
+    name         TEXT NOT NULL,
+    job          TEXT NOT NULL DEFAULT '',
+    avatar_token TEXT NOT NULL DEFAULT '',
+    soul         TEXT NOT NULL DEFAULT '',
+    created_at   INTEGER NOT NULL
+);
+
+CREATE TABLE persona_avatars (
+    persona_id TEXT PRIMARY KEY,
+    media_type TEXT NOT NULL,
+    revision   TEXT NOT NULL,
+    data       BLOB NOT NULL
+);
+
+CREATE TABLE persona_preferences (
+    persona_id  TEXT PRIMARY KEY,
+    preferences TEXT NOT NULL DEFAULT '{}'
+);
+
+CREATE TABLE persona_soul_history (
+    persona_id TEXT NOT NULL,
+    id         TEXT NOT NULL,
+    soul       TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    proposed   INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (persona_id, id)
+);
+
+CREATE TABLE persona_state (
+    key   TEXT PRIMARY KEY,
+    value INTEGER NOT NULL
+);

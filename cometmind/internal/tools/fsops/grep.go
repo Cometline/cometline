@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -102,8 +101,7 @@ func grepRipgrep(ctx context.Context, workspaceRoot, searchRel, pattern, include
 	if include != "" {
 		args = append(args, "--glob", include)
 	}
-	args = append(args, "--glob", "!terminal-env/**")
-	args = append(args, pattern)
+	args = append(args, "--glob", "!terminal-env/**", "--no-config", "-e", pattern, "--")
 
 	rgTarget := "."
 	if searchRel != "." {
@@ -114,9 +112,10 @@ func grepRipgrep(ctx context.Context, workspaceRoot, searchRel, pattern, include
 	cmdCtx, cancel := context.WithTimeout(ctx, grepTimeout)
 	defer cancel()
 
-	cmd := process.CommandContext(cmdCtx, rgPath, args...)
-	cmd.Dir = workspaceRoot
-	cmd.Env = process.Env()
+	cmd, err := process.GuardedCommand(cmdCtx, workspaceRoot, process.Env(), rgPath, args...)
+	if err != nil {
+		return Result{OK: false, Output: err.Error()}, nil
+	}
 
 	out, err := cmd.CombinedOutput()
 	text := strings.TrimRight(string(out), "\n")
@@ -171,7 +170,7 @@ func grepNative(ctx context.Context, workspaceRoot, searchRoot, pattern, include
 			}
 		}
 
-		f, err := os.Open(absPath)
+		f, err := paths.Open(absPath)
 		if err != nil {
 			return nil
 		}
@@ -270,7 +269,7 @@ func filterGrepOutput(workspaceRoot, text string) string {
 		if !filepath.IsAbs(abs) {
 			abs = filepath.Join(workspaceRoot, abs)
 		}
-		if paths.IsTerminalEnvPath(abs) {
+		if paths.IsPrivatePath(abs) {
 			continue
 		}
 		filtered = append(filtered, line)

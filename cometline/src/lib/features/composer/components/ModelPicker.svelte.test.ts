@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { rosterWith } from '#lib/personas/roster.test-helper.js';
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { foreground } from '#lib/stores/foreground.svelte.js';
@@ -7,7 +8,8 @@ import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { defaultSettings } from '#lib/features/settings/schema.js';
 import ModelPicker from './ModelPicker.svelte';
 
-const patch = vi.fn();
+const patch = vi.hoisted(() => vi.fn());
+vi.mock('#lib/client/personas.js', () => ({ patchPersonaPreferences: patch }));
 function load(enabledModels = ['first', 'second']) {
 	settingsStore.apply({
 		...settingsStore.settings,
@@ -30,15 +32,14 @@ function load(enabledModels = ['first', 'second']) {
 }
 
 beforeEach(() => {
-	patch.mockReset().mockImplementation(({ id, changes }) => {
-		const next = JSON.parse(JSON.stringify(settingsStore.settings));
-		next.app.personas.preferences = {
-			[id]: changes.defaultModel ? changes : { modelImported: true }
-		};
-		return Promise.resolve(next);
-	});
-	vi.stubGlobal('electronAPI', { patchPersonaPreferences: patch });
-	settingsStore.apply(defaultSettings());
+	patch
+		.mockReset()
+		.mockImplementation(async (id, changes) =>
+			rosterWith([], { [id]: changes.defaultModel ? changes : { modelImported: true } })
+		);
+	const settings = defaultSettings();
+	settings.app.personas = rosterWith([]);
+	settingsStore.apply(settings);
 	load();
 	modelStore.selectDefault();
 });
@@ -62,11 +63,11 @@ it('keeps regular composer selection separate from the saved bot default', async
 	const picker = render(ModelPicker, { onModelChange });
 	await fireEvent.click(picker.getByLabelText('Select model'));
 	await fireEvent.click(picker.getByLabelText('Set FIRST as default for this bot'));
-	expect(patch).toHaveBeenCalledWith({
-		id: 'orb',
-		changes: { defaultModel: { providerId: 'provider', modelId: 'first' } },
-		expected: { defaultModel: null }
-	});
+	expect(patch).toHaveBeenCalledWith(
+		'orb',
+		{ defaultModel: { providerId: 'provider', modelId: 'first' } },
+		{ expected: { defaultModel: null } }
+	);
 	expect(onModelChange).toHaveBeenCalledTimes(1);
 	expect(modelStore.selected?.modelId).toBe('second');
 	expect(modelStore.personaDefault?.modelId).toBe('first');
@@ -74,11 +75,11 @@ it('keeps regular composer selection separate from the saved bot default', async
 	const reset = render(ModelPicker, { onModelChange });
 	await fireEvent.click(reset.getByLabelText('Select model'));
 	await fireEvent.click(reset.getByLabelText('Use app default'));
-	expect(patch).toHaveBeenLastCalledWith({
-		id: 'orb',
-		changes: { defaultModel: null },
-		expected: { defaultModel: { providerId: 'provider', modelId: 'first' } }
-	});
+	expect(patch).toHaveBeenLastCalledWith(
+		'orb',
+		{ defaultModel: null },
+		{ expected: { defaultModel: { providerId: 'provider', modelId: 'first' } } }
+	);
 	expect(modelStore.personaDefault).toBeNull();
 	expect(modelStore.selected?.modelId).toBe('second');
 	expect(onModelChange).toHaveBeenCalledTimes(1);

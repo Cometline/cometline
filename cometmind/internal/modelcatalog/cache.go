@@ -32,7 +32,7 @@ func readDiskCache() (*Catalog, bool) {
 	if err != nil || nowFn().Sub(info.ModTime()) >= CacheTTL {
 		return nil, false
 	}
-	data, err := os.ReadFile(path)
+	data, err := paths.ReadFile(path)
 	if err != nil {
 		return nil, false
 	}

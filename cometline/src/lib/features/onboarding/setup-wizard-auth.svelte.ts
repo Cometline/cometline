@@ -1,3 +1,5 @@
+import { providerAuth } from '#lib/provider-auth/sign-in.svelte.js';
+
 // Codex/xAI browser-session auth state (mirrors SettingsProvidersPanel).
 type CodexAuthStatus = {
 	authenticated: boolean;
@@ -12,6 +14,20 @@ type XaiAuthStatus = {
 	error?: string;
 };
 
+/** Runs one check at a time. `fresh` waits out a check already running and asks again. */
+function singleCheck(run: () => Promise<void>) {
+	let running: Promise<void> | undefined;
+	return async (fresh = false) => {
+		if (running) {
+			await running;
+			if (!fresh) return;
+			if (running) return running;
+		}
+		running = run().finally(() => (running = undefined));
+		await running;
+	};
+}
+
 export function createSetupWizardAuth() {
 	let codexAuthStatus = $state<CodexAuthStatus | undefined>();
 	let checkingCodexAuth = $state(false);
@@ -20,22 +36,22 @@ export function createSetupWizardAuth() {
 	let checkingXaiAuth = $state(false);
 	let startingXaiLogin = $state(false);
 
-	async function refreshCodexAuthStatus() {
-		if (!window.electronAPI?.getCodexAuthStatus || checkingCodexAuth) return;
+	const checkCodex = singleCheck(async () => {
 		checkingCodexAuth = true;
 		try {
-			codexAuthStatus = await window.electronAPI.getCodexAuthStatus();
+			codexAuthStatus = await providerAuth.getCodexAuthStatus();
 		} finally {
 			checkingCodexAuth = false;
 		}
-	}
+	});
+	const refreshCodexAuthStatus = () => checkCodex();
 
 	async function startCodexLogin() {
-		if (!window.electronAPI?.startCodexLogin || startingCodexLogin) return;
+		if (startingCodexLogin) return;
 		startingCodexLogin = true;
 		try {
-			await window.electronAPI.startCodexLogin();
-			setTimeout(() => void refreshCodexAuthStatus(), 1500);
+			await providerAuth.startCodexLogin();
+			await checkCodex(true);
 		} catch (err) {
 			codexAuthStatus = {
 				authenticated: false,
@@ -47,22 +63,22 @@ export function createSetupWizardAuth() {
 		}
 	}
 
-	async function refreshXaiAuthStatus() {
-		if (!window.electronAPI?.getXaiAuthStatus || checkingXaiAuth) return;
+	const checkXai = singleCheck(async () => {
 		checkingXaiAuth = true;
 		try {
-			xaiAuthStatus = await window.electronAPI.getXaiAuthStatus();
+			xaiAuthStatus = await providerAuth.getXaiAuthStatus();
 		} finally {
 			checkingXaiAuth = false;
 		}
-	}
+	});
+	const refreshXaiAuthStatus = () => checkXai();
 
 	async function startXaiLogin() {
-		if (!window.electronAPI?.startXaiLogin || startingXaiLogin) return;
+		if (startingXaiLogin) return;
 		startingXaiLogin = true;
 		try {
-			await window.electronAPI.startXaiLogin();
-			setTimeout(() => void refreshXaiAuthStatus(), 1500);
+			await providerAuth.startXaiLogin();
+			await checkXai(true);
 		} catch (err) {
 			xaiAuthStatus = {
 				authenticated: false,

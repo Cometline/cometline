@@ -1,8 +1,8 @@
 export type WorkspacePanelSurface = 'web' | 'terminal';
-export type SurfaceContentKey = 'wiki' | 'workspace' | 'changes' | 'web-search';
+export type SurfaceContentKey = 'wiki' | 'workspace' | 'changes' | 'web-search' | 'artifact';
 export type ContentSurface = SurfaceContentKey;
 export type FileSurfaceKey = Extract<SurfaceContentKey, 'wiki' | 'workspace'>;
-export type TabSurfaceKey = FileSurfaceKey | 'web-search';
+export type TabSurfaceKey = FileSurfaceKey | 'web-search' | 'artifact';
 
 export type FileRevealRange = {
 	startLine: number;
@@ -12,7 +12,13 @@ export type FileRevealRange = {
 export type SurfaceContent =
 	| { mode: 'file'; filePath: string; startLine?: number; endLine?: number }
 	| { mode: 'git-diff'; filePath: string }
-	| { mode: 'url'; url: string; tabId?: string; title?: string };
+	| { mode: 'url'; url: string; tabId?: string; title?: string }
+	| { mode: 'artifact'; artifactId: string };
+
+export type ArtifactDocument = {
+	title: string;
+	html: string;
+};
 
 export type UrlTabMeta = {
 	url: string;
@@ -27,13 +33,16 @@ export type WorkspacePanelState = {
 	content: Partial<Record<SurfaceContentKey, SurfaceContent>>;
 	tabs: Partial<Record<TabSurfaceKey, string[]>>;
 	urlTabMeta: Record<string, UrlTabMeta>;
+	/** Open artifacts plus recently closed ones that history can restore. */
+	artifacts?: Record<string, ArtifactDocument>;
 };
 
 export const SURFACE_CLOSE_ORDER: SurfaceContentKey[] = [
 	'wiki',
 	'workspace',
 	'web-search',
-	'changes'
+	'changes',
+	'artifact'
 ];
 
 export function createWorkspacePanelState(contentSurface: ContentSurface): WorkspacePanelState {
@@ -79,12 +88,18 @@ export function urlTabChipLabel(meta: UrlTabMeta, liveTitle = ''): string {
 }
 
 export function isTabSurface(surface: ContentSurface): surface is TabSurfaceKey {
-	return surface === 'wiki' || surface === 'workspace' || surface === 'web-search';
+	return (
+		surface === 'wiki' ||
+		surface === 'workspace' ||
+		surface === 'web-search' ||
+		surface === 'artifact'
+	);
 }
 
 export function activeTabId(content: SurfaceContent | undefined): string | null {
 	if (content?.mode === 'file') return content.filePath;
 	if (content?.mode === 'url') return content.tabId ?? content.url;
+	if (content?.mode === 'artifact') return content.artifactId;
 	return null;
 }
 
@@ -101,6 +116,7 @@ function contentForTab(
 	id: string,
 	reveal?: FileRevealRange | null
 ): SurfaceContent {
+	if (surface === 'artifact') return { mode: 'artifact', artifactId: id };
 	if (surface === 'web-search') {
 		const meta = urlTabMetaFor(state, id);
 		return { mode: 'url', url: meta.url, tabId: id, title: meta.title };
@@ -317,7 +333,8 @@ export function closeWorkspacePanel(state: WorkspacePanelState): WorkspacePanelS
 	const activeContent = state.content[surface];
 	const activeId = activeTabId(activeContent);
 	if (isTabSurface(surface) && activeId) {
-		return closeActiveTabStep(state, surface, activeId);
+		const next = closeActiveTabStep(state, surface, activeId);
+		return surface === 'artifact' ? leaveEmptyArtifactSurface(next) : next;
 	}
 
 	if (activeContent) {
@@ -455,4 +472,117 @@ export function closeWorkspacePanelUrlTab(
 	const id = resolveUrlTabId(state, idOrUrl);
 	if (!id) return state;
 	return closePanelTab(state, 'web-search', id);
+}
+
+const CLOSED_ARTIFACT_LIMIT = 10;
+let artifactSeq = 0;
+
+export function artifactTabsFor(state: WorkspacePanelState): string[] {
+	return tabsFor(state, 'artifact').filter((id) => state.artifacts?.[id]);
+}
+
+/** Artifact tabs held by a panel that is showing, whichever surface is in front. */
+export function openArtifactTabs(state: WorkspacePanelState): string[] {
+	const shown = state.surface === 'terminal' ? state.terminalVisible : state.visible;
+	return shown ? artifactTabsFor(state) : [];
+}
+
+/** The artifact surface has nothing to browse, so an empty one is left behind. */
+function leaveEmptyArtifactSurface(
+	state: WorkspacePanelState,
+	fallback: ContentSurface = 'wiki'
+): WorkspacePanelState {
+	if (state.contentSurface !== 'artifact' || state.content.artifact) return state;
+	const next = nextSurfaceWithContent(state);
+	if (next) return { ...state, contentSurface: next };
+	return { ...state, visible: false, contentSurface: fallback };
+}
+
+function retainArtifacts(
+	artifacts: Record<string, ArtifactDocument>,
+	open: string[]
+): Record<string, ArtifactDocument> {
+	const closed = Object.keys(artifacts).filter((id) => !open.includes(id));
+	if (closed.length <= CLOSED_ARTIFACT_LIMIT) return artifacts;
+	const dropped = new Set(closed.slice(0, closed.length - CLOSED_ARTIFACT_LIMIT));
+	return Object.fromEntries(Object.entries(artifacts).filter(([id]) => !dropped.has(id)));
+}
+
+/**
+ * Opens an artifact or returns to its existing tab. Artifacts match by content
+ * because tool call ids change when a transcript is reloaded.
+ */
+export function openWorkspacePanelArtifact(
+	state: WorkspacePanelState,
+	artifact: ArtifactDocument
+): WorkspacePanelState {
+	const artifacts = state.artifacts ?? {};
+	const existing = Object.keys(artifacts).find(
+		(id) => artifacts[id].title === artifact.title && artifacts[id].html === artifact.html
+	);
+	const id = existing ?? `artifact-${++artifactSeq}`;
+	const known = existing
+		? artifacts
+		: { ...artifacts, [id]: { title: artifact.title, html: artifact.html } };
+	const next = openPanelTab(state, 'artifact', id);
+	return { ...next, artifacts: retainArtifacts(known, tabsFor(next, 'artifact')) };
+}
+
+/** Shows a known artifact, reopening its tab when history points at a closed one. */
+export function showWorkspacePanelArtifact(
+	state: WorkspacePanelState,
+	id: string
+): WorkspacePanelState {
+	if (!state.artifacts?.[id]) return state;
+	return openPanelTab(state, 'artifact', id);
+}
+
+export function activateWorkspacePanelArtifactTab(
+	state: WorkspacePanelState,
+	id: string
+): WorkspacePanelState {
+	return activatePanelTab(state, 'artifact', id);
+}
+
+export function closeWorkspacePanelArtifactTab(
+	state: WorkspacePanelState,
+	id: string
+): WorkspacePanelState {
+	return closePanelTab(state, 'artifact', id);
+}
+
+/** Drops artifact tabs whose document is gone and repairs the active surface. */
+export function repairWorkspacePanelArtifacts(
+	state: WorkspacePanelState,
+	fallback: ContentSurface
+): WorkspacePanelState {
+	const listed = tabsFor(state, 'artifact');
+	const tabs = artifactTabsFor(state);
+	const active = activeTabId(state.content.artifact);
+	const intact =
+		tabs.length === listed.length &&
+		(active ? tabs.includes(active) : tabs.length === 0 && !state.content.artifact);
+	if (intact) return leaveEmptyArtifactSurface(state, fallback);
+
+	const content = { ...state.content };
+	if (tabs.length === 0) delete content.artifact;
+	else if (!active || !tabs.includes(active)) {
+		content.artifact = { mode: 'artifact', artifactId: tabs[0] };
+	}
+	return leaveEmptyArtifactSurface(withTabs({ ...state, content }, 'artifact', tabs), fallback);
+}
+
+export function clearWorkspacePanelArtifacts(
+	state: WorkspacePanelState,
+	fallback: ContentSurface
+): WorkspacePanelState {
+	if (!state.artifacts && !state.content.artifact && state.contentSurface !== 'artifact') {
+		return state;
+	}
+	const content = { ...state.content };
+	delete content.artifact;
+	return leaveEmptyArtifactSurface(
+		{ ...withTabs({ ...state, content }, 'artifact', []), artifacts: {} },
+		fallback
+	);
 }

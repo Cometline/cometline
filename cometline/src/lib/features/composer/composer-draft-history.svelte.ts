@@ -1,9 +1,8 @@
 import { tick } from 'svelte';
-import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+import type { ChatTurnPayload, ImageAttachment } from '#lib/types.js';
 import { chatStore } from '#lib/stores/chat.svelte.js';
 import { shellStore } from '#lib/stores/shell.svelte.js';
 import { composerHistoryStore } from '#lib/stores/composer-history.svelte.js';
-import type { ImageAttachment } from '#lib/types.js';
 import type { ComposerInputRef } from '#lib/features/composer/composer-input-ref.js';
 import {
 	stepHistoryIndex,

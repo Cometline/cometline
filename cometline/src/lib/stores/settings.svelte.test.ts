@@ -2,13 +2,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProviderSettings } from '#lib/types.js';
 
 const mocks = vi.hoisted(() => ({
-	lookupModelCatalog: vi.fn()
+	lookupModelCatalog: vi.fn(),
+	patch: vi.fn(),
+	listPersonas: vi.fn(),
+	fetchProviderModels: vi.fn()
 }));
 
 vi.mock('#lib/client/cometmind.js', () => ({
 	lookupModelCatalog: mocks.lookupModelCatalog
 }));
 
+vi.mock('#lib/client/personas.js', () => ({
+	patchPersonaPreferences: mocks.patch,
+	listPersonas: mocks.listPersonas
+}));
+
+vi.mock('#lib/client/settings.js', () => ({
+	fetchProviderModels: mocks.fetchProviderModels,
+	getRuntimeSettings: vi.fn(async () => {
+		throw new Error('down');
+	}),
+	patchRuntimeSettings: vi.fn()
+}));
+
+import { rosterWith } from '#lib/personas/roster.test-helper.js';
 import { settingsStore } from './settings.svelte';
 import { modelStore } from './model.svelte';
 import { defaultSettings } from '#lib/features/settings/schema.js';
@@ -75,13 +92,12 @@ describe('settingsStore.fetchModelsFor', () => {
 		manualModels: ['hand-added']
 	};
 	const other = { ...provider, id: 'other', name: 'Other' };
-	const fetchProviderModels = vi.fn();
+	const { fetchProviderModels } = mocks;
 
 	beforeEach(() => {
 		vi.useFakeTimers();
 		mocks.lookupModelCatalog.mockReset().mockResolvedValue([]);
 		fetchProviderModels.mockReset();
-		vi.stubGlobal('window', { electronAPI: { fetchProviderModels } });
 	});
 
 	afterEach(() => {
@@ -90,7 +106,7 @@ describe('settingsStore.fetchModelsFor', () => {
 	});
 
 	it('returns the provider list as fetched and leaves merging to the caller', async () => {
-		fetchProviderModels.mockResolvedValue({ models: ['b', 'a'] });
+		fetchProviderModels.mockResolvedValue(['b', 'a']);
 		expect(await settingsStore.fetchModelsFor(provider)).toEqual(['b', 'a']);
 		expect(settingsStore.modelFetchStatus(provider)).toEqual({
 			fetching: false,
@@ -100,7 +116,7 @@ describe('settingsStore.fetchModelsFor', () => {
 	});
 
 	it('looks up limits for fetched and manual models', async () => {
-		fetchProviderModels.mockResolvedValue({ models: ['b'] });
+		fetchProviderModels.mockResolvedValue(['b']);
 		await settingsStore.fetchModelsFor(provider);
 		expect(mocks.lookupModelCatalog).toHaveBeenCalledWith(
 			expect.objectContaining({ modelIds: ['b', 'hand-added'] })
@@ -131,7 +147,7 @@ describe('settingsStore.fetchModelsFor', () => {
 		expect(fetchProviderModels).toHaveBeenCalledTimes(1);
 		expect(settingsStore.modelFetchStatus(provider).failure?.attempts).toBe(1);
 
-		fetchProviderModels.mockResolvedValueOnce({ models: ['a'] });
+		fetchProviderModels.mockResolvedValueOnce(['a']);
 		await settingsStore.fetchModelsFor(provider);
 		expect(settingsStore.modelFetchStatus(provider).failure).toBeNull();
 	});
@@ -173,7 +189,7 @@ describe('settingsStore.fetchModelsFor', () => {
 });
 
 describe('persona preferences', () => {
-	const patch = vi.fn();
+	const patch = mocks.patch;
 	const keys = new Map<string, string>();
 	const orb = 'cometline:default-model:orb';
 	const souma = 'cometline:default-model:souma';
@@ -181,17 +197,7 @@ describe('persona preferences', () => {
 	const legacy = 'test:p:model:v2';
 	function profile() {
 		const next = defaultSettings();
-		next.app.personas.custom = [
-			{
-				id: 'souma',
-				name: 'Souma',
-				avatarPath: '',
-				avatarToken: '',
-				soulPath: 'souma.md',
-				createdAt: 1,
-				job: 'synthetic'
-			}
-		];
+		next.app.personas = rosterWith([{ id: 'souma', name: 'Souma', job: 'synthetic' }]);
 		next.providers = [
 			{
 				id: pair.providerId,
@@ -212,7 +218,7 @@ describe('persona preferences', () => {
 	beforeEach(() => {
 		patch.mockReset();
 		keys.clear();
-		vi.stubGlobal('window', { electronAPI: { patchPersonaPreferences: patch } });
+		vi.stubGlobal('window', {});
 		vi.stubGlobal('localStorage', {
 			getItem: (key: string) => keys.get(key) ?? null,
 			removeItem: (key: string) => keys.delete(key)
@@ -225,6 +231,7 @@ describe('persona preferences', () => {
 		keys.set(orb, 'missing:model');
 		keys.set(souma, legacy);
 		keys.set('cometline:default-model:uninstalled', legacy);
+		const start = profile();
 		const unresolved = profile();
 		unresolved.app.personas.preferences = {
 			orb: { modelImported: true, legacyModelId: 'missing:model' }
@@ -234,13 +241,15 @@ describe('persona preferences', () => {
 			...unresolved.app.personas.preferences,
 			souma: { defaultModel: pair, modelImported: true }
 		};
-		patch.mockResolvedValueOnce(unresolved).mockResolvedValueOnce(saved);
-		settingsStore.apply(profile());
+		patch
+			.mockResolvedValueOnce(unresolved.app.personas)
+			.mockResolvedValueOnce(saved.app.personas);
+		settingsStore.apply(start);
 		expect(keys.has(souma)).toBe(true);
 		await vi.waitFor(() => expect(keys.has(souma)).toBe(false));
 		expect(patch.mock.calls).toEqual([
-			[{ id: 'orb', importKey: 'missing:model', changes: { defaultModel: null } }],
-			[{ id: 'souma', importKey: legacy, changes: { defaultModel: pair } }]
+			['orb', { defaultModel: null }, { importKey: 'missing:model' }],
+			['souma', { defaultModel: pair }, { importKey: legacy }]
 		]);
 		expect(keys.has(orb)).toBe(true);
 		expect(modelStore.resolveDefault('souma')?.modelId).toBe(pair.modelId);
@@ -258,7 +267,7 @@ describe('persona preferences', () => {
 			...saved.app.personas.preferences,
 			orb: { defaultModel: { providerId: 'missing', modelId: 'model' }, modelImported: true }
 		};
-		patch.mockResolvedValueOnce(retry);
+		patch.mockResolvedValueOnce(retry.app.personas);
 		settingsStore.apply(saved);
 		await vi.waitFor(() => expect(keys.has(orb)).toBe(false));
 		expect(modelStore.resolveDefault('orb')?.modelId).toBe('model');
@@ -266,10 +275,11 @@ describe('persona preferences', () => {
 
 	it('ignores a stale import response after another window cleared the default', async () => {
 		keys.set(orb, legacy);
+		const start = profile();
 		const old = profile();
 		old.app.personas.preferences = { orb: { defaultModel: pair, modelImported: true } };
-		patch.mockResolvedValueOnce(old);
-		settingsStore.apply(profile());
+		patch.mockResolvedValueOnce(old.app.personas);
+		settingsStore.apply(start);
 		const cleared = profile();
 		cleared.app.personas.preferences = { orb: { modelImported: true } };
 		settingsStore.apply(cleared);
@@ -281,17 +291,20 @@ describe('persona preferences', () => {
 
 	it('keeps failed, unconfirmed and replaced sources and respects new-format defaults', async () => {
 		keys.set(orb, legacy);
-		patch.mockRejectedValueOnce(new Error('write failed')).mockResolvedValueOnce(profile());
+		patch
+			.mockRejectedValueOnce(new Error('write failed'))
+			.mockResolvedValueOnce(profile().app.personas);
 		settingsStore.apply(profile());
 		await vi.waitFor(() => expect(settingsStore.error).toBe('write failed'));
 		expect(keys.get(orb)).toBe(legacy);
 		settingsStore.apply(profile());
 		await Promise.resolve();
 		expect(keys.get(orb)).toBe(legacy);
+		const start = profile();
 		const saved = profile();
 		saved.app.personas.preferences = { orb: { defaultModel: pair, modelImported: true } };
-		patch.mockResolvedValueOnce(saved);
-		settingsStore.apply(profile());
+		patch.mockResolvedValueOnce(saved.app.personas);
+		settingsStore.apply(start);
 		keys.set(orb, 'changed');
 		await Promise.resolve();
 		expect(keys.get(orb)).toBe('changed');
@@ -299,7 +312,7 @@ describe('persona preferences', () => {
 		expect(patch).toHaveBeenCalledTimes(3);
 	});
 
-	it('passes field expectations to Electron and propagates conflicts without optimistic changes', async () => {
+	it('passes field expectations to CometMind and propagates conflicts without optimistic changes', async () => {
 		patch.mockRejectedValueOnce(new Error('conflict'));
 		await expect(
 			settingsStore.patchPersonaPreferences(
@@ -308,11 +321,33 @@ describe('persona preferences', () => {
 				{ defaultModel: null }
 			)
 		).rejects.toThrow('conflict');
-		expect(patch).toHaveBeenCalledWith({
-			id: 'souma',
-			changes: { defaultModel: pair, heroComposer: null },
-			expected: { defaultModel: null }
-		});
+		expect(patch).toHaveBeenCalledWith(
+			'souma',
+			{ defaultModel: pair, heroComposer: null },
+			{ expected: { defaultModel: null } }
+		);
 		expect(modelStore.resolveDefault('souma')?.modelId).toBe('first');
+	});
+
+	it('loads the roster from CometMind and keeps the open space on this client', async () => {
+		vi.stubGlobal('localStorage', {
+			getItem: (key: string) => keys.get(key) ?? null,
+			setItem: (key: string, value: string) => keys.set(key, value)
+		});
+		mocks.listPersonas.mockResolvedValueOnce(rosterWith([{ id: 'nova' }]));
+		await settingsStore.load();
+		expect(settingsStore.settings.app.personas.members.map((p) => p.id)).toEqual([
+			'orb',
+			'nova'
+		]);
+		await expect(settingsStore.selectSpace('ghost')).rejects.toThrow('no longer exists');
+		settingsStore.apply(await settingsStore.selectSpace('nova'));
+		const stored = JSON.parse(keys.get('cometline-settings')!);
+		expect(stored.app.personaId).toBe('nova');
+		expect(stored.app).not.toHaveProperty('personas');
+
+		mocks.listPersonas.mockResolvedValueOnce(rosterWith([]));
+		await settingsStore.refreshPersonas();
+		expect(settingsStore.settings.app.personaId).toBe('orb');
 	});
 });

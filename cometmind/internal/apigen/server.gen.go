@@ -16,6 +16,9 @@ import (
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// List the Discord gateways CometMind supervises
+	// (GET /api/v1/gateways)
+	ListGateways(c *gin.Context)
 	// Check server liveness
 	// (GET /api/v1/health)
 	GetHealth(c *gin.Context)
@@ -145,6 +148,60 @@ type ServerInterface interface {
 	// Resolve catalog limits for model ids
 	// (POST /api/v1/models/catalog-lookups)
 	LookupModelCatalog(c *gin.Context)
+	// Check a local Ollama daemon
+	// (GET /api/v1/ollama/health)
+	GetOllamaHealth(c *gin.Context, params GetOllamaHealthParams)
+	// List installed Ollama models
+	// (GET /api/v1/ollama/models)
+	ListOllamaModels(c *gin.Context, params ListOllamaModelsParams)
+	// Cancel the running Ollama download
+	// (POST /api/v1/ollama/pulls/current/cancellation)
+	CancelOllamaPull(c *gin.Context)
+	// List the persona roster and preferences
+	// (GET /api/v1/personas)
+	ListPersonas(c *gin.Context)
+	// Create or edit a persona profile
+	// (POST /api/v1/personas)
+	SavePersona(c *gin.Context)
+	// Delete an installed persona and its stored state
+	// (DELETE /api/v1/personas/{id})
+	DeletePersona(c *gin.Context, id string)
+	// Read an uploaded avatar image
+	// (GET /api/v1/personas/{id}/avatar)
+	GetPersonaAvatar(c *gin.Context, id string)
+	// Install a catalog persona with its shipped profile
+	// (POST /api/v1/personas/{id}/installation)
+	InstallPersona(c *gin.Context, id string)
+	// Change some preferences of an installed persona
+	// (PATCH /api/v1/personas/{id}/preferences)
+	PatchPersonaPreferences(c *gin.Context, id string)
+	// Restore the shipped profile of a built-in persona
+	// (POST /api/v1/personas/{id}/resets)
+	ResetPersona(c *gin.Context, id string)
+	// Read the live SOUL of a space
+	// (GET /api/v1/personas/{id}/soul)
+	GetPersonaSoul(c *gin.Context, id string)
+	// Make an earlier SOUL version live again
+	// (POST /api/v1/personas/{id}/soul-history/{entryId}/restores)
+	RestoreSoulHistory(c *gin.Context, id string, entryId string)
+	// Report whether a subscription provider is signed in
+	// (GET /api/v1/provider-auth/{provider})
+	GetProviderAuthStatus(c *gin.Context, provider string)
+	// Start an interactive sign-in
+	// (POST /api/v1/provider-auth/{provider}/flows)
+	StartProviderAuthFlow(c *gin.Context, provider string)
+	// Poll a sign-in flow
+	// (GET /api/v1/provider-auth/{provider}/flows/{flowId})
+	GetProviderAuthFlow(c *gin.Context, provider string, flowId string)
+	// Cancel a sign-in flow
+	// (POST /api/v1/provider-auth/{provider}/flows/{flowId}/cancellation)
+	CancelProviderAuthFlow(c *gin.Context, provider string, flowId string)
+	// Finish a browser flow with a pasted redirect URL
+	// (POST /api/v1/provider-auth/{provider}/flows/{flowId}/redirect)
+	SubmitProviderAuthRedirect(c *gin.Context, provider string, flowId string)
+	// List the models a provider offers
+	// (POST /api/v1/providers/model-lookups)
+	FetchProviderModels(c *gin.Context)
 	// List scheduled jobs
 	// (GET /api/v1/scheduled-jobs)
 	ListScheduledJobs(c *gin.Context, params ListScheduledJobsParams)
@@ -202,6 +259,21 @@ type ServerInterface interface {
 	// Abort an in-flight session run
 	// (DELETE /api/v1/sessions/{id}/runs/current)
 	AbortSession(c *gin.Context, id SessionId)
+	// Read runtime settings with secrets redacted
+	// (GET /api/v1/settings)
+	GetRuntimeSettings(c *gin.Context)
+	// Merge a patch into runtime settings and apply it
+	// (PATCH /api/v1/settings)
+	PatchRuntimeSettings(c *gin.Context)
+	// Export runtime settings without secrets
+	// (GET /api/v1/settings/export)
+	ExportRuntimeSettings(c *gin.Context)
+	// Replace runtime settings with an exported document
+	// (POST /api/v1/settings/import)
+	ImportRuntimeSettings(c *gin.Context)
+	// Read MCP servers from the Cursor config on the runtime host
+	// (POST /api/v1/settings/mcp/cursor-imports)
+	PreviewCursorMcpImport(c *gin.Context)
 	// List pending skill drafts
 	// (GET /api/v1/skill-drafts)
 	ListSkillDrafts(c *gin.Context)
@@ -232,6 +304,9 @@ type ServerInterface interface {
 	// Update one discovered Agent Skill SKILL.md in place
 	// (PUT /api/v1/skills/{name})
 	UpdateSkill(c *gin.Context, name string, params UpdateSkillParams)
+	// List SOUL history of installed personas
+	// (GET /api/v1/soul-histories)
+	ListSoulHistories(c *gin.Context)
 	// Search session titles and messages in one space
 	// (GET /api/v1/spaces/search)
 	SearchSpace(c *gin.Context, params SearchSpaceParams)
@@ -362,6 +437,19 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(c *gin.Context)
+
+// ListGateways operation middleware
+func (siw *ServerInterfaceWrapper) ListGateways(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListGateways(c)
+}
 
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(c *gin.Context) {
@@ -553,6 +641,8 @@ func (siw *ServerInterfaceWrapper) GetJobSettings(c *gin.Context) {
 
 // PutJobSettings operation middleware
 func (siw *ServerInterfaceWrapper) PutJobSettings(c *gin.Context) {
+
+	c.Set(string(ClientTokenScopes), []string{})
 
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
@@ -842,6 +932,8 @@ func (siw *ServerInterfaceWrapper) UnblockJob(c *gin.Context) {
 // RecoverMcpAfterWake operation middleware
 func (siw *ServerInterfaceWrapper) RecoverMcpAfterWake(c *gin.Context) {
 
+	c.Set(string(ClientTokenScopes), []string{})
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -880,6 +972,8 @@ func (siw *ServerInterfaceWrapper) TestMcpServer(c *gin.Context) {
 		return
 	}
 
+	c.Set(string(ClientTokenScopes), []string{})
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -905,6 +999,8 @@ func (siw *ServerInterfaceWrapper) StartMcpOAuth(c *gin.Context) {
 		return
 	}
 
+	c.Set(string(ClientTokenScopes), []string{})
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -929,6 +1025,8 @@ func (siw *ServerInterfaceWrapper) ReconnectMcpServer(c *gin.Context) {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
 		return
 	}
+
+	c.Set(string(ClientTokenScopes), []string{})
 
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
@@ -1171,6 +1269,8 @@ func (siw *ServerInterfaceWrapper) GetMemoryReembedJob(c *gin.Context) {
 // StartMemoryReembed operation middleware
 func (siw *ServerInterfaceWrapper) StartMemoryReembed(c *gin.Context) {
 
+	c.Set(string(ClientTokenScopes), []string{})
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -1184,6 +1284,8 @@ func (siw *ServerInterfaceWrapper) StartMemoryReembed(c *gin.Context) {
 // CancelMemoryReembed operation middleware
 func (siw *ServerInterfaceWrapper) CancelMemoryReembed(c *gin.Context) {
 
+	c.Set(string(ClientTokenScopes), []string{})
+
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -1196,6 +1298,8 @@ func (siw *ServerInterfaceWrapper) CancelMemoryReembed(c *gin.Context) {
 
 // PreviewMemoryReembed operation middleware
 func (siw *ServerInterfaceWrapper) PreviewMemoryReembed(c *gin.Context) {
+
+	c.Set(string(ClientTokenScopes), []string{})
 
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
@@ -1235,6 +1339,8 @@ func (siw *ServerInterfaceWrapper) GetMemorySettings(c *gin.Context) {
 
 // PutMemorySettings operation middleware
 func (siw *ServerInterfaceWrapper) PutMemorySettings(c *gin.Context) {
+
+	c.Set(string(ClientTokenScopes), []string{})
 
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
@@ -1293,6 +1399,474 @@ func (siw *ServerInterfaceWrapper) LookupModelCatalog(c *gin.Context) {
 	}
 
 	siw.Handler.LookupModelCatalog(c)
+}
+
+// GetOllamaHealth operation middleware
+func (siw *ServerInterfaceWrapper) GetOllamaHealth(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetOllamaHealthParams
+
+	// ------------- Optional query parameter "base_url" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "base_url", c.Request.URL.Query(), &params.BaseUrl, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter base_url: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetOllamaHealth(c, params)
+}
+
+// ListOllamaModels operation middleware
+func (siw *ServerInterfaceWrapper) ListOllamaModels(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOllamaModelsParams
+
+	// ------------- Optional query parameter "base_url" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "base_url", c.Request.URL.Query(), &params.BaseUrl, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter base_url: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListOllamaModels(c, params)
+}
+
+// CancelOllamaPull operation middleware
+func (siw *ServerInterfaceWrapper) CancelOllamaPull(c *gin.Context) {
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CancelOllamaPull(c)
+}
+
+// ListPersonas operation middleware
+func (siw *ServerInterfaceWrapper) ListPersonas(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListPersonas(c)
+}
+
+// SavePersona operation middleware
+func (siw *ServerInterfaceWrapper) SavePersona(c *gin.Context) {
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SavePersona(c)
+}
+
+// DeletePersona operation middleware
+func (siw *ServerInterfaceWrapper) DeletePersona(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeletePersona(c, id)
+}
+
+// GetPersonaAvatar operation middleware
+func (siw *ServerInterfaceWrapper) GetPersonaAvatar(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetPersonaAvatar(c, id)
+}
+
+// InstallPersona operation middleware
+func (siw *ServerInterfaceWrapper) InstallPersona(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.InstallPersona(c, id)
+}
+
+// PatchPersonaPreferences operation middleware
+func (siw *ServerInterfaceWrapper) PatchPersonaPreferences(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PatchPersonaPreferences(c, id)
+}
+
+// ResetPersona operation middleware
+func (siw *ServerInterfaceWrapper) ResetPersona(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ResetPersona(c, id)
+}
+
+// GetPersonaSoul operation middleware
+func (siw *ServerInterfaceWrapper) GetPersonaSoul(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetPersonaSoul(c, id)
+}
+
+// RestoreSoulHistory operation middleware
+func (siw *ServerInterfaceWrapper) RestoreSoulHistory(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "entryId" -------------
+	var entryId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entryId", c.Param("entryId"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter entryId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.RestoreSoulHistory(c, id, entryId)
+}
+
+// GetProviderAuthStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetProviderAuthStatus(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", c.Param("provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter provider: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetProviderAuthStatus(c, provider)
+}
+
+// StartProviderAuthFlow operation middleware
+func (siw *ServerInterfaceWrapper) StartProviderAuthFlow(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", c.Param("provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter provider: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.StartProviderAuthFlow(c, provider)
+}
+
+// GetProviderAuthFlow operation middleware
+func (siw *ServerInterfaceWrapper) GetProviderAuthFlow(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", c.Param("provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter provider: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "flowId" -------------
+	var flowId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "flowId", c.Param("flowId"), &flowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter flowId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetProviderAuthFlow(c, provider, flowId)
+}
+
+// CancelProviderAuthFlow operation middleware
+func (siw *ServerInterfaceWrapper) CancelProviderAuthFlow(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", c.Param("provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter provider: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "flowId" -------------
+	var flowId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "flowId", c.Param("flowId"), &flowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter flowId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CancelProviderAuthFlow(c, provider, flowId)
+}
+
+// SubmitProviderAuthRedirect operation middleware
+func (siw *ServerInterfaceWrapper) SubmitProviderAuthRedirect(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", c.Param("provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter provider: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "flowId" -------------
+	var flowId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "flowId", c.Param("flowId"), &flowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter flowId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SubmitProviderAuthRedirect(c, provider, flowId)
+}
+
+// FetchProviderModels operation middleware
+func (siw *ServerInterfaceWrapper) FetchProviderModels(c *gin.Context) {
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.FetchProviderModels(c)
 }
 
 // ListScheduledJobs operation middleware
@@ -1867,6 +2441,77 @@ func (siw *ServerInterfaceWrapper) AbortSession(c *gin.Context) {
 	siw.Handler.AbortSession(c, id)
 }
 
+// GetRuntimeSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetRuntimeSettings(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetRuntimeSettings(c)
+}
+
+// PatchRuntimeSettings operation middleware
+func (siw *ServerInterfaceWrapper) PatchRuntimeSettings(c *gin.Context) {
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PatchRuntimeSettings(c)
+}
+
+// ExportRuntimeSettings operation middleware
+func (siw *ServerInterfaceWrapper) ExportRuntimeSettings(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ExportRuntimeSettings(c)
+}
+
+// ImportRuntimeSettings operation middleware
+func (siw *ServerInterfaceWrapper) ImportRuntimeSettings(c *gin.Context) {
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ImportRuntimeSettings(c)
+}
+
+// PreviewCursorMcpImport operation middleware
+func (siw *ServerInterfaceWrapper) PreviewCursorMcpImport(c *gin.Context) {
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PreviewCursorMcpImport(c)
+}
+
 // ListSkillDrafts operation middleware
 func (siw *ServerInterfaceWrapper) ListSkillDrafts(c *gin.Context) {
 
@@ -2142,6 +2787,19 @@ func (siw *ServerInterfaceWrapper) UpdateSkill(c *gin.Context) {
 	siw.Handler.UpdateSkill(c, name, params)
 }
 
+// ListSoulHistories operation middleware
+func (siw *ServerInterfaceWrapper) ListSoulHistories(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListSoulHistories(c)
+}
+
 // SearchSpace operation middleware
 func (siw *ServerInterfaceWrapper) SearchSpace(c *gin.Context) {
 
@@ -2187,6 +2845,8 @@ func (siw *ServerInterfaceWrapper) SearchSpace(c *gin.Context) {
 
 // RunStorageBackup operation middleware
 func (siw *ServerInterfaceWrapper) RunStorageBackup(c *gin.Context) {
+
+	c.Set(string(ClientTokenScopes), []string{})
 
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
@@ -3267,6 +3927,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 		ErrorHandler:       errorHandler,
 	}
 
+	router.GET(options.BaseURL+"/api/v1/gateways", wrapper.ListGateways)
 	router.GET(options.BaseURL+"/api/v1/health", wrapper.GetHealth)
 	router.GET(options.BaseURL+"/api/v1/inbox/messages", wrapper.ListInboxMessages)
 	router.POST(options.BaseURL+"/api/v1/inbox/messages/:id/dismissals", wrapper.DismissInboxMessage)
@@ -3310,6 +3971,24 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PUT(options.BaseURL+"/api/v1/memories/settings", wrapper.PutMemorySettings)
 	router.DELETE(options.BaseURL+"/api/v1/memories/:id", wrapper.DeleteMemory)
 	router.POST(options.BaseURL+"/api/v1/models/catalog-lookups", wrapper.LookupModelCatalog)
+	router.GET(options.BaseURL+"/api/v1/ollama/health", wrapper.GetOllamaHealth)
+	router.GET(options.BaseURL+"/api/v1/ollama/models", wrapper.ListOllamaModels)
+	router.POST(options.BaseURL+"/api/v1/ollama/pulls/current/cancellation", wrapper.CancelOllamaPull)
+	router.GET(options.BaseURL+"/api/v1/personas", wrapper.ListPersonas)
+	router.POST(options.BaseURL+"/api/v1/personas", wrapper.SavePersona)
+	router.DELETE(options.BaseURL+"/api/v1/personas/:id", wrapper.DeletePersona)
+	router.GET(options.BaseURL+"/api/v1/personas/:id/avatar", wrapper.GetPersonaAvatar)
+	router.POST(options.BaseURL+"/api/v1/personas/:id/installation", wrapper.InstallPersona)
+	router.PATCH(options.BaseURL+"/api/v1/personas/:id/preferences", wrapper.PatchPersonaPreferences)
+	router.POST(options.BaseURL+"/api/v1/personas/:id/resets", wrapper.ResetPersona)
+	router.GET(options.BaseURL+"/api/v1/personas/:id/soul", wrapper.GetPersonaSoul)
+	router.POST(options.BaseURL+"/api/v1/personas/:id/soul-history/:entryId/restores", wrapper.RestoreSoulHistory)
+	router.GET(options.BaseURL+"/api/v1/provider-auth/:provider", wrapper.GetProviderAuthStatus)
+	router.POST(options.BaseURL+"/api/v1/provider-auth/:provider/flows", wrapper.StartProviderAuthFlow)
+	router.GET(options.BaseURL+"/api/v1/provider-auth/:provider/flows/:flowId", wrapper.GetProviderAuthFlow)
+	router.POST(options.BaseURL+"/api/v1/provider-auth/:provider/flows/:flowId/cancellation", wrapper.CancelProviderAuthFlow)
+	router.POST(options.BaseURL+"/api/v1/provider-auth/:provider/flows/:flowId/redirect", wrapper.SubmitProviderAuthRedirect)
+	router.POST(options.BaseURL+"/api/v1/providers/model-lookups", wrapper.FetchProviderModels)
 	router.GET(options.BaseURL+"/api/v1/scheduled-jobs", wrapper.ListScheduledJobs)
 	router.POST(options.BaseURL+"/api/v1/scheduled-jobs", wrapper.CreateScheduledJob)
 	router.DELETE(options.BaseURL+"/api/v1/scheduled-jobs/:id", wrapper.DeleteScheduledJob)
@@ -3329,6 +4008,11 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.DELETE(options.BaseURL+"/api/v1/sessions/:id/messages", wrapper.ClearSession)
 	router.GET(options.BaseURL+"/api/v1/sessions/:id/messages", wrapper.GetSessionMessages)
 	router.DELETE(options.BaseURL+"/api/v1/sessions/:id/runs/current", wrapper.AbortSession)
+	router.GET(options.BaseURL+"/api/v1/settings", wrapper.GetRuntimeSettings)
+	router.PATCH(options.BaseURL+"/api/v1/settings", wrapper.PatchRuntimeSettings)
+	router.GET(options.BaseURL+"/api/v1/settings/export", wrapper.ExportRuntimeSettings)
+	router.POST(options.BaseURL+"/api/v1/settings/import", wrapper.ImportRuntimeSettings)
+	router.POST(options.BaseURL+"/api/v1/settings/mcp/cursor-imports", wrapper.PreviewCursorMcpImport)
 	router.GET(options.BaseURL+"/api/v1/skill-drafts", wrapper.ListSkillDrafts)
 	router.DELETE(options.BaseURL+"/api/v1/skill-drafts/:name", wrapper.RejectSkillDraft)
 	router.GET(options.BaseURL+"/api/v1/skill-drafts/:name", wrapper.GetSkillDraft)
@@ -3339,6 +4023,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.DELETE(options.BaseURL+"/api/v1/skills/:name", wrapper.DeleteSkill)
 	router.GET(options.BaseURL+"/api/v1/skills/:name", wrapper.GetSkill)
 	router.PUT(options.BaseURL+"/api/v1/skills/:name", wrapper.UpdateSkill)
+	router.GET(options.BaseURL+"/api/v1/soul-histories", wrapper.ListSoulHistories)
 	router.GET(options.BaseURL+"/api/v1/spaces/search", wrapper.SearchSpace)
 	router.POST(options.BaseURL+"/api/v1/storage/backup/runs", wrapper.RunStorageBackup)
 	router.POST(options.BaseURL+"/api/v1/storage/retention/runs", wrapper.RunStorageRetention)
@@ -3390,6 +4075,43 @@ type ForbiddenJSONResponse ErrorResponse
 type InternalErrorJSONResponse ErrorResponse
 
 type NotFoundJSONResponse ErrorResponse
+
+type UnauthorizedJSONResponse ErrorResponse
+
+type ListGatewaysRequestObject struct {
+}
+
+type ListGatewaysResponseObject interface {
+	VisitListGatewaysResponse(w http.ResponseWriter) error
+}
+
+type ListGateways200JSONResponse GatewayList
+
+func (response ListGateways200JSONResponse) VisitListGatewaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGateways500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response ListGateways500JSONResponse) VisitListGatewaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetHealthRequestObject struct {
 }
@@ -3779,6 +4501,20 @@ func (response PutJobSettings400JSONResponse) VisitPutJobSettingsResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutJobSettings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PutJobSettings401JSONResponse) VisitPutJobSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4489,6 +5225,20 @@ func (response RecoverMcpAfterWake202JSONResponse) VisitRecoverMcpAfterWakeRespo
 	return err
 }
 
+type RecoverMcpAfterWake401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RecoverMcpAfterWake401JSONResponse) VisitRecoverMcpAfterWakeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RecoverMcpAfterWake503JSONResponse struct{ InternalErrorJSONResponse }
 
 func (response RecoverMcpAfterWake503JSONResponse) VisitRecoverMcpAfterWakeResponse(w http.ResponseWriter) error {
@@ -4560,6 +5310,20 @@ func (response TestMcpServer200JSONResponse) VisitTestMcpServerResponse(w http.R
 	return err
 }
 
+type TestMcpServer401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response TestMcpServer401JSONResponse) VisitTestMcpServerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type TestMcpServer500JSONResponse struct{ InternalErrorJSONResponse }
 
 func (response TestMcpServer500JSONResponse) VisitTestMcpServerResponse(w http.ResponseWriter) error {
@@ -4624,6 +5388,20 @@ func (response StartMcpOAuth200JSONResponse) VisitStartMcpOAuthResponse(w http.R
 	return err
 }
 
+type StartMcpOAuth401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartMcpOAuth401JSONResponse) VisitStartMcpOAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type StartMcpOAuth500JSONResponse struct{ InternalErrorJSONResponse }
 
 func (response StartMcpOAuth500JSONResponse) VisitStartMcpOAuthResponse(w http.ResponseWriter) error {
@@ -4684,6 +5462,20 @@ func (response ReconnectMcpServer200JSONResponse) VisitReconnectMcpServerRespons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReconnectMcpServer401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ReconnectMcpServer401JSONResponse) VisitReconnectMcpServerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5279,6 +6071,20 @@ func (response StartMemoryReembed400JSONResponse) VisitStartMemoryReembedRespons
 	return err
 }
 
+type StartMemoryReembed401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartMemoryReembed401JSONResponse) VisitStartMemoryReembedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type StartMemoryReembed500JSONResponse struct{ InternalErrorJSONResponse }
 
 func (response StartMemoryReembed500JSONResponse) VisitStartMemoryReembedResponse(w http.ResponseWriter) error {
@@ -5324,6 +6130,20 @@ func (response CancelMemoryReembed200JSONResponse) VisitCancelMemoryReembedRespo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMemoryReembed401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CancelMemoryReembed401JSONResponse) VisitCancelMemoryReembedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5388,6 +6208,20 @@ func (response PreviewMemoryReembed400JSONResponse) VisitPreviewMemoryReembedRes
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewMemoryReembed401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PreviewMemoryReembed401JSONResponse) VisitPreviewMemoryReembedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5541,6 +6375,20 @@ func (response PutMemorySettings400JSONResponse) VisitPutMemorySettingsResponse(
 	return err
 }
 
+type PutMemorySettings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PutMemorySettings401JSONResponse) VisitPutMemorySettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PutMemorySettings500JSONResponse struct{ InternalErrorJSONResponse }
 
 func (response PutMemorySettings500JSONResponse) VisitPutMemorySettingsResponse(w http.ResponseWriter) error {
@@ -5667,6 +6515,1333 @@ func (response LookupModelCatalog400JSONResponse) VisitLookupModelCatalogRespons
 type LookupModelCatalog500JSONResponse struct{ InternalErrorJSONResponse }
 
 func (response LookupModelCatalog500JSONResponse) VisitLookupModelCatalogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOllamaHealthRequestObject struct {
+	Params GetOllamaHealthParams
+}
+
+type GetOllamaHealthResponseObject interface {
+	VisitGetOllamaHealthResponse(w http.ResponseWriter) error
+}
+
+type GetOllamaHealth200JSONResponse OllamaHealth
+
+func (response GetOllamaHealth200JSONResponse) VisitGetOllamaHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOllamaHealth400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetOllamaHealth400JSONResponse) VisitGetOllamaHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOllamaHealth500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetOllamaHealth500JSONResponse) VisitGetOllamaHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOllamaModelsRequestObject struct {
+	Params ListOllamaModelsParams
+}
+
+type ListOllamaModelsResponseObject interface {
+	VisitListOllamaModelsResponse(w http.ResponseWriter) error
+}
+
+type ListOllamaModels200JSONResponse OllamaModelList
+
+func (response ListOllamaModels200JSONResponse) VisitListOllamaModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOllamaModels400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListOllamaModels400JSONResponse) VisitListOllamaModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOllamaModels500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response ListOllamaModels500JSONResponse) VisitListOllamaModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelOllamaPullRequestObject struct {
+}
+
+type CancelOllamaPullResponseObject interface {
+	VisitCancelOllamaPullResponse(w http.ResponseWriter) error
+}
+
+type CancelOllamaPull200JSONResponse OllamaPullCancellation
+
+func (response CancelOllamaPull200JSONResponse) VisitCancelOllamaPullResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelOllamaPull401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CancelOllamaPull401JSONResponse) VisitCancelOllamaPullResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelOllamaPull500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response CancelOllamaPull500JSONResponse) VisitCancelOllamaPullResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPersonasRequestObject struct {
+}
+
+type ListPersonasResponseObject interface {
+	VisitListPersonasResponse(w http.ResponseWriter) error
+}
+
+type ListPersonas200JSONResponse PersonaRoster
+
+func (response ListPersonas200JSONResponse) VisitListPersonasResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPersonas500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response ListPersonas500JSONResponse) VisitListPersonasResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePersonaRequestObject struct {
+	Body *SavePersonaJSONRequestBody
+}
+
+type SavePersonaResponseObject interface {
+	VisitSavePersonaResponse(w http.ResponseWriter) error
+}
+
+type SavePersona200JSONResponse Persona
+
+func (response SavePersona200JSONResponse) VisitSavePersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePersona400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SavePersona400JSONResponse) VisitSavePersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePersona401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SavePersona401JSONResponse) VisitSavePersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePersona404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SavePersona404JSONResponse) VisitSavePersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePersona409JSONResponse struct{ ConflictJSONResponse }
+
+func (response SavePersona409JSONResponse) VisitSavePersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SavePersona500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response SavePersona500JSONResponse) VisitSavePersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePersonaRequestObject struct {
+	Id string `json:"id"`
+}
+
+type DeletePersonaResponseObject interface {
+	VisitDeletePersonaResponse(w http.ResponseWriter) error
+}
+
+type DeletePersona204Response struct {
+}
+
+func (response DeletePersona204Response) VisitDeletePersonaResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeletePersona400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response DeletePersona400JSONResponse) VisitDeletePersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePersona401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response DeletePersona401JSONResponse) VisitDeletePersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePersona404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response DeletePersona404JSONResponse) VisitDeletePersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePersona409JSONResponse struct{ ConflictJSONResponse }
+
+func (response DeletePersona409JSONResponse) VisitDeletePersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePersona500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response DeletePersona500JSONResponse) VisitDeletePersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPersonaAvatarRequestObject struct {
+	Id string `json:"id"`
+}
+
+type GetPersonaAvatarResponseObject interface {
+	VisitGetPersonaAvatarResponse(w http.ResponseWriter) error
+}
+
+type GetPersonaAvatar200JSONResponse PersonaAvatar
+
+func (response GetPersonaAvatar200JSONResponse) VisitGetPersonaAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPersonaAvatar400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetPersonaAvatar400JSONResponse) VisitGetPersonaAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPersonaAvatar404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetPersonaAvatar404JSONResponse) VisitGetPersonaAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPersonaAvatar409JSONResponse struct{ ConflictJSONResponse }
+
+func (response GetPersonaAvatar409JSONResponse) VisitGetPersonaAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPersonaAvatar500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetPersonaAvatar500JSONResponse) VisitGetPersonaAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallPersonaRequestObject struct {
+	Id string `json:"id"`
+}
+
+type InstallPersonaResponseObject interface {
+	VisitInstallPersonaResponse(w http.ResponseWriter) error
+}
+
+type InstallPersona200JSONResponse Persona
+
+func (response InstallPersona200JSONResponse) VisitInstallPersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallPersona400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response InstallPersona400JSONResponse) VisitInstallPersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallPersona401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response InstallPersona401JSONResponse) VisitInstallPersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallPersona404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response InstallPersona404JSONResponse) VisitInstallPersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallPersona409JSONResponse struct{ ConflictJSONResponse }
+
+func (response InstallPersona409JSONResponse) VisitInstallPersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallPersona500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response InstallPersona500JSONResponse) VisitInstallPersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchPersonaPreferencesRequestObject struct {
+	Id   string `json:"id"`
+	Body *PatchPersonaPreferencesJSONRequestBody
+}
+
+type PatchPersonaPreferencesResponseObject interface {
+	VisitPatchPersonaPreferencesResponse(w http.ResponseWriter) error
+}
+
+type PatchPersonaPreferences200JSONResponse PersonaRoster
+
+func (response PatchPersonaPreferences200JSONResponse) VisitPatchPersonaPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchPersonaPreferences400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PatchPersonaPreferences400JSONResponse) VisitPatchPersonaPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchPersonaPreferences401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PatchPersonaPreferences401JSONResponse) VisitPatchPersonaPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchPersonaPreferences404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PatchPersonaPreferences404JSONResponse) VisitPatchPersonaPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchPersonaPreferences409JSONResponse struct{ ConflictJSONResponse }
+
+func (response PatchPersonaPreferences409JSONResponse) VisitPatchPersonaPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchPersonaPreferences500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response PatchPersonaPreferences500JSONResponse) VisitPatchPersonaPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPersonaRequestObject struct {
+	Id string `json:"id"`
+}
+
+type ResetPersonaResponseObject interface {
+	VisitResetPersonaResponse(w http.ResponseWriter) error
+}
+
+type ResetPersona204Response struct {
+}
+
+func (response ResetPersona204Response) VisitResetPersonaResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ResetPersona400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ResetPersona400JSONResponse) VisitResetPersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPersona401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ResetPersona401JSONResponse) VisitResetPersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPersona404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ResetPersona404JSONResponse) VisitResetPersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPersona409JSONResponse struct{ ConflictJSONResponse }
+
+func (response ResetPersona409JSONResponse) VisitResetPersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPersona500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response ResetPersona500JSONResponse) VisitResetPersonaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPersonaSoulRequestObject struct {
+	Id string `json:"id"`
+}
+
+type GetPersonaSoulResponseObject interface {
+	VisitGetPersonaSoulResponse(w http.ResponseWriter) error
+}
+
+type GetPersonaSoul200JSONResponse PersonaSoul
+
+func (response GetPersonaSoul200JSONResponse) VisitGetPersonaSoulResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPersonaSoul400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetPersonaSoul400JSONResponse) VisitGetPersonaSoulResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPersonaSoul404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetPersonaSoul404JSONResponse) VisitGetPersonaSoulResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPersonaSoul409JSONResponse struct{ ConflictJSONResponse }
+
+func (response GetPersonaSoul409JSONResponse) VisitGetPersonaSoulResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPersonaSoul500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetPersonaSoul500JSONResponse) VisitGetPersonaSoulResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreSoulHistoryRequestObject struct {
+	Id      string `json:"id"`
+	EntryId string `json:"entryId"`
+}
+
+type RestoreSoulHistoryResponseObject interface {
+	VisitRestoreSoulHistoryResponse(w http.ResponseWriter) error
+}
+
+type RestoreSoulHistory200JSONResponse Persona
+
+func (response RestoreSoulHistory200JSONResponse) VisitRestoreSoulHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreSoulHistory400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RestoreSoulHistory400JSONResponse) VisitRestoreSoulHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreSoulHistory401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RestoreSoulHistory401JSONResponse) VisitRestoreSoulHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreSoulHistory404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RestoreSoulHistory404JSONResponse) VisitRestoreSoulHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreSoulHistory409JSONResponse struct{ ConflictJSONResponse }
+
+func (response RestoreSoulHistory409JSONResponse) VisitRestoreSoulHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreSoulHistory500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response RestoreSoulHistory500JSONResponse) VisitRestoreSoulHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProviderAuthStatusRequestObject struct {
+	Provider string `json:"provider"`
+}
+
+type GetProviderAuthStatusResponseObject interface {
+	VisitGetProviderAuthStatusResponse(w http.ResponseWriter) error
+}
+
+type GetProviderAuthStatus200JSONResponse ProviderAuthStatus
+
+func (response GetProviderAuthStatus200JSONResponse) VisitGetProviderAuthStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProviderAuthStatus401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetProviderAuthStatus401JSONResponse) VisitGetProviderAuthStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProviderAuthStatus404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetProviderAuthStatus404JSONResponse) VisitGetProviderAuthStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProviderAuthStatus503JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetProviderAuthStatus503JSONResponse) VisitGetProviderAuthStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProviderAuthFlowRequestObject struct {
+	Provider string `json:"provider"`
+	Body     *StartProviderAuthFlowJSONRequestBody
+}
+
+type StartProviderAuthFlowResponseObject interface {
+	VisitStartProviderAuthFlowResponse(w http.ResponseWriter) error
+}
+
+type StartProviderAuthFlow200JSONResponse ProviderAuthFlow
+
+func (response StartProviderAuthFlow200JSONResponse) VisitStartProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProviderAuthFlow400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response StartProviderAuthFlow400JSONResponse) VisitStartProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProviderAuthFlow401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartProviderAuthFlow401JSONResponse) VisitStartProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProviderAuthFlow404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response StartProviderAuthFlow404JSONResponse) VisitStartProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProviderAuthFlow502JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response StartProviderAuthFlow502JSONResponse) VisitStartProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProviderAuthFlow503JSONResponse ErrorResponse
+
+func (response StartProviderAuthFlow503JSONResponse) VisitStartProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProviderAuthFlowRequestObject struct {
+	Provider string `json:"provider"`
+	FlowId   string `json:"flowId"`
+}
+
+type GetProviderAuthFlowResponseObject interface {
+	VisitGetProviderAuthFlowResponse(w http.ResponseWriter) error
+}
+
+type GetProviderAuthFlow200JSONResponse ProviderAuthFlow
+
+func (response GetProviderAuthFlow200JSONResponse) VisitGetProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProviderAuthFlow401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetProviderAuthFlow401JSONResponse) VisitGetProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProviderAuthFlow404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetProviderAuthFlow404JSONResponse) VisitGetProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProviderAuthFlow503JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetProviderAuthFlow503JSONResponse) VisitGetProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelProviderAuthFlowRequestObject struct {
+	Provider string `json:"provider"`
+	FlowId   string `json:"flowId"`
+}
+
+type CancelProviderAuthFlowResponseObject interface {
+	VisitCancelProviderAuthFlowResponse(w http.ResponseWriter) error
+}
+
+type CancelProviderAuthFlow200JSONResponse ProviderAuthFlow
+
+func (response CancelProviderAuthFlow200JSONResponse) VisitCancelProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelProviderAuthFlow401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CancelProviderAuthFlow401JSONResponse) VisitCancelProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelProviderAuthFlow404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CancelProviderAuthFlow404JSONResponse) VisitCancelProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelProviderAuthFlow503JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response CancelProviderAuthFlow503JSONResponse) VisitCancelProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitProviderAuthRedirectRequestObject struct {
+	Provider string `json:"provider"`
+	FlowId   string `json:"flowId"`
+	Body     *SubmitProviderAuthRedirectJSONRequestBody
+}
+
+type SubmitProviderAuthRedirectResponseObject interface {
+	VisitSubmitProviderAuthRedirectResponse(w http.ResponseWriter) error
+}
+
+type SubmitProviderAuthRedirect200JSONResponse ProviderAuthFlow
+
+func (response SubmitProviderAuthRedirect200JSONResponse) VisitSubmitProviderAuthRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitProviderAuthRedirect400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SubmitProviderAuthRedirect400JSONResponse) VisitSubmitProviderAuthRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitProviderAuthRedirect401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SubmitProviderAuthRedirect401JSONResponse) VisitSubmitProviderAuthRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitProviderAuthRedirect404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SubmitProviderAuthRedirect404JSONResponse) VisitSubmitProviderAuthRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitProviderAuthRedirect409JSONResponse struct{ ConflictJSONResponse }
+
+func (response SubmitProviderAuthRedirect409JSONResponse) VisitSubmitProviderAuthRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitProviderAuthRedirect503JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response SubmitProviderAuthRedirect503JSONResponse) VisitSubmitProviderAuthRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FetchProviderModelsRequestObject struct {
+	Body *FetchProviderModelsJSONRequestBody
+}
+
+type FetchProviderModelsResponseObject interface {
+	VisitFetchProviderModelsResponse(w http.ResponseWriter) error
+}
+
+type FetchProviderModels200JSONResponse FetchProviderModelsResponse
+
+func (response FetchProviderModels200JSONResponse) VisitFetchProviderModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FetchProviderModels400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response FetchProviderModels400JSONResponse) VisitFetchProviderModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FetchProviderModels401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response FetchProviderModels401JSONResponse) VisitFetchProviderModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FetchProviderModels500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response FetchProviderModels500JSONResponse) VisitFetchProviderModelsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -6798,6 +8973,296 @@ func (response AbortSession500JSONResponse) VisitAbortSessionResponse(w http.Res
 	return err
 }
 
+type GetRuntimeSettingsRequestObject struct {
+}
+
+type GetRuntimeSettingsResponseObject interface {
+	VisitGetRuntimeSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetRuntimeSettings200JSONResponse RuntimeSettingsSnapshot
+
+func (response GetRuntimeSettings200JSONResponse) VisitGetRuntimeSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRuntimeSettings500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetRuntimeSettings500JSONResponse) VisitGetRuntimeSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchRuntimeSettingsRequestObject struct {
+	Body *PatchRuntimeSettingsJSONRequestBody
+}
+
+type PatchRuntimeSettingsResponseObject interface {
+	VisitPatchRuntimeSettingsResponse(w http.ResponseWriter) error
+}
+
+type PatchRuntimeSettings200JSONResponse RuntimeSettingsResult
+
+func (response PatchRuntimeSettings200JSONResponse) VisitPatchRuntimeSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchRuntimeSettings400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PatchRuntimeSettings400JSONResponse) VisitPatchRuntimeSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchRuntimeSettings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PatchRuntimeSettings401JSONResponse) VisitPatchRuntimeSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchRuntimeSettings409JSONResponse struct{ ConflictJSONResponse }
+
+func (response PatchRuntimeSettings409JSONResponse) VisitPatchRuntimeSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchRuntimeSettings500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response PatchRuntimeSettings500JSONResponse) VisitPatchRuntimeSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportRuntimeSettingsRequestObject struct {
+}
+
+type ExportRuntimeSettingsResponseObject interface {
+	VisitExportRuntimeSettingsResponse(w http.ResponseWriter) error
+}
+
+type ExportRuntimeSettings200JSONResponse RuntimeSettingsExport
+
+func (response ExportRuntimeSettings200JSONResponse) VisitExportRuntimeSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportRuntimeSettings500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response ExportRuntimeSettings500JSONResponse) VisitExportRuntimeSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportRuntimeSettingsRequestObject struct {
+	Body *ImportRuntimeSettingsJSONRequestBody
+}
+
+type ImportRuntimeSettingsResponseObject interface {
+	VisitImportRuntimeSettingsResponse(w http.ResponseWriter) error
+}
+
+type ImportRuntimeSettings200JSONResponse RuntimeSettingsResult
+
+func (response ImportRuntimeSettings200JSONResponse) VisitImportRuntimeSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportRuntimeSettings400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ImportRuntimeSettings400JSONResponse) VisitImportRuntimeSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportRuntimeSettings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ImportRuntimeSettings401JSONResponse) VisitImportRuntimeSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportRuntimeSettings500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response ImportRuntimeSettings500JSONResponse) VisitImportRuntimeSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCursorMcpImportRequestObject struct {
+	Body *PreviewCursorMcpImportJSONRequestBody
+}
+
+type PreviewCursorMcpImportResponseObject interface {
+	VisitPreviewCursorMcpImportResponse(w http.ResponseWriter) error
+}
+
+type PreviewCursorMcpImport200JSONResponse CursorMcpImportResponse
+
+func (response PreviewCursorMcpImport200JSONResponse) VisitPreviewCursorMcpImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCursorMcpImport400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PreviewCursorMcpImport400JSONResponse) VisitPreviewCursorMcpImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCursorMcpImport401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PreviewCursorMcpImport401JSONResponse) VisitPreviewCursorMcpImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCursorMcpImport404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PreviewCursorMcpImport404JSONResponse) VisitPreviewCursorMcpImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCursorMcpImport500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response PreviewCursorMcpImport500JSONResponse) VisitPreviewCursorMcpImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListSkillDraftsRequestObject struct {
 }
 
@@ -7330,6 +9795,41 @@ func (response UpdateSkill500JSONResponse) VisitUpdateSkillResponse(w http.Respo
 	return err
 }
 
+type ListSoulHistoriesRequestObject struct {
+}
+
+type ListSoulHistoriesResponseObject interface {
+	VisitListSoulHistoriesResponse(w http.ResponseWriter) error
+}
+
+type ListSoulHistories200JSONResponse SoulHistoryList
+
+func (response ListSoulHistories200JSONResponse) VisitListSoulHistoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSoulHistories500JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response ListSoulHistories500JSONResponse) VisitListSoulHistoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SearchSpaceRequestObject struct {
 	Params SearchSpaceParams
 }
@@ -7411,6 +9911,20 @@ func (response RunStorageBackup200JSONResponse) VisitRunStorageBackupResponse(w 
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunStorageBackup401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RunStorageBackup401JSONResponse) VisitRunStorageBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -9452,6 +11966,9 @@ func (response PruneWorkspaces500JSONResponse) VisitPruneWorkspacesResponse(w ht
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// List the Discord gateways CometMind supervises
+	// (GET /api/v1/gateways)
+	ListGateways(ctx context.Context, request ListGatewaysRequestObject) (ListGatewaysResponseObject, error)
 	// Check server liveness
 	// (GET /api/v1/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -9581,6 +12098,60 @@ type StrictServerInterface interface {
 	// Resolve catalog limits for model ids
 	// (POST /api/v1/models/catalog-lookups)
 	LookupModelCatalog(ctx context.Context, request LookupModelCatalogRequestObject) (LookupModelCatalogResponseObject, error)
+	// Check a local Ollama daemon
+	// (GET /api/v1/ollama/health)
+	GetOllamaHealth(ctx context.Context, request GetOllamaHealthRequestObject) (GetOllamaHealthResponseObject, error)
+	// List installed Ollama models
+	// (GET /api/v1/ollama/models)
+	ListOllamaModels(ctx context.Context, request ListOllamaModelsRequestObject) (ListOllamaModelsResponseObject, error)
+	// Cancel the running Ollama download
+	// (POST /api/v1/ollama/pulls/current/cancellation)
+	CancelOllamaPull(ctx context.Context, request CancelOllamaPullRequestObject) (CancelOllamaPullResponseObject, error)
+	// List the persona roster and preferences
+	// (GET /api/v1/personas)
+	ListPersonas(ctx context.Context, request ListPersonasRequestObject) (ListPersonasResponseObject, error)
+	// Create or edit a persona profile
+	// (POST /api/v1/personas)
+	SavePersona(ctx context.Context, request SavePersonaRequestObject) (SavePersonaResponseObject, error)
+	// Delete an installed persona and its stored state
+	// (DELETE /api/v1/personas/{id})
+	DeletePersona(ctx context.Context, request DeletePersonaRequestObject) (DeletePersonaResponseObject, error)
+	// Read an uploaded avatar image
+	// (GET /api/v1/personas/{id}/avatar)
+	GetPersonaAvatar(ctx context.Context, request GetPersonaAvatarRequestObject) (GetPersonaAvatarResponseObject, error)
+	// Install a catalog persona with its shipped profile
+	// (POST /api/v1/personas/{id}/installation)
+	InstallPersona(ctx context.Context, request InstallPersonaRequestObject) (InstallPersonaResponseObject, error)
+	// Change some preferences of an installed persona
+	// (PATCH /api/v1/personas/{id}/preferences)
+	PatchPersonaPreferences(ctx context.Context, request PatchPersonaPreferencesRequestObject) (PatchPersonaPreferencesResponseObject, error)
+	// Restore the shipped profile of a built-in persona
+	// (POST /api/v1/personas/{id}/resets)
+	ResetPersona(ctx context.Context, request ResetPersonaRequestObject) (ResetPersonaResponseObject, error)
+	// Read the live SOUL of a space
+	// (GET /api/v1/personas/{id}/soul)
+	GetPersonaSoul(ctx context.Context, request GetPersonaSoulRequestObject) (GetPersonaSoulResponseObject, error)
+	// Make an earlier SOUL version live again
+	// (POST /api/v1/personas/{id}/soul-history/{entryId}/restores)
+	RestoreSoulHistory(ctx context.Context, request RestoreSoulHistoryRequestObject) (RestoreSoulHistoryResponseObject, error)
+	// Report whether a subscription provider is signed in
+	// (GET /api/v1/provider-auth/{provider})
+	GetProviderAuthStatus(ctx context.Context, request GetProviderAuthStatusRequestObject) (GetProviderAuthStatusResponseObject, error)
+	// Start an interactive sign-in
+	// (POST /api/v1/provider-auth/{provider}/flows)
+	StartProviderAuthFlow(ctx context.Context, request StartProviderAuthFlowRequestObject) (StartProviderAuthFlowResponseObject, error)
+	// Poll a sign-in flow
+	// (GET /api/v1/provider-auth/{provider}/flows/{flowId})
+	GetProviderAuthFlow(ctx context.Context, request GetProviderAuthFlowRequestObject) (GetProviderAuthFlowResponseObject, error)
+	// Cancel a sign-in flow
+	// (POST /api/v1/provider-auth/{provider}/flows/{flowId}/cancellation)
+	CancelProviderAuthFlow(ctx context.Context, request CancelProviderAuthFlowRequestObject) (CancelProviderAuthFlowResponseObject, error)
+	// Finish a browser flow with a pasted redirect URL
+	// (POST /api/v1/provider-auth/{provider}/flows/{flowId}/redirect)
+	SubmitProviderAuthRedirect(ctx context.Context, request SubmitProviderAuthRedirectRequestObject) (SubmitProviderAuthRedirectResponseObject, error)
+	// List the models a provider offers
+	// (POST /api/v1/providers/model-lookups)
+	FetchProviderModels(ctx context.Context, request FetchProviderModelsRequestObject) (FetchProviderModelsResponseObject, error)
 	// List scheduled jobs
 	// (GET /api/v1/scheduled-jobs)
 	ListScheduledJobs(ctx context.Context, request ListScheduledJobsRequestObject) (ListScheduledJobsResponseObject, error)
@@ -9638,6 +12209,21 @@ type StrictServerInterface interface {
 	// Abort an in-flight session run
 	// (DELETE /api/v1/sessions/{id}/runs/current)
 	AbortSession(ctx context.Context, request AbortSessionRequestObject) (AbortSessionResponseObject, error)
+	// Read runtime settings with secrets redacted
+	// (GET /api/v1/settings)
+	GetRuntimeSettings(ctx context.Context, request GetRuntimeSettingsRequestObject) (GetRuntimeSettingsResponseObject, error)
+	// Merge a patch into runtime settings and apply it
+	// (PATCH /api/v1/settings)
+	PatchRuntimeSettings(ctx context.Context, request PatchRuntimeSettingsRequestObject) (PatchRuntimeSettingsResponseObject, error)
+	// Export runtime settings without secrets
+	// (GET /api/v1/settings/export)
+	ExportRuntimeSettings(ctx context.Context, request ExportRuntimeSettingsRequestObject) (ExportRuntimeSettingsResponseObject, error)
+	// Replace runtime settings with an exported document
+	// (POST /api/v1/settings/import)
+	ImportRuntimeSettings(ctx context.Context, request ImportRuntimeSettingsRequestObject) (ImportRuntimeSettingsResponseObject, error)
+	// Read MCP servers from the Cursor config on the runtime host
+	// (POST /api/v1/settings/mcp/cursor-imports)
+	PreviewCursorMcpImport(ctx context.Context, request PreviewCursorMcpImportRequestObject) (PreviewCursorMcpImportResponseObject, error)
 	// List pending skill drafts
 	// (GET /api/v1/skill-drafts)
 	ListSkillDrafts(ctx context.Context, request ListSkillDraftsRequestObject) (ListSkillDraftsResponseObject, error)
@@ -9668,6 +12254,9 @@ type StrictServerInterface interface {
 	// Update one discovered Agent Skill SKILL.md in place
 	// (PUT /api/v1/skills/{name})
 	UpdateSkill(ctx context.Context, request UpdateSkillRequestObject) (UpdateSkillResponseObject, error)
+	// List SOUL history of installed personas
+	// (GET /api/v1/soul-histories)
+	ListSoulHistories(ctx context.Context, request ListSoulHistoriesRequestObject) (ListSoulHistoriesResponseObject, error)
 	// Search session titles and messages in one space
 	// (GET /api/v1/spaces/search)
 	SearchSpace(ctx context.Context, request SearchSpaceRequestObject) (SearchSpaceResponseObject, error)
@@ -9845,6 +12434,30 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictGinServerOptions
+}
+
+// ListGateways operation middleware
+func (sh *strictHandler) ListGateways(ctx *gin.Context) {
+	var request ListGatewaysRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ListGateways(ctx, request.(ListGatewaysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListGateways")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ListGatewaysResponseObject); ok {
+		if err := validResponse.VisitListGatewaysResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetHealth operation middleware
@@ -11040,6 +13653,505 @@ func (sh *strictHandler) LookupModelCatalog(ctx *gin.Context) {
 	}
 }
 
+// GetOllamaHealth operation middleware
+func (sh *strictHandler) GetOllamaHealth(ctx *gin.Context, params GetOllamaHealthParams) {
+	var request GetOllamaHealthRequestObject
+
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetOllamaHealth(ctx, request.(GetOllamaHealthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOllamaHealth")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetOllamaHealthResponseObject); ok {
+		if err := validResponse.VisitGetOllamaHealthResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListOllamaModels operation middleware
+func (sh *strictHandler) ListOllamaModels(ctx *gin.Context, params ListOllamaModelsParams) {
+	var request ListOllamaModelsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ListOllamaModels(ctx, request.(ListOllamaModelsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListOllamaModels")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ListOllamaModelsResponseObject); ok {
+		if err := validResponse.VisitListOllamaModelsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelOllamaPull operation middleware
+func (sh *strictHandler) CancelOllamaPull(ctx *gin.Context) {
+	var request CancelOllamaPullRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.CancelOllamaPull(ctx, request.(CancelOllamaPullRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelOllamaPull")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(CancelOllamaPullResponseObject); ok {
+		if err := validResponse.VisitCancelOllamaPullResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPersonas operation middleware
+func (sh *strictHandler) ListPersonas(ctx *gin.Context) {
+	var request ListPersonasRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ListPersonas(ctx, request.(ListPersonasRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPersonas")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ListPersonasResponseObject); ok {
+		if err := validResponse.VisitListPersonasResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SavePersona operation middleware
+func (sh *strictHandler) SavePersona(ctx *gin.Context) {
+	var request SavePersonaRequestObject
+
+	var body SavePersonaJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.SavePersona(ctx, request.(SavePersonaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SavePersona")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(SavePersonaResponseObject); ok {
+		if err := validResponse.VisitSavePersonaResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeletePersona operation middleware
+func (sh *strictHandler) DeletePersona(ctx *gin.Context, id string) {
+	var request DeletePersonaRequestObject
+
+	request.Id = id
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.DeletePersona(ctx, request.(DeletePersonaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeletePersona")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(DeletePersonaResponseObject); ok {
+		if err := validResponse.VisitDeletePersonaResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPersonaAvatar operation middleware
+func (sh *strictHandler) GetPersonaAvatar(ctx *gin.Context, id string) {
+	var request GetPersonaAvatarRequestObject
+
+	request.Id = id
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPersonaAvatar(ctx, request.(GetPersonaAvatarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPersonaAvatar")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetPersonaAvatarResponseObject); ok {
+		if err := validResponse.VisitGetPersonaAvatarResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InstallPersona operation middleware
+func (sh *strictHandler) InstallPersona(ctx *gin.Context, id string) {
+	var request InstallPersonaRequestObject
+
+	request.Id = id
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.InstallPersona(ctx, request.(InstallPersonaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InstallPersona")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(InstallPersonaResponseObject); ok {
+		if err := validResponse.VisitInstallPersonaResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PatchPersonaPreferences operation middleware
+func (sh *strictHandler) PatchPersonaPreferences(ctx *gin.Context, id string) {
+	var request PatchPersonaPreferencesRequestObject
+
+	request.Id = id
+
+	var body PatchPersonaPreferencesJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.PatchPersonaPreferences(ctx, request.(PatchPersonaPreferencesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PatchPersonaPreferences")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PatchPersonaPreferencesResponseObject); ok {
+		if err := validResponse.VisitPatchPersonaPreferencesResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResetPersona operation middleware
+func (sh *strictHandler) ResetPersona(ctx *gin.Context, id string) {
+	var request ResetPersonaRequestObject
+
+	request.Id = id
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ResetPersona(ctx, request.(ResetPersonaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResetPersona")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ResetPersonaResponseObject); ok {
+		if err := validResponse.VisitResetPersonaResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPersonaSoul operation middleware
+func (sh *strictHandler) GetPersonaSoul(ctx *gin.Context, id string) {
+	var request GetPersonaSoulRequestObject
+
+	request.Id = id
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPersonaSoul(ctx, request.(GetPersonaSoulRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPersonaSoul")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetPersonaSoulResponseObject); ok {
+		if err := validResponse.VisitGetPersonaSoulResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreSoulHistory operation middleware
+func (sh *strictHandler) RestoreSoulHistory(ctx *gin.Context, id string, entryId string) {
+	var request RestoreSoulHistoryRequestObject
+
+	request.Id = id
+	request.EntryId = entryId
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.RestoreSoulHistory(ctx, request.(RestoreSoulHistoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreSoulHistory")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(RestoreSoulHistoryResponseObject); ok {
+		if err := validResponse.VisitRestoreSoulHistoryResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProviderAuthStatus operation middleware
+func (sh *strictHandler) GetProviderAuthStatus(ctx *gin.Context, provider string) {
+	var request GetProviderAuthStatusRequestObject
+
+	request.Provider = provider
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetProviderAuthStatus(ctx, request.(GetProviderAuthStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProviderAuthStatus")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetProviderAuthStatusResponseObject); ok {
+		if err := validResponse.VisitGetProviderAuthStatusResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartProviderAuthFlow operation middleware
+func (sh *strictHandler) StartProviderAuthFlow(ctx *gin.Context, provider string) {
+	var request StartProviderAuthFlowRequestObject
+
+	request.Provider = provider
+
+	var body StartProviderAuthFlowJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.StartProviderAuthFlow(ctx, request.(StartProviderAuthFlowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartProviderAuthFlow")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(StartProviderAuthFlowResponseObject); ok {
+		if err := validResponse.VisitStartProviderAuthFlowResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProviderAuthFlow operation middleware
+func (sh *strictHandler) GetProviderAuthFlow(ctx *gin.Context, provider string, flowId string) {
+	var request GetProviderAuthFlowRequestObject
+
+	request.Provider = provider
+	request.FlowId = flowId
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetProviderAuthFlow(ctx, request.(GetProviderAuthFlowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProviderAuthFlow")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetProviderAuthFlowResponseObject); ok {
+		if err := validResponse.VisitGetProviderAuthFlowResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelProviderAuthFlow operation middleware
+func (sh *strictHandler) CancelProviderAuthFlow(ctx *gin.Context, provider string, flowId string) {
+	var request CancelProviderAuthFlowRequestObject
+
+	request.Provider = provider
+	request.FlowId = flowId
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.CancelProviderAuthFlow(ctx, request.(CancelProviderAuthFlowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelProviderAuthFlow")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(CancelProviderAuthFlowResponseObject); ok {
+		if err := validResponse.VisitCancelProviderAuthFlowResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitProviderAuthRedirect operation middleware
+func (sh *strictHandler) SubmitProviderAuthRedirect(ctx *gin.Context, provider string, flowId string) {
+	var request SubmitProviderAuthRedirectRequestObject
+
+	request.Provider = provider
+	request.FlowId = flowId
+
+	var body SubmitProviderAuthRedirectJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.SubmitProviderAuthRedirect(ctx, request.(SubmitProviderAuthRedirectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitProviderAuthRedirect")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(SubmitProviderAuthRedirectResponseObject); ok {
+		if err := validResponse.VisitSubmitProviderAuthRedirectResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FetchProviderModels operation middleware
+func (sh *strictHandler) FetchProviderModels(ctx *gin.Context) {
+	var request FetchProviderModelsRequestObject
+
+	var body FetchProviderModelsJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.FetchProviderModels(ctx, request.(FetchProviderModelsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FetchProviderModels")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(FetchProviderModelsResponseObject); ok {
+		if err := validResponse.VisitFetchProviderModelsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListScheduledJobs operation middleware
 func (sh *strictHandler) ListScheduledJobs(ctx *gin.Context, params ListScheduledJobsParams) {
 	var request ListScheduledJobsRequestObject
@@ -11586,6 +14698,147 @@ func (sh *strictHandler) AbortSession(ctx *gin.Context, id SessionId) {
 	}
 }
 
+// GetRuntimeSettings operation middleware
+func (sh *strictHandler) GetRuntimeSettings(ctx *gin.Context) {
+	var request GetRuntimeSettingsRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetRuntimeSettings(ctx, request.(GetRuntimeSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRuntimeSettings")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetRuntimeSettingsResponseObject); ok {
+		if err := validResponse.VisitGetRuntimeSettingsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PatchRuntimeSettings operation middleware
+func (sh *strictHandler) PatchRuntimeSettings(ctx *gin.Context) {
+	var request PatchRuntimeSettingsRequestObject
+
+	var body PatchRuntimeSettingsJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.PatchRuntimeSettings(ctx, request.(PatchRuntimeSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PatchRuntimeSettings")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PatchRuntimeSettingsResponseObject); ok {
+		if err := validResponse.VisitPatchRuntimeSettingsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportRuntimeSettings operation middleware
+func (sh *strictHandler) ExportRuntimeSettings(ctx *gin.Context) {
+	var request ExportRuntimeSettingsRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ExportRuntimeSettings(ctx, request.(ExportRuntimeSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportRuntimeSettings")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ExportRuntimeSettingsResponseObject); ok {
+		if err := validResponse.VisitExportRuntimeSettingsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ImportRuntimeSettings operation middleware
+func (sh *strictHandler) ImportRuntimeSettings(ctx *gin.Context) {
+	var request ImportRuntimeSettingsRequestObject
+
+	var body ImportRuntimeSettingsJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ImportRuntimeSettings(ctx, request.(ImportRuntimeSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportRuntimeSettings")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ImportRuntimeSettingsResponseObject); ok {
+		if err := validResponse.VisitImportRuntimeSettingsResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewCursorMcpImport operation middleware
+func (sh *strictHandler) PreviewCursorMcpImport(ctx *gin.Context) {
+	var request PreviewCursorMcpImportRequestObject
+
+	var body PreviewCursorMcpImportJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.PreviewCursorMcpImport(ctx, request.(PreviewCursorMcpImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewCursorMcpImport")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(PreviewCursorMcpImportResponseObject); ok {
+		if err := validResponse.VisitPreviewCursorMcpImportResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListSkillDrafts operation middleware
 func (sh *strictHandler) ListSkillDrafts(ctx *gin.Context) {
 	var request ListSkillDraftsRequestObject
@@ -11854,6 +15107,30 @@ func (sh *strictHandler) UpdateSkill(ctx *gin.Context, name string, params Updat
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(UpdateSkillResponseObject); ok {
 		if err := validResponse.VisitUpdateSkillResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSoulHistories operation middleware
+func (sh *strictHandler) ListSoulHistories(ctx *gin.Context) {
+	var request ListSoulHistoriesRequestObject
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.ListSoulHistories(ctx, request.(ListSoulHistoriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSoulHistories")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(ListSoulHistoriesResponseObject); ok {
+		if err := validResponse.VisitListSoulHistoriesResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

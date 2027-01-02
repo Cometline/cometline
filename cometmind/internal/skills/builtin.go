@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 )
 
 //go:embed builtin/*/SKILL.md
@@ -37,7 +39,7 @@ func ensureBuiltinSkills() (string, error) {
 		if err != nil {
 			return err
 		}
-		if existing, err := os.ReadFile(target); err == nil && string(existing) == string(raw) {
+		if existing, err := paths.ReadFile(target); err == nil && string(existing) == string(raw) {
 			return nil
 		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {

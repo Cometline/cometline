@@ -3,7 +3,6 @@ package spaces
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -11,17 +10,7 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/session"
 )
 
-type Reader interface {
-	session.MessageRowsReader
-	GetSession(context.Context, string) (session.Session, error)
-	ListSessionsInSpace(context.Context, string, string) ([]session.Session, error)
-}
-
-type Hit struct {
-	SessionID string `json:"session_id"`
-	Title     string `json:"title"`
-	Excerpt   string `json:"excerpt"`
-}
+type Reader = session.SpaceReader
 
 type MessageHit struct {
 	SessionID string `json:"session_id"`
@@ -53,79 +42,6 @@ const (
 	pageJSONBudget   = session.MaxToolResultPromptRunes
 )
 
-var ErrSpaceMismatch = errors.New("session does not belong to this space")
-
-// Persona resolves chats created before persona stamps were introduced.
-func Persona(sess session.Session) string {
-	if sess.PersonaID == "" {
-		return "minako"
-	}
-	return sess.PersonaID
-}
-
-func IsChat(sess session.Session) bool {
-	return sess.ParentSessionID == "" && sess.Origin != "autonomy" && sess.Origin != "inbox"
-}
-
-// Search uses the caller's persisted persona when available. The desktop can
-// also search a selected persona before opening a chat.
-func Search(ctx context.Context, store Reader, fromID, personaID, query string) ([]Hit, error) {
-	if fromID != "" {
-		from, err := store.GetSession(ctx, fromID)
-		if err != nil {
-			return nil, err
-		}
-		if personaID != "" && personaID != Persona(from) {
-			return nil, ErrSpaceMismatch
-		}
-		personaID = Persona(from)
-	}
-	sessions, err := store.ListSessionsInSpace(ctx, "", personaID)
-	if err != nil {
-		return nil, err
-	}
-	needle := strings.ToLower(query)
-	hits := make([]Hit, 0)
-	for _, sess := range sessions {
-		if sess.ID == fromID || !IsChat(sess) || Persona(sess) != personaID {
-			continue
-		}
-		excerpt := matchExcerpt(sess.Title, needle)
-		if excerpt == "" {
-			rows, err := store.ListMessageRows(ctx, sess.ID)
-			if err != nil {
-				return nil, err
-			}
-			for _, row := range rows {
-				if row.Role != "user" && row.Role != "assistant" {
-					continue
-				}
-				excerpt = matchExcerpt(session.DisplayTextFromStoredContent(row.Content), needle)
-				if excerpt != "" {
-					break
-				}
-			}
-		}
-		if excerpt != "" {
-			hits = append(hits, Hit{SessionID: sess.ID, Title: sess.Title, Excerpt: excerpt})
-		}
-	}
-	return hits, nil
-}
-
-func matchExcerpt(text, needle string) string {
-	lower := strings.ToLower(text)
-	i := strings.Index(lower, needle)
-	if i < 0 {
-		return ""
-	}
-	const padding = 100
-	start := utf8.RuneCountInString(lower[:i])
-	end := start + utf8.RuneCountInString(needle)
-	runes := []rune(text)
-	return string(runes[max(0, start-padding):min(len(runes), end+padding)])
-}
-
 func visibleMessages(ctx context.Context, store Reader, fromID, targetID string) (session.Session, []Message, error) {
 	from, err := store.GetSession(ctx, fromID)
 	if err != nil {
@@ -135,7 +51,7 @@ func visibleMessages(ctx context.Context, store Reader, fromID, targetID string)
 	if err != nil {
 		return session.Session{}, nil, err
 	}
-	if !IsChat(target) || Persona(target) != Persona(from) || target.ID == from.ID {
+	if !target.IsChat() || target.Persona() != from.Persona() || target.ID == from.ID {
 		return session.Session{}, nil, session.ErrSessionNotFound
 	}
 	rows, err := store.ListMessageRows(ctx, target.ID)

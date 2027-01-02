@@ -197,3 +197,14 @@ describe('rewriteKnownHostUrl', () => {
 		);
 	});
 });
+
+describe('stored header secrets', () => {
+	it('keeps a stored secret in its header', () => {
+		const headers = { tavilyApiKey: '__REDACTED__', api_key: '__REDACTED__' };
+		expect(normalizeHttpConnection('https://mcp.example.com/mcp', headers)).toEqual({
+			url: 'https://mcp.example.com/mcp',
+			headers,
+			movedToQuery: []
+		});
+	});
+});

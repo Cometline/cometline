@@ -5,20 +5,16 @@
 	import SubagentPanel from '#lib/features/chat/components/SubagentPanel.svelte';
 	import { TriangleAlert } from '@lucide/svelte';
 	import { getChatTurnContext } from '#lib/features/chat/chat-turn-context.js';
-	import { isTimelineEntryToggleDisabled } from '#lib/features/chat/thinking-attribution.js';
-	import type { ChatItem } from '#lib/stores/chat.svelte.js';
-	import type { TimelineEntry } from '#lib/features/chat/thinking-attribution.js';
+	import type { TimelineEntry } from '#lib/features/chat/thread-layout.js';
 
 	let {
 		entry,
-		assistant,
 		assistantId,
 		nested = false,
 		showThinkingSpinner = false,
 		cycling = false
 	}: {
 		entry: TimelineEntry;
-		assistant: Extract<ChatItem, { type: 'assistant' }>;
 		assistantId: string;
 		nested?: boolean;
 		showThinkingSpinner?: boolean;
@@ -26,12 +22,6 @@
 	} = $props();
 
 	const ctx = $derived(getChatTurnContext());
-	const toggleDisabled = $derived(isTimelineEntryToggleDisabled(entry));
-
-	function thinkingActive(pending?: boolean) {
-		return pending === true;
-	}
-
 	function segmentKey(entry: Extract<TimelineEntry, { kind: 'reasoning' }>) {
 		return `${assistantId}-seg-${entry.segmentIndex}`;
 	}
@@ -42,16 +32,16 @@
 	<ThinkingBlock
 		text={entry.text}
 		pending={entry.pending}
-		expanded={ctx.fold.thinkingExpanded(assistant, key, entry.segmentIndex, entry.pending)}
-		showSpinner={thinkingActive(entry.pending) && showThinkingSpinner}
+		expanded={ctx.fold.thinkingExpanded(key)}
+		showSpinner={entry.pending && showThinkingSpinner}
 		{nested}
-		{toggleDisabled}
-		onToggle={() => ctx.fold.toggleThinking(assistant, key, entry.segmentIndex, entry.pending)}
+		toggleDisabled={entry.toggleDisabled}
+		onToggle={() => ctx.fold.toggleThinking(key)}
 	/>
 {:else if entry.kind === 'memory'}
 	{@const memoryKey = `${assistantId}-memory`}
 	<MemoryCard
-		memories={entry.memories}
+		memories={entry.memory.memories}
 		expanded={ctx.fold.memoryInThinkingExpanded(memoryKey)}
 		{nested}
 		onToggle={() => ctx.fold.toggleMemoryInThinking(memoryKey)}
@@ -63,7 +53,7 @@
 		label={ctx.toolFoldLabel(entry.tool)}
 		expanded={ctx.fold.toolOutputExpanded(entry.tool)}
 		{nested}
-		{toggleDisabled}
+		toggleDisabled={entry.toggleDisabled}
 		onToggle={() => ctx.fold.toggleToolOutput(entry.tool.id)}
 		sessionId={ctx.sessionId}
 		onNotifyAgent={ctx.onNotifyAgent}
@@ -74,7 +64,7 @@
 		item={entry.subagent}
 		expanded={ctx.fold.subagentExpanded(entry.subagent.id)}
 		{nested}
-		{toggleDisabled}
+		toggleDisabled={entry.toggleDisabled}
 		onToggle={() => ctx.fold.toggleSubagent(entry.subagent.id)}
 	/>
 {:else}

@@ -9,7 +9,6 @@ import (
 
 	cometsdk "github.com/Cometline/cometline/comet-sdk"
 	"github.com/Cometline/cometline/cometmind/internal/config"
-	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
 	"github.com/Cometline/cometline/cometmind/internal/usage"
@@ -34,13 +33,11 @@ func TestUsageHandlersSummarySeriesAndEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	engine, err := New(Deps{
-		Config:    config.Defaults(),
-		Sessions:  sessions,
-		Usage:     usageSvc,
-		Runs:      NewRunManager(runstate.New(sqlDB)),
-		NewRunner: func(session.Session, string, session.AgentMode) (Runner, error) { return nil, nil },
-	})
+	engine, err := newTestServer(sqlDB, Deps{
+		Config:   config.Defaults(),
+		Sessions: sessions,
+		Usage:    usageSvc,
+	}, func(session.Session, string, session.AgentMode) (Runner, error) { return nil, nil })
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,12 +9,9 @@
 		waitForAnimationEnd,
 		waitForSelector
 	} from '#lib/features/chat/first-turn-flight.js';
-	import { settingsStore } from '#lib/stores/settings.svelte.js';
-	import { resolvePersona, personaAvatarToken } from '#lib/personas/index.js';
-	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+	import { personaRoster } from '#lib/personas/roster.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import { DEFAULT_FACE_EXPRESSION, faceExpressionForAction } from '#lib/personas/face-action.js';
-	import { resolveAvatarToken } from '#lib/personas/face-token.js';
 	import type { ImageAttachment } from '#lib/types.js';
 
 	interface Props {
@@ -46,17 +43,7 @@
 	let active = $state(false);
 	let avatarFlightElement = $state<HTMLDivElement | null>(null);
 	let avatarFlightStyle = $state('');
-	let resolvedPersona = $derived(
-		resolvePersona(
-			settingsStore.settings.app.personaId,
-			settingsStore.settings.app.personas.custom
-		)
-	);
-	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona));
-	let avatarToken = $derived(
-		personaAvatarToken(resolvedPersona, settingsStore.settings.app.personas.custom)
-	);
-	let face = $derived(resolveAvatarToken(avatarToken, resolvedPersona.id).kind !== 'image');
+	let face = $derived(!personaRoster.current.hasImageAvatar);
 	let showAvatarFlight = $state(false);
 	let avatarExpression = $state(DEFAULT_FACE_EXPRESSION);
 
@@ -196,9 +183,9 @@
 		style={avatarFlightStyle}
 	>
 		<PersonaMark
-			{avatarSrc}
-			{avatarToken}
-			seed={resolvedPersona.id}
+			avatarSrc={personaRoster.current.avatarSrc}
+			avatarToken={personaRoster.current.avatarToken}
+			seed={personaRoster.current.id}
 			expression={avatarExpression}
 			animated
 			follow

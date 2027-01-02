@@ -113,8 +113,7 @@
 	color: var(--text-muted);
 }
 
-.settings-section > .settings-persistence-hint,
-.gateway-runtime > .settings-persistence-hint {
+.settings-section > .settings-persistence-hint {
 	margin-top: var(--space-10);
 }
 
@@ -247,12 +246,12 @@
 	color: var(--text-main);
 }
 
-.settings-panel-frame
+:is(.settings-panel-frame, .setup-wizard-fields)
 	input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']):not(
 		.settings-search-input
 	),
-.settings-panel-frame select,
-.settings-panel-frame textarea {
+:is(.settings-panel-frame, .setup-wizard-fields) select,
+:is(.settings-panel-frame, .setup-wizard-fields) textarea {
 	width: 100%;
 	border: 1px solid var(--border-soft);
 	border-radius: var(--radius-11);
@@ -264,19 +263,19 @@
 	outline: none;
 }
 
-.settings-panel-frame
+:is(.settings-panel-frame, .setup-wizard-fields)
 	input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']):not(
 		.settings-search-input
 	):focus,
-.settings-panel-frame select:focus,
-.settings-panel-frame textarea:focus,
+:is(.settings-panel-frame, .setup-wizard-fields) select:focus,
+:is(.settings-panel-frame, .setup-wizard-fields) textarea:focus,
 .settings-panel-frame .color-field input[type='color']:focus,
 .settings-panel-frame .settings-search:focus-within {
 	border-color: var(--accent-alpha-35);
 	box-shadow: 0 0 0 3px var(--accent-alpha-10);
 }
 
-.settings-panel-frame select {
+:is(.settings-panel-frame, .setup-wizard-fields) select {
 	--settings-select-chevron-color: var(--text-muted);
 
 	appearance: none;
@@ -291,11 +290,11 @@
 	padding-right: 42px;
 }
 
-.settings-panel-frame
+:is(.settings-panel-frame, .setup-wizard-fields)
 	input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']):not(
 		.settings-search-input
 	):disabled,
-.settings-panel-frame select:disabled {
+:is(.settings-panel-frame, .setup-wizard-fields) select:disabled {
 	--settings-select-chevron-color: var(--slate-alpha-82);
 
 	border-color: var(--muted-alpha-32);
@@ -845,7 +844,7 @@ fieldset.settings-fields {
 	padding-top: var(--space-16);
 	border-top: 1px solid var(--border-soft);
 }
-.settings-section:is(.orb-soul-history, .orb-soul-review) {
+.settings-section.orb-soul-history {
 	margin-top: var(--space-1rem);
 }
 .settings-field.compact input {
@@ -1223,4 +1222,136 @@ fieldset.settings-fields {
 .settings-panel-frame .color-field input[type='color']:disabled {
 	cursor: not-allowed;
 	opacity: 0.56;
+}
+
+/* Setup wizard */
+.setup-wizard-layer {
+	z-index: 85;
+}
+
+.setup-wizard-layer .setup-wizard-fields {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-14);
+}
+
+.setup-wizard-layer .setup-wizard-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-8);
+}
+
+.setup-wizard-layer .setup-wizard-inline {
+	display: flex;
+	align-items: stretch;
+	gap: var(--space-8);
+	min-width: 0;
+}
+
+.setup-wizard-layer .setup-wizard-inline > input {
+	flex: 1;
+	min-width: 0;
+}
+
+.setup-wizard-layer .setup-wizard-inline > .settings-action {
+	flex: none;
+}
+
+.setup-wizard-layer .settings-action.small {
+	padding: var(--space-5) var(--space-10);
+	font-size: 11px;
+}
+
+.setup-wizard-layer .setup-wizard-choice {
+	display: flex;
+	align-items: center;
+	gap: var(--space-10);
+	width: 100%;
+	min-width: 0;
+	padding: var(--space-10) var(--space-12);
+	border: 1px solid var(--border-soft);
+	border-radius: var(--radius-12);
+	background: var(--surface-alpha-55);
+	color: var(--text-main);
+	font: inherit;
+	text-align: left;
+	transition: var(--settings-control-transition);
+}
+
+.setup-wizard-layer .setup-wizard-choice:hover {
+	border-color: var(--accent-alpha-30);
+}
+
+.setup-wizard-layer .setup-wizard-choice.selected {
+	border-color: var(--accent-alpha-40);
+	background: var(--accent-alpha-6);
+	box-shadow: 0 0 0 3px var(--accent-alpha-8);
+}
+
+.setup-wizard-layer .setup-wizard-choice-copy {
+	display: grid;
+	flex: 1;
+	gap: var(--space-2);
+	min-width: 0;
+}
+
+.setup-wizard-layer .setup-wizard-choice-copy strong {
+	font-size: 13px;
+	font-weight: 650;
+}
+
+.setup-wizard-layer .setup-wizard-choice-copy small {
+	font-size: 11px;
+	line-height: 1.4;
+	color: var(--text-muted);
+}
+
+.setup-wizard-layer .setup-wizard-check {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 18px;
+	height: 18px;
+	border: 1px solid var(--ink-alpha-16);
+	border-radius: var(--radius-circle);
+	color: var(--panel-bg);
+}
+
+.setup-wizard-layer .setup-wizard-check svg {
+	visibility: hidden;
+}
+
+.setup-wizard-layer .selected .setup-wizard-check {
+	border-color: var(--accent);
+	background: var(--accent);
+}
+
+.setup-wizard-layer .selected .setup-wizard-check svg {
+	visibility: visible;
+}
+
+.setup-wizard-layer .setup-wizard-step {
+	flex: 1;
+	height: 14px;
+	padding: var(--space-5) 0;
+	border: 0;
+	background: transparent;
+}
+
+.setup-wizard-layer .setup-wizard-step span {
+	display: block;
+	height: 4px;
+	border-radius: var(--radius-pill);
+	background: var(--ink-alpha-10);
+	transition: background var(--duration-medium) var(--ease-smooth);
+}
+
+.setup-wizard-layer .setup-wizard-step.reached span {
+	background: var(--accent);
+}
+
+.setup-wizard-layer button.setup-wizard-step:disabled {
+	opacity: 1;
+	cursor: default;
 }

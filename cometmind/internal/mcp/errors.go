@@ -7,6 +7,8 @@ import (
 	"net"
 	"os/exec"
 	"strings"
+
+	"github.com/Cometline/cometline/cometmind/internal/settingsapply"
 )
 
 // ConnectErrorCode classifies a failed MCP connect / handshake / auth step so
@@ -37,7 +39,7 @@ func (e *ConnectError) Error() string {
 		return ""
 	}
 	if e.wrapped != nil {
-		return e.wrapped.Error()
+		return settingsapply.RedactURLSecretsInText(e.wrapped.Error())
 	}
 	return e.Hint
 }

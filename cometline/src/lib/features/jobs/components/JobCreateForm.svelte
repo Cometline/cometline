@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsButton from '#lib/features/settings/components/SettingsButton.svelte';
 	import WorkspacePathField from '#lib/components/WorkspacePathField.svelte';
 
 	let {
@@ -53,9 +54,9 @@
 		<WorkspacePathField bind:value={workspacePath} />
 	</div>
 	<div class="job-create-actions">
-		<button type="submit" class="primary" disabled={saving || !description.trim()}>
+		<SettingsButton type="submit" variant="primary" disabled={saving || !description.trim()}>
 			{submitLabel}
-		</button>
+		</SettingsButton>
 	</div>
 </form>
 

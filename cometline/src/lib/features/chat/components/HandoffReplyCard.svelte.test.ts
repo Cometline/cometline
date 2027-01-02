@@ -8,17 +8,18 @@ const { switchSpace } = vi.hoisted(() => ({
 }));
 
 vi.mock('#lib/actions/switch-space.js', () => ({ switchSpace }));
-vi.mock('#lib/stores/settings.svelte.js', () => ({
-	settingsStore: {
-		settings: {
-			app: {
-				personas: {
-					custom: [{ id: 'kitty', name: 'Kitty', avatarToken: '', avatarPath: '' }]
+vi.mock('#lib/stores/settings.svelte.js', async () => {
+	const { rosterWith } = await import('#lib/personas/roster.test-helper.js');
+	return {
+		settingsStore: {
+			settings: {
+				app: {
+					personas: rosterWith([{ id: 'kitty', name: 'Kitty' }])
 				}
 			}
 		}
-	}
-}));
+	};
+});
 
 const handoff: HandoffReply = {
 	id: 'handoff',
@@ -40,6 +41,15 @@ describe('handoff reply card', () => {
 		expect(mark?.getAttribute('src') ?? 'face').not.toBe('');
 		expect(screen.queryByText('merged the PR')).toBeNull();
 		expect(switchSpace).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['minako', 'Minako'],
+		['ghost', 'ghost']
+	])('names %s as %s and still draws an avatar', (personaId, name) => {
+		const { container } = render(Card, { handoff: { ...handoff, personaId } });
+		expect(screen.getByRole('button', { name: `Open conversation with ${name}` })).toBeTruthy();
+		expect(container.querySelector('svg')).toBeTruthy();
 	});
 
 	it.each(['completed', 'failed', 'cancelled'] as const)(

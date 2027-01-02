@@ -23,7 +23,13 @@
 	} = $props();
 </script>
 
-<button class="model-row" class:enabled {onclick} transition:fly={{ y: 4, duration: 100 }}>
+<button
+	class="model-row"
+	class:enabled
+	aria-pressed={enabled}
+	{onclick}
+	transition:fly={{ y: 4, duration: 100 }}
+>
 	<span class="model-row-copy">
 		<span class="model-row-title">
 			<strong>{model}</strong>

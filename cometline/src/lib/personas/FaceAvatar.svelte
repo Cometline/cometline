@@ -40,6 +40,11 @@
 	const color = $derived(faceColor(spec.color));
 	const texture = $derived(faceTexture(color.id));
 	const target = $derived(faceTarget(shape.id, expression, active));
+	// Props read through a changing parent object notify even when equal.
+	// Restarting the motion each time would stack nudges on the parked spring.
+	const motionSeed = $derived(seed);
+	const motionOn = $derived(animated);
+	const gazeOn = $derived(animated && follow);
 
 	let live = $state.raw<FaceFrame>();
 	let gazePose = $state<GazePose>({ x: 0, y: 0, ex: 0, ey: 0 });
@@ -56,8 +61,8 @@
 	});
 
 	function motion(root: SVGSVGElement) {
-		if (!animated) return;
-		const key = seed;
+		if (!motionOn) return;
+		const key = motionSeed;
 		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 		const springs = createFaceMotion(
 			untrack(() => target),
@@ -148,7 +153,7 @@
 	}
 
 	function gaze(svg: SVGSVGElement) {
-		if (!animated || !follow) return;
+		if (!gazeOn) return;
 		return trackFaceGaze(svg, (next) => {
 			gazePose = next;
 		});
@@ -230,8 +235,15 @@
 		transform-style: preserve-3d;
 	}
 
+	/* Scripted scenes, such as the intro, steer the eyes from outside. */
+	.gaze {
+		translate: var(--face-look-x, 0px) 0;
+	}
+
 	.eyes {
 		fill: none;
+		transform: scaleY(var(--face-eyes-open, 1));
+		opacity: clamp(0, calc(var(--face-eyes-open, 1) * 20), 1);
 	}
 
 	.eyes,

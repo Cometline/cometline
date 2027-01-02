@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 )
 
 // ErrSkillNotEditable is returned when SKILL.md cannot be updated in place.
@@ -55,7 +57,8 @@ func SkillCapabilities(skill Skill) (Capabilities, error) {
 	return caps, nil
 }
 
-// ExportSkill zips a skill directory (resolved through symlinks).
+// ExportSkill zips the regular files of a skill directory. The directory
+// itself may be a symlink; links inside it are left out.
 func ExportSkill(skill Skill) ([]byte, error) {
 	root, err := filepath.EvalSymlinks(skill.Path)
 	if err != nil {
@@ -76,23 +79,31 @@ func ExportSkill(skill Skill) ([]byte, error) {
 			return walkErr
 		}
 		if d.IsDir() {
+			if paths.InPrivateDir(path) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() {
 			return nil
 		}
 		rel, err := filepath.Rel(root, path)
 		if err != nil {
 			return err
 		}
-		rel = filepath.ToSlash(rel)
-		w, err := zw.Create(rel)
+		f, err := paths.OpenNoFollow(path)
+		if errors.Is(err, paths.ErrPrivate) || errors.Is(err, paths.ErrNotRegular) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
-		f, err := os.Open(path)
+		defer f.Close()
+		w, err := zw.Create(filepath.ToSlash(rel))
 		if err != nil {
 			return err
 		}
 		_, err = io.Copy(w, f)
-		f.Close()
 		return err
 	})
 	if err != nil {
@@ -184,7 +195,7 @@ func WriteSkill(name, content string, overwrite bool) error {
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
-	} else if existing, err := os.ReadFile(skillPath); err == nil {
+	} else if existing, err := paths.ReadFile(skillPath); err == nil {
 		content, err = preserveSelfImprovementOrigin(string(existing), content)
 		if err != nil {
 			return err

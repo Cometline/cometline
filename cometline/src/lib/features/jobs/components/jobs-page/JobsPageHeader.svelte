@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsButton from '#lib/features/settings/components/SettingsButton.svelte';
 	import { RefreshCw } from '@lucide/svelte';
 	import type { JobsStatusFilter, JobsView } from '#lib/features/jobs/jobs-page.svelte.js';
 
@@ -70,16 +71,15 @@
 				{/each}
 			</div>
 		{/if}
-		<button
-			type="button"
-			class="secondary icon-only"
+		<SettingsButton
+			class="icon-only"
 			aria-label="Refresh jobs"
 			title="Refresh"
 			disabled={loading || refreshing}
 			onclick={onRefresh}
 		>
 			<RefreshCw size={14} class={refreshing ? 'spin' : ''} />
-		</button>
+		</SettingsButton>
 	</div>
 </header>
 

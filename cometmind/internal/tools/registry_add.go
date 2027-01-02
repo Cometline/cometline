@@ -114,13 +114,13 @@ func (r *Registry) addServiceTools(workspaceRoot string, surface ToolSurface, op
 	if surface.Spaces && opt.SpaceSessions != nil && opt.SessionID != "" {
 		r.Add(spaces.SearchSpace{Sessions: opt.SpaceSessions, SessionID: opt.SessionID})
 		r.Add(spaces.ReadSpaceSession{Sessions: opt.SpaceSessions, SessionID: opt.SessionID})
-		r.Add(spaces.HandoffSpace{SessionID: opt.SessionID, Handoff: opt.Handoff})
-		if sess, err := opt.SpaceSessions.GetSession(context.Background(), opt.SessionID); err == nil && spaces.IsChat(sess) {
-			if spaces.Persona(sess) == "orb" {
-				r.Add(spaces.SavePersona{Sessions: opt.SpaceSessions, SessionID: opt.SessionID})
-			}
-			if spaces.Persona(sess) != "" {
-				r.Add(spaces.ProposeSoulUpdate{Sessions: opt.SpaceSessions, SessionID: opt.SessionID})
+		if opt.Handoff != nil {
+			r.Add(spaces.HandoffSpace{SessionID: opt.SessionID, Handoff: opt.Handoff})
+		}
+		if opt.Personas != nil {
+			ctx := context.Background()
+			if sess, err := opt.SpaceSessions.GetSession(ctx, opt.SessionID); err == nil && sess.IsChat() && opt.Personas.Installed(ctx, sess.Persona()) {
+				r.Add(spaces.SavePersona{Sessions: opt.SpaceSessions, SessionID: opt.SessionID, Personas: opt.Personas})
 			}
 		}
 	}
@@ -136,6 +136,9 @@ func (r *Registry) addServiceTools(workspaceRoot string, surface ToolSurface, op
 		AddSettingsTools(r.Add, opt.SettingsRuntime)
 	}
 	r.addGenerateTools(surface, opt)
+	if surface.Artifact {
+		r.Add(interacttool.RenderArtifact{})
+	}
 	interacttool.Register(r.Add, opt.Todos, opt.Questions)
 	if surface.Inbox && opt.Inbox != nil {
 		RegisterInboxLeaveTool(r, InboxDeps{

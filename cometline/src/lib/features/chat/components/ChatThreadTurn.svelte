@@ -1,20 +1,8 @@
 <script lang="ts">
 	import type { Action } from 'svelte/action';
-	import type { ChatItem } from '#lib/stores/chat.svelte.js';
 	import { usageText } from '#lib/features/chat/thread-format.js';
-	import { pinnedJobProposalToolIds } from '#lib/features/chat/thinking-attribution.js';
-	import { parseHandoffReply } from '#lib/features/chat/parse-handoff-reply.js';
 	import type { AssistantStackContext } from '#lib/features/chat/assistant-stack-props.js';
-	import {
-		hideAssistantAvatarForFirstTurn,
-		showAssistantActivitySpinner,
-		showAssistantRow as isAssistantRowVisible,
-		showFirstTurnAvatarSlot,
-		firstAssistantInNormalList as shouldShowAssistantInNormalList,
-		type ThreadVisibilityContext
-	} from '#lib/features/chat/thread-visibility.js';
-	import { startsSpeakerRun } from '#lib/features/chat/thread-view-helpers.js';
-	import { isFollowUpUserMessage } from '#lib/features/chat/thread-turns.js';
+	import type { LayoutTurn } from '#lib/features/chat/thread-layout.js';
 	import type { VisibleTurnEntry } from '#lib/features/chat/thread-virtual.svelte.js';
 	import FirstTurnAssistantSlot from '#lib/features/chat/components/FirstTurnAssistantSlot.svelte';
 	import UserMessageRow from '#lib/features/chat/components/UserMessageRow.svelte';
@@ -23,18 +11,18 @@
 	import ToolMessageRow from '#lib/features/chat/components/ToolMessageRow.svelte';
 	import SubagentMessageRow from '#lib/features/chat/components/SubagentMessageRow.svelte';
 	import ErrorEventRow from '#lib/features/chat/components/ErrorEventRow.svelte';
+	import HandoffReplyCard from '#lib/features/chat/components/HandoffReplyCard.svelte';
 	import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
 	import type { FaceExpressionId } from '#lib/personas/face-token.js';
 
 	let {
 		entry,
+		turn,
 		avatarSrc = '',
 		avatarToken = '',
 		seed = '',
 		expression = DEFAULT_FACE_EXPRESSION,
-		visibilityContext,
 		stackContext,
-		lastUserId,
 		memoryCycleTick,
 		activePinnedUserId,
 		activeTurnMinHeight,
@@ -42,13 +30,12 @@
 		onTurnMeasured
 	}: {
 		entry: VisibleTurnEntry;
+		turn: LayoutTurn;
 		avatarSrc?: string;
 		avatarToken?: string;
 		seed?: string;
 		expression?: FaceExpressionId;
-		visibilityContext: ThreadVisibilityContext;
 		stackContext: AssistantStackContext;
-		lastUserId: string | null;
 		memoryCycleTick: number;
 		activePinnedUserId: string | null;
 		activeTurnMinHeight: number;
@@ -59,23 +46,7 @@
 		onTurnMeasured: (id: string, height: number) => void;
 	} = $props();
 
-	const turn = $derived(entry.item);
 	const isActiveTurn = $derived(activePinnedUserId === turn.id);
-	const thinking = $derived(visibilityContext.thinkingForAssistant);
-	const firstAssistantId = $derived(visibilityContext.firstAssistantItem?.id ?? null);
-	const embeddedPinnedJobIds = $derived(pinnedJobProposalToolIds(visibilityContext.threadItems));
-
-	function showAssistantRow(item: Extract<ChatItem, { type: 'assistant' }>) {
-		return isAssistantRowVisible(item, visibilityContext);
-	}
-
-	function showActivitySpinner(item: Extract<ChatItem, { type: 'assistant' }>) {
-		return showAssistantActivitySpinner(
-			item,
-			visibilityContext.streamingAssistantId,
-			visibilityContext.sessionStreaming
-		);
-	}
 </script>
 
 <div
@@ -89,58 +60,42 @@
 		<UserMessageRow
 			item={turn.user}
 			{avatarSrc}
-			continuationRow={!startsSpeakerRun(
-				visibilityContext.threadItems,
-				turn.userIndex,
-				'user'
-			)}
 			copiedId={stackContext.copiedId}
 			onCopyMessage={stackContext.onCopyMessage}
-			flyOnReveal={isFollowUpUserMessage(visibilityContext.threadItems, turn.user.id)}
+			flyOnReveal={turn.followUp}
 		/>
-		{#if showFirstTurnAvatarSlot(visibilityContext) && turn.user.id === visibilityContext.firstUserId}
+		{#if turn.slot}
 			<FirstTurnAssistantSlot
+				slot={turn.slot}
 				{avatarSrc}
 				{avatarToken}
 				{seed}
 				{expression}
-				firstTurnHandoffPending={visibilityContext.firstTurnHandoffPending}
-				firstAssistantItem={visibilityContext.firstAssistantItem}
-				sessionStreaming={visibilityContext.sessionStreaming}
 				{stackContext}
-				{showAssistantRow}
-				{showActivitySpinner}
-				flightPlaceholder={!firstAssistantId}
-				ariaHidden={!firstAssistantId}
 			/>
 		{/if}
 	{/if}
-	{#each turn.items as { item, index } (item.id)}
-		{#if item.type === 'assistant' && showAssistantRow(item) && shouldShowAssistantInNormalList(item, visibilityContext)}
-			<AssistantMessageRow
-				{item}
-				active={visibilityContext.sessionStreaming && turn.id === lastUserId}
-				threadItems={visibilityContext.threadItems}
-				{index}
-				{avatarSrc}
-				{avatarToken}
-				{seed}
-				{expression}
-				{stackContext}
-				{showActivitySpinner}
-				hideAvatarForFirstTurn={hideAssistantAvatarForFirstTurn(
-					item,
-					visibilityContext.firstTurnHandoffPending,
-					visibilityContext.firstAssistantRowId
-				)}
-				deferMarkdown={entry.skipHydrationMarkdown &&
-					item.id !== visibilityContext.streamingAssistantId}
-			/>
-		{:else if item.type === 'tool' && !thinking.toolIdsInBuffer.has(item.id) && !embeddedPinnedJobIds.has(item.id) && !parseHandoffReply(item)}
+	{#each turn.rows as row (row.id)}
+		{#if row.kind === 'assistant'}
+			{#if row.visible}
+				<AssistantMessageRow
+					{row}
+					{avatarSrc}
+					{avatarToken}
+					{seed}
+					{expression}
+					{stackContext}
+					deferMarkdown={entry.skipHydrationMarkdown && !row.assistant.streaming}
+				/>
+			{/if}
+		{:else if row.kind === 'handoff'}
+			<div class="handoff-row">
+				<HandoffReplyCard handoff={row.reply} />
+			</div>
+		{:else if row.item.type === 'tool'}
 			<ToolMessageRow
-				{item}
-				threadItems={visibilityContext.threadItems}
-				{index}
+				item={row.item}
+				continuationRow={row.continuation}
 				{avatarSrc}
 				sessionId={stackContext.sessionId}
 				toolFoldLabel={stackContext.toolFoldLabel}
@@ -148,23 +103,22 @@
 				onNotifyAgent={stackContext.onNotifyAgent}
 				onStartJob={stackContext.onStartJob}
 			/>
-		{:else if item.type === 'subagent' && !thinking.subagentIdsInBuffer.has(item.id)}
+		{:else if row.item.type === 'subagent'}
 			<SubagentMessageRow
-				{item}
-				threadItems={visibilityContext.threadItems}
-				{index}
+				item={row.item}
+				continuationRow={row.continuation}
 				{avatarSrc}
 				fold={stackContext.fold}
 			/>
-		{:else if item.type === 'memory' && !thinking.memoryIdsInBuffer.has(item.id)}
-			<MemoryEventRow {item} {memoryCycleTick} />
-		{:else if item.type === 'status'}
-			<div class="status">{usageText(item)}</div>
-		{:else if item.type === 'error' && !thinking.errorIdsInBuffer.has(item.id)}
-			<ErrorEventRow {item} />
+		{:else if row.item.type === 'memory'}
+			<MemoryEventRow item={row.item} {memoryCycleTick} />
+		{:else if row.item.type === 'status'}
+			<div class="status">{usageText(row.item)}</div>
+		{:else if row.item.type === 'error'}
+			<ErrorEventRow item={row.item} />
 		{/if}
 	{/each}
-	{#if turn.id === lastUserId}
+	{#if turn.latest}
 		<div class="thread-latest-sentinel" data-thread-latest-sentinel aria-hidden="true"></div>
 	{/if}
 </div>
@@ -191,6 +145,10 @@
 		width: 1px;
 		height: 1px;
 		pointer-events: none;
+	}
+
+	.handoff-row {
+		align-self: center;
 	}
 
 	.status {

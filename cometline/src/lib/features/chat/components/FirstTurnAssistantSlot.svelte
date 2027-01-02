@@ -1,50 +1,35 @@
 <script lang="ts">
 	import { assistantThinkingWait } from '#lib/features/chat/thread-format.js';
 	import type { AssistantStackContext } from '#lib/features/chat/assistant-stack-props.js';
-	import { assistantStackBindings } from '#lib/features/chat/assistant-stack-props.js';
+	import type { FirstTurnSlot } from '#lib/features/chat/thread-layout.js';
 	import AssistantStack from '#lib/features/chat/components/AssistantStack.svelte';
 	import AssistantThinkingWait from '#lib/features/chat/components/AssistantThinkingWait.svelte';
 	import ThreadAvatar from '#lib/features/chat/components/ThreadAvatar.svelte';
 	import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
-	import type { ChatItem } from '#lib/stores/chat.svelte.js';
 	import type { FaceExpressionId } from '#lib/personas/face-token.js';
 
-	type AssistantItem = Extract<ChatItem, { type: 'assistant' }>;
-
 	let {
+		slot,
 		avatarSrc,
 		avatarToken = '',
 		seed = '',
 		expression = DEFAULT_FACE_EXPRESSION,
-		firstTurnHandoffPending,
-		firstAssistantItem,
-		sessionStreaming,
-		stackContext,
-		showAssistantRow,
-		showActivitySpinner,
-		flightPlaceholder = false,
-		ariaHidden = false
+		stackContext
 	}: {
+		slot: FirstTurnSlot;
 		avatarSrc: string;
 		avatarToken?: string;
 		seed?: string;
 		expression?: FaceExpressionId;
-		firstTurnHandoffPending: boolean;
-		firstAssistantItem: AssistantItem | undefined;
-		sessionStreaming: boolean;
 		stackContext: AssistantStackContext;
-		showAssistantRow: (item: AssistantItem) => boolean;
-		showActivitySpinner: (item: AssistantItem) => boolean;
-		flightPlaceholder?: boolean;
-		ariaHidden?: boolean;
 	} = $props();
 
-	const hideDestination = $derived(firstTurnHandoffPending);
+	const wait = $derived(assistantThinkingWait(undefined, stackContext.now));
 </script>
 
 <div
-	class={['row assistant-row', { 'flight-placeholder': flightPlaceholder }]}
-	aria-hidden={ariaHidden || undefined}
+	class={['row assistant-row', { 'flight-placeholder': slot.placeholder }]}
+	aria-hidden={slot.placeholder || undefined}
 >
 	<ThreadAvatar
 		variant="avatar"
@@ -52,33 +37,24 @@
 		{avatarToken}
 		{seed}
 		{expression}
-		active={sessionStreaming}
-		flightHidden={firstTurnHandoffPending}
+		active={slot.streaming}
+		flightHidden={slot.hidden}
 		flightTarget="avatar"
 	/>
-	{#if firstAssistantItem && showAssistantRow(firstAssistantItem)}
-		<div class={['assistant-column', { 'first-turn-destination-hidden': hideDestination }]}>
-			<AssistantStack
-				{...assistantStackBindings(
-					stackContext,
-					firstAssistantItem,
-					showActivitySpinner(firstAssistantItem)
-				)}
-			/>
+	{#if slot.assistant}
+		<div class={['assistant-column', { 'first-turn-destination-hidden': slot.hidden }]}>
+			<AssistantStack layout={slot.assistant} context={stackContext} />
 		</div>
-	{:else if sessionStreaming}
-		<div class={['assistant-stack', { 'first-turn-destination-hidden': hideDestination }]}>
+	{:else if slot.streaming}
+		<div class={['assistant-stack', { 'first-turn-destination-hidden': slot.hidden }]}>
 			<AssistantThinkingWait
-				label={assistantThinkingWait(undefined, stackContext.now).label}
-				detail={assistantThinkingWait(undefined, stackContext.now).detail}
+				label={wait.label}
+				detail={wait.detail}
 				color={stackContext.heroGlowColor}
-				phase={firstAssistantItem?.activityPhase}
 			/>
 		</div>
 	{:else}
-		<div
-			class={['assistant-stack', { 'first-turn-destination-hidden': hideDestination }]}
-		></div>
+		<div class={['assistant-stack', { 'first-turn-destination-hidden': slot.hidden }]}></div>
 	{/if}
 </div>
 

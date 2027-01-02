@@ -1,16 +1,7 @@
 import type { App, IpcMainEvent, IpcMainInvokeEvent, Shell } from 'electron';
 
-import { isDeepStrictEqual } from 'node:util';
-import { personaPreferencePatchSchema } from '../../../src/lib/features/settings/schema.js';
-import type {
-	PersonaPreferences,
-	ProviderConfig,
-	ProviderSettings
-} from '../../../src/lib/types.js';
-import { isBuiltinPersonaId } from '../../../src/lib/personas/builtins.js';
-import type { RuntimeReloadOutcome, SettingsFileResult } from '../shared/api.js';
+import type { SettingsFileResult } from '../shared/api.js';
 import { EVENT_CHANNELS } from '../shared/ipc-channels.js';
-import type { createOllamaService } from '../services/ollama.js';
 import type { createAutoUpdater } from './auto-updater.js';
 import type { createCometMindLifecycle } from './cometmind-lifecycle.js';
 import { registerIpcHandlers, type IpcHandlers } from './ipc.js';
@@ -20,11 +11,13 @@ import {
 	openScreenCaptureSettings,
 	requestScreenCaptureAccess
 } from './media-permissions.js';
-import type { createOrbSoulProposal } from './orb-soul-proposal.js';
-import type { createPersonas } from './personas.js';
 import type { createPdfPreviewRegistry } from './pdf-preview.js';
-import type { createProviderAuth } from './provider-auth.js';
 import type { ShellWindowContext } from './runtime-context.js';
+import type {
+	DesktopPatch,
+	DesktopSettings
+} from '../../../src/lib/features/settings/settings-patch.js';
+import { saveDesktopSettings } from './settings-apply.js';
 import type { createSettingsDomain } from './settings.js';
 import type { createShortcutCoordinator } from './shortcuts.js';
 import type { createTerminalManager, TerminalCreateInput } from './terminal.js';
@@ -36,9 +29,6 @@ import type { createWorkspaceWatcher } from './workspace-watcher.js';
 type SettingsDomain = ReturnType<typeof createSettingsDomain>;
 type Windows = ReturnType<typeof createWindows>;
 type Terminals = ReturnType<typeof createTerminalManager>;
-type Personas = ReturnType<typeof createPersonas>;
-type ProviderAuth = ReturnType<typeof createProviderAuth>;
-type OllamaService = ReturnType<typeof createOllamaService>;
 type CometMindLifecycle = ReturnType<typeof createCometMindLifecycle>;
 type AutoUpdater = ReturnType<typeof createAutoUpdater>;
 type Shortcuts = ReturnType<typeof createShortcutCoordinator>;
@@ -63,20 +53,14 @@ export interface RuntimeIpcDependencies {
 	windows: Windows;
 	terminals: Terminals;
 	settings: SettingsDomain;
-	personas: Personas;
-	orbSoulProposal: ReturnType<typeof createOrbSoulProposal>;
-	providerAuth: ProviderAuth;
-	ollama: OllamaService;
 	cometMind: CometMindLifecycle;
 	updater: AutoUpdater;
 	shortcuts: Pick<Shortcuts, 'refreshGlobalShortcuts'>;
 	applicationMenuTray: { configureApplicationMenu(): void };
 	windowChrome: Pick<WindowChrome, 'animateWindowButtons'>;
 	workspaceWatcher: WorkspaceWatcher;
-	broadcastProviderSettingsChanged(settings: ProviderSettings): void;
+	broadcastDesktopSettingsChanged(settings: DesktopSettings): void;
 }
-
-type RuntimeAction = 'none' | 'reload' | 'restart' | 'gateway';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -84,17 +68,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function record(value: unknown): Record<string, unknown> {
 	return isRecord(value) ? value : {};
-}
-
-function providerModelConfig(
-	value: unknown
-): Pick<ProviderConfig, 'method' | 'baseURL' | 'apiKey'> {
-	const config = record(value);
-	return {
-		method: String(config.method || '') as ProviderConfig['method'],
-		baseURL: String(config.baseURL || ''),
-		apiKey: String(config.apiKey || '')
-	};
 }
 
 function terminalInput(value: unknown): TerminalCreateInput {
@@ -105,15 +78,6 @@ function terminalInput(value: unknown): TerminalCreateInput {
 		cols: input.cols as number | undefined,
 		rows: input.rows as number | undefined
 	};
-}
-
-function runtimeAction(value: unknown): RuntimeAction {
-	const options = record(value);
-	const action = options.runtimeAction;
-	if (action === 'none' || action === 'reload' || action === 'restart' || action === 'gateway') {
-		return action;
-	}
-	return options.restartCometMind === false ? 'none' : 'restart';
 }
 
 export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies) {
@@ -127,6 +91,7 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 				body: typeof notification.body === 'string' ? notification.body : ''
 			}).show();
 		},
+		getClientToken: () => dependencies.cometMind.clientToken,
 		restartCometMind: async () => {
 			await dependencies.cometMind.stop();
 			dependencies.cometMind.start();
@@ -198,172 +163,9 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			dependencies.terminals.requireInput(event, sessionId);
 			return dependencies.terminals.terminate(sessionId as string, true);
 		},
-		patchPersonaPreferences: (_event: IpcMainInvokeEvent, payload: unknown) => {
-			const { id, changes, expected, importKey } =
-				personaPreferencePatchSchema.parse(payload);
-			const { app } = dependencies.settings.readSavedProviderSettings();
-			if (id !== 'orb' && !app.personas.custom.some((persona) => persona.id === id))
-				throw new Error('Space no longer exists.');
-			const preferences = { ...app.personas.preferences };
-			const current: PersonaPreferences = Object.hasOwn(preferences, id)
-				? preferences[id]
-				: {};
-			const next = { ...current };
-			if (importKey) {
-				if (
-					current.defaultModel ||
-					(current.modelImported &&
-						(current.legacyModelId !== importKey || !changes.defaultModel))
-				)
-					return dependencies.settings.readProviderSettings();
-				if (changes.heroComposer !== undefined || changes.defaultModel === undefined)
-					throw new Error('Invalid model import.');
-				if (
-					changes.defaultModel &&
-					`${changes.defaultModel.providerId}:${changes.defaultModel.modelId}` !==
-						importKey
-				)
-					throw new Error('Mismatched legacy model.');
-			}
-			for (const key of ['defaultModel', 'heroComposer', 'discord'] as const) {
-				if (changes[key] === undefined) continue;
-				if (
-					expected?.[key] !== undefined &&
-					!isDeepStrictEqual(current[key] ?? null, expected[key])
-				)
-					throw new Error('Persona preferences changed.');
-			}
-			if (changes.defaultModel !== undefined) {
-				next.modelImported = true;
-				delete next.legacyModelId;
-				if (changes.defaultModel) next.defaultModel = changes.defaultModel;
-				else {
-					delete next.defaultModel;
-					if (importKey) next.legacyModelId = importKey;
-				}
-			}
-			if (changes.heroComposer !== undefined) {
-				if (changes.heroComposer) next.heroComposer = changes.heroComposer;
-				else delete next.heroComposer;
-			}
-			if (changes.discord !== undefined) {
-				if (changes.discord) next.discord = changes.discord;
-				else delete next.discord;
-			}
-			dependencies.settings.writeProviderSettings({
-				app: {
-					...app,
-					personas: { ...app.personas, preferences: { ...preferences, [id]: next } }
-				}
-			});
-			const saved = dependencies.settings.readProviderSettings();
-			dependencies.broadcastProviderSettingsChanged(saved);
-			return saved;
-		},
-		selectSpace: (_event: IpcMainInvokeEvent, id: unknown) => {
-			const current = dependencies.settings.readSavedProviderSettings();
-			if (
-				typeof id !== 'string' ||
-				!id ||
-				(!isBuiltinPersonaId(id) && !current.app.personas.custom.some((p) => p.id === id))
-			) {
-				throw new Error('Space no longer exists.');
-			}
-			// Only change the foreground preference. Active runs keep their own persona.
-			dependencies.settings.writeProviderSettings({ app: { ...current.app, personaId: id } });
-			const saved = dependencies.settings.readProviderSettings();
-			dependencies.broadcastProviderSettingsChanged(saved);
-			return saved;
-		},
-		listCustomPersonas: () =>
-			dependencies.personas.customPersonasFromSettings(
-				dependencies.settings.readProviderSettings()
-			),
-		readPersonaAvatar: (_event: IpcMainInvokeEvent, id: unknown) =>
-			dependencies.personas.readPersonaAvatar(id),
-		readBuiltinSoul: (_event: IpcMainInvokeEvent, personaId: unknown) =>
-			dependencies.personas.readPersonaSoul(personaId),
-		resetBuiltinPersona: (_event: IpcMainInvokeEvent, id: unknown) =>
-			dependencies.personas.resetBuiltinPersona(id),
-		getOrbSoulProposal: () => dependencies.orbSoulProposal.getOrbSoulProposal(),
-		approveOrbSoulProposal: () => dependencies.orbSoulProposal.approveOrbSoulProposal(),
-		rejectOrbSoulProposal: () => dependencies.orbSoulProposal.rejectOrbSoulProposal(),
-		restoreOrbSoulHistory: (_event: IpcMainInvokeEvent, id: unknown) =>
-			dependencies.orbSoulProposal.restoreOrbSoulHistory(String(id ?? '')),
-		saveCustomPersona: (_event: IpcMainInvokeEvent, payload: unknown) =>
-			dependencies.personas.saveCustomPersona(record(payload)),
-		deleteCustomPersona: (_event: IpcMainInvokeEvent, id: unknown) =>
-			dependencies.personas.deleteCustomPersona(id),
-		getProviderSettings: () => dependencies.settings.readProviderSettings(),
-		getCodexAuthStatus: () => dependencies.providerAuth.getCodexAuthStatus(),
-		startCodexLogin: () => dependencies.providerAuth.startCodexLogin(),
-		getXaiAuthStatus: () => dependencies.providerAuth.getXaiAuthStatus(),
-		startXaiLogin: () => dependencies.providerAuth.startXaiLogin(),
-		readCursorMcpConfig: () => dependencies.providerAuth.readCursorMcpConfig(),
-		fetchProviderModels: (_event: IpcMainInvokeEvent, config: unknown) =>
-			dependencies.providerAuth.fetchProviderModels(providerModelConfig(config)),
-		checkOllamaHealth: (_event: IpcMainInvokeEvent, baseURL: unknown) =>
-			dependencies.ollama.checkHealth(baseURL),
-		listOllamaModels: (_event: IpcMainInvokeEvent, baseURL: unknown) =>
-			dependencies.ollama.listModels(baseURL),
-		pullOllamaModel: (_event: IpcMainInvokeEvent, payload: unknown = {}) => {
-			const input = record(payload);
-			return dependencies.ollama.pullModel({
-				baseURL: input.baseURL,
-				catalogId: input.catalogId,
-				modelName: input.modelName
-			});
-		},
-		cancelOllamaPull: () => dependencies.ollama.cancelPull(),
-		saveProviderSettings: async (
-			_event: IpcMainInvokeEvent,
-			settings: unknown,
-			options: unknown = {}
-		) => {
-			const previous = dependencies.settings.readProviderSettings();
-			const draft = record(settings) as Partial<ProviderSettings>;
-			// A global settings draft never owns the current space or the roster.
-			const saved = dependencies.settings.writeProviderSettings({
-				...draft,
-				app: {
-					...previous.app,
-					...draft.app,
-					personaId: previous.app.personaId,
-					personas: previous.app.personas
-				}
-			});
-			let action = runtimeAction(options);
-			if (
-				action === 'none' &&
-				(previous.cometmind?.systemPromptPath ?? '') !==
-					(saved.cometmind?.systemPromptPath ?? '')
-			) {
-				action = 'reload';
-			}
-			dependencies.shortcuts.refreshGlobalShortcuts();
-			dependencies.applicationMenuTray.configureApplicationMenu();
-			let reload: RuntimeReloadOutcome | null = null;
-			if (action === 'restart') {
-				await dependencies.cometMind.stop();
-				dependencies.cometMind.start();
-				reload = {
-					action: 'restart',
-					healthy: await dependencies.cometMind.waitForHealth()
-				};
-			} else if (action === 'reload') {
-				reload = await dependencies.cometMind.reload();
-			} else if (action === 'gateway') {
-				reload = {
-					action: 'gateway',
-					healthy: await dependencies.cometMind.waitForHealth()
-				};
-			}
-			await dependencies.cometMind.syncDiscordGateway(saved);
-			dependencies.windows.applyOpenAtLoginSetting(saved.app?.openAtLogin);
-			const latest = dependencies.settings.readProviderSettings();
-			dependencies.broadcastProviderSettingsChanged(latest);
-			return { settings: latest, reload };
-		},
+		getDesktopSettings: () => dependencies.settings.readDesktopSettings(),
+		saveDesktopSettings: (_event: IpcMainInvokeEvent, patch: unknown) =>
+			saveDesktopSettings(dependencies, record(patch) as DesktopPatch),
 		openSettingsWindow: async () => {
 			await dependencies.windows.showSettingsWindow();
 			return true;
@@ -375,27 +177,11 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 		getMiniWindowState: () => dependencies.settings.readMiniWindowState(),
 		saveMiniWindowState: (_event: IpcMainInvokeEvent, state: unknown) =>
 			dependencies.settings.writeMiniWindowState(record(state)),
-		getDiscordGatewayStatus: () => ({
-			running: dependencies.cometMind.isGatewayRunning(),
-			enabled: Boolean(
-				dependencies.settings.readProviderSettings().cometmind?.gateway?.discord?.enabled
-			)
-		}),
-		setDiscordGatewayEnabled: async (_event: IpcMainInvokeEvent, enabled: unknown) => {
-			const settings = dependencies.settings.readProviderSettings();
-			settings.cometmind.gateway.discord.enabled = Boolean(enabled);
-			const saved = dependencies.settings.writeProviderSettings(settings);
-			await dependencies.cometMind.syncDiscordGateway(saved);
-			return {
-				running: dependencies.cometMind.isGatewayRunning(),
-				enabled: Boolean(saved.cometmind?.gateway?.discord?.enabled)
-			};
-		},
 		loadComposerHistory: () => dependencies.settings.loadComposerHistoryEntries(),
 		appendComposerHistory: (_event: IpcMainInvokeEvent, entry: unknown) =>
 			dependencies.settings.appendComposerHistoryEntry(entry),
 		getOpenAtLogin: () => {
-			const settings = dependencies.settings.readProviderSettings();
+			const settings = dependencies.settings.readDesktopSettings();
 			try {
 				return dependencies.windows.readLoginItemState();
 			} catch {
@@ -403,9 +189,9 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			}
 		},
 		setOpenAtLogin: (_event: IpcMainInvokeEvent, openAtLogin: unknown) => {
-			const settings = dependencies.settings.readProviderSettings();
-			settings.app = { ...settings.app, openAtLogin: Boolean(openAtLogin) };
-			const saved = dependencies.settings.writeProviderSettings(settings);
+			const saved = dependencies.settings.writeDesktopSettings({
+				app: { openAtLogin: Boolean(openAtLogin) }
+			});
 			const result = dependencies.windows.applyOpenAtLoginSetting(saved.app.openAtLogin);
 			return {
 				openAtLogin: result.openAtLogin ?? saved.app.openAtLogin,
@@ -417,13 +203,13 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			};
 		},
 		getScreenCaptureAccess: () => {
-			const settings = dependencies.settings.readProviderSettings();
+			const settings = dependencies.settings.readDesktopSettings();
 			return getScreenCaptureAccess(Boolean(settings.app?.screenCapturePreferred));
 		},
 		setScreenCapturePreferred: async (_event: IpcMainInvokeEvent, preferred: unknown) => {
-			const settings = dependencies.settings.readProviderSettings();
-			settings.app = { ...settings.app, screenCapturePreferred: Boolean(preferred) };
-			const saved = dependencies.settings.writeProviderSettings(settings);
+			const saved = dependencies.settings.writeDesktopSettings({
+				app: { screenCapturePreferred: Boolean(preferred) }
+			});
 			return requestScreenCaptureAccess(Boolean(saved.app?.screenCapturePreferred));
 		},
 		openScreenCaptureSettings: async () => openScreenCaptureSettings(),
@@ -440,5 +226,5 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 		installUpdate: () => dependencies.updater.install()
 	} satisfies IpcHandlers;
 
-	registerIpcHandlers(handlers);
+	registerIpcHandlers(handlers, dependencies.windows.isAppContents);
 }

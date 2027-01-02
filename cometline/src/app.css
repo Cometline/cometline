@@ -266,6 +266,12 @@
 	--thread-turn-bottom-clearance: 96px;
 	--thread-user-pin-offset-followup: 0px;
 	--user-message-collapsed-height: min(18rem, 42dvh);
+	/* Leaves the preview header and some thread visible above the composer dock. */
+	--chat-artifact-max-height: clamp(
+		15rem,
+		min(65dvh, 100dvh - var(--thread-dock-inset) - 6rem),
+		40rem
+	);
 
 	--settings-control-transition:
 		background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease,
@@ -286,7 +292,10 @@
 	--intro-bg: #f6f4ef;
 	--intro-bg-deep: #edeae3;
 	--intro-ink: #383a42; /* One Light ink */
-	--intro-ink-soft: rgba(56, 58, 66, 0.55);
+	--intro-ink-soft: #4f4a45;
+	--intro-veil: #fafafa;
+	--intro-glow: #fffdf8;
+	--intro-vignette: rgba(40, 46, 70, 0.14);
 	--intro-blue: #4078f2; /* tomlord.io accent blue */
 	--intro-blue-deep: #0184bc; /* tomlord.io cyan-blue */
 	--intro-paper-line: rgba(64, 120, 242, 0.16); /* hatching ink */
@@ -698,7 +707,7 @@ select {
 	width: fit-content;
 }
 
-/* Job, onboarding and usage fields */
+/* Job and usage fields */
 
 :is(.job-create-form, .drawer-form) textarea.job-textarea {
 	width: 100%;
@@ -718,23 +727,6 @@ select {
 	font-size: 12px;
 	font-weight: 600;
 	color: var(--text-main);
-}
-
-.field-input.wizard-input {
-	width: 100%;
-	padding: var(--space-9) var(--space-11);
-	border: 1px solid var(--border-soft);
-	border-radius: var(--radius-8);
-	background: var(--panel-bg);
-	color: var(--text-main);
-	font: inherit;
-	font-size: 13px;
-}
-
-.field-input.wizard-input:focus {
-	outline: none;
-	border-color: var(--accent);
-	box-shadow: 0 0 0 2px var(--accent-alpha-12);
 }
 
 .field.usage-field {
@@ -971,19 +963,8 @@ select {
 	border-color: var(--accent);
 }
 
-.api-key-row .toggle-visibility {
-	border: 1px solid var(--border-soft);
-	border-radius: var(--radius-8);
-	background: var(--panel-bg);
-	color: var(--text-muted);
-	font: inherit;
-	font-size: 12px;
-	padding: 0 var(--space-12);
-	cursor: pointer;
-}
-
-.api-key-row .toggle-visibility:hover {
-	color: var(--text-main);
+.intro > .skip:focus-visible {
+	outline-offset: -4px;
 }
 
 .close-btn {

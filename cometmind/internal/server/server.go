@@ -7,10 +7,15 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"sync"
+
+	"github.com/Cometline/cometline/cometmind/internal/providerauth"
+
+	"github.com/Cometline/cometline/cometmind/internal/discovery"
+	"github.com/Cometline/cometline/cometmind/internal/runtimesettings"
+
+	"github.com/Cometline/cometline/cometmind/internal/persona"
 
 	"github.com/Cometline/cometline/cometmind/internal/acp"
-	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/apigen"
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/event"
@@ -24,16 +29,10 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/skillcurator"
 	"github.com/Cometline/cometline/cometmind/internal/subagent"
-	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
+	"github.com/Cometline/cometline/cometmind/internal/turn"
 	"github.com/Cometline/cometline/cometmind/internal/usage"
 	"github.com/gin-gonic/gin"
 )
-
-type Runner interface {
-	Run(context.Context, session.AgentTurn, chan<- event.Event) error
-}
-
-type RunnerFactory func(sess session.Session, workspacePath string, mode session.AgentMode) (Runner, error)
 
 type RetentionResult = retention.Result
 
@@ -51,21 +50,20 @@ type Deps struct {
 	RunRetention   RetentionRunner
 	RunBackup      BackupRunner
 	SetJobSettings func(jobs.Settings)
-	NewRunner      RunnerFactory
-	Runs           *RunManager
-	SessionEvents  *event.SessionHub
-	// RunContext owns agent lifetimes independently from individual SSE
-	// requests. A renderer disconnect must not cancel the model/tool loop.
-	RunContext         context.Context
-	ACPMgr             *acp.SessionManager
-	MCPMgr             *mcppkg.Manager
-	SubagentOrch       *subagent.Orchestrator
-	Curator            *skillcurator.Service
-	Questions          *interact.Gate
-	Todos              *interact.TodoStore
-	BindHandoff        func(spaces.HandoffFunc)
-	BindHandoffResults func(func(string) string)
-	BindSteer          func(consume agent.ConsumeSteerFunc, has agent.HasSteerFunc)
+	Turns          *turn.Service
+	Handoffs       Handoffs
+	ACPMgr         *acp.SessionManager
+	MCPMgr         *mcppkg.Manager
+	SubagentOrch   *subagent.Orchestrator
+	Curator        *skillcurator.Service
+	Questions      *interact.Gate
+	Todos          *interact.TodoStore
+	Personas       *persona.Service
+	Settings       *runtimesettings.Service
+	Gateways       Gateways
+	ProviderAuth   *providerauth.Manager
+	// Auth identifies clients on routes that change runtime configuration.
+	Auth Authenticator
 }
 
 type App struct {
@@ -80,21 +78,21 @@ type App struct {
 	runRetention   RetentionRunner
 	runBackup      BackupRunner
 	setJobSettings func(jobs.Settings)
-	newRunner      RunnerFactory
-	runs           *RunManager
-	sessionEvents  *event.SessionHub
-	runContext     context.Context
+	turns          *turn.Service
+	handoffs       Handoffs
 	acpMgr         *acp.SessionManager
 	mcpMgr         *mcppkg.Manager
 	subagentOrch   *subagent.Orchestrator
 	curator        *skillcurator.Service
 	questions      *interact.Gate
 	todos          *interact.TodoStore
-	handoffs       sync.Mutex
-	handoffInbox   map[string][]handoffResult
-	handoffRuns    map[string][]*pendingHandoff
-	steerQueue     map[string][]steerItem
-	handoffChats   map[string]string
+	personas       *persona.Service
+	settings       *runtimesettings.Service
+	gateways       Gateways
+	providerAuth   *providerauth.Manager
+	auth           Authenticator
+	discovery      *discovery.Client
+	puller         *discovery.Puller
 }
 
 func New(deps Deps) (*gin.Engine, error) {
@@ -104,29 +102,14 @@ func New(deps Deps) (*gin.Engine, error) {
 	if deps.Sessions == nil {
 		return nil, fmt.Errorf("session service is required")
 	}
-	if deps.NewRunner == nil {
-		return nil, fmt.Errorf("runner factory is required")
+	if deps.Turns == nil {
+		return nil, fmt.Errorf("turn service is required")
 	}
-	if deps.Runs == nil {
-		return nil, fmt.Errorf("run manager is required")
-	}
-	if deps.SessionEvents == nil {
-		deps.SessionEvents = event.NewSessionHub()
-	}
-	app := &App{}
-	deps.Runs.SetOnFinished(func(sessionID, runID string) {
-		deps.SessionEvents.Finish(sessionID, runID)
-		if deps.Events != nil {
-			deps.Events.Publish(event.RunFinished(sessionID))
-		}
-		app.deliverPendingHandoff(sessionID)
-	})
-	runContext := deps.RunContext
-	if runContext == nil {
-		runContext = context.Background()
+	if deps.Handoffs == nil {
+		return nil, fmt.Errorf("handoff service is required")
 	}
 
-	*app = App{
+	app := &App{
 		config:         deps.Config,
 		sessions:       deps.Sessions,
 		memory:         deps.Memory,
@@ -138,26 +121,22 @@ func New(deps Deps) (*gin.Engine, error) {
 		runRetention:   deps.RunRetention,
 		runBackup:      deps.RunBackup,
 		setJobSettings: deps.SetJobSettings,
-		newRunner:      deps.NewRunner,
-		runs:           deps.Runs,
-		sessionEvents:  deps.SessionEvents,
-		runContext:     runContext,
+		turns:          deps.Turns,
+		handoffs:       deps.Handoffs,
 		acpMgr:         deps.ACPMgr,
 		mcpMgr:         deps.MCPMgr,
 		subagentOrch:   deps.SubagentOrch,
 		curator:        deps.Curator,
 		questions:      deps.Questions,
 		todos:          deps.Todos,
+		personas:       deps.Personas,
+		settings:       deps.Settings,
+		gateways:       deps.Gateways,
+		providerAuth:   deps.ProviderAuth,
+		auth:           deps.Auth,
+		discovery:      &discovery.Client{},
 	}
-	if deps.BindHandoff != nil {
-		deps.BindHandoff(app.Handoff)
-	}
-	if deps.BindHandoffResults != nil {
-		deps.BindHandoffResults(app.handoffResultBlock)
-	}
-	if deps.BindSteer != nil {
-		deps.BindSteer(app.consumeSteer, app.hasSteer)
-	}
+	app.puller = &discovery.Puller{Client: app.discovery}
 	if deps.Memory != nil && deps.Events != nil {
 		deps.Memory.SetCompactionCompletedNotifier(func(result memory.CompactionResult) {
 			deps.Events.Publish(event.MemoryCompactionCompleted(result.Before, result.After, result.Trigger))

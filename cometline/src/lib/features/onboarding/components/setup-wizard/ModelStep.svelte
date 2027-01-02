@@ -1,9 +1,19 @@
 <script lang="ts">
-	import { Check, LoaderCircle, Search } from '@lucide/svelte';
+	import { LoaderCircle, RefreshCw, X } from '@lucide/svelte';
 	import type { ProviderConfig } from '#lib/types.js';
+	import ModelRow from '#lib/features/settings/components/ModelRow.svelte';
+	import SettingsButton from '#lib/features/settings/components/SettingsButton.svelte';
+	import SettingsField from '#lib/features/settings/components/SettingsField.svelte';
+	import SettingsSearchField from '#lib/features/settings/components/SettingsSearchField.svelte';
 	import { modelFetchLabel } from '#lib/features/settings/model-fetch-retry.js';
+	import {
+		groupModelOptions,
+		type ModelEntry
+	} from '#lib/features/settings/model-roles-panel-options.js';
+	import { modelStore } from '#lib/stores/model.svelte.js';
 	import type { ModelFetchStatus } from '#lib/stores/settings.svelte.js';
-	import { providerLabel } from '#lib/features/onboarding/setup-wizard.js';
+	import { chatModels, providerLabel } from '#lib/features/onboarding/setup-wizard.js';
+	import OllamaDownloads from './OllamaDownloads.svelte';
 	import ProviderTabs from './ProviderTabs.svelte';
 	import StepIntro from './StepIntro.svelte';
 
@@ -15,9 +25,16 @@
 		modelFilter = $bindable(),
 		canFetch,
 		fetchStatus,
+		modelOptions,
+		defaultModel,
+		findProvider,
 		onShowProvider,
 		onFetchModels,
-		onSelectModel
+		onSelectModel,
+		onAddModel,
+		onRemoveModel,
+		onPatchProvider,
+		onSetDefault
 	}: {
 		providers: ProviderConfig[];
 		activeProviderId: string;
@@ -26,193 +43,190 @@
 		modelFilter: string;
 		canFetch: (provider: ProviderConfig) => boolean;
 		fetchStatus: ModelFetchStatus | undefined;
+		modelOptions: ModelEntry[];
+		defaultModel: ModelEntry | undefined;
+		findProvider: (id: string) => ProviderConfig | undefined;
 		onShowProvider: (id: string) => void;
 		onFetchModels: () => void;
 		onSelectModel: (model: string) => void;
+		onAddModel: (model: string) => void;
+		onRemoveModel: (model: string) => void;
+		onPatchProvider: (id: string, patch: Partial<ProviderConfig>) => void;
+		onSetDefault: (id: string) => void;
 	} = $props();
+
+	let manualModel = $state('');
+	let showManual = $state(false);
+	const available = $derived(provider ? chatModels(provider.models).length : 0);
+	const groups = $derived(groupModelOptions(modelOptions));
+
+	function addManualModel(event: SubmitEvent) {
+		event.preventDefault();
+		if (!manualModel.trim()) return;
+		onAddModel(manualModel);
+		manualModel = '';
+	}
 </script>
 
 {#snippet selectionBadge(tab: ProviderConfig)}
-	{#if tab.enabledModels.length > 0}<span class="selection-count">{tab.enabledModels.length}</span
-		>{/if}
+	{@const count = chatModels(tab.enabledModels).length}
+	{#if count > 0}<span class="selection-count">{count}</span>{/if}
 {/snippet}
 
 <ProviderTabs {providers} {activeProviderId} onSelect={onShowProvider} badge={selectionBadge} />
 {#if provider}
+	{@const local = provider.method === 'ollama'}
 	<StepIntro>
-		Choose one or more models for {providerLabel(provider)}. The first selected model is used by
-		default for this provider.
+		Choose the {providerLabel(provider)} models you want in the model picker. You can switch between
+		them in any chat.
 	</StepIntro>
-	<div class="fetch-row">
-		<button class="fetch-btn" onclick={onFetchModels} disabled={!canFetch(provider)}>
-			{#if fetchStatus?.fetching}<LoaderCircle size={14} class="spin" />{/if}
-			{modelFetchLabel(fetchStatus?.attempt ?? 0)}
-		</button>
-		{#if provider.models.length > 0}
-			<span class="fetch-hint">{provider.models.length} models available</span>
+	<div class="settings-panel-frame setup-wizard-fields">
+		<div class="toolbar">
+			{#if available > 0}
+				<SettingsSearchField
+					compact
+					label="Filter models"
+					placeholder="Filter {available} models"
+					bind:value={modelFilter}
+				/>
+			{:else}
+				<p class="settings-field-hint">
+					{fetchStatus?.fetching
+						? 'Loading models…'
+						: local
+							? 'No chat models installed yet.'
+							: 'No models yet.'}
+				</p>
+			{/if}
+			<SettingsButton onclick={onFetchModels} disabled={!canFetch(provider)}>
+				{#if fetchStatus?.fetching}<LoaderCircle size={14} class="spin" />{:else}<RefreshCw
+						size={14}
+					/>{/if}
+				{fetchStatus?.fetching && fetchStatus.attempt <= 1
+					? 'Fetching…'
+					: modelFetchLabel(fetchStatus?.attempt ?? 0)}
+			</SettingsButton>
+		</div>
+		{#if fetchStatus?.failure}
+			<p class="settings-field-hint error" role="alert">
+				Could not fetch models: {fetchStatus.failure.message}{fetchStatus.failure.attempts >
+				1
+					? ` (stopped after ${fetchStatus.failure.attempts} attempts)`
+					: ''}. Check your connection details or add a model by name.
+			</p>
+		{/if}
+		{#if available > 0}
+			<div class="settings-scroll-list model-list">
+				{#each filteredModels as model (model)}
+					{@const limits = modelStore.limitFor(provider.id, model)}
+					<div class="model-entry">
+						<ModelRow
+							{model}
+							providerId={provider.id}
+							enabled={provider.enabledModels.includes(model)}
+							context={limits?.context}
+							inputModalities={limits?.inputModalities}
+							modalitiesKnown={limits?.visionKnown}
+							onclick={() => onSelectModel(model)}
+						/>
+						{#if provider.manualModels?.includes(model)}
+							<SettingsButton
+								variant="icon"
+								class="model-remove"
+								aria-label="Remove {model}"
+								onclick={() => onRemoveModel(model)}
+							>
+								<X size={13} />
+							</SettingsButton>
+						{/if}
+					</div>
+				{:else}
+					<p class="settings-field-hint">No models match “{modelFilter}”.</p>
+				{/each}
+			</div>
+		{/if}
+		{#if local}
+			{@const id = provider.id}
+			{@const fallback = provider}
+			{#key id}
+				<OllamaDownloads
+					getProvider={() => findProvider(id) ?? fallback}
+					onUpdate={(patch) => onPatchProvider(id, patch)}
+				/>
+			{/key}
+		{:else if !showManual && available > 0 && !fetchStatus?.failure}
+			<div>
+				<SettingsButton variant="link" onclick={() => (showManual = true)}>
+					Add a model by name
+				</SettingsButton>
+			</div>
+		{:else}
+			<form class="setup-wizard-inline" onsubmit={addManualModel}>
+				<input
+					type="text"
+					bind:value={manualModel}
+					placeholder="Add a model by name"
+					aria-label="Model name to add"
+					spellcheck="false"
+				/>
+				<SettingsButton type="submit" disabled={!manualModel.trim()}
+					>Add model</SettingsButton
+				>
+			</form>
 		{/if}
 	</div>
-	{#if fetchStatus?.failure}
-		<p class="fetch-error" role="alert">
-			Could not fetch models: {fetchStatus.failure.message}
-			{#if fetchStatus.failure.attempts > 1}(stopped after {fetchStatus.failure.attempts} attempts){/if}.
-		</p>
-	{/if}
-	{#if provider.models.length > 0}
-		<label class="model-search">
-			<Search size={14} />
-			<span class="sr-only">Filter models</span>
-			<input type="search" placeholder="Filter models" bind:value={modelFilter} />
-		</label>
-		<div class="model-list scrollbar-none">
-			{#each filteredModels as model (model)}
-				<button
-					class="model-option"
-					class:selected={provider.enabledModels.includes(model)}
-					onclick={() => onSelectModel(model)}
-				>
-					<span>{model}</span>
-					{#if provider.enabledModels.includes(model)}
-						<Check size={14} />
-					{/if}
-				</button>
-			{:else}
-				<p class="empty-models">No models match “{modelFilter}”.</p>
-			{/each}
-		</div>
-	{/if}
+{/if}
+
+{#if defaultModel}
+	<div>
+		<SettingsField
+			label="Default model"
+			note="New chats start with this model. Titles, memory extraction, and background jobs use it too."
+		>
+			<select value={defaultModel.id} onchange={(e) => onSetDefault(e.currentTarget.value)}>
+				{#each groups as group (group.providerId)}
+					<optgroup label={group.providerName}>
+						{#each group.options as option (option.id)}
+							<option value={option.id}
+								>{option.providerName} · {option.modelId}</option
+							>
+						{/each}
+					</optgroup>
+				{/each}
+			</select>
+		</SettingsField>
+	</div>
 {/if}
 
 <style>
 	.selection-count {
 		display: grid;
 		place-items: center;
-		min-width: 16px;
-		height: 16px;
-		padding: 0 var(--space-4);
+		min-width: 18px;
+		height: 18px;
+		padding: 0 var(--space-5);
 		border-radius: var(--radius-pill);
 		background: var(--accent-alpha-10);
-		font-size: 9px;
+		color: var(--accent);
+		font-size: 11px;
+		font-weight: 650;
 	}
 
-	.fetch-row {
-		display: flex;
-		align-items: center;
-		gap: var(--space-12);
-		margin-bottom: var(--space-14);
-	}
-
-	.fetch-btn {
-		display: flex;
-		align-items: center;
-		gap: var(--space-6);
-		padding: var(--space-8) var(--space-14);
-		border: 1px solid var(--border-soft);
-		border-radius: var(--radius-8);
-		background: var(--panel-bg);
-		color: var(--text-main);
-		font: inherit;
-		font-size: 13px;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.fetch-btn:hover:not(:disabled) {
-		border-color: var(--accent);
-	}
-
-	.fetch-btn:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
-
-	.fetch-hint {
-		font-size: 12px;
-		color: var(--text-muted);
-	}
-
-	.fetch-error {
-		margin: 0;
-		font-size: 12px;
-		color: var(--status-error);
-	}
-
-	.model-search {
-		display: flex;
-		align-items: center;
-		gap: var(--space-8);
-		margin-bottom: var(--space-10);
-		padding: var(--space-8) var(--space-10);
-		border: 1px solid var(--border-soft);
-		border-radius: var(--radius-8);
-		color: var(--text-muted);
-	}
-
-	.model-search:focus-within {
-		border-color: var(--accent);
-		box-shadow: 0 0 0 2px var(--accent-alpha-12);
-	}
-
-	.model-search input {
-		min-width: 0;
-		flex: 1;
-		border: 0;
-		outline: 0;
-		background: transparent;
-		color: var(--text-main);
-		font: inherit;
-		font-size: 12px;
-	}
-
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
-		white-space: nowrap;
-		border: 0;
-	}
-
-	.model-list {
-		display: grid;
-		gap: var(--space-6);
-		margin-bottom: var(--space-16);
-		max-height: 220px;
-		overflow-y: auto;
-	}
-
-	.model-option {
+	.toolbar {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-10);
-		padding: var(--space-9) var(--space-12);
-		border: 1px solid var(--border-soft);
-		border-radius: var(--radius-8);
-		background: var(--panel-bg);
-		cursor: pointer;
-		font: inherit;
-		font-size: 12px;
-		color: var(--text-main);
-		text-align: left;
 	}
 
-	.model-option:hover {
-		border-color: var(--accent-alpha-30);
+	.model-list {
+		max-height: 200px;
+		padding-right: var(--space-4);
 	}
 
-	.model-option.selected {
-		border-color: var(--accent);
-		box-shadow: 0 0 0 2px var(--accent-alpha-12);
-	}
-
-	.empty-models {
-		margin: var(--space-10) 0;
-		color: var(--text-muted);
-		font-size: 12px;
-		text-align: center;
+	.model-entry {
+		display: flex;
+		flex: none;
+		gap: var(--space-6);
 	}
 </style>

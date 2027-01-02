@@ -79,22 +79,22 @@ func runSessionList(cmd *cobra.Command, _ []string) error {
 		return fmt.Errorf("--all cannot be used with --workspace-id")
 	}
 
-	rt, err := runtime.New(ctx)
+	svc, closeDB, err := runtime.OpenSessionsForReading(ctx)
 	if err != nil {
 		return err
 	}
-	defer rt.Close()
+	defer closeDB()
 
 	var sessions []session.Session
 	var pathByID map[string]string
 
 	switch {
 	case all:
-		sessions, pathByID, err = listAllSessions(ctx, rt)
+		sessions, pathByID, err = listAllSessions(ctx, svc)
 	case workspaceID != "":
-		sessions, pathByID, err = listByWorkspaceID(ctx, rt, workspaceID)
+		sessions, pathByID, err = listByWorkspaceID(ctx, svc, workspaceID)
 	default:
-		sessions, pathByID, err = listByWorkspacePath(ctx, rt)
+		sessions, pathByID, err = listByWorkspacePath(ctx, svc)
 	}
 	if err != nil {
 		return err
@@ -189,8 +189,8 @@ func runSessionSetModel(_ *cobra.Command, args []string) error {
 	return nil
 }
 
-func listAllSessions(ctx context.Context, rt *runtime.Runtime) ([]session.Session, map[string]string, error) {
-	workspaces, err := rt.Sessions.ListWorkspaces(ctx)
+func listAllSessions(ctx context.Context, svc *session.Service) ([]session.Session, map[string]string, error) {
+	workspaces, err := svc.ListWorkspaces(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -198,32 +198,32 @@ func listAllSessions(ctx context.Context, rt *runtime.Runtime) ([]session.Sessio
 	for _, ws := range workspaces {
 		pathByID[ws.ID] = ws.Path
 	}
-	list, err := rt.Sessions.ListAllSessions(ctx)
+	list, err := svc.ListAllSessions(ctx)
 	return list, pathByID, err
 }
 
-func listByWorkspaceID(ctx context.Context, rt *runtime.Runtime, id string) ([]session.Session, map[string]string, error) {
-	ws, err := rt.Sessions.GetWorkspace(ctx, id)
+func listByWorkspaceID(ctx context.Context, svc *session.Service, id string) ([]session.Session, map[string]string, error) {
+	ws, err := svc.GetWorkspace(ctx, id)
 	if err != nil {
 		return nil, nil, err
 	}
-	list, err := rt.Sessions.ListSessions(ctx, ws.ID)
+	list, err := svc.ListSessions(ctx, ws.ID)
 	return list, map[string]string{ws.ID: ws.Path}, err
 }
 
-func listByWorkspacePath(ctx context.Context, rt *runtime.Runtime) ([]session.Session, map[string]string, error) {
+func listByWorkspacePath(ctx context.Context, svc *session.Service) ([]session.Session, map[string]string, error) {
 	root, err := WorkspaceRoot()
 	if err != nil {
 		return nil, nil, err
 	}
-	ws, err := rt.Sessions.LookupWorkspaceByPath(ctx, root)
+	ws, err := svc.LookupWorkspaceByPath(ctx, root)
 	if errors.Is(err, session.ErrWorkspaceNotFound) {
 		return nil, nil, fmt.Errorf("workspace not registered at %s — run `cometmind init`", root)
 	}
 	if err != nil {
 		return nil, nil, err
 	}
-	list, err := rt.Sessions.ListSessions(ctx, ws.ID)
+	list, err := svc.ListSessions(ctx, ws.ID)
 	return list, map[string]string{ws.ID: ws.Path}, err
 }
 

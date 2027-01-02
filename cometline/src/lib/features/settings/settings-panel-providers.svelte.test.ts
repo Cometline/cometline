@@ -1,6 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProviderConfig, ProviderSettings } from '#lib/types.js';
 
+const fetchProviderModels = vi.hoisted(() => vi.fn());
+vi.mock('#lib/client/settings.js', async (original) => ({
+	...(await original<object>()),
+	fetchProviderModels
+}));
+
+const auth = vi.hoisted(() => ({
+	getCodexAuthStatus: vi.fn(),
+	startCodexLogin: vi.fn(),
+	getXaiAuthStatus: vi.fn(),
+	startXaiLogin: vi.fn()
+}));
+vi.mock('#lib/provider-auth/sign-in.svelte.js', () => ({ providerAuth: auth }));
+
 vi.mock('#lib/client/cometmind.js', () => ({
 	lookupModelCatalog: vi.fn(() => Promise.resolve([]))
 }));
@@ -24,30 +38,26 @@ function provider(id: string, patch: Partial<ProviderConfig> = {}): ProviderConf
 }
 
 function setup(providers: ProviderConfig[], selectedId = providers[0].id) {
-	let draft: ProviderSettings = { ...defaultSettings(), providers };
-	let selectedProviderId = selectedId;
-	const settingsController = { status: '' };
-	const controller = createSettingsPanelProviders({
-		getDraft: () => draft,
-		setDraft: (next) => (draft = next),
-		setSelectedProviderId: (id) => (selectedProviderId = id),
-		getSelectedProvider: () => draft.providers.find((p) => p.id === selectedProviderId),
-		settingsController: settingsController as never
-	});
+	const settingsController = {
+		draft: { ...defaultSettings(), providers } as ProviderSettings,
+		selectedProviderId: selectedId,
+		get selectedProvider() {
+			return this.draft.providers.find((p) => p.id === this.selectedProviderId);
+		},
+		status: ''
+	};
+	const controller = createSettingsPanelProviders(settingsController);
 	return {
 		controller,
 		settingsController,
-		select: (id: string) => (selectedProviderId = id),
-		find: (id: string) => draft.providers.find((p) => p.id === id)!
+		select: (id: string) => (settingsController.selectedProviderId = id),
+		find: (id: string) => settingsController.draft.providers.find((p) => p.id === id)!
 	};
 }
 
 describe('settings panel providers: fetching models', () => {
-	const fetchProviderModels = vi.fn();
-
 	beforeEach(() => {
 		fetchProviderModels.mockReset();
-		vi.stubGlobal('window', { electronAPI: { fetchProviderModels } });
 	});
 
 	afterEach(() => {
@@ -56,12 +66,12 @@ describe('settings panel providers: fetching models', () => {
 
 	it('writes the result to the provider that was fetched, not the one selected later', async () => {
 		const { controller, select, find } = setup([provider('a'), provider('b')]);
-		let finish: (value: { models: string[] }) => void = () => {};
+		let finish: (value: string[]) => void = () => {};
 		fetchProviderModels.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 
 		const pending = controller.fetchModels();
 		select('b');
-		finish({ models: ['m1', 'm2'] });
+		finish(['m1', 'm2']);
 		await pending;
 
 		expect(find('a').models).toEqual(['m1', 'm2']);
@@ -72,12 +82,12 @@ describe('settings panel providers: fetching models', () => {
 		const { controller, find } = setup([
 			provider('a', { models: ['old'], enabledModels: ['old'], selectedModel: 'old' })
 		]);
-		let finish: (value: { models: string[] }) => void = () => {};
+		let finish: (value: string[]) => void = () => {};
 		fetchProviderModels.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 
 		const pending = controller.fetchModels();
 		controller.addModel('typed-during-fetch');
-		finish({ models: ['old', 'new'] });
+		finish(['old', 'new']);
 		await pending;
 
 		expect(find('a').models).toEqual(['old', 'new', 'typed-during-fetch']);
@@ -90,9 +100,9 @@ describe('settings panel providers: fetching models', () => {
 		controller.toggleModel('hand');
 		expect(find('a').enabledModels).toEqual([]);
 
-		fetchProviderModels.mockResolvedValueOnce({ models: ['x', 'y'] });
+		fetchProviderModels.mockResolvedValueOnce(['x', 'y']);
 		await controller.fetchModels();
-		fetchProviderModels.mockResolvedValueOnce({ models: ['y'] });
+		fetchProviderModels.mockResolvedValueOnce(['y']);
 		await controller.fetchModels();
 
 		expect(find('a').models).toEqual(['y', 'hand']);
@@ -101,7 +111,7 @@ describe('settings panel providers: fetching models', () => {
 
 	it('removes a manual model for good, but not a fetched one', async () => {
 		const { controller, find } = setup([provider('a')]);
-		fetchProviderModels.mockResolvedValue({ models: ['x'] });
+		fetchProviderModels.mockResolvedValue(['x']);
 		controller.addModel('hand');
 		await controller.fetchModels();
 
@@ -131,5 +141,21 @@ describe('settings panel providers: fetching models', () => {
 		await expect(controller.fetchModels()).resolves.toBeUndefined();
 		expect(find('a').models).toEqual(['keep']);
 		expect(settingsController.status).toBe('');
+	});
+});
+
+describe('settings panel providers: sign-in', () => {
+	it('signs in without Electron and refreshes the status', async () => {
+		const signedIn = { authenticated: true, authPath: '' };
+		auth.getCodexAuthStatus.mockResolvedValue(signedIn);
+		auth.getXaiAuthStatus.mockResolvedValue(signedIn);
+		auth.startCodexLogin.mockResolvedValue({ started: true, message: 'done' });
+		auth.startXaiLogin.mockResolvedValue({ started: true, message: 'done' });
+		const { controller, settingsController } = setup([provider('a')]);
+		await controller.startCodexLogin();
+		await controller.startXaiLogin();
+		expect(controller.codexAuthStatus).toEqual(signedIn);
+		expect(controller.xaiAuthStatus).toEqual(signedIn);
+		expect(settingsController.status).toBe('done');
 	});
 });

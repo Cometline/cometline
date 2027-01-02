@@ -300,3 +300,48 @@ func (c *Config) ExtractionLLM() (string, string) {
 	}
 	return c.ResolveRoleLLM(c.Memory.ExtractionProvider, c.Memory.ExtractionModel)
 }
+
+func sameEndpoint(a, b string) bool {
+	trim := func(s string) string { return strings.TrimRight(strings.TrimSpace(s), "/") }
+	return trim(a) == trim(b)
+}
+
+// StoredEmbeddingKey returns the saved API key that may be used for emb, or
+// "". A key only goes to the endpoint it was saved for, and only a provider
+// that supports embeddings lends its key.
+func (c *Config) StoredEmbeddingKey(emb MemoryEmbeddingConfig, redacted bool) string {
+	stored := c.Memory.Embedding
+	id, storedID := strings.TrimSpace(emb.ProviderID), strings.TrimSpace(stored.ProviderID)
+	if id != "" && c.FindProvider(id) != nil {
+		resolved, ok := c.embeddingFromProvider(id, emb.Model)
+		if !ok || resolved.Provider == ProviderOllama {
+			return ""
+		}
+		if !redacted && id != storedID {
+			return ""
+		}
+		if strings.TrimSpace(emb.BaseURL) != "" && !sameEndpoint(emb.BaseURL, resolved.BaseURL) {
+			return ""
+		}
+		return resolved.APIKey
+	}
+	if strings.TrimSpace(emb.Model) == "" {
+		return ""
+	}
+	// Clients name a saved embedding that has no provider id "__saved__".
+	sameID := id == storedID || (storedID == "" && id == "__saved__")
+	if !sameID {
+		return ""
+	}
+	if p, q := strings.TrimSpace(emb.Provider), strings.TrimSpace(stored.Provider); p != "" && q != "" && p != q {
+		return ""
+	}
+	target := stored.BaseURL
+	if strings.TrimSpace(target) == "" && sameEndpoint(emb.BaseURL, c.BaseURL) {
+		target = c.BaseURL
+	}
+	if !sameEndpoint(emb.BaseURL, target) {
+		return ""
+	}
+	return stored.APIKey
+}

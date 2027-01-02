@@ -14,7 +14,7 @@ Conventions for the SvelteKit renderer. See also [`STYLING.md`](../STYLING.md) a
 
 ## Controller pattern
 
-Heavy UI features use a `create…Controller(deps)` factory that accepts getter callbacks (mirrors [`conversation-controller.ts`](../src/lib/features/chat/conversation-controller.ts) and chat thread controllers):
+Heavy UI features use a `create…Controller(deps)` factory that accepts getter callbacks (mirrors [`chat-view-controller.svelte.ts`](../src/lib/features/chat/chat-view-controller.svelte.ts) and chat thread controllers):
 
 ```typescript
 export function createThreadScroll(deps: { getScroller: () => HTMLElement | null }) {
@@ -25,6 +25,16 @@ export function createThreadScroll(deps: { getScroller: () => HTMLElement | null
 
 The `.svelte` shell wires props, mounts controllers, and renders child components.
 
+## Chat turn submission
+
+[`sessionTurns`](../src/lib/stores/chat/session-turns.svelte.ts), exported beside `chatStore` from `stores/chat.svelte.ts`, owns turn submission for every session. Call `sessionTurns.submit(sessionId, payload)`. It decides whether to send now, queue locally, or admit the turn to the server queue, and it handles conflicts, retries, pop events, and context compaction.
+
+- Read `sessionTurns.queued(sessionId)`, `isBusy(sessionId)`, and `isCompacting(sessionId)` in `$derived`. Do not recompute busy state or mirror the queue into view state.
+- To hand a turn to a session that is about to open, call `sessionTurns.defer(sessionId, payload)` before navigating. `sessionTurns.activate(sessionId)` sends it.
+- A mounted view attaches presentation hooks (first-turn flight, restoring a rejected draft) with `sessionTurns.attachView()` and returns the detach function from `onMount`. The owner looks up the attached view when it needs one, so do not store view callbacks in per-session state.
+- `chat.svelte.ts` wires the stream runner and turn events to the owner directly. Do not add module-level hook registries between them.
+- Test submission through the `sessionTurns` interface with the fake CometMind client in `stores/chat/fake-turn-client.test-helper.ts`.
+
 ## Chat thread layout
 
 ```
@@ -34,7 +44,7 @@ ChatThread.svelte          — thin orchestrator + {#each} dispatch
 ├── createThreadVirtual    — measure cache, virtual window, find jump
 ├── createSessionFindController — find UI + shell/session wiring
 ├── createThreadClocks     — copy feedback, memory cycle tick
-├── thread-visibility.ts   — pure show/hide predicates
+├── layoutThread           — pure placement, visibility, and avatar runs
 └── Row components         — UserMessageRow, AssistantMessageRow, …
 ```
 
@@ -55,7 +65,7 @@ The renderer is no longer only the chat route. Current first-class routes are:
 | `/settings`                      | Direct settings route outside `AppShell`  |
 | `/mini` and `/mini/session/[id]` | Compact mini-window chat                  |
 
-Shared shell state is exposed through the `shellStore` facade in [`shell.svelte.ts`](../src/lib/stores/shell.svelte.ts). The facade re-exports the same API while the implementation lives in `src/lib/stores/shell/*.svelte.ts` (chrome, file tree, file preview, focus, panel history, panel navigation, terminal, web context, web tabs, and workspace panel). Route-local state should stay in route components or feature controllers.
+Shared shell state is exposed through the `shellStore` facade in [`shell.svelte.ts`](../src/lib/stores/shell.svelte.ts). The facade re-exports the same API while the implementation lives in `src/lib/stores/shell/*.svelte.ts` (chrome, file tree, file preview, focus, panel history, panel navigation, terminal, web context, web tabs, artifact tabs, artifact folds, and workspace panel). Route-local state should stay in route components or feature controllers.
 
 ## Workspace Panel Pattern
 
@@ -67,6 +77,7 @@ The workspace panel is a session-scoped shell feature, not a route. Keep transit
 - `WorkspaceFileSurface.svelte` composes file preview/editing and reports active editor state; `FilePreview.svelte` owns external-change resolution and full-page diff mode.
 - `GitChangesBrowser.svelte` owns change selection; `GitDiffView.svelte` renders the selected diff.
 - `TerminalPanel.svelte` owns terminal start/focus behavior and `TerminalInstance.svelte` owns terminal rendering.
+- `WorkspaceArtifactSurface.svelte` owns one chat artifact tab and renders it through the same sandboxed `ArtifactFrame.svelte` as the inline preview. Artifact tabs stay in memory per session, and `AppShell.svelte` registers the host that makes them available.
 
 When an action can replace an open file, call `shellStore.openFilePreviewForActive()` and await its boolean result. A false result means the registered dirty-editor leave guard rejected navigation; callers must keep their own UI open rather than assuming the path changed.
 

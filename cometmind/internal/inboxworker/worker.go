@@ -10,40 +10,22 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/config"
-	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/inbox"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
 	"github.com/Cometline/cometline/cometmind/internal/logging"
-	"github.com/Cometline/cometline/cometmind/internal/memory"
 	"github.com/Cometline/cometline/cometmind/internal/session"
-	"github.com/Cometline/cometline/cometmind/internal/tools"
+	"github.com/Cometline/cometline/cometmind/internal/turn"
 	"github.com/Cometline/cometline/cometmind/internal/wakeup"
 	"go.uber.org/zap"
 )
 
-// RunGuard registers a session as currently running an agent turn.
-type RunGuard interface {
-	Start(parent context.Context, sessionID string) (context.Context, func(), error)
-}
-
-// RunnerFactory builds an agent.Runner for an inbox process session.
-type RunnerFactory func(sess session.Session, workspacePath string, registry *tools.Registry, maxSteps int) (*agent.Runner, error)
-
-// RegistryOptionsFunc supplies the parent-session tool dependencies for one inbox run.
-type RegistryOptionsFunc func(sess session.Session, workspacePath string) tools.RegistryOptions
-
 // Worker periodically internalizes user replies on archived inbox messages.
 type Worker struct {
-	Inbox           *inbox.Service
-	Sessions        *session.Service
-	Jobs            *jobs.Service
-	Memory          *memory.Service
-	Events          *event.Hub
-	NewRunner       RunnerFactory
-	RegistryOptions RegistryOptionsFunc
-	Guard           RunGuard
+	Inbox    *inbox.Service
+	Sessions *session.Service
+	Jobs     *jobs.Service
+	Turns    *turn.Service
 
 	mu                sync.RWMutex
 	Config            config.InboxConfig
@@ -163,41 +145,29 @@ func (w *Worker) processOne(ctx context.Context, msg inbox.Message) {
 		return
 	}
 
-	runCtx := ctx
-	finish := func() {}
-	if w.Guard != nil {
-		var startErr error
-		runCtx, finish, startErr = w.Guard.Start(ctx, sess.ID)
-		if startErr != nil {
-			_ = w.finishWithError(ctx, claimed, fmt.Sprintf("run guard: %v", startErr))
-			return
-		}
-	}
-	defer finish()
-
-	prompt := internalizationPrompt(claimed)
-	if _, err := w.Sessions.AppendUserMessage(runCtx, sess.ID, prompt); err != nil {
-		_ = w.finishWithError(ctx, claimed, fmt.Sprintf("seed prompt: %v", err))
-		return
-	}
-
-	registry := tools.NewInboxProcessRegistry(workspacePath, w.registryOptions(sess, workspacePath))
 	maxSteps := cfg.MaxStepsPerRun
 	if maxSteps <= 0 {
 		maxSteps = 8
 	}
-	if w.NewRunner == nil {
-		_ = w.finishWithError(ctx, claimed, "runner factory unavailable")
-		return
-	}
-	runner, err := w.NewRunner(sess, workspacePath, registry, maxSteps)
-	if err != nil {
+	err = w.Turns.Run(ctx, turn.Request{
+		Session:       sess,
+		WorkspacePath: workspacePath,
+		Kind:          turn.Inbox,
+		MaxSteps:      maxSteps,
+		Message:       turn.Message{Text: internalizationPrompt(claimed)},
+		Settle: func(_ context.Context, out turn.Outcome) error {
+			w.finishRun(ctx, claimed, sess.ID, out.Err)
+			return out.Err
+		},
+	})
+	switch turn.StageOf(err) {
+	case turn.StageLease:
+		_ = w.finishWithError(ctx, claimed, fmt.Sprintf("run guard: %v", err))
+	case turn.StageAppend:
+		_ = w.finishWithError(ctx, claimed, fmt.Sprintf("seed prompt: %v", err))
+	case turn.StageRunner:
 		_ = w.finishWithError(ctx, claimed, fmt.Sprintf("build runner: %v", err))
-		return
 	}
-
-	runErr := agent.RunHostedTurn(runCtx, runner, session.AgentTurnFromSession(sess), func(_ event.Event) {})
-	w.finishRun(ctx, claimed, sess.ID, runErr)
 }
 
 // A finished autonomy session may have been discarded before the user replied.
@@ -234,33 +204,6 @@ func (w *Worker) resolveWorkspace(ctx context.Context, msg inbox.Message) (id, p
 		return "", "", fmt.Errorf("workspace lookup failed: %w", pathErr)
 	}
 	return id, path, nil
-}
-
-// registryOptions builds the inbox run's tool dependencies, filling any gaps
-// left by the RegistryOptions hook with the worker's own services.
-func (w *Worker) registryOptions(sess session.Session, workspacePath string) tools.RegistryOptions {
-	if w.RegistryOptions == nil {
-		return tools.RegistryOptions{
-			Jobs:         w.Jobs,
-			Memory:       w.Memory,
-			MemoryEvents: w.Events,
-			SessionID:    sess.ID,
-		}
-	}
-	opt := w.RegistryOptions(sess, workspacePath)
-	if opt.Jobs == nil {
-		opt.Jobs = w.Jobs
-	}
-	if opt.Memory == nil {
-		opt.Memory = w.Memory
-	}
-	if opt.MemoryEvents == nil {
-		opt.MemoryEvents = w.Events
-	}
-	if strings.TrimSpace(opt.SessionID) == "" {
-		opt.SessionID = sess.ID
-	}
-	return opt
 }
 
 // finishRun marks the message processed after success or its final failed

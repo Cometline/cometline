@@ -8,6 +8,7 @@ import (
 // are exposed. Parent, research, and coding registries share this module so
 // mode is not duplicated as stringly agentName / registry lists.
 type ToolSurface struct {
+	Artifact   bool // interactive inline previews in parent chats
 	Read       bool // read_file, list, glob, grep, web
 	Edit       bool // edit_file, write_file
 	Run        bool // run_command
@@ -29,7 +30,7 @@ type ToolSurface struct {
 func ParentSurface(delegateEnabled bool) ToolSurface {
 	return ToolSurface{
 		Read: true, Edit: true, Run: true, Skills: true, SkillDraft: true, SkillMut: true,
-		Spawn: true, Delegate: delegateEnabled,
+		Spawn: true, Delegate: delegateEnabled, Artifact: true,
 		Jobs: true, Memory: true, Spaces: true, MCP: true, Settings: true, Inbox: true, Generate: true,
 	}
 }
@@ -50,6 +51,7 @@ func CodingSurface() ToolSurface {
 // skills. Drafts stay pending human review.
 func InboxProcessSurface() ToolSurface {
 	surface := ParentSurface(false)
+	surface.Artifact = false
 	surface.Spawn = false
 	surface.Delegate = false
 	surface.SkillMut = false

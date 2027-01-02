@@ -72,6 +72,11 @@ export function createFilePreview({
 				if (requestWorkspacePanelLeave === guard) requestWorkspacePanelLeave = null;
 			};
 		},
+		async confirmWorkspacePanelLeave(sessionId: string, next: SurfaceContent) {
+			if (!requestWorkspacePanelLeave) return true;
+			if (!replacesActiveFile(panel.panelStateFor(sessionId), next)) return true;
+			return requestWorkspacePanelLeave();
+		},
 		openFilePreview,
 		openFilePreviewForActive(filePath: string, reveal?: FileRevealRange | null) {
 			const sessionId = getActiveSessionId();

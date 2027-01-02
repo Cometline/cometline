@@ -69,26 +69,32 @@ type GatewayConfig struct {
 // Desktop-only UI state lives in cometline-desktop.json and is not loaded here.
 type Config struct {
 	// DefaultProviderID / DefaultModelID are the only default model pair.
-	DefaultProviderID string               `mapstructure:"default_provider_id"`
-	DefaultModelID    string               `mapstructure:"default_model_id"`
-	BaseURL           string               `mapstructure:"base_url"`
-	TitleProvider     string               `mapstructure:"title_provider"`
-	TitleModel        string               `mapstructure:"title_model"`
-	MaxSteps          int                  `mapstructure:"max_steps"`
-	SystemPromptPath  string               `mapstructure:"system_prompt_path"`
-	Providers         []ProviderEntry      `mapstructure:"providers"`
-	ACP               ACPConfig            `mapstructure:"acp"`
-	Skills            SkillsConfig         `mapstructure:"skills"`
-	Memory            MemoryConfig         `mapstructure:"memory"`
-	Storage           StorageConfig        `mapstructure:"storage"`
-	Subagent          SubagentSettings     `mapstructure:"subagent"`
-	Gateway           GatewayConfig        `mapstructure:"gateway"`
-	MCP               MCPConfig            `mapstructure:"mcp"`
-	Jobs              JobsConfig           `mapstructure:"jobs"`
-	Autonomy          AutonomousJobsConfig `mapstructure:"autonomy"`
-	Scheduler         SchedulerConfig      `mapstructure:"scheduler"`
-	Inbox             InboxConfig          `mapstructure:"inbox"`
-	Generation        GenerationConfig     `mapstructure:"generation"`
+	DefaultProviderID string `mapstructure:"default_provider_id"`
+	DefaultModelID    string `mapstructure:"default_model_id"`
+	BaseURL           string `mapstructure:"base_url"`
+	TitleProvider     string `mapstructure:"title_provider"`
+	TitleModel        string `mapstructure:"title_model"`
+	MaxSteps          int    `mapstructure:"max_steps"`
+	// SystemPromptPath comes only from COMETMIND_SYSTEM_PROMPT_PATH and
+	// replaces every persona SOUL.
+	SystemPromptPath string `mapstructure:"system_prompt_path"`
+	// StoredPromptPath is cometmind.systemPromptPath set by a headless user.
+	// It stands in for the SOUL of every persona without a saved one.
+	// Desktop installs ignore it.
+	StoredPromptPath string               `mapstructure:"-"`
+	Providers        []ProviderEntry      `mapstructure:"providers"`
+	ACP              ACPConfig            `mapstructure:"acp"`
+	Skills           SkillsConfig         `mapstructure:"skills"`
+	Memory           MemoryConfig         `mapstructure:"memory"`
+	Storage          StorageConfig        `mapstructure:"storage"`
+	Subagent         SubagentSettings     `mapstructure:"subagent"`
+	Gateway          GatewayConfig        `mapstructure:"gateway"`
+	MCP              MCPConfig            `mapstructure:"mcp"`
+	Jobs             JobsConfig           `mapstructure:"jobs"`
+	Autonomy         AutonomousJobsConfig `mapstructure:"autonomy"`
+	Scheduler        SchedulerConfig      `mapstructure:"scheduler"`
+	Inbox            InboxConfig          `mapstructure:"inbox"`
+	Generation       GenerationConfig     `mapstructure:"generation"`
 }
 
 // Defaults returns baseline values when the config file is missing keys.
@@ -96,7 +102,7 @@ func Defaults() *Config {
 	return &Config{
 		DefaultProviderID: ProviderAnthropic,
 		DefaultModelID:    "claude-sonnet-4-5",
-		MaxSteps:          100,
+		MaxSteps:          500,
 		Skills:            SkillsConfig{Enabled: true, IncludeOpenCode: true, IncludeClaude: true},
 		Memory:            defaultMemoryConfig(),
 		Storage:           defaultStorageConfig(),
@@ -137,6 +143,7 @@ func Load() (*Config, error) {
 	}
 
 	applyEnvOverrides(cfg, def)
+	overlayProviderEnv(cfg)
 	cfg.Memory = cfg.EffectiveMemoryConfig()
 	cfg.Storage = cfg.EffectiveStorageConfig()
 	cfg.Subagent = cfg.EffectiveSubagentSettings()

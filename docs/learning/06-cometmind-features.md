@@ -3,36 +3,36 @@
 > **Prerequisite:** [05-cometmind-runtime.md](./05-cometmind-runtime.md)  
 > **Next:** [07-cometline-desktop.md](./07-cometline-desktop.md)
 
-These features are built on the core runtime in [05-cometmind-runtime.md](./05-cometmind-runtime.md). Each one connects to the agent loop, to settings, or to the gateway. None of them break the streaming contract.
+These features build on the runtime in [05-cometmind-runtime.md](./05-cometmind-runtime.md). They connect to the agent loop, use settings, or receive messages from other apps through a gateway.
 
-A **streaming contract** is the rule for events sent while a reply is still running. A **gateway** receives messages from another app. A **turn** is one user message plus the work to answer it.
+When you send a message, the runtime starts a **turn** and works on your reply. All these features follow the same **streaming contract**: the rules for which events the runtime sends while it works.
 
 ---
 
 ## Semantic memory
 
-**Semantic memory** stores facts by meaning, not only by exact words.
+With **semantic memory**, CometMind can find a fact even if you use different words to ask about it.
 
 ### What it does
 
-- **Auto-retrieve.** Before each turn, relevant memories are added to the system prompt. **Relevant** means close in meaning to the current message.
+- **Auto-retrieve.** Before each turn, CometMind looks for memories close in meaning to your message and adds them to the system prompt.
 - **Auto-extract.** After a conversation ends, new facts are saved.
-- **Persona-scoped.** A memory belongs to one persona. An empty `persona_id` is read as `minako`. Another space does not retrieve it. A **workspace** is still one project folder. File tools stay inside it.
-- **Compaction.** Stale entries can be merged or removed. **Stale** means old or no longer useful. You can run this from Settings → Memory. It can also run automatically after extraction.
-- **Stale warning.** Task outcomes and semantic memories are marked in the prompt as past records. A file, a command result, or a later correction wins. Preferences are not marked that way.
+- **Persona-scoped.** Only the persona that owns a memory can retrieve it. CometMind treats an empty `persona_id` as `minako`. File tools follow a separate rule: they stay inside the workspace, which is the project folder.
+- **Compaction.** CometMind can merge or remove old entries that are no longer useful. You can start compaction from Settings → Memory or let it run automatically after extraction.
+- **Stale warning.** The prompt labels task outcomes and semantic memories as past records. If a file, command result, or later correction disagrees with a record, the agent follows that evidence instead. The warning does not apply to preferences.
 
 ### Code map
 
 | Component | File | Role |
 |-----------|------|------|
-| Service API | `internal/memory/service.go` | `RetrieveForTurn`, `Search`, and CRUD |
-| Retriever | `internal/memory/retriever.go` | Embedding search, and top-k selection |
+| Service API | `internal/memory/service.go` | `RetrieveForTurn`, `Search`, and operations to create, read, update, and delete memories (CRUD) |
+| Retriever | `internal/memory/retriever.go` | Searches embeddings and selects the top-k matches |
 | Extractor | `internal/memory/extractor.go` | Fact extraction after a turn |
 | Embeddings | `internal/memory/embedder.go` | Vector generation |
 | Compactor | `internal/memory/compactor.go` | Memory compaction |
 | DB | `internal/db/schema.sql` | `memories` table |
 
-An **embedding** is a list of numbers that stands for text. A **vector** is that same list. **Top-k** means the k closest matches. **CRUD** means create, read, update, and delete.
+To compare two pieces of text, the embedder turns each one into a vector, or list of numbers. The retriever compares these **embeddings** and keeps the k closest matches (the **top-k**).
 
 GitNexus is the code index for this repository. Process `proc_198_search` follows `Service.Search` → `retriever.search` → `retriever.retrieve`.
 
@@ -53,7 +53,7 @@ After turn:
   → optional auto-compaction (CompactionOnExtract)
 ```
 
-**Cosine search** ranks memories by how close their embeddings are. `CompactionOnExtract` is automatic compaction after extraction.
+During **cosine search**, the retriever ranks memories by how closely their embeddings match the query embedding. If you enable `CompactionOnExtract`, CometMind also runs compaction after it extracts new facts.
 
 ### Compaction
 
@@ -61,22 +61,22 @@ After turn:
 |---------|--------|
 | Settings actions | Preview or run compaction from Settings → Memory |
 | API | `POST /api/v1/memories/compaction-preview`, `POST /api/v1/memories/compaction-runs` |
-| SSE | `memory_compaction_completed`. Often read from `GET /api/v1/events`. That path shows memory toasts. It is not only the chat reducer. |
+| SSE | The desktop app often receives `memory_compaction_completed` through `GET /api/v1/events` and shows a brief notification (a toast). |
 | Live settings | `PUT /api/v1/memories/settings`, together with saving the JSON file |
 
-**SSE** means Server-Sent Events. The server pushes events on one open connection. A **toast** is a short notice on screen. A **reducer** is code that applies events to UI state. An **API** is the HTTP interface other programs call.
+Other programs can preview or start compaction through the HTTP API. To find out when it finishes, they can keep one connection open and receive updates through Server-Sent Events (SSE).
 
-Settings live in `cometmind.memory` inside `cometline-settings.json`. Renderer helpers are in `cometmind.ts`. The helpers are `defaultMemorySettings` and `resolveMemorySettings`. The **renderer** is the desktop page that shows the UI.
+The desktop renderer reads the memory settings for the UI from `cometmind.memory`, which CometMind serves from `cometline-settings.json`. You can find its helpers, `defaultMemorySettings` and `resolveMemorySettings`, in `cometmind.ts`.
 
 ### Current memory lifecycle
 
-Retrieved memories are classified for presentation. Examples are preference, semantic knowledge, and task outcome. They carry an effective weighting. They are not a list of equal facts.
+When CometMind retrieves a memory, it labels it for the prompt. For example, it may present a record as a preference, a piece of semantic knowledge, or a task outcome.
 
-**Presentation** means how a memory is labeled when it is used. **Effective weighting** means some memories count more than others.
+Each memory also has an effective weight, so some records count more than others.
 
-Extraction runs after the visible turn. It is bounded across the runtime. **Bounded** means the runtime limits how much work can run at once. It may update or compact records in the background. The chat does not wait. That background work is **asynchronous**.
+After the visible turn ends, CometMind extracts facts asynchronously. It can update or compact records in the background without making the chat wait. The runtime limits how much of this work can run at once.
 
-The chat reducer shows retrieval for the current turn. Runtime SSE at layout level handles background updates and compaction feedback. **Layout level** means the app shell, not only the chat view.
+The chat reducer applies events to the chat view so you can see which memories the current turn used. The app shell listens for SSE events across views, so it can report background updates and compaction results even outside the chat.
 
 `WithPersona` binds reads and manual writes to the session's stored persona, not to a persona a tool argument names. Compaction merges only rows that share that owner.
 
@@ -86,25 +86,25 @@ The chat reducer shows retrieval for the current turn. Runtime SSE at layout lev
 
 ### What they are
 
-Skills are reusable prompt templates. Each skill is a `SKILL.md` file. The file starts with YAML frontmatter. **YAML** is a text format for small structured fields. **Frontmatter** is the header block at the top. It includes `name` and `description`.
+To reuse a set of instructions, save the prompt template in a skill’s `SKILL.md` file. Start the file with a header called **frontmatter**. It uses YAML to store fields such as `name` and `description` in plain text.
 
 ### Discovery paths
 
-1. `~/.cometmind/skills/{name}/SKILL.md`. These are global skills.
-2. `{workspace}/.agents/skills/{name}/SKILL.md`. These are workspace skills.
-3. `{workspace}/.claude/skills/{name}/SKILL.md`. These follow the Claude style.
-4. Optional OpenCode or Claude Code skill roots. These paths are set in settings.
+1. `~/.cometmind/skills/{name}/SKILL.md` for global skills.
+2. `{workspace}/.agents/skills/{name}/SKILL.md` for skills specific to a workspace.
+3. `{workspace}/.claude/skills/{name}/SKILL.md` for Claude-style skills.
+4. Optional OpenCode or Claude Code skill folders that you choose in settings.
 
-**Global** means available in every workspace.
+Use the global folder if you want a skill to be available in every workspace.
 
 ### Invocation
 
-**Invocation** means how a skill is started.
+You can start a skill from a desktop chat or a Discord message.
 
-- In chat, type `/{skill-name}` in the composer. The **composer** is the box where you type.
+- In the desktop chat, type `/{skill-name}` in the message box (the composer).
 - Built-in slash commands live in `cometline/src/lib/features/skills/slash-commands.ts`:
-  - `/change` forks this session into another workspace. A **fork** is a new session started from this one.
-  - `/clear` clears the transcript and starts fresh. The session title stays. A **transcript** is the saved chat text.
+  - `/change` forks the current session so you can continue in a new session in another workspace.
+  - `/clear` removes the saved chat history (the transcript) but keeps the session title.
   - `/compact` shortens the current session context. It does not compact semantic memory.
   - `/cstack-mode` runs this message in cstack. It does not change the saved session mode.
   - `/create-skill` drafts a skill for review.
@@ -120,31 +120,39 @@ Skills are reusable prompt templates. Each skill is a `SKILL.md` file. The file 
 | Tools | `load_skill`, `read_skill_file`, `write_skill`, and draft skill tools in the tools registry |
 | API | Routes for listing, deletion, export, sync, and draft review |
 | Drafts | `internal/skills/drafts.go`, `/api/v1/skill-drafts/*` |
+| Background review | `internal/turnreview/service.go` |
 | Frontend filter | `slash-commands.ts`, with relevance scoring |
 
-**Relevance scoring** ranks matches. A closer name match ranks higher.
+As you type, the filter ranks skills by how closely their names match your input.
 
 Agent tools and `cometmind skills show` load skill content. HTTP routes manage listing, export, deletion, sync, and drafts.
 
-Generated skills can be written as drafts under `~/.cometmind/skill-drafts/`. Review them in Cometline at `/skill-drafts`. Then promote a draft into `~/.cometmind/skills/{name}/SKILL.md`. **Promote** means move the draft into the real skills folder.
+Cometline can save generated skills as drafts in `~/.cometmind/skill-drafts/`. Review a draft on the drafts tab at `/skills`. When it’s ready, promote it to move it into `~/.cometmind/skills/{name}/SKILL.md`.
 
 ### Skill review and the personal wiki
 
-After a user chat reaches 10 model iterations, and a model is available, CometMind can start a hidden skill review. The review kind is `skill_review`. It looks for a reusable lesson. It may write a skill whose origin is `self-improvement`. That review is not a normal chat turn. It does not appear as one.
+After each successful turn, the runner calls `OnTurnFinished`. That notifies the one `turnreview.Service` that all runners in the process share. The service counts activity in user chats and starts a hidden review when a model is available:
 
-A separate personal wiki lives at `~/.cometmind/wiki/`. In file tools, that path is `@runtime/wiki`. The shell does not expand `@runtime`. `run_command` rejects a command that contains it. The built-in `llm-wiki` skill ingests sources and compiles pages. `query-wiki` only reads `index.md` and a few pages. It does not write. The wiki stores longer notes. Semantic memory stores short facts. They are not the same store.
+- After 10 steps that called tools, a skill review looks for a lesson you could use again. It may write a skill with `self-improvement` as its origin.
+- After 10 turns, a wiki review may save a useful conclusion from the latest turn to the personal wiki.
 
-The Skills page can filter by tag. It also marks skills that the review just wrote. Self-improvement skills have a lifecycle in `internal/skillcurator`. An unused skill can be archived after 30 days. An archived skill can be deleted 10 days later. A pinned skill does not expire. Loading the skill again restarts the archive clock. The page shows an expiry label. The user does not have to archive the skill first. The clock starts on its own.
+Only one review runs at a time. If more become due, the service keeps the newest one waiting. The others become eligible again on their session’s next turn. `Runtime.Close` stops any review in progress.
 
-The page tabs are drafts, skills, and archived. Archived skills stay readable until the delete clock ends. The desktop shortcut that opens Skills cycles those tabs on a later press.
+The review runs as a `skill_review` child through `internal/hiddenchild`. That package creates a temporary hidden session, runs the agent, collects its tool calls, and then deletes the session. The review never appears as a normal chat turn. The skill curator uses the same package when it merges skills.
 
-A skill with `disable-model-invocation: true` is user-invoked. It stays out of the normal skill list. Cstack mode lists those skills in a separate block. The agent may load one only when the user names it, or when a playbook step names it. Do not offer it on your own.
+For longer notes, use the personal wiki at `~/.cometmind/wiki/`. It’s separate from the short facts in semantic memory. File tools accept `@runtime/wiki`, but the shell cannot expand `@runtime`, and `run_command` rejects commands that contain it. The built-in `llm-wiki` skill turns sources into wiki pages. For a read-only lookup, `query-wiki` checks `index.md` and a few relevant pages.
+
+On the Skills page, you can filter by tag and see which skills the review just wrote. For self-improvement skills, `internal/skillcurator` starts tracking inactivity automatically. After 30 days without use, it can archive a skill and then delete it 10 days later. The page shows when the skill expires. Loading it again restarts the archive timer, and pinning it prevents expiry.
+
+The Skills page has tabs for drafts, skills, and archived skills. Press the desktop shortcut again to cycle through them. You can still read archived skills until CometMind deletes them.
+
+If a skill has `disable-model-invocation: true`, it stays out of the normal skill list. Cstack mode shows these user-invoked skills separately. The agent must not suggest one on its own and may load it only when the user or a playbook step names it.
 
 ---
 
 ## Cstack workflow mode
 
-**Cstack** is a way of working, not a sandbox. Auto and cstack share the full tool list. Cstack adds a workflow prompt. It does not remove tools.
+Switching from Auto to **Cstack** adds a workflow prompt but leaves the full tool list available. Cstack does not put the agent in a sandbox.
 
 The old `plan` value is retired. `ParseAgentMode` still accepts `plan` and stores `cstack`. A fork always starts in `auto`. A child session inherits the parent mode.
 
@@ -181,11 +189,11 @@ match one file name under ~/.cometmind/cstack/playbooks/
               ask_user only when the user must pick
 ```
 
-`update_todos` writes the turn checklist. `ask_user` waits for a real choice. The UI adds Other. The agent must not add that option itself.
+The agent uses `update_todos` to write a checklist for the turn. When you need to make a choice, `ask_user` pauses for your answer. The UI adds the Other option, so the agent must leave it out of the list it sends.
 
-Todos live in memory in `internal/interact.TodoStore`. Questions wait in `internal/interact.Gate`. They are not SQLite rows. A question waits up to 30 minutes.
+CometMind keeps the checklist in `internal/interact.TodoStore` and pending questions in `internal/interact.Gate`. Both use memory rather than SQLite. You have up to 30 minutes to answer a question.
 
-The desktop docks the question card and the todo list outside the thread. A tool row that already has that dock stays folded in the transcript. The mini window shows the same chrome.
+Both the desktop and mini windows show the question card and todo list outside the thread. When a tool has its own panel there, its row stays folded in the transcript.
 
 ### Where the files come from
 
@@ -225,9 +233,9 @@ Settings → Connector → Official Skill Plugin shows the installed version, wh
 
 ### What it does
 
-CometMind connects to outside Model Context Protocol servers. It gives their tools to the main agent and to in-process research and coding subagents. A **surface** is the set of actions an agent may take. Coding-harness child processes do not get MCP tools.
+CometMind connects to external servers through the Model Context Protocol (MCP). Their tools become part of the main agent’s tool surface, the set of actions it can take.
 
-A **subagent** is a smaller agent started by the main agent. A **harness** is an outside coding program.
+When the main agent starts a research or coding subagent inside CometMind, that subagent can use MCP tools too. An external coding program (a harness) runs in a separate child process and does not get those tools.
 
 ### Configuration
 
@@ -239,26 +247,24 @@ The Connector page also loads a remote catalog of verified connectors from `come
 
 ### Transports
 
-A **transport** is the connection type.
+Choose a transport based on how CometMind connects to the server:
 
 | Transport | Use case |
 |-----------|----------|
-| `stdio` | Local subprocess servers |
-| `http` | Streamable HTTP. Recommended for OAuth. |
+| `stdio` | Use this for a local server that CometMind starts as a subprocess. |
+| `http` | Use Streamable HTTP for remote connections. This is the recommended option for OAuth. |
 
-A saved `sse` transport from older settings is rewritten to `http` when settings load.
-
-A **subprocess** is a program started by CometMind.
+If an older settings file specifies `sse`, CometMind changes it to `http` when it loads the file.
 
 ### Tool naming
 
 Connected tools still have names like `mcp_{serverId}_{toolName}`. Characters that are not allowed become `_`.
 
-Those remote tools are **not** added to the native tool list. The agent gets two local tools instead: `search_mcp_tools` and `use_mcp_tool`. Search returns a small set of matching schemas. The default limit is 5, and the maximum is 8. An exact tool-name match ranks above a keyword match. `use_mcp_tool` then calls the chosen tool. A short reminder in the prompt says that MCP schemas stay unloaded until search.
+Instead of adding every remote tool to the native list, CometMind gives the agent two local tools. The prompt reminds the agent to call `search_mcp_tools` to load matching schemas before calling the chosen tool with `use_mcp_tool`. Search returns up to 5 matches by default, with a maximum limit of 8. An exact tool name ranks above a keyword match.
 
 ### OAuth (remote servers)
 
-**OAuth** is a login flow. The user approves access in a browser. CometMind runs the full flow. The flow is spec-compliant. It follows the written OAuth specifications.
+When a remote server uses **OAuth**, you approve access in your browser. CometMind handles the rest of the authorization process according to the OAuth specifications:
 
 ```text
 Protected Resource Metadata (RFC 9728)
@@ -268,18 +274,18 @@ Protected Resource Metadata (RFC 9728)
   → loopback callback http://localhost:1456/mcp/oauth/callback
 ```
 
-**PKCE** is a check that the same app finishes the login it started. **Loopback** means the callback stays on this computer.
+With **PKCE**, the app must prove that it started the login before it can exchange the code for a token. The browser sends the result back through a **loopback** address, so the callback stays on your computer.
 
 | Storage | Path |
 |---------|------|
 | Access and refresh token | `~/.cometmind/mcp-oauth/{serverId}.json` |
 | Client identity and token endpoint | `~/.cometmind/mcp-oauth/{serverId}.client.json` |
 
-At connect time, CometMind refreshes the token with no browser. This refresh is **headless**. The browser opens again only if refresh fails.
+When you connect, CometMind first tries a headless token refresh. Your browser opens only if that attempt fails.
 
 Scope selection prefers an explicit override. If that override is empty, it uses the scopes from protected-resource metadata. `offline_access` is added only when the authorization server advertises it and the request does not already include it. Some OIDC servers omit the refresh token unless that scope is requested.
 
-The Connector row can start the same OAuth flow without opening the editor. The button is shown for a remote server that has a URL. A `stdio` server has no row OAuth button. A signed-in row says Re-auth. An unsigned row says Connect. Both call `POST .../oauth-flows`.
+For a remote server with a URL, you can start OAuth directly from the Connector row without opening the editor. Select Connect if you’re signed out or Re-auth if you’re signed in. Both call `POST .../oauth-flows`. Local `stdio` servers have no OAuth button.
 
 Some servers do not support dynamic client registration. Google MCP hosts are one example. For those hosts, the release build can stamp a shared Google OAuth client id and secret. A local build can set `COMETLINE_GOOGLE_OAUTH_CLIENT_ID` and `COMETLINE_GOOGLE_OAUTH_CLIENT_SECRET` instead. A server can also store its own client id, secret, and scopes. Dynamic registration is still used when the server supports it and no manual client id is set.
 
@@ -311,15 +317,15 @@ GitNexus follows `StartOAuth` through the metadata discovery helpers in `oauth_f
 
 ### What it does
 
-The `delegate_coding_task` tool starts an outside coding harness. CometMind owns a fixed CLI profile for it. The profile is not interactive. The code is in `cometmind/internal/acp`.
+When the agent calls `delegate_coding_task`, CometMind starts an external coding program (a harness) from the command line. You can find the implementation in `cometmind/internal/acp`.
 
-**CLI** means the terminal command. **Not interactive** means the program does not ask questions while it runs.
+CometMind uses a fixed, non-interactive CLI profile so the program can run without stopping to ask questions.
 
-The user only picks which harness to use. The command, arguments, and permission flags are not editable by the user.
+You choose the harness. CometMind sets the command, arguments, and permission flags for you and does not let you edit them.
 
 Supported harnesses are `opencode`, `claude`, and `codex`.
 
-In-process coding subagents are separate. They use native `CodingSurface` tools. They edit and run inside CometMind. They do not start a harness.
+In contrast, coding subagents that run inside CometMind use native `CodingSurface` tools to edit files and run commands without starting a harness.
 
 ### User experience
 
@@ -334,7 +340,7 @@ Agent: Here's a summary of what changed...
 
 ### Configuration
 
-Open Settings, then CometMind, then **Coding task delegation**. The data is stored under `cometmind.acp` in `cometline-settings.json`:
+Open Settings, then App, then **Coding task delegation**. The data is stored under `cometmind.acp` in `cometline-settings.json`:
 
 ```json
 {
@@ -344,12 +350,10 @@ Open Settings, then CometMind, then **Coding task delegation**. The data is stor
 ```
 
 - `enabled` defaults to **false**. Native coding tools are preferred until the user turns the harness on.
-- On migration, old user-supplied `command` and `args` fields are ignored. The harness commands are fixed in `acp/runner.go`:
+- When CometMind migrates an older settings file, it ignores any `command` and `args` values you supplied. It uses the fixed commands in `acp/runner.go` instead:
   - OpenCode: `opencode run --format json --auto`
   - Claude Code: `claude -p --output-format stream-json --verbose --dangerously-skip-permissions`
   - Codex: `codex exec --json --dangerously-bypass-approvals-and-sandbox`
-
-A **migration** here means reading an older settings file into the current shape.
 
 ### Code map
 
@@ -371,13 +375,11 @@ The same agent runtime can run as a Discord bot. Each thread has its own session
 
 ### Features
 
-- Mention check, controlled by `require_mention`
-- An allowlist of users and channels
-- A saved session for each thread
-- Slash commands and skill invocation, including `/compact`
-- The same memory and tool sandbox as the desktop app
-
-An **allowlist** is the list of users or channels that may talk to the bot. A **sandbox** limits where tools may act.
+- Use `require_mention` to control whether users must mention the bot.
+- Limit access to the users and channels on your allowlist.
+- Continue each thread in its own saved session.
+- Run slash commands such as `/compact` or start a skill.
+- Use the same memory and tool sandbox as the desktop app. The sandbox limits where tools can act.
 
 ### Code map
 
@@ -385,6 +387,7 @@ An **allowlist** is the list of users or channels that may talk to the bot. A **
 cometmind/internal/gateway/
 ├── router.go          Router.HandleInbound → Runner.RunTurn
 ├── agent_runner.go    TurnRunner interface
+├── run_tracker.go     Session leases for gateway runs
 └── discord/
     ├── adapter.go     Discord event adapter
     ├── messages.go    Message handling
@@ -392,37 +395,39 @@ cometmind/internal/gateway/
     └── job_proposal.go
 ```
 
-Start with `cometmind gateway run --platform discord`. Set the `DISCORD_BOT_TOKEN` environment variable. An **environment variable** is a value set outside the program.
+Each persona can have its own bot, set up under Settings → Personas → Agent. `internal/gatewaysup` runs inside `cometmind serve`. It starts one `gateway run --persona <id>` process for each enabled bot, restarts a bot when its settings change, and stops them all when `serve` stops. If a bot exits unexpectedly, the supervisor tries again up to five times and waits longer each time. `GET /api/v1/gateways` reports the status of each bot.
 
-Config is in the `cometmind.gateway.discord` section of the settings JSON.
+A persona’s gateway enforces that persona’s own allowlist for messages, slash commands, and buttons. Its sessions and job notifications stay in that persona’s space.
+
+You can also run a standalone bot. Before you run `cometmind gateway run --platform discord`, set `DISCORD_BOT_TOKEN` in your shell. This environment variable lets you pass the token to the bot from outside the program. Its config is in the `cometmind.gateway.discord` section of the settings JSON.
 
 ---
 
 ## Jobs, scheduler, and autonomy
 
-CometMind has a durable work queue. **Durable** means the jobs stay after the process exits. These tasks last longer than one chat turn.
+Some tasks take longer than one chat turn. CometMind keeps them in a durable queue so the jobs are still there when the process starts again.
 
 ### Job lifecycle
 
-Jobs move through `todo`, `ongoing`, `done`, and `blocked`. A worker claims a lease. A **lease** means that worker owns the job for a limited time. It sends a heartbeat while it owns the job. A **heartbeat** is a regular signal that the work is still running. The worker then completes, releases, blocks, archives, or deletes the job. Every status change writes a `job_events` row.
+A job can be `todo`, `ongoing`, `done`, or `blocked`. When a worker claims a job, it gets a lease that gives it control for a limited time. During that time, it sends regular heartbeats to show that it’s still working. The worker can complete, release, block, archive, or delete the job. CometMind records every status change in a `job_events` row.
 
-A job belongs to one persona. Listing another space does not return it. An empty `persona_id` is read as `minako`.
+You only see a job in the space of the persona that owns it. CometMind treats an empty `persona_id` as `minako`.
 
 ### Scheduled jobs
 
-A scheduled job is a definition, not the running job itself. It has either a one-shot `run_at` or a repeating `cron_expr`. **One-shot** means it runs once. **Cron** is a text rule for a repeating time. `scheduler.MaterializeDue` creates ordinary jobs from due schedules. Execution then uses the same lease and completion path.
+When you schedule work, you set a rule for when to create a job. Use `run_at` to run it once or write a cron rule in `cron_expr` to repeat it.
 
-**Due** means the scheduled time has arrived. **Materialize** means create the real job row.
+When the scheduled time arrives, `scheduler.MaterializeDue` creates a regular job row. From there, a worker claims a lease and finishes the job just as it would for any other task.
 
-If the app was closed, a due schedule is missed. `missedWhileOffline` treats a `next_run_at` older than one poll interval as missed. On the next start, that occurrence is caught up before the scheduler waits for the next tick. A firing that is only a few seconds late is still the same occurrence. It does not clear an open job.
+If the app was closed when a job was due, the scheduler catches up on startup before waiting for the next check. `missedWhileOffline` counts a run as missed if `next_run_at` is more than one polling interval in the past. A delay of just a few seconds still counts as the same run and does not clear an open job.
 
-`POST /api/v1/scheduled-jobs/{id}/runs` runs one schedule now. It clears an outstanding job from the previous firing first. Otherwise an overdue schedule stays due forever. A recurring schedule then advances to the next cron time. A one-shot schedule is marked fired.
+To run a schedule immediately, call `POST /api/v1/scheduled-jobs/{id}/runs`. It first clears any open job from the previous run so an overdue schedule won’t stay due forever. It then advances a recurring schedule to the next cron time or marks a one-time schedule as fired.
 
 ### Autonomous worker
 
-When this is enabled, `internal/autonomy` polls for ready jobs. It runs them in bounded agent sessions. Each session uses the configured provider, model, and max steps.
+When you enable the autonomous worker, `internal/autonomy` checks for ready jobs at regular intervals. It can start an agent session without waiting for another message from you. The worker runs that turn through `turn.Service`.
 
-**Poll** means check again on a timer. A **provider** is the code that talks to one model service.
+Each session uses the configured model and provider to contact the model service. The configured step limit caps the number of steps the agent can take in that session.
 
 | Component | File |
 |-----------|------|
@@ -434,102 +439,118 @@ When this is enabled, `internal/autonomy` polls for ready jobs. It runs them in 
 | Retention | `internal/retention/retention.go`. `Runner.Run` deletes old data. `serve` and the Discord gateway start periodic maintenance. |
 | Progress hook | `internal/agent/job_progress_hook.go`. It sends progress during agent runs. |
 
-**Retention** is the rule for deleting old data. **Periodic** means it runs on a timer.
+Both `serve` and the Discord gateway start regular cleanup runs. On each run, the retention rules determine which old records to delete.
 
-Settings are `cometmind.jobs`, `cometmind.autonomy`, `cometmind.scheduler`, and `cometmind.storage`. The jobs reconcile interval, autonomy, and most related settings apply through in-place `Runtime.Reload`. A full sidecar restart is not required.
+You can configure this work in `cometmind.jobs`, `cometmind.autonomy`, `cometmind.scheduler`, and `cometmind.storage`. For example, the jobs reconcile interval controls how often the worker checks the queue.
 
-**Reconcile** means the jobs worker checks the queue on its interval. **In place** means the running process reloads settings and does not exit. A **sidecar** is the CometMind process started by the desktop app.
+`Runtime.Reload` applies a new interval, changes to autonomy, and most related settings while CometMind keeps running. You don’t need to restart the sidecar, the CometMind process that the desktop app starts.
 
 ---
 
 ## Context compaction
 
-When a chat gets long, CometMind can shorten the old part of the transcript. This is **context compaction**. It is not the same as memory compaction above.
+When a chat gets long, **context compaction** shortens the older part of the transcript. Unlike memory compaction, it works on the conversation rather than on saved facts.
 
-The **context window** is the total space for the prompt plus the reply. A **token** is a small piece of text that the model counts.
+The prompt and reply share the model’s **context window**. The model measures both in tokens, the small pieces of text it processes.
 
-The app first reserves space for the reply. The reserve is the larger of the step output limit and 20,000 tokens. The step output limit is `min(current model output limit, 32,000)`. The rest of the context window can hold the prompt. If the prompt is still too big, compaction runs.
+CometMind first calculates the step output limit as `min(current model output limit, 32,000)`. It reserves that many tokens or 20,000 tokens for the reply, whichever is larger. If the prompt won’t fit in the remaining space, CometMind compacts it.
 
 | Component | File |
 |-----------|------|
 | Agent compaction | `internal/agent/compaction.go` |
 | Session helpers | `internal/session/compaction.go` |
 
-This runs during the agent turn when context passes the configured budget thresholds. The `turn_status` phase is `compacting_context`. A **threshold** is a limit. Crossing it starts the action.
+During a turn, CometMind starts compaction when the context crosses the configured budget thresholds. You can see this in `turn_status` when the phase changes to `compacting_context`.
 
-You can also compact on purpose. In the desktop composer, `/compact` shortens the current session. Discord has the same slash command. Manual compact uses the recent token window. It is not a second copy of memory compaction.
+To shorten the current session yourself, type `/compact` in the desktop composer or on Discord. Manual compaction uses the recent token window and leaves semantic memory alone.
 
 ---
 
 ## Assistant media and screen capture
 
-The runtime can send an `assistant_image` SSE event after it saves image media. While the session exists, chat loads the bytes from `GET /api/v1/sessions/{id}/media/{mediaId}`.
+After saving an image, the runtime can send an `assistant_image` event over SSE. While the session exists, the chat loads the image bytes from `GET /api/v1/sessions/{id}/media/{mediaId}`.
 
-The gallery is at `/gallery`. It lists ready catalog rows with `GET /api/v1/media`. It loads bytes from `GET /api/v1/media/{id}/content`. A **catalog row** is the database record for one media file.
+The gallery at `/gallery` uses a separate catalog with one database row per media file. It calls `GET /api/v1/media` to list rows marked as ready and `GET /api/v1/media/{id}/content` to load the file contents.
 
-Deleting a session does not remove gallery files. Clearing a transcript does not remove them. Retention does not remove them. Deleting an empty workspace does not remove them. Those paths set `session_id` and `workspace_id` to null. The files stay in `~/.cometmind/media/{storage_session_id}/`.
+If you delete a session, clear a transcript, or delete an empty workspace, the gallery keeps its files. The same applies when retention rules remove old data. These operations set `session_id` and `workspace_id` to null but leave the files in `~/.cometmind/media/{storage_session_id}/`.
 
-The gallery shows a warning when the original session is gone. Only `DELETE /api/v1/media/{id}` tombstones the row and deletes the file. A **tombstone** marks the row as deleted.
+If the original session is gone, the gallery shows a warning. Only `DELETE /api/v1/media/{id}` removes the file and leaves a tombstone in the catalog to mark the row as deleted.
 
-For live captures, CometMind talks to a loopback capture bridge owned by Electron. Electron checks the OS screen-recording permission. It lists capture targets. It also limits image size and cropping.
+To capture your screen, CometMind contacts Electron’s capture bridge over a loopback connection. Electron checks the operating system’s screen-recording permission, lists the available capture targets, and limits image size and cropping.
 
-A screenshot does not give the agent open access to the renderer or to Node. **Node** is the JavaScript runtime that can read files and start processes.
+Taking a screenshot does not give the agent general access to the renderer or to Node, the JavaScript runtime that can read files and start processes.
+
+---
+
+## Inline artifacts
+
+The main agent can call `render_artifact` to show an interactive visual in the chat. It sends a `title` of up to 120 characters and `html` of up to 256 KiB. The HTML must be self-contained, with only inline CSS and JavaScript.
+
+The tool in `internal/tools/interact/render_artifact.go` only checks the input and returns `Preview ready`. The HTML stays in the saved tool call, so the app can draw the preview live or when you reopen the chat. Subagents and inbox runs do not get this tool. See Inline artifacts in [08-cometline-frontend.md](./08-cometline-frontend.md) for how the app shows it safely.
 
 ---
 
 ## Agent-editable settings tools
 
-The parent surface has `list_settings`, `get_settings`, and `patch_settings`. They read and write `cometline-settings.json`. API keys are redacted. **Redacted** means the secret is hidden in the tool output.
+The parent agent can use `list_settings`, `get_settings`, and `patch_settings` to work with `cometline-settings.json`. It can read and change settings, but the tools hide API keys from their output.
 
-They automatically apply a reload, or a gateway recycle, through `settingsapply.Classify`. **Recycle** means stop that process and start it again. They reject desktop-only keys. Those keys are `appearance`, `shortcuts`, and `app`. They belong in `cometline-desktop.json`.
+`patch_settings` goes through the same `runtimesettings` service as the Settings UI, so the two never write at the same time. `settingsapply.Classify` decides whether to reload settings or stop and restart the gateway. The tools reject `appearance`, `shortcuts`, and `app` because these keys belong to the client, and `personas` because personas have their own tools.
 
 ---
 
 ## Prompt index
 
-Skills, memories, and system prompts are assembled through a prompt index. GitNexus names the paths `RunChat → PromptIndex` and `JobPromptIndex`.
+To see how CometMind builds a prompt, follow `PromptIndex` and `JobPromptIndex` from `internal/runtime/runner.go`.
 
-The index chooses what enters the system prompt on each turn. That includes the SOUL persona, workspace context, retrieved memories, and loaded skills.
+On each turn, the prompt index chooses what to include in the system prompt from the persona’s SOUL, workspace context, retrieved memories, and loaded skills.
 
-A **persona** is the written character of the assistant. SOUL is that text. The open space also picks which SOUL file is loaded. Built-in files are `SOUL_ORB.md`, `SOUL.md`, and `SOUL_MAN.md`.
+The SOUL describes the assistant’s character. The persona that owns the session determines which SOUL CometMind loads. The built-in texts are embedded from `internal/persona/souls/`.
+
+`COMETMIND_SYSTEM_PROMPT_PATH` replaces every persona’s SOUL for that process. A runtime without the desktop app can also set `cometmind.systemPromptPath` for personas that have no saved SOUL. Desktop installs ignore that setting.
 
 ---
 
 ## Persona spaces
 
-A **space** is one persona's chats, jobs, gallery rows, and memories. It is not a project folder. The workspace still limits file tools.
+When you open a persona’s **space**, you see that persona’s chats, jobs, gallery entries, and memories. The workspace still determines which project folder the file tools can use.
 
 The desktop default is `orb`. CometMind still stores an empty persona as `minako`. A list that omits `persona_id` can include every space when `all=true`. Pass `persona_id` when the UI must stay in one space.
 
-Settings → Appearance → Persona keeps `orb` on the resident list. Add installs Minako or Souma as a custom persona with the shipped SOUL, an empty job, and `f:minako:cobalt` or `f:souma:cobalt` in `avatarToken`. Orb uses `f:circle:cobalt`. A saved image or custom token takes precedence over the default.
+`internal/persona` owns the roster and stores each persona’s profile, SOUL, avatar, and preferences in SQLite. The app reads them from `/api/v1/personas` and reloads on the `personas_changed` event. `persona.Service` is the only code that writes persona data. On its first start, CometMind copies personas that older versions kept in `cometline-desktop.json` and `~/.cometmind/personas/`.
 
-Jobs and scheduled jobs use the same stamp. An empty job persona is also read as `minako`.
+Settings → Personas keeps `orb` on the resident list. The first time `serve` starts on a new profile, CometMind installs Minako and Souma with the shipped SOUL, an empty job, and `f:minako:cobalt` or `f:souma:cobalt` as the avatar token. Existing profiles keep their roster. You can delete either one, and Add installs it again. Orb uses `f:circle:cobalt`. A saved image or custom token takes precedence over the default.
+
+CometMind records the persona on both jobs and scheduled jobs. If the job’s persona is empty, CometMind reads it as `minako`.
 
 ### Faces
 
-A geometric face is a short token, not a PNG path. The short form `f:shape:color` uses the resting expression. Explicit expressions use `f:shape:expression` or `f:shape:expression:color`. `f:circle:cobalt` is Orb's shipped token. A saved override on a builtin persona wins over that shipped token. A short alias that rewrites to a real face is accepted. A token that does not name a real face is rejected.
+To display a geometric face, the app reads a short token rather than a PNG path. Use `f:shape:color` for the resting expression. To choose an expression, use `f:shape:expression` or `f:shape:expression:color`. Orb starts with `f:circle:cobalt`, but your saved choice overrides the built-in token. The app accepts a short alias if it resolves to a real face and rejects unknown faces.
 
-`face-action.ts` maps the current turn to one expression. A pending tool that sits after the assistant row must not hide thinking or composing. The assistant row's live phase wins. `ask_user` is `waiting`. A tool still pending after `TOOL_SWIRL_AFTER_MS` (4000) is `swirl`. MCP tools use `mcp` (a palette-tinted wrench); local tools use `tools`.
+`face-action.ts` chooses an expression for the current turn. While the assistant is thinking or composing, the live phase on its row takes priority over any later pending tool row. For `ask_user`, the face shows `waiting`. MCP tools use `mcp` (a wrench in the palette color), and local tools use `tools`. If a tool is still pending after `TOOL_SWIRL_AFTER_MS` (4000), the face shows `swirl`.
 
-`faceActionForSpace` is the sidebar mark. A running space uses the turn when that chat is open. A neighbor that is running, with no open transcript, uses the live phase from `noteSpacePhase`. It does not stay asleep. A failed space shows `error`. An unread space you are not watching shows `notify`. Any other space you are not watching sleeps. The open space rests on `idle`.
+`faceActionForSpace` chooses the sidebar expression. For a running chat, it uses the current turn if the transcript is open or the live phase from `noteSpacePhase` if you’re viewing another space. A failed space shows `error`. An unread space in the background shows `notify`. Other inactive spaces sleep, while the open space rests on `idle`.
 
-A space or session switch can unmount the face, or only hide it with `content-visibility`. `createFaceMotion` parks the spring by seed. The next mount continues that spring. A hidden thread keeps the loop running. It does not wait for the next blink.
+When you switch spaces or sessions, the app may unmount the face or just hide it with `content-visibility`. If it unmounts, `createFaceMotion` saves the spring state by seed so the animation can resume on the next mount. If the thread is only hidden, the animation loop keeps running without waiting for the next blink.
 
-`trackFaceGaze` is one window `pointermove` listener and one animation frame for every face that follows the cursor. Each SVG turns with CSS `rotateX` and `rotateY`. The eyes translate inside that turn. A face does not add its own pointer listener.
+All faces that follow the cursor share one window `pointermove` listener and one animation frame through `trackFaceGaze`. As each SVG turns with CSS `rotateX` and `rotateY`, the eyes move within the face.
 
-`#Name` in the composer becomes a persona chip. The chip is a mention. It is not a space switch.
+Type `#Name` in the composer to mention a persona. The name appears as a chip without switching spaces.
 
 ### Asking another space
 
-`search_space` and `read_space_session` read chats in the calling space. They do not run those chats. `handoff_space` asks another persona on this runtime. The HTTP path is `POST /api/v1/sessions/{id}/handoffs`.
+Use `search_space` and `read_space_session` to read chats in the calling space without running them. To ask another persona on the same runtime for help, use `handoff_space` or `POST /api/v1/sessions/{id}/handoffs`. Both go through `handoff.Service.Ask` in `internal/handoff`. Only `cometmind serve` creates that service, so the CLI and Discord do not offer `handoff_space`.
 
-The call returns when the other persona has the question. The card has `session_id` and `status: pending`. It does not show the reply. The target must be on the installed roster. A leftover prompt path or a shipped soul file is not enough. The transcript is not copied. `file_ids` names owned files the target may read. `target_session_id` continues that chat instead of creating one. A turn may hand off more than once, including asking back. The limit is six hops. A new chat takes its title from the question. A later run on the caller's session brings `session_id`, status, and `reply`. The user-facing reply uses the persona name and the chat title, not the ids.
+The target persona must be installed. A shipped SOUL is not enough. The call returns as soon as the persona receives the question, so the card contains `session_id` and `status: pending` but no reply. The transcript stays in the original chat. Use `file_ids` to share owned files the target may read.
 
-The Messaged card is drawn on the reply bubble. It is not left between the send bubble and the reply. Several cards on one point share one 8px gap. The first card shares the Copy row. Later cards keep that same gap.
+By default, a handoff continues the chat that the caller last used with that persona. Set `target_session_id` to choose a chat or `new_session` to open another. A new chat takes its title from the question. All handoffs that grow out of one request share a limit of six hops, including questions back to the caller.
 
-`save_persona` is registered only when the caller is `orb`. It creates or edits another persona. It rejects a target id of `orb`. It does not delete a persona. It writes that persona's `SOUL.md` and the job used by handoff. The job field can be empty. Do not invent one.
+When the target finishes, `turn.Service.Notify` queues the result for the caller’s session. The result has `session_id`, `status`, and either `reply` or `error`. The caller’s running turn takes the result, or a follow-up turn starts if the session is idle. Stopping the caller’s run also cancels the handoffs it is waiting for. Show the user the persona name and chat title instead of the ids.
 
-Orb's own job is one prompt sentence, not an internal role label: `Keeps the roster, and hands work out only when another job matches`. `config.People` and `ORB_JOB` both store that sentence. A custom row can replace Orb's display name and job. An empty persona id is still `minako`.
+The Messaged card appears on the reply bubble rather than between the two messages. The first card shares a row with Copy. If several cards appear together, the app keeps the same 8px gap between them. A card with no reply to attach to gets its own row.
+
+Every installed persona can call `save_persona` in its main chats to create a persona or edit itself or another persona. Only `orb` can edit `orb`. In Discord the tool is offered only when the gateway has an allowed-users list. The tool cannot delete personas. It saves the name, the SOUL, and the job description used for handoffs through `internal/persona`, and omitted fields keep their values. Changes apply at once. The replaced SOUL goes to history, where the user can restore it in Settings → Personas. Older versions asked the user to approve SOUL proposals. A proposal that was still waiting is now kept in that history. If the job field is empty, leave it empty.
+
+Orb's own job is one prompt sentence, not an internal role label: `Hands work out only when another job matches`. `internal/persona/roster.go` defines that sentence. A saved profile can replace Orb's display name and job. An empty persona id is still `minako`.
 
 ---
 
@@ -561,9 +582,12 @@ flowchart TB
         JOBS[Jobs/scheduler/autonomy]
     end
 
-    HTTP --> AgentLoop
+    TURN[turn.Service]
+    HTTP --> TURN
+    JOBS --> TURN
+    TURN --> AgentLoop
     DISCORD --> AgentLoop
-    JOBS --> AgentLoop
+    AgentLoop -->|OnTurnFinished| REVIEW[turnreview.Service]
 ```
 
 ---

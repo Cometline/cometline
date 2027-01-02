@@ -5,16 +5,17 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 
-	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/cstack"
 	"github.com/Cometline/cometline/cometmind/internal/gateway"
 	discordgw "github.com/Cometline/cometline/cometmind/internal/gateway/discord"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
 	"github.com/Cometline/cometline/cometmind/internal/logging"
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 	"github.com/Cometline/cometline/cometmind/internal/processctl"
 	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/runtime"
@@ -27,6 +28,7 @@ var (
 	gatewayPlatform    string
 	gatewayPersona     string
 	gatewayWatchParent bool
+	gatewayDesktop     bool
 	gatewayServeURL    string
 )
 
@@ -44,8 +46,10 @@ var gatewayRunCmd = &cobra.Command{
 func init() {
 	gatewayRunCmd.Flags().StringVar(&gatewayPlatform, "platform", "discord", "Platform adapter to start")
 	gatewayRunCmd.Flags().StringVar(&gatewayPersona, "persona", "", "Persona whose Discord config this process serves")
-	gatewayRunCmd.Flags().BoolVar(&gatewayWatchParent, "watch-parent", false, "Shut down automatically when the launching parent process exits (for Electron sidecar use)")
+	gatewayRunCmd.Flags().BoolVar(&gatewayWatchParent, "watch-parent", false, "Shut down automatically when the launching parent process exits (for gateways supervised by serve)")
 	gatewayRunCmd.Flags().StringVar(&gatewayServeURL, "serve-url", gateway.DefaultServeURL, "CometMind serve base URL for event forwarding")
+	gatewayRunCmd.Flags().BoolVar(&gatewayDesktop, "desktop", false, "Run as part of the desktop app (set by a supervising serve)")
+	_ = gatewayRunCmd.Flags().MarkHidden("desktop")
 	gatewayCmd.AddCommand(gatewayRunCmd)
 	rootCmd.AddCommand(gatewayCmd)
 }
@@ -68,7 +72,7 @@ func runGateway(_ *cobra.Command, _ []string) error {
 	// orphaned/recycled gateway releases the DB and Websocket first.
 	gatewayMode := processctl.ModeGatewayDiscord
 	if gatewayPlatform == "discord" && strings.TrimSpace(gatewayPersona) != "" {
-		gatewayMode = processctl.ModeGatewayDiscord + "-" + strings.TrimSpace(gatewayPersona)
+		gatewayMode = processctl.PersonaGatewayMode(strings.TrimSpace(gatewayPersona))
 	}
 	if gatewayPlatform == "discord" {
 		if err := processctl.ClaimExclusive(gatewayMode, 6*time.Second); err != nil {
@@ -77,12 +81,12 @@ func runGateway(_ *cobra.Command, _ []string) error {
 		defer processctl.RemoveMetadata(gatewayMode)
 	}
 
-	rt, err := runtime.New(ctx)
+	rt, err := runtime.NewWithOptions(ctx, runtime.Options{Desktop: gatewayDesktop})
 	if err != nil {
 		return err
 	}
 	defer rt.Close()
-	go handleReloadSignal(ctx, hupCh, processctl.ModeGatewayDiscord, func(reloadCtx context.Context) error {
+	go handleReloadSignal(ctx, hupCh, gatewayMode, func(reloadCtx context.Context) error {
 		return rt.Reload(reloadCtx)
 	})
 
@@ -93,6 +97,11 @@ func runGateway(_ *cobra.Command, _ []string) error {
 	rt.StartRetentionMaintenance(ctx)
 
 	router := newGatewayRouter(rt, turns)
+	if id := strings.TrimSpace(gatewayPersona); id != "" {
+		if err := scopeGatewayToPersona(ctx, rt, router, id); err != nil {
+			return err
+		}
+	}
 	switch gatewayPlatform {
 	case "discord":
 		return runDiscordGateway(ctx, rt, router)
@@ -102,7 +111,8 @@ func runGateway(_ *cobra.Command, _ []string) error {
 }
 
 func newGatewayRouter(rt *runtime.Runtime, turns *gateway.TurnRunTracker) *gateway.Router {
-	return &gateway.Router{
+	var router *gateway.Router
+	router = &gateway.Router{
 		Sessions:     rt.Sessions,
 		Config:       rt.Config,
 		Jobs:         rt.Jobs,
@@ -120,21 +130,40 @@ func newGatewayRouter(rt *runtime.Runtime, turns *gateway.TurnRunTracker) *gatew
 				if msg.ThreadID != "" {
 					channelID = msg.ThreadID
 				}
-				return rt.RunnerForGatewayMode(sess, workspacePath, jobs.PlatformDiscord, channelID, mode)
+				return rt.RunnerForGatewayMode(sess, workspacePath, jobs.PlatformDiscord, channelID, mode, router.Allowlisted(msg))
 			},
 		},
 	}
+	return router
+}
+
+// scopeGatewayToPersona gives the router one persona's Discord settings. Only
+// an unset workspace falls back to the shared default; allowlists never do.
+func scopeGatewayToPersona(ctx context.Context, rt *runtime.Runtime, router *gateway.Router, personaID string) error {
+	cfg, err := rt.DiscordConfigForPersona(ctx, personaID)
+	if err != nil {
+		return fmt.Errorf("load discord config for persona %q: %w", personaID, err)
+	}
+	if cfg.WorkspacePath == "" {
+		cfg.WorkspacePath = router.Config.Gateway.Discord.WorkspacePath
+	}
+	if cfg.WorkspacePath == "" {
+		home, err := paths.Home()
+		if err != nil {
+			return fmt.Errorf("default discord workspace: %w", err)
+		}
+		cfg.WorkspacePath = filepath.Join(home, "Cometline")
+		if err := os.MkdirAll(cfg.WorkspacePath, 0o755); err != nil {
+			return fmt.Errorf("default discord workspace: %w", err)
+		}
+	}
+	router.PersonaID = personaID
+	router.PersonaConfig = &cfg
+	return nil
 }
 
 func runDiscordGateway(ctx context.Context, rt *runtime.Runtime, router *gateway.Router) error {
-	cfg := rt.Config.Gateway.Discord
-	if id := strings.TrimSpace(gatewayPersona); id != "" {
-		personaCfg, err := config.DiscordConfigForPersona(id)
-		if err != nil {
-			return err
-		}
-		cfg = personaCfg
-	}
+	cfg := router.DiscordConfig()
 	adapter, err := discordgw.New(cfg)
 	if err != nil {
 		return err
@@ -143,7 +172,7 @@ func runDiscordGateway(ctx context.Context, rt *runtime.Runtime, router *gateway
 	if err := adapter.Start(ctx); err != nil {
 		return err
 	}
-	fmt.Printf("cometmind gateway: discord connected (workspace %q)\n", rt.Config.Gateway.Discord.WorkspacePath)
+	fmt.Printf("cometmind gateway: discord connected (workspace %q)\n", cfg.WorkspacePath)
 	<-ctx.Done()
 	return adapter.Stop(context.Background())
 }
@@ -152,7 +181,7 @@ func runDiscordGateway(ctx context.Context, rt *runtime.Runtime, router *gateway
 // and inbound messages to the router.
 func wireDiscordAdapter(rt *runtime.Runtime, router *gateway.Router, adapter *discordgw.Adapter) {
 	if n := rt.Jobs.Notifier(); n != nil {
-		n.Register(gateway.DiscordJobNotifier{Reply: func(ctx context.Context, msg gateway.OutboundMessage) error {
+		n.Register(gateway.DiscordJobNotifier{PersonaID: router.PersonaID, Reply: func(ctx context.Context, msg gateway.OutboundMessage) error {
 			return adapter.Deliver(ctx, msg)
 		}})
 	}
@@ -160,6 +189,7 @@ func wireDiscordAdapter(rt *runtime.Runtime, router *gateway.Router, adapter *di
 		return adapter.Deliver(ctx, msg)
 	})
 	router.Typing = adapter
+	adapter.SetAuthorizer(router.Allowed)
 	adapter.SetThreadCreatedHandler(func(ctx context.Context, userID, parentChannelID, threadID string) error {
 		return router.EnsureThreadSession(ctx, discordgw.PlatformName, userID, parentChannelID, threadID)
 	})
@@ -182,7 +212,7 @@ func wireDiscordAdapter(rt *runtime.Runtime, router *gateway.Router, adapter *di
 		return router.HandleJobsSlash(ctx, msg, jobID)
 	})
 	adapter.SetJobSuggestHandler(func(ctx context.Context, query string) ([]jobs.Job, error) {
-		items, err := rt.Jobs.ListReady(ctx)
+		items, err := router.ListReadyJobs(ctx)
 		if err != nil {
 			return nil, err
 		}

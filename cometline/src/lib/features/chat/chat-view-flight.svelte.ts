@@ -1,6 +1,6 @@
 import type FirstTurnFlight from '#lib/features/chat/components/FirstTurnFlight.svelte';
 import type UserBubbleFlight from '#lib/features/chat/components/UserBubbleFlight.svelte';
-import type { ConversationFlightAdapter } from '#lib/features/chat/conversation-controller.js';
+import type { FirstTurnFlight as TurnFlight } from '#lib/stores/chat.svelte.js';
 import type { createSessionPhase } from '#lib/features/chat/session-phase.svelte.js';
 
 type SessionPhase = ReturnType<typeof createSessionPhase>;
@@ -30,28 +30,23 @@ export function createChatViewFlight(deps: {
 		deps.getUserBubbleFlight()?.dismissParticle();
 	}
 
-	const onUserMessageFlight: ConversationFlightAdapter['onUserMessageFlight'] = (
-		payloadOrText,
-		{ firstTurn, stageUser, revealStagedUser }
-	) => {
-		const payload = typeof payloadOrText === 'string' ? { text: payloadOrText } : payloadOrText;
+	function playFirstTurn({ text, images, stageUser, revealStagedUser }: TurnFlight) {
 		const phase = deps.getPhase();
 		const userBubbleFlight = deps.getUserBubbleFlight();
 		const firstTurnFlight = deps.getFirstTurnFlight();
-		if (!firstTurn) return;
 		if (deps.getCompact()) {
 			phase.setAwaitingFirstAssistant(true);
 			phase.setFirstTurnFlightDone(true);
 			phase.setFirstTurnHandoffPending(false);
 			if (!userBubbleFlight) {
-				stageUser(payload.text, payload.images);
+				stageUser(text, images);
 				revealStagedUser();
 				return;
 			}
-			const compactUserItemId = stageUser(payload.text, payload.images);
+			const compactUserItemId = stageUser(text, images);
 			const flight = startFlight();
 			return userBubbleFlight
-				.runAsync(payload.text, payload.images, {
+				.runAsync(text, images, {
 					origin: 'above-composer',
 					skipStage: true,
 					targetUserId: compactUserItemId,
@@ -66,13 +61,13 @@ export function createChatViewFlight(deps: {
 		if (!firstTurnFlight) {
 			phase.setFirstTurnFlightDone(true);
 			phase.setFirstTurnHandoffPending(false);
-			stageUser(payload.text, payload.images);
+			stageUser(text, images);
 			revealStagedUser();
 			return;
 		}
 		const flight = startFlight();
 		return firstTurnFlight
-			?.runAsync(payload.text, payload.images, {
+			?.runAsync(text, images, {
 				stageUser,
 				revealStagedUser,
 				signal: flight.signal
@@ -83,7 +78,7 @@ export function createChatViewFlight(deps: {
 				throw error;
 			})
 			.finally(() => finishFlight(flight));
-	};
+	}
 
-	return { onUserMessageFlight, abortFlights };
+	return { playFirstTurn, abortFlights };
 }

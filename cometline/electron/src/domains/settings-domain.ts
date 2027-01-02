@@ -1,17 +1,11 @@
 import { publishSettingsFile } from './settings-files.js';
-import type { ProviderConfig, ProviderSettings } from '../../../src/lib/types.js';
+import type { DesktopSettings } from '../../../src/lib/features/settings/settings-patch.js';
+import type { ProviderSettings } from '../../../src/lib/types.js';
 import type { MiniWindowState } from '../shared/api.js';
 
 type JsonRecord = Record<string, unknown>;
 
-export const DESKTOP_TOP_LEVEL_KEYS = ['appearance', 'shortcuts', 'app'];
-
-export interface ProviderEnvironmentOverrides {
-	providerId: string | undefined;
-	baseURL: string | undefined;
-	apiKey: string | undefined;
-	selectedModel: string | undefined;
-}
+export const DESKTOP_TOP_LEVEL_KEYS = ['appearance', 'shortcuts', 'app'] as const;
 
 export interface WorkspaceStore {
 	workspacePath: string;
@@ -20,114 +14,37 @@ export interface WorkspaceStore {
 
 type JsonFileSystem = Parameters<typeof publishSettingsFile>[0];
 
-function cloneJson<T>(value: T | null | undefined): T | null {
-	return JSON.parse(JSON.stringify(value ?? null)) as T | null;
-}
+const record = (value: unknown): JsonRecord =>
+	value && typeof value === 'object' && !Array.isArray(value) ? (value as JsonRecord) : {};
 
-export function providerEnvironmentOverrides(
-	environment: Record<string, string | undefined>
-): ProviderEnvironmentOverrides {
-	return {
-		providerId: environment.COMETMIND_PROVIDER,
-		baseURL: environment.COMETMIND_BASE_URL,
-		apiKey:
-			environment.COMETMIND_API_KEY ||
-			environment.OPENAI_API_KEY ||
-			environment.ANTHROPIC_API_KEY,
-		selectedModel: environment.COMETMIND_MODEL
-	};
-}
-
-export function applyProviderEnvironmentOverrides(
-	settings: ProviderSettings,
-	fromEnv: ProviderEnvironmentOverrides
-): ProviderSettings {
-	if (fromEnv.providerId) {
-		const matched = settings.providers.find(
-			(provider) => provider.id === fromEnv.providerId?.trim()
-		);
-		if (matched) {
-			settings.defaultProviderId = matched.id;
-			if (
-				!settings.defaultModelId ||
-				!matched.enabledModels.includes(settings.defaultModelId)
-			) {
-				settings.defaultModelId =
-					matched.enabledModels[0] || matched.selectedModel || matched.models[0] || '';
-			}
-		}
-	}
-	const active =
-		settings.providers.find((provider) => provider.id === settings.defaultProviderId) ??
-		settings.providers[0];
-	if (fromEnv.baseURL) active.baseURL = fromEnv.baseURL.trim();
-	if (fromEnv.apiKey) active.apiKey = fromEnv.apiKey.trim();
-	if (fromEnv.selectedModel) {
-		const model = fromEnv.selectedModel.trim();
-		active.selectedModel = model;
-		active.enabled = true;
-		if (model && !active.models.includes(model)) active.models = [...active.models, model];
-		if (model && !active.enabledModels.includes(model)) active.enabledModels = [model];
-		settings.defaultModelId = model;
-	}
-	return settings;
-}
-
-export function selectDefaultProviderAndModel(
-	nextProviders: ProviderConfig[],
-	current: ProviderSettings,
-	preferredDefaultProvider: string,
-	preferredDefaultModel: string
-) {
-	const runtimeProviders = nextProviders.filter(
-		(provider) => provider.enabled && provider.enabledModels.length > 0
-	);
-	const defaultProvider =
-		runtimeProviders.find((provider) => provider.id === preferredDefaultProvider) ??
-		runtimeProviders.find((provider) => provider.id === current.defaultProviderId) ??
-		runtimeProviders[0] ??
-		nextProviders[0];
-	return {
-		defaultProviderId: defaultProvider?.id ?? '',
-		defaultModelId:
-			defaultProvider &&
-			preferredDefaultModel &&
-			defaultProvider.enabledModels.includes(preferredDefaultModel)
-				? preferredDefaultModel
-				: defaultProvider?.enabledModels?.[0] || defaultProvider?.selectedModel || ''
-	};
-}
-
-export function splitSettingsDocument(merged: JsonRecord | null | undefined) {
-	const settings = (cloneJson(merged ?? {}) ?? {}) as JsonRecord;
-	const desktop: JsonRecord = {};
+/** The desktop keys stored on disk. An old combined settings file may still hold some. */
+export function storedDesktopDocument(desktop: JsonRecord, combined: JsonRecord): JsonRecord {
+	const out: JsonRecord = { ...desktop };
 	for (const key of DESKTOP_TOP_LEVEL_KEYS) {
-		if (settings[key] !== undefined) {
-			desktop[key] = settings[key];
-			delete settings[key];
-		}
-	}
-	const prompt = (settings.cometmind as JsonRecord | null | undefined)?.systemPromptPath;
-	if (prompt !== undefined) desktop.systemPromptPath = prompt;
-	return { settings, desktop };
-}
-
-export function mergeSettingsDocuments(
-	settingsDoc: JsonRecord | null | undefined,
-	desktopDoc: JsonRecord | null | undefined
-) {
-	const out = (cloneJson(settingsDoc ?? {}) ?? {}) as JsonRecord;
-	const desktop = desktopDoc ?? {};
-	for (const key of DESKTOP_TOP_LEVEL_KEYS) {
-		if (desktop[key] !== undefined) out[key] = cloneJson(desktop[key]);
-	}
-	if (desktop.systemPromptPath !== undefined) {
-		out.cometmind = {
-			...((out.cometmind as JsonRecord | null | undefined) ?? {}),
-			systemPromptPath: desktop.systemPromptPath
-		};
+		if (out[key] === undefined && combined[key] !== undefined) out[key] = combined[key];
 	}
 	return out;
+}
+
+const keep = (source: JsonRecord, keys: string[]) =>
+	Object.fromEntries(keys.filter((key) => key in source).map((key) => [key, source[key]]));
+
+/**
+ * The document to store. CometMind imports personas from the keys older
+ * releases wrote here, so those stay exactly as they were.
+ */
+export function desktopDocument(stored: JsonRecord, next: DesktopSettings): JsonRecord {
+	const { heroComposer: _glow, ...appearance } = next.appearance;
+	const { personas: _roster, ...app } = next.app;
+	return {
+		...stored,
+		appearance: {
+			...appearance,
+			...keep(record(stored.appearance), ['heroComposer', 'heroComposerByPersona'])
+		},
+		shortcuts: next.shortcuts,
+		app: { ...app, ...keep(record(stored.app), ['personas']) }
+	};
 }
 
 export function writeJsonFileAtomic(
@@ -150,21 +67,16 @@ export function miniWindowStateFromSettings(settings: {
 	};
 }
 
-export function withMiniWindowState(
-	settings: ProviderSettings,
+export function miniWindowPatch(
 	partial: { sessionId?: unknown; lastActiveAt?: unknown } | null | undefined
-): ProviderSettings {
+): Partial<ProviderSettings['app']> {
 	return {
-		...settings,
-		app: {
-			...settings.app,
-			...(typeof partial?.sessionId === 'string'
-				? { miniWindowSessionId: partial.sessionId }
-				: {}),
-			...(Number.isFinite(partial?.lastActiveAt)
-				? { miniWindowLastActiveAt: Math.max(0, Math.floor(Number(partial?.lastActiveAt))) }
-				: {})
-		}
+		...(typeof partial?.sessionId === 'string'
+			? { miniWindowSessionId: partial.sessionId }
+			: {}),
+		...(Number.isFinite(partial?.lastActiveAt)
+			? { miniWindowLastActiveAt: Math.max(0, Math.floor(Number(partial?.lastActiveAt))) }
+			: {})
 	};
 }
 

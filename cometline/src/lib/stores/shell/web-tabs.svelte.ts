@@ -30,7 +30,7 @@ export function createWebTabs({ panel, history, focus, navigation }: WebTabsDeps
 			panel.setContentSurface(sessionId, surface);
 			history.record(sessionId, surface, {
 				kind: 'browse',
-				source: surface === 'web-search' ? 'wiki' : surface
+				source: surface
 			});
 		}
 		focus.setFocusedPane('web');
@@ -70,7 +70,7 @@ export function createWebTabs({ panel, history, focus, navigation }: WebTabsDeps
 			panel.setContentFor(sessionId, 'web-search', null);
 			history.record(sessionId, surface, {
 				kind: 'browse',
-				source: surface === 'web-search' ? 'wiki' : surface
+				source: surface
 			});
 			focus.setFocusedPane('web');
 			syncWorkspacePanelOpen(true);

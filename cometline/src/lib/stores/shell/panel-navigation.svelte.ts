@@ -4,8 +4,10 @@ import type { WorkspacePanelTreeSource } from '#lib/features/workspace/workspace
 import {
 	closeWorkspacePanel as closeWorkspacePanelState,
 	openWorkspacePanelFile,
+	showWorkspacePanelArtifact,
 	openWorkspacePanelUrl as openWorkspacePanelUrlState,
-	type SurfaceContentKey
+	type SurfaceContentKey,
+	type WorkspacePanelState
 } from '#lib/features/workspace/workspace-panel-state.js';
 import type { FileTreeStore } from './file-tree.svelte';
 import type { ShellFocusStore } from './focus.svelte';
@@ -54,6 +56,11 @@ export function createPanelNavigation({
 					mode: 'git-diff',
 					filePath: entry.path
 				});
+			} else if (entry.kind === 'artifact') {
+				panel.applyPanelState(
+					sessionId,
+					showWorkspacePanelArtifact(panel.panelStateFor(sessionId), entry.id)
+				);
 			} else if (entry.url) {
 				panel.applyPanelState(
 					sessionId,
@@ -173,7 +180,28 @@ export function createPanelNavigation({
 		return true;
 	}
 
+	function closeArtifact(sessionId: string, next: WorkspacePanelState) {
+		panel.applyPanelState(
+			sessionId,
+			next.visible
+				? next
+				: { ...next, contentSurface: panel.defaultContentSurfaceFor(sessionId) }
+		);
+		const shown = panel.contentFor(sessionId, 'artifact');
+		if (shown?.mode === 'artifact') {
+			history.record(sessionId, 'artifact', { kind: 'artifact', id: shown.artifactId });
+		}
+		if (panel.isVisible(sessionId)) {
+			focus.setFocusedPane('web');
+			syncWorkspacePanelOpen(true);
+		} else {
+			focus.requestComposerFocus();
+			syncWorkspacePanelOpen(false);
+		}
+	}
+
 	return {
+		closeArtifact,
 		ensureWorkspacePanelVisible,
 		requestFileTreeFilterFocus,
 		requestAddressBarFocus,
@@ -253,6 +281,10 @@ export function createPanelNavigation({
 
 			const surface = current.contentSurface;
 			const content = current.content[surface] ?? null;
+			if (content?.mode === 'artifact') {
+				closeArtifact(sessionId, next);
+				return;
+			}
 			if (content) {
 				panel.applyPanelState(sessionId, next);
 				const stillFile = next.content[surface]?.mode === 'file';

@@ -12,12 +12,12 @@ import (
 // started because a queued item is waiting. The in-flight tool is not cancelled.
 const SteerSkipToolResult = "Skipped: read the new message first."
 
-// SteerConsumption is one popped queue item, already persisted by the server.
-// HandoffNudge is model context only. It is not a chat message.
+// SteerConsumption is one popped queue item, already persisted by the turn lifecycle.
+// Nudge is ready-made model context for the next step. It is not a chat message.
 type SteerConsumption struct {
-	Applied      bool
-	Event        event.Event
-	HandoffNudge string
+	Applied bool
+	Event   event.Event
+	Nudge   string
 }
 
 // ConsumeSteerFunc pops one queued item for the session and persists its
@@ -32,7 +32,7 @@ func (r *Runner) hasQueuedSteer(sessionID string) bool {
 }
 
 // consumeQueuedSteer pops one item and emits its event on the current turn.
-// A handoff nudge is applied after the caller has cleared step nudges.
+// A nudge is applied after the caller has cleared step nudges.
 func (r *Runner) consumeQueuedSteer(ctx context.Context, s *turnState) (bool, error) {
 	if r.ConsumeSteer == nil {
 		return false, nil
@@ -47,8 +47,8 @@ func (r *Runner) consumeQueuedSteer(ctx context.Context, s *turnState) (bool, er
 	if got.Event.Kind != "" {
 		s.ch <- got.Event
 	}
-	if got.HandoffNudge != "" {
-		s.nudges.handoffResults = got.HandoffNudge
+	if got.Nudge != "" {
+		s.nudges.steer = got.Nudge
 	}
 	return true, nil
 }

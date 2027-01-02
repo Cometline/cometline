@@ -2,6 +2,7 @@ package process
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -60,7 +61,7 @@ func guardedEnv(base []string, command, workspace string) []string {
 }
 
 // GuardedShell starts a shell command whose children cannot write persona
-// SOUL files or cometline-desktop.json when the OS write guard is available.
+// storage or read the private directory when the OS guard is available.
 func GuardedShell(ctx context.Context, workspace, command string, env []string) (*exec.Cmd, error) {
 	if err := prepareRunCommandGuard(); err != nil {
 		return nil, err
@@ -72,14 +73,10 @@ func GuardedShell(ctx context.Context, workspace, command string, env []string) 
 	return cmd, nil
 }
 
-// ProtectedPersonaPaths returns the persona tree and desktop settings file
-// that run_command children must not rewrite.
+// ProtectedPersonaPaths returns the files that hold persona state, which
+// run_command children must not rewrite.
 func ProtectedPersonaPaths() ([]string, error) {
-	dataDir, err := paths.DataDir()
-	if err != nil {
-		return nil, err
-	}
-	return []string{filepath.Join(dataDir, "personas"), filepath.Join(dataDir, "cometline-desktop.json")}, nil
+	return paths.ProtectedPersonaPaths()
 }
 
 func prepareRunCommandGuard() error {
@@ -91,8 +88,35 @@ func prepareRunCommandGuard() error {
 	if err := detachHardlinkedProtectedFiles(); err != nil {
 		return err
 	}
+	if err := checkPrivateLinks(); err != nil {
+		return err
+	}
 	if !WriteGuardEnforced() {
 		logging.L().Warn("run_command write guard unavailable", zap.String("goos", runtime.GOOS))
+	}
+	return nil
+}
+
+func checkPrivateLinks() error {
+	dir, err := paths.PrivateDir()
+	if err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read private dir: %w", err)
+	}
+	for _, e := range entries {
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		if n, err := fileLinkCount(info); err == nil && n > 1 {
+			return fmt.Errorf("%s has more than one hard link; remove the extra link before running commands", e.Name())
+		}
 	}
 	return nil
 }
@@ -104,6 +128,16 @@ func detachHardlinkedProtectedFiles() error {
 	}
 	if err := detachIfHardlinked(protected[1]); err != nil {
 		return err
+	}
+	// Replacing an open database file would split it from its connections.
+	for _, path := range protected[2:] {
+		info, err := os.Lstat(path)
+		if err != nil {
+			continue
+		}
+		if n, err := fileLinkCount(info); err == nil && n > 1 {
+			return fmt.Errorf("%s has more than one hard link; remove the extra link before running commands", filepath.Base(path))
+		}
 	}
 	root := cleanGuardPath(protected[0])
 	if _, err := os.Stat(root); err != nil {
@@ -159,4 +193,25 @@ func cleanGuardPath(path string) string {
 		return "/private" + path
 	}
 	return path
+}
+
+// GuardedCommand starts a helper program, such as git or ripgrep, that may
+// read files or run code an agent chose. While secret files exist on
+// macOS, the helper runs under the same guard as GuardedShell. Landlock
+// is skipped because it would stop git from writing in a repository that
+// contains the data directory.
+func GuardedCommand(ctx context.Context, dir string, env []string, name string, args ...string) (*exec.Cmd, error) {
+	if runtime.GOOS != "darwin" || !paths.HasSecrets() || !WriteGuardEnforced() {
+		cmd := CommandContext(ctx, name, args...)
+		cmd.Dir, cmd.Env = dir, env
+		return cmd, nil
+	}
+	if _, err := exec.LookPath(name); err != nil {
+		return nil, err
+	}
+	quoted := []string{"exec"}
+	for _, a := range append([]string{name}, args...) {
+		quoted = append(quoted, "'"+strings.ReplaceAll(a, "'", `'\''`)+"'")
+	}
+	return GuardedShell(ctx, dir, strings.Join(quoted, " "), env)
 }

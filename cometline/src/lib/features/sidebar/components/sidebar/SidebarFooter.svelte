@@ -8,20 +8,12 @@
 	import { skillDraftsStore } from '#lib/stores/skill-drafts.svelte.js';
 	import { skillUpdatesStore } from '#lib/stores/skill-updates.svelte.js';
 	import { openSettings } from '#lib/actions/open-settings.js';
-	import { orbSoulProposalPending } from '#lib/features/settings/orb-soul-proposal-client.svelte.js';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 </script>
 
 <div class="sidebar-footer p-2">
 	<Tooltip label="Settings" action="openSettings">
-		<button
-			aria-label={orbSoulProposalPending()
-				? 'Settings (Orb SOUL proposal pending)'
-				: 'Settings'}
-			class="nav-badge"
-			class:has-badge={orbSoulProposalPending()}
-			onclick={openSettings}
-		>
+		<button aria-label="Settings" class="nav-badge" onclick={openSettings}>
 			<Settings size={16} stroke-width={1.8} />
 		</button>
 	</Tooltip>

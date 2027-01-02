@@ -8,9 +8,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 
 	gitignore "github.com/sabhiram/go-gitignore"
 
@@ -54,6 +57,9 @@ func SearchContent(ctx context.Context, workspaceRoot, query string, limit int) 
 		return ContentSearch{}, err
 	}
 
+	if paths.InPrivateDir(root) {
+		return ContentSearch{}, errors.New("path is private")
+	}
 	if rg, _ := process.ResolveCommand("rg"); rg != "" {
 		return searchContentRipgrep(ctx, rg, root, query, limit, loadGitignore(root))
 	}
@@ -61,7 +67,8 @@ func SearchContent(ctx context.Context, workspaceRoot, query string, limit int) 
 }
 
 func searchContentRipgrep(ctx context.Context, rg, root, query string, limit int, ignorer *gitignore.GitIgnore) (ContentSearch, error) {
-	cmd := process.CommandContext(ctx, rg,
+	cmd, err := process.GuardedCommand(ctx, root, process.Env(), rg,
+		"--no-config",
 		"--fixed-strings",
 		"--line-number",
 		"--column",
@@ -75,8 +82,9 @@ func searchContentRipgrep(ctx context.Context, rg, root, query string, limit int
 		query,
 		".",
 	)
-	cmd.Dir = root
-	cmd.Env = process.Env()
+	if err != nil {
+		return ContentSearch{}, err
+	}
 	out, err := cmd.Output()
 	if err != nil {
 		var exitErr *exec.ExitError
@@ -88,6 +96,11 @@ func searchContentRipgrep(ctx context.Context, rg, root, query string, limit int
 		}
 	}
 	result := parseContentMatches(string(out), limit)
+	if paths.HasSecrets() {
+		result.Matches = slices.DeleteFunc(result.Matches, func(m ContentMatch) bool {
+			return paths.IsSecretPath(filepath.Join(root, m.Path))
+		})
+	}
 	if ignorer == nil {
 		return result, nil
 	}
@@ -141,7 +154,7 @@ func searchContentNative(ctx context.Context, root, query string, limit int) (Co
 }
 
 func scanContentFile(absPath, rel, query string, limit int) ([]ContentMatch, error) {
-	f, err := os.Open(absPath)
+	f, err := paths.OpenNoFollow(absPath)
 	if err != nil {
 		return nil, err
 	}

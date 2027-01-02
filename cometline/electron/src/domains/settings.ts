@@ -1,30 +1,28 @@
-import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { commitSettingsFiles, readSettingsFile } from './settings-files.js';
 import {
-	normalizeProviders,
 	normalizeSettings,
 	parseAndNormalizeSettings,
 	validateSettings
 } from '../../../src/lib/features/settings/schema.js';
-import { BUILTIN_PERSONAS } from '../../../src/lib/personas/builtins.js';
-import type { ProviderSettings } from '../../../src/lib/types.js';
+import {
+	desktopPart,
+	type DesktopPatch,
+	type DesktopSettings
+} from '../../../src/lib/features/settings/settings-patch.js';
 import type {
 	ComposerHistoryEntry,
 	ComposerHistoryResult,
 	MiniWindowState
 } from '../shared/api.js';
 import {
-	applyProviderEnvironmentOverrides,
+	desktopDocument,
 	listRecentWorkspacePathValues,
-	mergeSettingsDocuments,
+	miniWindowPatch,
 	miniWindowStateFromSettings,
-	providerEnvironmentOverrides,
 	pruneWorkspaceStoreValues,
 	rememberWorkspacePathValue,
-	selectDefaultProviderAndModel,
-	splitSettingsDocument,
-	withMiniWindowState,
+	storedDesktopDocument,
 	type WorkspaceStore
 } from './settings-domain.js';
 
@@ -63,12 +61,6 @@ export interface SettingsDomainDependencies {
 	environment: Record<string, string | undefined>;
 	processId: number;
 	now: () => number;
-	readSavedPersonaId: (saved: unknown) => string;
-	resolveNextPersonaId: (
-		settings: Partial<ProviderSettings>,
-		current: ProviderSettings
-	) => string;
-	resolveSystemPromptPath: (personaId: string, settings?: unknown) => string;
 	getFocusedWindow: () => unknown;
 	showOpenDialog: (
 		window: unknown,
@@ -78,73 +70,13 @@ export interface SettingsDomainDependencies {
 
 const COMPOSER_HISTORY_MAX_ENTRIES = 2000;
 
-// The shared normalizer accepts incomplete older profiles, but also defaults
-// malformed containers and filters invalid rows. Check the source before it runs.
+// The shared normalizer defaults malformed containers. Check the source before it runs.
 const object = z.record(z.unknown());
-const legacyHero = z.object({
-	presetId: z.string().optional(),
-	glowColor: z.string().optional(),
-	ringColor: z.string().optional(),
-	customPreset: object.optional()
-});
 const storedDocument = z.object({
-	providers: z
-		.array(
-			z.object({
-				id: z.string().trim().min(1),
-				apiKey: z.string().optional(),
-				enabled: z.boolean().optional(),
-				baseURL: z.string().optional(),
-				selectedModel: z.string().optional(),
-				models: z.array(z.string()).optional(),
-				enabledModels: z.array(z.string()).optional()
-			})
-		)
-		.optional(),
-	cometmind: object.optional(),
 	shortcuts: object.optional(),
-	appearance: z
-		.object({
-			heroComposer: legacyHero.optional(),
-			heroComposerByPersona: z.record(legacyHero).optional()
-		})
-		.optional(),
-	app: z
-		.object({
-			personaId: z.string().optional(),
-			personas: z
-				.object({
-					custom: z
-						.array(
-							z.object({
-								id: z.string().min(1),
-								job: z.string().optional(),
-								avatarPath: z.string().optional(),
-								avatarToken: z.string().optional(),
-								createdAt: z.number().optional(),
-								name: z.string().trim().min(1),
-								soulPath: z.string().min(1)
-							})
-						)
-						.optional(),
-					preferences: z.record(object).optional()
-				})
-				.optional()
-		})
-		.optional()
+	appearance: object.optional(),
+	app: z.object({ personaId: z.string().optional() }).optional()
 });
-
-function assertRoster(source: { id: string; job?: string }[], settings: ProviderSettings) {
-	const actual = settings.app.personas?.custom ?? [];
-	if (
-		actual.length !== source.length ||
-		new Set(source.map((row) => row.id)).size !== source.length ||
-		source.some(
-			({ id, job }, i) => actual[i].id !== id || (job !== undefined && job !== actual[i].job)
-		)
-	)
-		throw new Error('Settings persona roster or job mismatch');
-}
 
 function validateSource(data: JsonRecord) {
 	const result = storedDocument.safeParse(data);
@@ -153,14 +85,6 @@ function validateSource(data: JsonRecord) {
 			'Invalid stored settings: ' +
 				result.error.issues.map((issue) => issue.path.join('.')).join(', ')
 		);
-	return result.data;
-}
-
-function withoutLegacyAppearance(value: unknown) {
-	const appearance = { ...(value as JsonRecord) };
-	delete appearance.heroComposerByPersona;
-	delete appearance.heroComposer;
-	return appearance;
 }
 
 export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
@@ -295,171 +219,59 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 		return chooseWorkspacePath();
 	}
 
-	function normalizeOptions(settings: unknown) {
-		return {
-			fallbackWorkspacePath: readStoredWorkspacePath() || defaultWorkspacePath(),
-			// Keep the legacy path stable: changing the active space must not reload the runtime.
-			systemPromptPath: dependencies.resolveSystemPromptPath('minako', settings)
-		};
-	}
-
 	function loadSettings() {
-		const runtime = readSettingsFile(fs, settingsPath());
-		const desktop = readSettingsFile(fs, desktopSettingsPath());
-		const saved = mergeSettingsDocuments(runtime.data, desktop.data);
-		const source = validateSource(saved);
-		// Do not let the default appearance masquerade as a saved legacy override.
-		const current = parseAndNormalizeSettings(
-			{ appearance: {}, ...saved },
-			normalizeOptions(saved)
-		);
-		const preferences = current.app.personas.preferences ?? {};
-		for (const [id, stored] of Object.entries(source.app?.personas?.preferences ?? {})) {
-			if (
-				!Object.hasOwn(preferences, id) ||
-				!isDeepStrictEqual({ ...preferences[id], ...stored }, preferences[id])
-			)
-				throw new Error('Stored persona preference was not preserved');
+		const file = readSettingsFile(fs, desktopSettingsPath());
+		// CometMind owns the runtime file. Only an old combined one has anything for us.
+		let combined: JsonRecord = {};
+		if (!file.data.app || !file.data.appearance || !file.data.shortcuts) {
+			combined = readSettingsFile(fs, settingsPath()).data;
 		}
-		const legacy = source.appearance?.heroComposerByPersona;
-		const ids = new Set(Object.keys(legacy ?? {}));
-		if (source.appearance?.heroComposer && (legacy || !source.app?.personas?.preferences))
-			ids.add(current.app.personaId);
-		for (const id of ids)
-			if (!preferences[id]?.heroComposer)
-				throw new Error('Legacy appearance was not migrated');
-		assertRoster(source.app?.personas?.custom ?? [], current);
-		return { runtime, desktop, current, source };
+		const stored = storedDesktopDocument(file.data, combined);
+		validateSource(stored);
+		const { appearance, shortcuts, app } = stored;
+		const current = desktopPart(parseAndNormalizeSettings({ appearance, shortcuts, app }));
+		return { file, stored, current };
 	}
 
-	function readSavedProviderSettings() {
+	function persist({ file, stored }: ReturnType<typeof loadSettings>, next: DesktopSettings) {
+		commitSettingsFiles(
+			fs,
+			dependencies.processId,
+			[{ file, data: desktopDocument(stored, next), backup: true }],
+			() => {
+				loadSettings();
+			}
+		);
+	}
+
+	let createdDesktopSettings = false;
+
+	function initializeDesktopSettings(): DesktopSettings {
+		const snapshot = loadSettings();
+		if (snapshot.file.text === null) {
+			persist(snapshot, snapshot.current);
+			createdDesktopSettings = true;
+		}
+		return snapshot.current;
+	}
+
+	function readDesktopSettings(): DesktopSettings {
 		return loadSettings().current;
 	}
 
-	function persist(
-		snapshot: ReturnType<typeof loadSettings>,
-		next: ProviderSettings,
-		startup = false
-	) {
-		const { runtime, desktop, source } = snapshot;
-		const split = splitSettingsDocument(next as unknown as JsonRecord);
-		const personas = [...BUILTIN_PERSONAS, ...(next.app.personas?.custom ?? [])];
-		const paths = Object.fromEntries(
-			personas.map(({ id }) => [id, dependencies.resolveSystemPromptPath(id, next)])
-		);
-		const preferences = next.app.personas.preferences ?? {};
-		split.desktop.appearance = withoutLegacyAppearance(split.desktop.appearance);
-		split.desktop.systemPromptPaths = paths;
-		const legacy = !!(
-			source.appearance?.heroComposerByPersona || source.appearance?.heroComposer
-		);
-		const combined =
-			'app' in runtime.data || 'appearance' in runtime.data || 'shortcuts' in runtime.data;
-		// Go consumes the prompt paths even on a clean install. On existing split
-		// profiles, patch only those paths and migrated fields, not runtime defaults.
-		const changes = [];
-		if (!startup || runtime.text === null || combined)
-			changes.push({ file: runtime, data: split.settings, backup: combined });
-		if (
-			!startup ||
-			desktop.text === null ||
-			combined ||
-			legacy ||
-			!isDeepStrictEqual(desktop.data.systemPromptPaths, paths)
-		) {
-			let data = split.desktop;
-			if (startup && desktop.text !== null && !combined) {
-				data = { ...desktop.data, systemPromptPaths: paths };
-				if (legacy) {
-					data.appearance = withoutLegacyAppearance(desktop.data.appearance);
-					const app = desktop.data.app as JsonRecord | undefined;
-					data.app = {
-						...app,
-						personas: {
-							...(app?.personas as JsonRecord),
-							preferences
-						}
-					};
-				}
-			}
-			changes.push({ file: desktop, data, backup: true });
-		}
-		if (!changes.length) return;
-		commitSettingsFiles(fs, dependencies.processId, changes, () => {
-			const readBack = loadSettings();
-			assertRoster(next.app.personas?.custom ?? [], readBack.current);
-			if (
-				!isDeepStrictEqual(
-					readBack.source.app?.personas?.preferences ?? {},
-					JSON.parse(JSON.stringify(preferences))
-				)
-			)
-				throw new Error('Settings preferences mismatch');
-		});
-	}
-
-	function initializeProviderSettings() {
-		const snapshot = loadSettings();
-		persist(snapshot, snapshot.current, true);
-		return applyProviderEnvironmentOverrides(
-			snapshot.current,
-			providerEnvironmentOverrides(dependencies.environment)
-		);
-	}
-
-	function readProviderSettings() {
-		return applyProviderEnvironmentOverrides(
-			readSavedProviderSettings(),
-			providerEnvironmentOverrides(dependencies.environment)
-		);
-	}
-
-	function writeProviderSettings(settings: Partial<ProviderSettings>) {
+	/** Saves the given fields. Anything outside appearance, shortcuts and app is ignored. */
+	function writeDesktopSettings(patch: DesktopPatch): DesktopSettings {
 		const snapshot = loadSettings();
 		const { current } = snapshot;
-		const providers = Array.isArray(settings.providers)
-			? normalizeProviders(settings.providers)
-			: current.providers;
-		const preferredProvider = String(
-			settings.defaultProviderId ?? current.defaultProviderId ?? ''
-		).trim();
-		const preferredModel = String(
-			settings.defaultModelId ?? current.defaultModelId ?? ''
-		).trim();
-		const { defaultProviderId, defaultModelId } = selectDefaultProviderAndModel(
-			providers,
-			current,
-			preferredProvider,
-			preferredModel
-		);
-		const app = { ...current.app, ...settings.app };
-		if (settings.app?.personas) {
-			const previous = new Map(current.app.personas.custom.map((row) => [row.id, row.job]));
-			app.personas = {
-				...current.app.personas,
-				...settings.app.personas,
-				custom: settings.app.personas.custom.map((row) =>
-					row.job === undefined ? { ...row, job: previous.get(row.id) } : row
-				)
-			};
-		}
-		const personaId = dependencies.resolveNextPersonaId(settings, current);
-		app.personaId = personaId;
-		const next = validateSettings(
-			normalizeSettings(
-				{
-					providers,
-					defaultProviderId,
-					defaultModelId,
-					appearance: settings.appearance ?? current.appearance,
-					shortcuts: settings.shortcuts ?? current.shortcuts,
-					cometmind: settings.cometmind ?? current.cometmind,
-					app
-				},
-				normalizeOptions({ app })
+		const next = desktopPart(
+			validateSettings(
+				normalizeSettings({
+					appearance: patch.appearance ?? current.appearance,
+					shortcuts: patch.shortcuts ?? current.shortcuts,
+					app: { ...current.app, ...patch.app, personas: current.app.personas }
+				})
 			)
 		);
-		assertRoster(app.personas?.custom ?? [], next);
 		persist(snapshot, next);
 		return next;
 	}
@@ -467,7 +279,7 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 	let liveMiniWindowLastActiveAt = 0;
 
 	function readMiniWindowState(): MiniWindowState {
-		const state = miniWindowStateFromSettings(readProviderSettings());
+		const state = miniWindowStateFromSettings(readDesktopSettings());
 		return {
 			...state,
 			lastActiveAt: Math.max(state.lastActiveAt, liveMiniWindowLastActiveAt)
@@ -489,8 +301,8 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 			);
 		}
 		return miniWindowStateFromSettings(
-			writeProviderSettings(
-				withMiniWindowState(readSavedProviderSettings(), {
+			writeDesktopSettings({
+				app: miniWindowPatch({
 					...partial,
 					lastActiveAt: Number.isFinite(partial?.lastActiveAt)
 						? partial.lastActiveAt
@@ -498,7 +310,7 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 							? liveMiniWindowLastActiveAt
 							: undefined
 				})
-			)
+			})
 		);
 	}
 
@@ -615,20 +427,21 @@ export function createSettingsDomain(dependencies: SettingsDomainDependencies) {
 		appendComposerHistoryEntry,
 		filterExistingWorkspacePaths,
 		getWorkspacePath,
-		initializeProviderSettings,
+		initializeDesktopSettings,
+		/** Whether this launch created the desktop settings file. */
+		createdDesktopSettings: () => createdDesktopSettings,
 		listRecentWorkspacePaths,
 		loadComposerHistoryEntries,
 		pruneWorkspaceStore,
 		flushMiniWindowActivity,
 		readMiniWindowState,
-		readProviderSettings,
-		readSavedProviderSettings,
+		readDesktopSettings,
 		removeRecentWorkspacePath,
 		browseWorkspacePath,
 		selectWorkspacePath,
 		touchMiniWindowActivity,
 		writeMiniWindowState,
-		writeProviderSettings,
+		writeDesktopSettings,
 		writeStoredWorkspacePath
 	};
 }

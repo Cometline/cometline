@@ -1,10 +1,11 @@
 <script lang="ts">
+	import SettingsButton from '#lib/features/settings/components/SettingsButton.svelte';
 	import { LoaderCircle } from '@lucide/svelte';
 	import WorkspacePathField from '#lib/components/WorkspacePathField.svelte';
 	import { createJob, type JobResource } from '#lib/client/cometmind.js';
 	import type { JobProposal } from '#lib/features/jobs/parse-job-proposal.js';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
-	import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+	import type { ChatTurnPayload } from '#lib/types.js';
 
 	import type { JobProposalDismissAction } from '#lib/features/jobs/job-proposal-dismissals.js';
 
@@ -122,9 +123,9 @@
 
 	{#if phase === 'idle'}
 		<div class="card-actions">
-			<button type="button" class="secondary" onclick={handleCancel}>Cancel</button>
-			<button type="button" class="primary" onclick={() => void handleCreate()}
-				>Create job</button
+			<SettingsButton onclick={handleCancel}>Cancel</SettingsButton>
+			<SettingsButton variant="primary" onclick={() => void handleCreate()}
+				>Create job</SettingsButton
 			>
 		</div>
 	{:else if phase === 'creating' || phase === 'starting'}
@@ -137,18 +138,16 @@
 			<p>Created <code>{createdJob.id}</code></p>
 		</div>
 		<div class="card-actions">
-			<button type="button" class="secondary" onclick={() => void handleDone()}>Done</button>
-			<button type="button" class="primary" onclick={() => void handleStartNow()}
-				>Start now</button
+			<SettingsButton onclick={() => void handleDone()}>Done</SettingsButton>
+			<SettingsButton variant="primary" onclick={() => void handleStartNow()}
+				>Start now</SettingsButton
 			>
 		</div>
 	{:else if phase === 'cancelled'}
 		<p class="card-muted">Dismissed.</p>
 	{:else if phase === 'error'}
 		<div class="card-actions">
-			<button type="button" class="secondary" onclick={() => (phase = 'idle')}
-				>Try again</button
-			>
+			<SettingsButton onclick={() => (phase = 'idle')}>Try again</SettingsButton>
 		</div>
 	{/if}
 </div>

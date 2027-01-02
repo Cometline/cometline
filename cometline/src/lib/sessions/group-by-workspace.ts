@@ -1,8 +1,5 @@
 import type { Session } from '#lib/types.js';
 
-export const PINNED_GROUP_KEY = '__pinned__';
-export const DISCORD_GROUP_KEY = '__discord__';
-
 export interface WorkspaceSessionGroup {
 	workspacePath: string;
 	label: string;

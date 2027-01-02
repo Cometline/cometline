@@ -3,7 +3,7 @@ import { createMenuHighlight } from '#lib/features/composer/menu-highlight.svelt
 import { groupModelCommandOptions } from '#lib/features/composer/composer-model-groups.js';
 import { createComposerJobCommands } from '#lib/features/composer/composer-slash-jobs.svelte.js';
 import { createComposerWorkspaceCommands } from '#lib/features/composer/composer-slash-workspace.svelte.js';
-import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+import type { ChatTurnPayload, ImageAttachment, SkillResource } from '#lib/types.js';
 import { clearSession, listSkills } from '#lib/client/cometmind.js';
 import { chatStore } from '#lib/stores/chat.svelte.js';
 import { modelStore, type ModelOption } from '#lib/stores/model.svelte.js';
@@ -21,7 +21,6 @@ import {
 	parseModelCommand,
 	type SlashMenuOption
 } from '#lib/features/skills/slash-commands.js';
-import type { ImageAttachment, SkillResource } from '#lib/types.js';
 import type { ComposerInputRef } from '#lib/features/composer/composer-input-ref.js';
 
 export type ComposerSubmitResolution =
@@ -172,6 +171,7 @@ export function createComposerSlashController(deps: {
 		try {
 			await clearSession(sessionId);
 			chatStore.resetTranscript(sessionId);
+			shellStore.clearArtifactsForSession(sessionId);
 			shellStore.centerComposer();
 			deps.onTranscriptCleared?.();
 			deps.getInput()?.clear();

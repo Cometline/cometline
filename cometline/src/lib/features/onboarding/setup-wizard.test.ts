@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { defaultMemorySettings } from '#lib/client/cometmind.js';
+import { listEmbeddingModelOptions } from '#lib/embedding-models.js';
+import { defaultSettings } from '#lib/features/settings/schema.js';
 import type { EmbeddingModelOption } from '#lib/embedding-models.js';
-import type { ProviderConfig, ProviderSettings } from '#lib/types.js';
+import type { ProviderConfig } from '#lib/types.js';
 import {
-	canAdvanceStep,
+	defaultModelOptions,
+	embeddingCandidates,
+	resolveDefaultModel,
+	stepBlocker,
+	compactShortcut,
 	completedSetupSettings,
 	embeddingReviewLabel,
 	embeddingSelectionPayload,
@@ -80,14 +86,56 @@ describe('setup wizard helpers', () => {
 		});
 	});
 
-	it('gates advancing on provider, connection, and model steps', () => {
+	it('leaves out providers that only serve embeddings', () => {
+		expect(
+			initialSelectedProviderIds([
+				provider({ id: 'a', enabled: true, enabledModels: ['m'] }),
+				provider({ id: 'ollama', enabled: true, enabledModels: [PRIVATE_MEMORY.pullName] })
+			])
+		).toEqual(['a']);
+	});
+
+	it('shortens shortcut hints', () => {
+		expect(compactShortcut('⌘ ⌥ ArrowRight')).toBe('⌘ ⌥ →');
+		expect(compactShortcut('Ctrl + t')).toBe('Ctrl + T');
+	});
+
+	it('explains what blocks the provider, connection, and model steps', () => {
 		const connected = provider({ apiKey: 'k', enabledModels: ['m'] });
 		const isConnected = (p: ProviderConfig) => p.apiKey.length > 0;
-		expect(canAdvanceStep('provider', [], [], isConnected)).toBe(false);
-		expect(canAdvanceStep('apikey', ['openai'], [connected], isConnected)).toBe(true);
-		expect(canAdvanceStep('apikey', ['openai'], [provider({})], isConnected)).toBe(false);
-		expect(canAdvanceStep('model', ['openai'], [provider({})], isConnected)).toBe(false);
-		expect(canAdvanceStep('embedding', [], [], isConnected)).toBe(true);
+		expect(stepBlocker('personas', [], isConnected)).toBe('');
+		expect(stepBlocker('provider', [], isConnected)).toBe('Choose at least one provider.');
+		expect(stepBlocker('apikey', [connected], isConnected)).toBe('');
+		expect(stepBlocker('apikey', [provider({})], isConnected)).toBe(
+			'Connect OpenAI to continue.'
+		);
+		expect(
+			stepBlocker('model', [provider({ enabledModels: ['text-embedding-3'] })], isConnected)
+		).toBe('Pick a model for OpenAI.');
+		expect(stepBlocker('embedding', [], isConnected)).toBe('');
+	});
+
+	it('falls back to an enabled chat model for the default', () => {
+		const options = defaultModelOptions([
+			provider({ id: 'a', enabledModels: ['embed-1', 'm1', 'm2'] }),
+			provider({ id: 'b', enabledModels: ['n1'] })
+		]);
+		expect(options.map((o) => o.modelId)).toEqual(['m1', 'm2', 'n1']);
+		expect(resolveDefaultModel(options, 'a', 'm2')?.modelId).toBe('m2');
+		expect(resolveDefaultModel(options, 'b', 'gone')?.modelId).toBe('n1');
+		expect(resolveDefaultModel(options, 'c', '')?.modelId).toBe('m1');
+		expect(resolveDefaultModel([], 'a', 'm1')).toBeUndefined();
+	});
+
+	it('offers listed embedding models from selected providers only', () => {
+		const listed = { models: ['m', 'embed-1'], enabledModels: ['m'] };
+		const options = listEmbeddingModelOptions(
+			embeddingCandidates(
+				[provider({ id: 'a', ...listed }), provider({ id: 'b', enabled: true, ...listed })],
+				['a']
+			)
+		);
+		expect(options.map((o) => `${o.providerId}:${o.model}`)).toEqual(['a:embed-1']);
 	});
 
 	it('builds the memory payload for the selected embedding', () => {
@@ -123,16 +171,48 @@ describe('setup wizard helpers', () => {
 		expect(embeddingReviewLabel('missing:model', [option])).toBe('—');
 	});
 
-	it('enables exactly the selected providers in the completed settings', () => {
+	it('enables exactly the selected providers and keeps the chosen default', () => {
 		const draft = {
-			providers: [provider({ id: 'a', enabled: true }), provider({ id: 'b' })],
-			defaultProviderId: 'a',
-			defaultModelId: ''
-		} as unknown as ProviderSettings;
-		const defaultProvider = provider({ id: 'b', enabledModels: ['m1', 'm2'] });
-		const result = completedSetupSettings(draft, ['b'], defaultProvider);
+			...defaultSettings(),
+			providers: [
+				provider({ id: 'a', enabled: true }),
+				provider({ id: 'b', enabledModels: ['embed-1', 'm1', 'm2'] })
+			]
+		};
+		const result = completedSetupSettings(draft, ['b'], { providerId: 'b', modelId: 'm2' });
 		expect(result.providers.map((p) => p.enabled)).toEqual([false, true]);
+		expect(result.providers[1]).toMatchObject({
+			enabledModels: ['m1', 'm2', 'embed-1'],
+			selectedModel: 'm2'
+		});
 		expect(result.defaultProviderId).toBe('b');
+		expect(result.defaultModelId).toBe('m2');
+	});
+
+	it('enables the provider behind the chosen embedding model', () => {
+		const draft = {
+			...defaultSettings(),
+			providers: [
+				provider({ id: 'a', enabledModels: ['m1'] }),
+				provider({ id: 'ollama', method: 'ollama' })
+			]
+		};
+		const chosen = { providerId: 'a', modelId: 'm1' };
+		const memory = embeddingSelectionPayload(
+			defaultMemorySettings(),
+			PRIVATE_MEMORY_KEY,
+			[],
+			'http://127.0.0.1:11434'
+		)!;
+		const result = completedSetupSettings(draft, ['a'], chosen, memory);
+		expect(result.providers[1]).toMatchObject({
+			enabled: true,
+			enabledModels: [PRIVATE_MEMORY.pullName]
+		});
+		expect(result.cometmind.memory.embedding.model).toBe(PRIVATE_MEMORY.pullName);
 		expect(result.defaultModelId).toBe('m1');
+		expect(
+			completedSetupSettings(result, ['a'], chosen, undefined, true).providers[1]
+		).toMatchObject({ enabled: true });
 	});
 });

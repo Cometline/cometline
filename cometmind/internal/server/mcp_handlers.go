@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/Cometline/cometline/cometmind/internal/settingsapply"
+
 	mcppkg "github.com/Cometline/cometline/cometmind/internal/mcp"
 	"github.com/gin-gonic/gin"
 )
@@ -59,7 +61,7 @@ func (a *App) handleReconnectMCPServer(c *gin.Context) {
 		body := gin.H{
 			"ok":        false,
 			"connected": false,
-			"error":     err.Error(),
+			"error":     settingsapply.RedactURLSecretsInText(err.Error()),
 		}
 		var connectErr *mcppkg.ConnectError
 		if errors.As(err, &connectErr) {
@@ -87,7 +89,7 @@ func (a *App) handleStartMCPOAuth(c *gin.Context) {
 			c.JSON(http.StatusOK, body)
 			return
 		}
-		writeError(c, http.StatusBadGateway, "mcp_oauth_failed", err.Error())
+		writeError(c, http.StatusBadGateway, "mcp_oauth_failed", settingsapply.RedactURLSecretsInText(err.Error()))
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "connected": true})
@@ -101,7 +103,7 @@ func mcpOAuthFlowBody(err error) (bool, gin.H) {
 	body := gin.H{
 		"ok":        true,
 		"connected": false,
-		"error":     err.Error(),
+		"error":     settingsapply.RedactURLSecretsInText(err.Error()),
 	}
 	if code := reconnectErr.Code(); code != "" {
 		body["error_code"] = code

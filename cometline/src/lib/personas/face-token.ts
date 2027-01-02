@@ -163,7 +163,6 @@ export const FACE_COLORS = [
 	{ id: 'orb', label: 'Terracotta', fill: '#c8694a', eye: '#faf5ea' }
 ] as const;
 export type FaceColorId = (typeof FACE_COLORS)[number]['id'];
-export const PERSONA_AVATAR_MAX_BYTES = 20 * 1024 * 1024;
 
 export function faceColor(id?: string) {
 	return FACE_COLORS.find((color) => color.id === id) ?? FACE_COLORS[0];
@@ -231,16 +230,6 @@ export function sanitizeAvatarToken(raw: unknown): string {
 	}
 	if (spec.kind === 'glyph') return spec.glyph;
 	return '';
-}
-
-// A known face may be rewritten (curio becomes curious). Anything that
-// sanitizes to empty is not a face and must not be stored.
-export function validAvatarToken(raw: unknown): boolean {
-	if (typeof raw !== 'string') return false;
-	const value = raw.trim();
-	if (!value) return true;
-	const sanitized = sanitizeAvatarToken(value);
-	return sanitized !== '' && (!value.startsWith('f:') || sanitized.startsWith('f:'));
 }
 
 export function shapeById(id: string) {

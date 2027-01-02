@@ -61,7 +61,7 @@
 	function setMode(next: 'wiki' | 'workspace' | 'content') {
 		if (next === 'workspace' && !workspaceAvailable) return;
 		mode = next;
-		void settingsStore.saveFileSearchSource(next);
+		void settingsStore.savePreferences({ fileSearchSource: next });
 	}
 
 	function resetSearch() {

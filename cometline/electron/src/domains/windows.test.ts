@@ -18,6 +18,7 @@ class FakeWindow {
 	static loadURLImplementation: (url: string) => Promise<void> = async () => undefined;
 	readonly handlers = new Map<string, EventHandler>();
 	readonly webContents = {
+		mainFrame: { url: 'app://bundle/' },
 		on: vi.fn((event: string, handler: EventHandler) =>
 			this.handlers.set(`web:${event}`, handler)
 		),
@@ -313,6 +314,93 @@ describe('window lifecycle factory', () => {
 		expect(mini.setAlwaysOnTop).toHaveBeenCalledWith(true, 'floating');
 		expect(settings.options.webPreferences?.webviewTag).toBe(false);
 		expect(settings.loadURL).toHaveBeenCalledWith('app://bundle/settings');
+	});
+
+	it('blocks child navigation, redirects and popups on every app window without opening externally', async () => {
+		const { controller, openExternal } = createController();
+		await controller.createMainWindow();
+		await controller.prepareMiniWindow();
+		await controller.showSettingsWindow();
+		for (const window of FakeWindow.instances) {
+			const { mainFrame } = window.webContents;
+			window.webContents.getURL.mockReturnValue(mainFrame.url);
+			const child = { parent: mainFrame, url: 'about:srcdoc' };
+			for (const url of [
+				'https://example.org',
+				'http://127.0.0.1:5173/',
+				'http://localhost:8080/',
+				'app://bundle/',
+				'cometline-preview://pdf/token/file.pdf',
+				'mailto:test@example.org',
+				'data:text/html,test'
+			]) {
+				for (const initiator of [child, null]) {
+					for (const kind of ['will-frame-navigate', 'will-redirect', 'will-navigate']) {
+						const event = {
+							url,
+							isMainFrame: false,
+							initiator,
+							frame: child,
+							preventDefault: vi.fn()
+						};
+						window.handlers.get(`web:${kind}`)?.(event);
+						expect(event.preventDefault).toHaveBeenCalled();
+					}
+					const top = {
+						url,
+						isMainFrame: true,
+						initiator,
+						frame: mainFrame,
+						preventDefault: vi.fn()
+					};
+					window.handlers.get('web:will-navigate')?.(top);
+					if (initiator || url !== mainFrame.url)
+						expect(top.preventDefault).toHaveBeenCalled();
+				}
+				const popup = window.webContents.setWindowOpenHandler.mock.calls[0][0];
+				expect(popup({ url, referrer: { url: mainFrame.url } })).toEqual({
+					action: 'deny'
+				});
+			}
+		}
+		expect(openExternal).not.toHaveBeenCalled();
+	});
+
+	it('keeps app navigation, external links, srcdoc creation and the PDF viewer stream', async () => {
+		const { controller, openExternal } = createController();
+		await controller.createMainWindow();
+		const [window] = FakeWindow.instances;
+		const { mainFrame } = window.webContents;
+		const contents = window.webContents as unknown as Electron.WebContents;
+		window.webContents.getURL.mockReturnValue(mainFrame.url);
+		expect(controller.isAppContents(contents)).toBe(true);
+		expect(controller.isAppContents(Object.create(contents))).toBe(false);
+		const pdf = { parent: mainFrame, url: 'cometline-preview://pdf/token/file.pdf' };
+		const extension = 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/';
+		const viewer = { parent: pdf, url: extension + 'index.html' };
+		const preventDefault = vi.fn();
+		for (const [initiator, url] of [
+			[mainFrame, 'about:srcdoc'],
+			[mainFrame, pdf.url],
+			[viewer, extension + 'stream']
+		]) {
+			window.handlers.get('web:will-frame-navigate')?.({
+				isMainFrame: false,
+				initiator,
+				frame: { parent: initiator },
+				url,
+				preventDefault
+			});
+		}
+		const navigate = window.handlers.get('web:will-navigate')!;
+		const top = { isMainFrame: true, initiator: mainFrame, frame: mainFrame, preventDefault };
+		navigate({ ...top, url: 'app://bundle/settings' });
+		expect(preventDefault).not.toHaveBeenCalled();
+		navigate({ ...top, url: 'https://example.org/' });
+		expect(preventDefault).toHaveBeenCalled();
+		expect(openExternal).toHaveBeenCalledWith('https://example.org/');
+		window.webContents.getURL.mockReturnValue('https://example.org/');
+		expect(controller.isAppContents(contents)).toBe(false);
 	});
 
 	it('strips preload and Node access from attached webview guests', async () => {

@@ -16,7 +16,7 @@ Wrap errors with `fmt.Errorf("context: %w", err)` so callers can use `errors.Is`
 
 Routes come from the generated Gin strict server in `cometmind/internal/apigen` (`server.gen.go`). Add an operation to `openapi.yaml`, implement the strict-server method, and run `make generate`.
 
-These operations stay hand-registered in `internal/server/routes.go` because the strict generator cannot express them: `postSessionMessage`, `streamSessionEvents`, `streamRuntimeEvents`, `getSessionMedia`, `getMediaContent`, `exportSkill`.
+These operations stay hand-registered in `internal/server/routes.go` because the strict generator cannot express them: `postSessionMessage`, `streamSessionEvents`, `streamRuntimeEvents`, `getSessionMedia`, `getMediaContent`, `exportSkill`, `pullOllamaModel`.
 
 The spec documents two error shapes, and both remain: `{error:{code,message}}` (`ErrorResponse`) and `{"error":"string"}` (`SimpleErrorResponse`).
 

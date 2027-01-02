@@ -1,4 +1,4 @@
-import type { ChatTurnPayload, WebContext } from '#lib/actions/start-chat.js';
+import type { ChatTurnPayload, ImageAttachment, WebContext } from '#lib/types.js';
 import { handleComposerKeydown } from '#lib/features/composer/composer-keydown.js';
 import type { ComposerInputRef } from '#lib/features/composer/composer-input-ref.js';
 import { nextReasoningEffort } from '#lib/features/composer/reasoning-effort.js';
@@ -6,7 +6,6 @@ import { modelStore, type ModelOption } from '#lib/stores/model.svelte.js';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { shellStore } from '#lib/stores/shell.svelte.js';
 import { getReasoningEffort, setReasoningEffort } from '#lib/stores/reasoning-effort.svelte.js';
-import type { ImageAttachment } from '#lib/types.js';
 
 type SlashResolver = {
 	resolveSubmitAction: (trimmed: string) => {

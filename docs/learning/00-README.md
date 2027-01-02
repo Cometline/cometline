@@ -1,24 +1,10 @@
 # Cometline Learning Guide
 
-This is a reading path for the Cometline monorepo. A **monorepo** is one git repository that holds several modules. Start at the top and read down. Each doc expects you to have read the docs above it.
+What happens between pressing Enter and seeing the first words of a reply? This guide follows a message through Cometline’s desktop app, agent runtime, and model SDK. All three modules live in one Git repository, so you can follow the whole path without switching projects.
 
-These guides are built from the **GitNexus knowledge graph** for `cometline`. They also use the main architecture doc (`ARCHITECTURE_GUIDE.md`). A knowledge graph is a stored map of code names and the links between them. Use GitNexus status when you need current index counts. Do not copy counts that change over time into these docs.
+If you’re new to the codebase, start with chapter 1. Each chapter builds on the previous one. If you’re working on a specific task, jump to the [quick reference](#quick-reference-by-goal).
 
-The series was last checked against `v2.1.2` (`65b2b9f1`, the `v2.1.2` release commit) and `HEAD` `07157ee6`. Later commits can change a path or a setting name. When a detail matters, check the code named in that section.
-
-The tables below use a few technical words.
-
-- **SSE** means Server-Sent Events. The server sends events to the app on one open connection.
-- A **renderer** is the window process that draws the user interface.
-- A **sidecar** is a helper process. The desktop app starts it and stops it.
-- A **contract** is a shared description of an API or event. Both sides must follow it.
-- **IPC** means inter-process communication. It is how two processes on one machine talk.
-- **Persistence** means saving data so it remains after a restart.
-- A **reducer** turns stream events into UI state.
-- **MCP** means Model Context Protocol. It connects external tool servers.
-- **OAuth** is a sign-in flow for a protected remote server.
-- A **coding harness** is an external coding program. **Delegation** means sending a task to that program.
-- **Cstack** is a workflow mode. It keeps the same tools as auto mode and asks the agent to follow a playbook.
+The series was written against `v2.1.2` (`65b2b9f1`, the `v2.1.2` release commit). Its main flows were updated for `dev` at `dccb5e0b`. Later commits can change a path or a setting name. When a detail matters, check the code named in that section.
 
 ## Who this is for
 
@@ -34,7 +20,7 @@ The tables below use a few technical words.
 | 2 | [02-architecture.md](./02-architecture.md) | ~20 min | Ownership rules, dependency direction, contracts the system depends on |
 | 3 | [03-data-flows.md](./03-data-flows.md) | ~25 min | Startup, first message, agent loop, settings save/reload, MCP, jobs, packaging |
 | 4 | [04-comet-sdk.md](./04-comet-sdk.md) | ~30 min | Provider interface, streaming, retries, tool-call assembly (joining partial tool calls) |
-| 5 | [05-cometmind-runtime.md](./05-cometmind-runtime.md) | ~35 min | Agent runner, sessions, SQLite, HTTP/SSE server |
+| 5 | [05-cometmind-runtime.md](./05-cometmind-runtime.md) | ~35 min | Turn lifecycle, agent runner, sessions, SQLite, HTTP/SSE server |
 | 5a | [05a-output-limit.md](./05a-output-limit.md) | ~15 min | Step output limit, thinking, and context reserve (space kept for the reply) |
 | 6 | [06-cometmind-features.md](./06-cometmind-features.md) | ~30 min | Memory, MCP, coding harness, Discord, skills, jobs |
 | 7 | [07-cometline-desktop.md](./07-cometline-desktop.md) | ~25 min | Electron main, sidecar lifecycle (start, run, and stop), IPC, settings persistence |
@@ -66,20 +52,22 @@ The tables below use a few technical words.
 | See why a closed laptop still runs a due schedule | [06-cometmind-features.md](./06-cometmind-features.md) → Scheduled jobs |
 | Understand cstack mode, `/cstack-mode`, and the workflow pack | [06-cometmind-features.md](./06-cometmind-features.md) → Cstack workflow mode, and [03-data-flows.md](./03-data-flows.md) → Flow 15 |
 | Understand persona spaces, faces, and handoff | [06-cometmind-features.md](./06-cometmind-features.md) → Persona spaces, and [03-data-flows.md](./03-data-flows.md) → Flow 16 |
+| Find out why an API call needs a client token | [05-cometmind-runtime.md](./05-cometmind-runtime.md) → Client token |
+| Understand inline artifacts (HTML previews in chat) | [08-cometline-frontend.md](./08-cometline-frontend.md) → Inline artifacts |
 | Understand settings persistence | [07-cometline-desktop.md](./07-cometline-desktop.md) → Settings persistence + [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md) |
 
 ## Companion docs (outside this series)
 
 These docs cover one topic in more detail:
 
-- [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md): draft and save rules for the settings modal. A modal is a dialog on top of the page.
-- [../FRONTEND_DESIGN_SYSTEM.md](../FRONTEND_DESIGN_SYSTEM.md): visual tokens and styling. A visual token is a named style value.
+- [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md): who owns each kind of setting, how the settings dialog handles drafts, and when it saves changes.
+- [../FRONTEND_DESIGN_SYSTEM.md](../FRONTEND_DESIGN_SYSTEM.md): how to use named style values (design tokens) for a consistent look.
 - [../../ARCHITECTURE_GUIDE.md](../../ARCHITECTURE_GUIDE.md): system overview and contributor map. This is the main source.
-- [../../AGENTS.md](../../AGENTS.md): judgment the checks cannot make. Commands are `make help`.
+- [../../AGENTS.md](../../AGENTS.md): contributor guidelines for decisions that automated checks can’t make. Run `make help` to list project commands.
 
 ## GitNexus tips while reading
 
-CLI means command-line interface. Run these commands from the repo root. They search the code index, not only these docs.
+Along with `ARCHITECTURE_GUIDE.md`, this guide uses the GitNexus knowledge graph, a map of how the parts of the code connect. Run these commands from the repository root to explore it:
 
 ```bash
 node .gitnexus/run.cjs query "your concept"     # find execution flows
@@ -87,12 +75,12 @@ node .gitnexus/run.cjs context "SymbolName" -f path/to/file.go  # callers/callee
 node .gitnexus/run.cjs status                   # check index freshness
 ```
 
-The first command finds execution flows. A flow is one path through the code. The second command lists callers and callees. A caller is code that uses the symbol. A callee is code the symbol uses. The third command checks whether the index is up to date.
+For example, if you’re tracing a missing chat update, use `query` to find the path a message takes. Once you’ve found a function on that path, `context` shows which functions call it and which ones it calls. If the results don’t match your checkout, use `status` to check when GitNexus last indexed the code.
 
-Every doc in this series follows this path:
+Here’s the path you’ll see throughout the guide:
 
 ```
 Provider SSE → comet-sdk events → CometMind events → HTTP/SSE → renderer reducer → ChatItem rows
 ```
 
-Keep every step in this path. That is how the system stays consistent.
+Each arrow marks a point where one part of the system passes data to another. When debugging, look for the first point where the update goes missing.

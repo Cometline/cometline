@@ -1,118 +1,96 @@
-import { cloneCometMindSettings, normalizeCometMindSettings } from '#lib/cometmind-settings.js';
-import type { ProviderConfig, ProviderSettings } from '#lib/types.js';
+import type { AppSettings, ProviderSettings } from '#lib/types.js';
+import { normalizeCometMindSettings } from './schema.js';
 
 export type SettingsSection = 'models' | 'memory' | 'connector' | 'personas' | 'shortcuts' | 'app';
 
-function cloneProvider(provider: ProviderConfig): ProviderConfig {
-	return {
-		...provider,
-		models: [...provider.models],
-		enabledModels: [...provider.enabledModels]
-	};
-}
+/** The tab that edits a pending-save field, or `untracked` for fields saved outside the draft. */
+type Owner = SettingsSection | 'untracked';
 
-export function pendingSettingsSnapshot(settings: ProviderSettings): string {
-	const cometmind = cloneCometMindSettings(normalizeCometMindSettings(settings.cometmind));
-	const { enabled: _discordEnabled, ...discordPending } = cometmind.gateway.discord;
+type Owners<T> = { [K in keyof T]-?: Ownership<T[K]> };
 
-	return JSON.stringify({
-		providers: settings.providers.map(cloneProvider),
-		defaultModelId: settings.defaultModelId ?? '',
-		defaultProviderId: settings.defaultProviderId ?? '',
-		appearance: {
-			caretTrail: { ...settings.appearance.caretTrail },
-			terminal: { ...settings.appearance.terminal },
-			responseCompleteSound: { ...settings.appearance.responseCompleteSound }
-		},
-		app: {
-			miniWindowInactivityTimeoutMinutes:
-				settings.app?.miniWindowInactivityTimeoutMinutes ?? 30
-		},
-		cometmind: {
-			...cometmind,
-			gateway: { discord: discordPending }
+type Ownership<T> = T extends readonly unknown[]
+	? Owner
+	: T extends object
+		? Owner | { owner: Owner; except: Partial<Owners<T>> } | { each: Owners<T> }
+		: Owner;
+
+/** Every settings field is declared here once; a new field without an owner fails type checking. */
+const OWNERSHIP = {
+	providers: 'models',
+	defaultModelId: 'models',
+	defaultProviderId: 'models',
+	appearance: { owner: 'app', except: { heroComposer: 'untracked' } },
+	shortcuts: 'untracked',
+	app: { owner: 'untracked', except: { miniWindowInactivityTimeoutMinutes: 'app' } },
+	cometmind: {
+		each: {
+			logLevel: 'app',
+			titleProviderId: 'models',
+			titleModelId: 'models',
+			acp: 'app',
+			skills: {
+				owner: 'app',
+				except: { synthesisProviderId: 'models', synthesisModel: 'models' }
+			},
+			memory: {
+				owner: 'memory',
+				except: { extractionProviderId: 'models', extractionModel: 'models' }
+			},
+			storage: 'app',
+			gateway: {
+				each: { discord: { owner: 'app', except: { enabled: 'untracked' } } }
+			},
+			mcp: 'connector',
+			jobs: 'app',
+			autonomy: { owner: 'app', except: { providerId: 'models', modelId: 'models' } },
+			scheduler: 'app',
+			generation: 'models'
 		}
-	});
-}
-
-export function settingsPendingDirty(
-	draft: ProviderSettings,
-	persisted: ProviderSettings
-): boolean {
-	return pendingSettingsSnapshot(draft) !== pendingSettingsSnapshot(persisted);
-}
-
-function modelsSectionSnapshot(settings: ProviderSettings): string {
-	const cometmind = cloneCometMindSettings(normalizeCometMindSettings(settings.cometmind));
-	return JSON.stringify({
-		providers: settings.providers.map(cloneProvider),
-		defaultModelId: settings.defaultModelId ?? '',
-		defaultProviderId: settings.defaultProviderId ?? '',
-		titleProviderId: cometmind.titleProviderId,
-		titleModelId: cometmind.titleModelId,
-		extractionProviderId: cometmind.memory.extractionProviderId,
-		extractionModel: cometmind.memory.extractionModel
-	});
-}
-
-function agentSectionSnapshot(settings: ProviderSettings): string {
-	const cometmind = cloneCometMindSettings(normalizeCometMindSettings(settings.cometmind));
-	const { enabled: _discordEnabled, ...discordPending } = cometmind.gateway.discord;
-	return JSON.stringify({
-		systemPromptPath: cometmind.systemPromptPath,
-		logLevel: cometmind.logLevel,
-		acp: cometmind.acp,
-		skills: cometmind.skills,
-		gateway: { discord: discordPending }
-	});
-}
-
-function connectorSectionSnapshot(settings: ProviderSettings): string {
-	const cometmind = cloneCometMindSettings(normalizeCometMindSettings(settings.cometmind));
-	return JSON.stringify({ mcp: cometmind.mcp });
-}
-
-function appearanceSectionSnapshot(settings: ProviderSettings): string {
-	return JSON.stringify({
-		appearance: {
-			caretTrail: { ...settings.appearance.caretTrail },
-			terminal: { ...settings.appearance.terminal },
-			responseCompleteSound: { ...settings.appearance.responseCompleteSound }
-		}
-	});
-}
-
-function appSectionSnapshot(settings: ProviderSettings): string {
-	const cometmind = cloneCometMindSettings(normalizeCometMindSettings(settings.cometmind));
-	return JSON.stringify({
-		storage: cometmind.storage,
-		miniWindowInactivityTimeoutMinutes: settings.app?.miniWindowInactivityTimeoutMinutes ?? 30
-	});
-}
-
-export function sectionPendingDirty(
-	section: SettingsSection,
-	draft: ProviderSettings,
-	persisted: ProviderSettings
-): boolean {
-	switch (section) {
-		case 'models':
-			return modelsSectionSnapshot(draft) !== modelsSectionSnapshot(persisted);
-		case 'connector':
-			return connectorSectionSnapshot(draft) !== connectorSectionSnapshot(persisted);
-		case 'app':
-			return (
-				appSectionSnapshot(draft) !== appSectionSnapshot(persisted) ||
-				agentSectionSnapshot(draft) !== agentSectionSnapshot(persisted) ||
-				appearanceSectionSnapshot(draft) !== appearanceSectionSnapshot(persisted)
-			);
-		case 'shortcuts':
-			return false;
-		case 'memory':
-			return false;
-		default:
-			return false;
 	}
+} as const satisfies Owners<ProviderSettings>;
+
+/** Desktop preferences that save immediately. Persona state has its own writers. */
+export type InstantPreferences = Partial<
+	Omit<AppSettings, keyof (typeof OWNERSHIP)['app']['except'] | 'personaId' | 'personas'> &
+		Pick<ProviderSettings, 'shortcuts'>
+>;
+
+type Rule = Owner | { owner: Owner; except: Rules } | { each: Rules };
+type Rules = { [key: string]: Rule | undefined };
+type Doc = Record<string, unknown>;
+
+function collect(rule: Rule, before: unknown, after: unknown, dirty: Set<SettingsSection>) {
+	if (typeof rule === 'string') {
+		if (rule !== 'untracked' && !dirty.has(rule) && snapshot(before) !== snapshot(after)) {
+			dirty.add(rule);
+		}
+		return;
+	}
+	const left = (before ?? {}) as Doc;
+	const right = (after ?? {}) as Doc;
+	const rules = 'each' in rule ? rule.each : rule.except;
+	for (const key of new Set([...Object.keys(left), ...Object.keys(right)])) {
+		const child = rules[key] ?? ('owner' in rule ? rule.owner : undefined);
+		if (child) collect(child, left[key], right[key], dirty);
+	}
+}
+
+function snapshot(value: unknown): string {
+	return JSON.stringify(value ?? null);
+}
+
+function comparable(settings: ProviderSettings): ProviderSettings {
+	return { ...settings, cometmind: normalizeCometMindSettings(settings.cometmind) };
+}
+
+/** Pure: safe to call from `$derived`. */
+export function pendingSections(
+	draft: ProviderSettings,
+	persisted: ProviderSettings
+): ReadonlySet<SettingsSection> {
+	const dirty = new Set<SettingsSection>();
+	collect({ each: OWNERSHIP }, comparable(persisted), comparable(draft), dirty);
+	return dirty;
 }
 
 export const SECTION_PERSISTENCE_HINTS: Record<
@@ -139,6 +117,6 @@ export const SECTION_PERSISTENCE_HINTS: Record<
 	app: {
 		pending: 'Runtime, skills, appearance, session storage, and mini window timeout',
 		instant: 'Open at login, screen capture preference',
-		action: 'Export, import, workspace, and updates'
+		action: 'Backups, workspace, and updates'
 	}
 };

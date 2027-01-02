@@ -4,7 +4,8 @@ export type PanelHistoryEntry =
 	| { kind: 'browse'; source: WorkspacePanelTreeSource }
 	| { kind: 'file'; path: string }
 	| { kind: 'git-diff'; path: string }
-	| { kind: 'url'; url: string };
+	| { kind: 'url'; url: string }
+	| { kind: 'artifact'; id: string };
 
 export type PanelHistoryState = {
 	entries: PanelHistoryEntry[];
@@ -21,6 +22,7 @@ export function entriesEqual(a: PanelHistoryEntry, b: PanelHistoryEntry): boolea
 	if (a.kind === 'file' && b.kind === 'file') return a.path === b.path;
 	if (a.kind === 'git-diff' && b.kind === 'git-diff') return a.path === b.path;
 	if (a.kind === 'url' && b.kind === 'url') return a.url === b.url;
+	if (a.kind === 'artifact' && b.kind === 'artifact') return a.id === b.id;
 	return false;
 }
 
@@ -66,4 +68,21 @@ export function goBack(state: PanelHistoryState): PanelHistoryState {
 export function goForward(state: PanelHistoryState): PanelHistoryState {
 	if (!canGoForward(state)) return state;
 	return { ...state, index: state.index + 1 };
+}
+
+/** Removes entries that can no longer be shown, keeping the cursor in place. */
+export function pruneEntries(
+	state: PanelHistoryState,
+	keep: (entry: PanelHistoryEntry) => boolean
+): PanelHistoryState {
+	const entries: PanelHistoryEntry[] = [];
+	let index = -1;
+	state.entries.forEach((entry, i) => {
+		if (!keep(entry)) return;
+		const last = entries[entries.length - 1];
+		if (!last || !entriesEqual(last, entry)) entries.push(entry);
+		if (i <= state.index) index = entries.length - 1;
+	});
+	if (entries.length === state.entries.length) return state;
+	return { entries, index: entries.length ? Math.max(index, 0) : -1 };
 }

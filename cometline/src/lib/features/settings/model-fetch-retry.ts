@@ -27,16 +27,14 @@ export function modelFetchRetryDelay(attempt: number) {
 	return MODEL_FETCH_BASE_DELAY_MS * 2 ** (attempt - 1);
 }
 
-/** Electron prefixes IPC rejections with `Error invoking remote method '…': Error: `. */
 export function modelFetchErrorMessage(err: unknown): string {
-	const raw = err instanceof Error ? err.message : String(err);
-	return raw.replace(/^Error invoking remote method '[^']*': (?:Error: )?/, '') || raw;
+	return err instanceof Error ? err.message : String(err);
 }
 
 /**
  * Only network failures and 408/429/5xx can heal by waiting. Bad keys, bad URLs, empty lists
  * and 30s timeouts fail the same way again, so they stop at the first attempt.
- * Messages come from fetchModelsFromURL / readModels in electron provider-auth.
+ * Messages come from cometmind/internal/discovery/models.go.
  */
 export function isTransientModelFetchError(err: unknown): boolean {
 	const message = modelFetchErrorMessage(err);

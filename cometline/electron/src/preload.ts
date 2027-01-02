@@ -36,6 +36,7 @@ const subscribeSignal = (method: EventMethod, callback: () => void) => {
 
 const electronAPI: ElectronAPI = {
 	restartCometMind: () => send('restartCometMind'),
+	getClientToken: () => invoke('getClientToken'),
 	openExternal: (url) => invoke('openExternal', url),
 	copyMediaFile: (sessionId, mediaId) => invoke('copyMediaFile', sessionId, mediaId),
 	getWorkspacePath: () => invoke('getWorkspacePath'),
@@ -59,27 +60,7 @@ const electronAPI: ElectronAPI = {
 	removeTerminal: (sessionId) => invoke('removeTerminal', sessionId),
 	onTerminalData: (callback) => subscribe('onTerminalData', callback),
 	onTerminalExit: (callback) => subscribe('onTerminalExit', callback),
-	listCustomPersonas: () => invoke('listCustomPersonas'),
-	patchPersonaPreferences: (payload) => invoke('patchPersonaPreferences', payload),
-	selectSpace: (id) => invoke('selectSpace', id),
-	saveCustomPersona: (payload) => invoke('saveCustomPersona', payload),
-	deleteCustomPersona: (id) => invoke('deleteCustomPersona', id),
-	readPersonaAvatar: (id) => invoke('readPersonaAvatar', id),
-	readBuiltinSoul: (personaId) => invoke('readBuiltinSoul', personaId),
-	resetBuiltinPersona: (id) => invoke('resetBuiltinPersona', id),
-	getOrbSoulProposal: () => invoke('getOrbSoulProposal'),
-	approveOrbSoulProposal: () => invoke('approveOrbSoulProposal'),
-	rejectOrbSoulProposal: () => invoke('rejectOrbSoulProposal'),
-	restoreOrbSoulHistory: (id) => invoke('restoreOrbSoulHistory', id),
-	onOrbSoulProposalChanged: (callback) => subscribeSignal('onOrbSoulProposalChanged', callback),
-	getProviderSettings: () => invoke('getProviderSettings'),
-	getCodexAuthStatus: () => invoke('getCodexAuthStatus'),
-	startCodexLogin: () => invoke('startCodexLogin'),
-	getXaiAuthStatus: () => invoke('getXaiAuthStatus'),
-	startXaiLogin: () => invoke('startXaiLogin'),
-	readCursorMcpConfig: () => invoke('readCursorMcpConfig'),
-	getDiscordGatewayStatus: () => invoke('getDiscordGatewayStatus'),
-	setDiscordGatewayEnabled: (enabled) => invoke('setDiscordGatewayEnabled', enabled),
+	getDesktopSettings: () => invoke('getDesktopSettings'),
 	getOpenAtLogin: () => invoke('getOpenAtLogin'),
 	setOpenAtLogin: (enabled) => invoke('setOpenAtLogin', enabled),
 	getScreenCaptureAccess: () => invoke('getScreenCaptureAccess'),
@@ -92,13 +73,7 @@ const electronAPI: ElectronAPI = {
 	onMiniWindowActivated: (callback) => subscribeSignal('onMiniWindowActivated', callback),
 	getMiniWindowState: () => invoke('getMiniWindowState'),
 	saveMiniWindowState: (state) => invoke('saveMiniWindowState', state),
-	fetchProviderModels: (config) => invoke('fetchProviderModels', config),
-	checkOllamaHealth: (baseURL) => invoke('checkOllamaHealth', baseURL),
-	listOllamaModels: (baseURL) => invoke('listOllamaModels', baseURL),
-	pullOllamaModel: (payload) => invoke('pullOllamaModel', payload),
-	cancelOllamaPull: () => invoke('cancelOllamaPull'),
-	onOllamaPullProgress: (callback) => subscribe('onOllamaPullProgress', callback),
-	saveProviderSettings: (settings, options) => invoke('saveProviderSettings', settings, options),
+	saveDesktopSettings: (patch) => invoke('saveDesktopSettings', patch),
 	setSidebarOpen: (payload) => send('setSidebarOpen', payload),
 	getFullScreen: () => invoke('getFullScreen'),
 	onFullScreenChange: (callback) =>
@@ -128,8 +103,7 @@ const electronAPI: ElectronAPI = {
 			if (typeof action === 'string') callback(action as Parameters<typeof callback>[0]);
 		}),
 	onCommandEnter: (callback) => subscribe('onCommandEnter', callback),
-	onProviderSettingsChanged: (callback) => subscribe('onProviderSettingsChanged', callback),
-	onPersonaAvatarChanged: (callback) => subscribe('onPersonaAvatarChanged', callback),
+	onDesktopSettingsChanged: (callback) => subscribe('onDesktopSettingsChanged', callback),
 	onReplayIntro: (callback) => subscribeSignal('onReplayIntro', callback),
 	onRunSetupWizard: (callback) => subscribeSignal('onRunSetupWizard', callback),
 	onOpenSession: (callback) =>
@@ -141,4 +115,4 @@ const electronAPI: ElectronAPI = {
 	appendComposerHistory: (entry) => invoke('appendComposerHistory', entry)
 };
 
-contextBridge.exposeInMainWorld('electronAPI', electronAPI);
+if (process.isMainFrame) contextBridge.exposeInMainWorld('electronAPI', electronAPI);

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -104,7 +105,7 @@ func WriteMetadata(mode string) error {
 		StartedAt:    time.Now().UTC().Format(time.RFC3339),
 		DataDir:      dataDir,
 		SettingsPath: settingsPath,
-		CmdArgs:      os.Args,
+		CmdArgs:      recordedArgs(os.Args),
 	}
 	data, err := json.MarshalIndent(meta, "", "  ")
 	if err != nil {
@@ -124,7 +125,7 @@ func WriteMetadata(mode string) error {
 // process's metadata. Used by gateway so a recycled or orphaned Discord bot
 // cannot keep a second Websocket open and double-handle MESSAGE_CREATE.
 func ClaimExclusive(mode string, timeout time.Duration) error {
-	if !isKnownMode(mode) && !strings.HasPrefix(mode, ModeGatewayDiscord+"-") {
+	if !isKnownMode(mode) {
 		return fmt.Errorf("unknown process mode %q", mode)
 	}
 	if timeout <= 0 {
@@ -231,7 +232,7 @@ func ReadReloadResult(mode string) (ReloadResult, error) {
 	if err != nil {
 		return ReloadResult{}, err
 	}
-	data, err := os.ReadFile(path)
+	data, err := paths.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return ReloadResult{}, nil
@@ -322,48 +323,6 @@ func Signal(sig syscall.Signal, modes ...string) (int, error) {
 	return count, nil
 }
 
-// Restart stops the target process and relaunches it using its recorded CmdArgs.
-// It waits up to timeout for the process to exit before relaunching.
-func Restart(mode string, timeout time.Duration) error {
-	state, err := ReadState(mode)
-	if err != nil {
-		return err
-	}
-	if state.Running {
-		proc, err := os.FindProcess(state.Metadata.PID)
-		if err != nil {
-			return fmt.Errorf("find process: %w", err)
-		}
-		if err := proc.Signal(syscall.SIGTERM); err != nil && !errors.Is(err, os.ErrProcessDone) {
-			return fmt.Errorf("signal process: %w", err)
-		}
-		deadline := time.Now().Add(timeout)
-		for time.Now().Before(deadline) {
-			s, _ := ReadState(mode)
-			if !s.Running {
-				break
-			}
-			time.Sleep(200 * time.Millisecond)
-		}
-		// Force-kill if still alive after timeout.
-		if s, _ := ReadState(mode); s.Running {
-			_ = proc.Signal(syscall.SIGKILL)
-			time.Sleep(300 * time.Millisecond)
-		}
-	}
-
-	args := state.Metadata.CmdArgs
-	if len(args) == 0 {
-		return fmt.Errorf("no cmd_args recorded for mode %q; cannot relaunch", mode)
-	}
-	binary := args[0]
-	cmd := exec.Command(binary, args[1:]...)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	cmd.Stdin = os.Stdin
-	return cmd.Start()
-}
-
 func ReadState(mode string) (State, error) {
 	if !isKnownMode(mode) {
 		return State{}, fmt.Errorf("unknown process mode %q", mode)
@@ -372,7 +331,7 @@ func ReadState(mode string) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	data, err := os.ReadFile(metaPath)
+	data, err := paths.ReadFile(metaPath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return State{}, nil
@@ -404,7 +363,17 @@ func ReadState(mode string) (State, error) {
 	return state, nil
 }
 
+// PersonaGatewayMode is the process mode of one persona's Discord gateway.
+func PersonaGatewayMode(personaID string) string {
+	return ModeGatewayDiscord + "-" + personaID
+}
+
+var personaMode = regexp.MustCompile(`^` + ModeGatewayDiscord + `-[a-z0-9][a-z0-9-]*$`)
+
 func isKnownMode(mode string) bool {
+	if personaMode.MatchString(mode) {
+		return true
+	}
 	for _, known := range KnownModes() {
 		if mode == known {
 			return true

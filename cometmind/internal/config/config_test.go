@@ -121,8 +121,9 @@ func TestLoadReadsCometlineSettingsJSON(t *testing.T) {
 	if cfg.DefaultProviderID != "local-llm" {
 		t.Fatalf("DefaultProviderID = %q, want local-llm", cfg.DefaultProviderID)
 	}
-	if cfg.SystemPromptPath != "/tmp/SOUL.md" {
-		t.Fatalf("SystemPromptPath = %q, want /tmp/SOUL.md", cfg.SystemPromptPath)
+	// This combined desktop file carries a path the desktop app stamped.
+	if cfg.SystemPromptPath != "" || cfg.StoredPromptPath != "" {
+		t.Fatalf("prompt paths = %q, %q", cfg.SystemPromptPath, cfg.StoredPromptPath)
 	}
 	if cfg.Storage.RetentionDays != 90 {
 		t.Fatalf("Storage.RetentionDays = %d, want 90", cfg.Storage.RetentionDays)
@@ -315,8 +316,8 @@ func TestLoadBootsWithNoEnabledProviders(t *testing.T) {
 	if cfg.DefaultModelID != "" {
 		t.Fatalf("DefaultModelID = %q, want empty (no provider configured)", cfg.DefaultModelID)
 	}
-	if cfg.MaxSteps != 100 {
-		t.Fatalf("MaxSteps = %d, want 100", cfg.MaxSteps)
+	if cfg.MaxSteps != 500 {
+		t.Fatalf("MaxSteps = %d, want 500", cfg.MaxSteps)
 	}
 }
 

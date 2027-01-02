@@ -136,7 +136,10 @@ export function createAppShellLayout(deps: {
 		document.body.classList.remove('panel-resizing');
 		const width = currentPanelWidth();
 		preferredRatio = widthToRatio(width, contentRowWidth());
-		void settingsStore.saveWorkspacePanelLayout(width, preferredRatio);
+		void settingsStore.savePreferences({
+			workspacePanelWidth: width,
+			workspacePanelRatio: preferredRatio
+		});
 	}
 
 	function onResizeKeydown(event: KeyboardEvent) {
@@ -148,7 +151,10 @@ export function createAppShellLayout(deps: {
 		event.preventDefault();
 		const width = setPanelWidthPx(next);
 		preferredRatio = widthToRatio(width, contentRowWidth());
-		void settingsStore.saveWorkspacePanelLayout(width, preferredRatio);
+		void settingsStore.savePreferences({
+			workspacePanelWidth: width,
+			workspacePanelRatio: preferredRatio
+		});
 	}
 
 	$effect(() => {

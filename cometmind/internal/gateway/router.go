@@ -25,8 +25,12 @@ type Runner interface {
 
 // Router maps platform identities to CometMind sessions and runs turns.
 type Router struct {
-	Sessions           session.SessionStore
-	Config             *config.Config
+	Sessions session.SessionStore
+	Config   *config.Config
+	// PersonaID and PersonaConfig scope the router to one persona. They live
+	// outside Config because Runtime.Reload overwrites Config in place.
+	PersonaID          string
+	PersonaConfig      *config.DiscordGatewayConfig
 	Jobs               *jobs.Service
 	Runner             Runner
 	Typing             TypingIndicator
@@ -54,24 +58,40 @@ func (r *Router) HandleInbound(ctx context.Context, msg InboundMessage) error {
 	return r.runInboundTurn(ctx, msg, sess, runPath)
 }
 
+// DiscordConfig returns the gateway settings this router enforces.
+func (r *Router) DiscordConfig() config.DiscordGatewayConfig {
+	if r.PersonaConfig != nil {
+		return *r.PersonaConfig
+	}
+	return r.Config.Gateway.Discord
+}
+
+func (r *Router) lookupSession(ctx context.Context, platform, userID, channelID, threadID string) (string, error) {
+	mapped, err := r.Sessions.LookupGatewaySessionInSpace(ctx, r.PersonaID, platform, userID, channelID, threadID)
+	return mapped.CometmindSessionID, err
+}
+
+func (r *Router) createSession(ctx context.Context, platform, userID, channelID, threadID, workspaceID string) (string, error) {
+	modelID, providerID := r.gatewaySessionModel()
+	sess, err := r.Sessions.NewSessionInSpace(ctx, workspaceID, modelID, providerID, "user", r.PersonaID)
+	if err != nil {
+		return "", err
+	}
+	if _, err := r.Sessions.UpsertGatewaySessionInSpace(ctx, r.PersonaID, platform, userID, channelID, threadID, sess.ID, workspaceID); err != nil {
+		return "", err
+	}
+	return sess.ID, nil
+}
+
 func (r *Router) resolveSession(ctx context.Context, msg InboundMessage, ws session.Workspace) (string, error) {
-	mapped, err := r.Sessions.LookupGatewaySession(ctx, msg.Platform, msg.UserID, msg.ChannelID, msg.ThreadID)
+	mapped, err := r.lookupSession(ctx, msg.Platform, msg.UserID, msg.ChannelID, msg.ThreadID)
 	if err == nil {
-		return mapped.CometmindSessionID, nil
+		return mapped, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return "", err
 	}
-
-	modelID, providerID := r.gatewaySessionModel()
-	sess, err := r.Sessions.NewSession(ctx, ws.ID, modelID, providerID)
-	if err != nil {
-		return "", err
-	}
-	if _, err := r.Sessions.UpsertGatewaySession(ctx, msg.Platform, msg.UserID, msg.ChannelID, msg.ThreadID, sess.ID, ws.ID); err != nil {
-		return "", err
-	}
-	return sess.ID, nil
+	return r.createSession(ctx, msg.Platform, msg.UserID, msg.ChannelID, msg.ThreadID, ws.ID)
 }
 
 // EnsureThreadSession creates a fresh CometMind session for a newly created platform thread.
@@ -87,7 +107,7 @@ func (r *Router) EnsureThreadSession(ctx context.Context, platform, userID, pare
 		return fmt.Errorf("platform, user_id, parent_channel_id, and thread_id are required")
 	}
 
-	wsPath := r.Config.Gateway.Discord.WorkspacePath
+	wsPath := r.DiscordConfig().WorkspacePath
 	if wsPath == "" {
 		return fmt.Errorf("gateway workspace_path is not configured")
 	}
@@ -96,18 +116,13 @@ func (r *Router) EnsureThreadSession(ctx context.Context, platform, userID, pare
 		return err
 	}
 
-	if _, err := r.Sessions.LookupGatewaySession(ctx, platform, userID, parentChannelID, threadID); err == nil {
+	if _, err := r.lookupSession(ctx, platform, userID, parentChannelID, threadID); err == nil {
 		return nil
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
 
-	modelID, providerID := r.gatewaySessionModel()
-	sess, err := r.Sessions.NewSession(ctx, ws.ID, modelID, providerID)
-	if err != nil {
-		return err
-	}
-	_, err = r.Sessions.UpsertGatewaySession(ctx, platform, userID, parentChannelID, threadID, sess.ID, ws.ID)
+	_, err = r.createSession(ctx, platform, userID, parentChannelID, threadID, ws.ID)
 	return err
 }
 
@@ -134,14 +149,22 @@ func contentBlocksFromInbound(msg InboundMessage) []session.ContentBlock {
 }
 
 func titleFromInbound(msg InboundMessage) string {
-	title := strings.TrimSpace(msg.Text)
+	title := session.TitleFromText(msg.Text)
 	if title == "" && len(msg.Images) > 0 {
 		title = "Image message"
 	}
-	if len(title) > 80 {
-		title = title[:80] + "…"
-	}
 	return title
+}
+
+// Allowed reports whether the sender may use this gateway.
+func (r *Router) Allowed(msg InboundMessage) bool {
+	return r.allowed(msg)
+}
+
+// Allowlisted reports whether this gateway admits only listed users and
+// msg comes from one of them.
+func (r *Router) Allowlisted(msg InboundMessage) bool {
+	return msg.UserID != "" && contains(r.DiscordConfig().AllowedUsers, msg.UserID)
 }
 
 func (r *Router) allowed(msg InboundMessage) bool {
@@ -149,7 +172,7 @@ func (r *Router) allowed(msg InboundMessage) bool {
 }
 
 func (r *Router) blockReason(msg InboundMessage) string {
-	cfg := r.Config.Gateway.Discord
+	cfg := r.DiscordConfig()
 	if cfg.RequireMention && !msg.Mentioned && msg.ThreadID == "" {
 		return "mention required"
 	}
@@ -174,7 +197,7 @@ func (r *Router) gatewaySessionModel() (modelID, providerID string) {
 	}
 	// Pins are atomic, matching other model roles. A model without its
 	// provider (or the reverse) would be sent to the wrong backend.
-	providerID, modelID = r.Config.ResolveRoleLLM(r.Config.Gateway.Discord.Provider, r.Config.Gateway.Discord.Model)
+	providerID, modelID = r.Config.ResolveRoleLLM(r.DiscordConfig().Provider, r.DiscordConfig().Model)
 	return modelID, providerID
 }
 

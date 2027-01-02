@@ -1,30 +1,14 @@
 import type { CommandEnterSignal, ShortcutAction } from '#lib/keyboard-shortcuts.js';
-import type {
-	CustomPersona,
-	PersonaPreferenceChanges,
-	FetchProviderModelsResult,
-	ProviderConfig,
-	ProviderSettings,
-	TerminalSnapshot
-} from '#lib/types.js';
+import type { DesktopPatch, DesktopSettings } from '#lib/features/settings/settings-patch.js';
+import type { TerminalSnapshot } from '#lib/types.js';
 
 export interface ElectronAPI {
 	restartCometMind(): void;
+	getClientToken(): Promise<string>;
 	openExternal(url: string): Promise<boolean>;
 	copyMediaFile(sessionId: string, mediaId: string): Promise<CopyMediaFileResult>;
-	getProviderSettings(): Promise<ProviderSettings>;
-	getCodexAuthStatus(): Promise<{
-		authenticated: boolean;
-		authPath: string;
-		accountID?: string;
-		error?: string;
-	}>;
-	startCodexLogin(): Promise<{ started: boolean; message: string }>;
-	getXaiAuthStatus(): Promise<{ authenticated: boolean; authPath: string; error?: string }>;
-	startXaiLogin(): Promise<{ started: boolean; message: string }>;
-	readCursorMcpConfig(): Promise<CursorMcpConfigResult>;
-	getDiscordGatewayStatus(): Promise<{ running: boolean; enabled: boolean }>;
-	setDiscordGatewayEnabled(enabled: boolean): Promise<{ running: boolean; enabled: boolean }>;
+	getDesktopSettings(): Promise<DesktopSettings>;
+	saveDesktopSettings(patch: DesktopPatch): Promise<DesktopSettings>;
 	getOpenAtLogin(): Promise<OpenAtLoginState>;
 	setOpenAtLogin(enabled: boolean): Promise<OpenAtLoginState>;
 	getScreenCaptureAccess(): Promise<ScreenCaptureAccessState>;
@@ -34,26 +18,6 @@ export interface ElectronAPI {
 	openSettingsWindow(): Promise<boolean>;
 	replayIntroInMainWindow(): Promise<boolean>;
 	runSetupWizardInMainWindow(): Promise<boolean>;
-	fetchProviderModels(config: ProviderConfig): Promise<FetchProviderModelsResult | string[]>;
-	checkOllamaHealth(baseURL?: string): Promise<OllamaHealthResult>;
-	listOllamaModels(baseURL?: string): Promise<{
-		baseURL: string;
-		models: Array<{ name: string; size?: number; digest?: string; modifiedAt?: string }>;
-	}>;
-	pullOllamaModel(payload: {
-		baseURL?: string;
-		catalogId?: string;
-		modelName?: string;
-	}): Promise<{ ok: boolean; model: string; models: Array<{ name: string; size?: number }> }>;
-	cancelOllamaPull(): Promise<{ ok: boolean; cancelled: boolean; model?: string }>;
-	onOllamaPullProgress(callback: (payload: OllamaPullProgress) => void): () => void;
-	saveProviderSettings(
-		settings: ProviderSettings,
-		options?: {
-			runtimeAction?: 'none' | 'reload' | 'restart' | 'gateway';
-			restartCometMind?: boolean;
-		}
-	): Promise<SaveProviderSettingsResult>;
 	setSidebarOpen(state: SidebarChromeState): void;
 	getFullScreen(): Promise<boolean>;
 	onFullScreenChange(callback: (isFullScreen: boolean) => void): () => void;
@@ -95,8 +59,7 @@ export interface ElectronAPI {
 	onNavigateSession(callback: (direction: 'prev' | 'next') => void): () => void;
 	onShortcutAction(callback: (action: ShortcutAction) => void): () => void;
 	onCommandEnter(callback: (signal: CommandEnterSignal) => void): () => void;
-	onProviderSettingsChanged(callback: (settings: ProviderSettings) => void): () => void;
-	onPersonaAvatarChanged(callback: (personaId: string) => void): () => void;
+	onDesktopSettingsChanged(callback: (settings: DesktopSettings) => void): () => void;
 	onReplayIntro(callback: () => void): () => void;
 	onRunSetupWizard(callback: () => void): () => void;
 	onOpenSession(callback: (sessionId: string) => void): () => void;
@@ -109,58 +72,9 @@ export interface ElectronAPI {
 	notifyJob(payload: { title: string; body: string }): void;
 	loadComposerHistory(): Promise<ComposerHistoryEntry[]>;
 	appendComposerHistory(entry: ComposerHistoryEntry): Promise<ComposerHistoryResult>;
-	listCustomPersonas(): Promise<CustomPersona[]>;
-	selectSpace(id: string): Promise<ProviderSettings>;
-	patchPersonaPreferences(payload: {
-		id: string;
-		changes: PersonaPreferenceChanges;
-		expected?: PersonaPreferenceChanges;
-		importKey?: string;
-	}): Promise<ProviderSettings>;
-	saveCustomPersona(payload: {
-		job?: string;
-		expectedJob?: string;
-		installOnly?: boolean;
-		requireExisting?: boolean;
-		id?: string;
-		name: string;
-		soulMarkdown: string;
-		avatarDataUrl?: string;
-		avatarToken?: string;
-	}): Promise<SaveCustomPersonaResult>;
-	deleteCustomPersona(id: string): Promise<DeleteCustomPersonaResult>;
-	readPersonaAvatar(id: string): Promise<ReadPersonaAvatarResult>;
-	readBuiltinSoul(personaId: string): Promise<ReadPersonaSoulResult>;
-	resetBuiltinPersona(id: string): Promise<DeleteCustomPersonaResult>;
-	getOrbSoulProposal(): Promise<OrbSoulProposalState>;
-	approveOrbSoulProposal(): Promise<SaveCustomPersonaResult>;
-	rejectOrbSoulProposal(): Promise<{ ok: true } | { ok: false; error: string }>;
-	restoreOrbSoulHistory(id: string): Promise<SaveCustomPersonaResult | DeleteCustomPersonaResult>;
-	onOrbSoulProposalChanged(callback: () => void): () => void;
 }
 
 export type CopyMediaFileResult = { ok: true } | { ok: false; error: string };
-
-export type CursorMcpConfigResult =
-	| { ok: true; path: string; config: unknown }
-	| { ok: false; error: string };
-
-export interface OllamaHealthResult {
-	ok: boolean;
-	state: 'healthy' | 'missing' | 'unreachable';
-	baseURL: string;
-	version?: string;
-	error?: string;
-}
-
-export interface OllamaPullProgress {
-	model: string;
-	status: string;
-	total?: number;
-	completed?: number;
-	percent?: number;
-	done?: boolean;
-}
 
 export interface WorkspaceChange {
 	workspacePath: string;
@@ -224,9 +138,7 @@ export interface ScreenCaptureAccessState {
 	message?: string;
 }
 
-export type SettingsFileResult =
-	| { canceled: true }
-	| { canceled: false; path: string; settings?: ProviderSettings };
+export type SettingsFileResult = { canceled: true } | { canceled: false; path: string };
 
 export interface SidebarChromeState {
 	open: boolean;
@@ -243,17 +155,6 @@ export interface UpdateState {
 	updatedAt?: number;
 }
 
-export interface RuntimeReloadOutcome {
-	action: 'reload' | 'restart' | 'restart-fallback' | 'gateway';
-	healthy: boolean;
-	error?: string;
-}
-
-export interface SaveProviderSettingsResult {
-	settings: ProviderSettings;
-	reload: RuntimeReloadOutcome | null;
-}
-
 export type PdfPreviewRequest =
 	| { scope: 'workspace'; workspacePath: string; relativePath: string }
 	| { scope: 'wiki'; relativePath: string };
@@ -261,38 +162,3 @@ export type PdfPreviewRequest =
 export type PdfPreviewResult =
 	| { ok: true; token: string; url: string }
 	| { ok: false; error: string };
-
-export type ReadPersonaSoulResult = { ok: true; content: string } | { ok: false; error: string };
-
-export interface OrbSoulProposalMeta {
-	reason: string;
-	proposed_at: number;
-	base_hash: string;
-}
-
-export type OrbSoulProposalState =
-	| { ok: true; hasProposal: false; history: OrbSoulHistoryEntry[] }
-	| {
-			ok: true;
-			hasProposal: true;
-			meta: OrbSoulProposalMeta;
-			currentContent: string;
-			proposedContent: string;
-			stale: boolean;
-			oversized: boolean;
-			history: OrbSoulHistoryEntry[];
-	  }
-	| { ok: false; error: string };
-
-export interface OrbSoulHistoryEntry {
-	id: string;
-	createdAt: number;
-}
-
-export type ReadPersonaAvatarResult = { ok: true; dataUrl: string } | { ok: false; error: string };
-
-export type SaveCustomPersonaResult =
-	| { ok: true; persona: CustomPersona }
-	| { ok: false; error: string };
-
-export type DeleteCustomPersonaResult = { ok: true } | { ok: false; error: string };

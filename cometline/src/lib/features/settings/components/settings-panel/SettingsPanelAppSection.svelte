@@ -1,5 +1,6 @@
 <script lang="ts">
 	import SettingsButton from '../SettingsButton.svelte';
+	import ClientTokenField from '../ClientTokenField.svelte';
 	import {
 		Download,
 		FolderOpen,
@@ -9,13 +10,15 @@
 		Trash2
 	} from '@lucide/svelte';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
-	import type { createSettingsPanelController } from '../../settings-panel-controller.svelte';
+	import type { createSettingsPanelApp } from '../../settings-panel-app.svelte';
 
-	let { controller }: { controller: ReturnType<typeof createSettingsPanelController> } = $props();
+	let { controller }: { controller: ReturnType<typeof createSettingsPanelApp> } = $props();
 </script>
 
 <section class="settings-panel-frame">
 	<div class="settings-panel-body">
+		<ClientTokenField />
+
 		<div class="settings-row align-start">
 			<div class="settings-row-copy">
 				<span class="settings-row-label">Workspace</span>
@@ -114,7 +117,7 @@
 		<div class="settings-row">
 			<div class="settings-row-copy">
 				<span class="settings-row-label">Setup wizard</span>
-				<span class="settings-row-hint">Guided provider and model configuration</span>
+				<span class="settings-row-hint">Guided persona, provider, and model setup</span>
 			</div>
 			<div class="settings-row-actions">
 				<SettingsButton onclick={controller.runSetupWizard}>

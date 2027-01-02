@@ -1,6 +1,7 @@
 import { gotoHome } from '#lib/routes/session-route.js';
 import { listAllSessions } from '#lib/client/cometmind.js';
-import { DEFAULT_PERSONA_ID, normalizePersonaId } from '#lib/personas/index.js';
+import { createPersonaRoster, DEFAULT_PERSONA_ID } from '#lib/personas/roster.js';
+import { personaRoster } from '#lib/personas/roster.svelte.js';
 import { activeSpaceId } from '#lib/space-id.js';
 import { appToastStore } from '#lib/stores/app-toasts.svelte.js';
 import { foreground } from '#lib/stores/foreground.svelte.js';
@@ -66,13 +67,7 @@ export function setSpaceSessionRunning(sessionId: string, running: boolean): boo
 export async function noteSpaceRun(sessionId: string, running: boolean): Promise<void> {
 	if (setSpaceSessionRunning(sessionId, running)) return;
 	if (sessionStore.sessions.some((item) => item.id === sessionId)) return;
-	const ids = [
-		'orb',
-		'minako',
-		'souma',
-		...settingsStore.settings.app.personas.custom.map((persona) => persona.id)
-	];
-	for (const id of ids) {
+	for (const { id } of personaRoster.spaces) {
 		if (id === foreground.id) continue;
 		try {
 			const sessions = await loadSpace(id);
@@ -103,13 +98,7 @@ export async function previewSpace(id: string) {
 	}
 }
 
-async function persistSelection(id: string) {
-	if (window.electronAPI?.selectSpace) return window.electronAPI.selectSpace(id);
-	const current = settingsStore.settings;
-	const next = { ...current, app: { ...current.app, personaId: id } };
-	localStorage.setItem('cometline-settings', JSON.stringify(next));
-	return next;
-}
+const persistSelection = (id: string) => settingsStore.selectSpace(id);
 
 export async function switchSpace(
 	id: string,
@@ -117,7 +106,7 @@ export async function switchSpace(
 	external?: ProviderSettings
 ): Promise<boolean> {
 	const settings = external ?? settingsStore.settings;
-	if (normalizePersonaId(id, settings.app.personas.custom) !== id) return false;
+	if (!createPersonaRoster(settings.app.personas).findSpace(id)) return false;
 	const previous = foreground.id;
 	if (previous === id && !sessionId && !foreground.switching) return true;
 	const oldList = sessionStore.sessions;

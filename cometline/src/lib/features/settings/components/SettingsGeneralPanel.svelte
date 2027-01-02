@@ -5,50 +5,40 @@
 	import SettingsToggle from './SettingsToggle.svelte';
 	import StorageRetentionSection from './general/StorageRetentionSection.svelte';
 	import DataBackupSection from './general/DataBackupSection.svelte';
-	import type {
-		CometMindStorageSettings,
-		FileSearchSource
-	} from '#lib/features/settings/schema.js';
+	import type { CometMindStorageSettings } from '#lib/features/settings/schema.js';
+	import type { AppSettings } from '#lib/types.js';
 	import {
 		miniWindowTimeoutFromInput,
 		screenCaptureStatusLabel
 	} from '#lib/features/settings/general-panel-inputs.js';
+	import type { PanelPreference } from '#lib/features/settings/settings-controller.svelte.js';
 	import { currentRuntimePlatform } from '#lib/platform.js';
 
 	let {
 		openAtLogin = $bindable(false),
 		screenCapturePreferred = $bindable(false),
 		screenCaptureStatus = $bindable('unknown'),
-		confirmCloseOnCmdW = $bindable(true),
-		confirmBeforeDeletingChats = $bindable(true),
-		confirmBeforeDeletingMedia = $bindable(true),
-		fileSearchSource = $bindable<FileSearchSource>('wiki'),
+		preferences,
 		miniWindowInactivityTimeoutMinutes = $bindable(30),
 		storage = $bindable<CometMindStorageSettings>(),
 		onOpenAtLoginChange,
 		onScreenCapturePreferredChange,
 		onOpenScreenCaptureSettings,
-		onConfirmCloseOnCmdWChange,
-		onConfirmBeforeDeletingChatsChange,
-		onConfirmBeforeDeletingMediaChange,
-		onFileSearchSourceChange
+		onPreferenceChange
 	}: {
 		openAtLogin: boolean;
 		screenCapturePreferred: boolean;
 		screenCaptureStatus: string;
-		confirmCloseOnCmdW: boolean;
-		confirmBeforeDeletingChats: boolean;
-		confirmBeforeDeletingMedia: boolean;
-		fileSearchSource: FileSearchSource;
+		preferences: Pick<AppSettings, PanelPreference>;
 		miniWindowInactivityTimeoutMinutes: number;
 		storage: CometMindStorageSettings;
 		onOpenAtLoginChange?: (enabled: boolean) => void | Promise<void>;
 		onScreenCapturePreferredChange?: (enabled: boolean) => void | Promise<void>;
 		onOpenScreenCaptureSettings?: () => void | Promise<void>;
-		onConfirmCloseOnCmdWChange?: (enabled: boolean) => void | Promise<void>;
-		onConfirmBeforeDeletingChatsChange?: (enabled: boolean) => void | Promise<void>;
-		onConfirmBeforeDeletingMediaChange?: (enabled: boolean) => void | Promise<void>;
-		onFileSearchSourceChange?: (source: FileSearchSource) => void | Promise<void>;
+		onPreferenceChange: <K extends PanelPreference>(
+			key: K,
+			value: AppSettings[K]
+		) => void | Promise<void>;
 	} = $props();
 
 	const screenStatusLabel = $derived(screenCaptureStatusLabel(screenCaptureStatus));
@@ -82,14 +72,14 @@
 			<SettingsToggle
 				label="Confirm before deleting chats"
 				description="Ask for confirmation before permanently deleting a chat."
-				bind:checked={confirmBeforeDeletingChats}
-				onchange={onConfirmBeforeDeletingChatsChange}
+				checked={preferences.confirmBeforeDeletingChats}
+				onchange={(enabled) => onPreferenceChange('confirmBeforeDeletingChats', enabled)}
 			/>
 			<SettingsToggle
 				label="Confirm before deleting Gallery media"
 				description="Ask for confirmation before permanently deleting an image or video from Gallery."
-				bind:checked={confirmBeforeDeletingMedia}
-				onchange={onConfirmBeforeDeletingMediaChange}
+				checked={preferences.confirmBeforeDeletingMedia}
+				onchange={(enabled) => onPreferenceChange('confirmBeforeDeletingMedia', enabled)}
 			/>
 		</SettingsSection>
 
@@ -127,8 +117,8 @@
 				description={isMac
 					? 'Ask for confirmation when closing the main window with ⌘W. The window hides to the menu bar instead of quitting.'
 					: 'Ask for confirmation when closing the main window with Ctrl+W. The window hides to the tray when your desktop has one; otherwise Cometline quits.'}
-				bind:checked={confirmCloseOnCmdW}
-				onchange={onConfirmCloseOnCmdWChange}
+				checked={preferences.confirmCloseOnCmdW}
+				onchange={(enabled) => onPreferenceChange('confirmCloseOnCmdW', enabled)}
 			/>
 		</SettingsSection>
 
@@ -140,31 +130,22 @@
 			<div class="source-toggle segment-group" role="group" aria-label="File search source">
 				<SettingsButton
 					variant="segment"
-					selected={fileSearchSource === 'wiki'}
-					onclick={() => {
-						fileSearchSource = 'wiki';
-						void onFileSearchSourceChange?.('wiki');
-					}}
+					selected={preferences.fileSearchSource === 'wiki'}
+					onclick={() => void onPreferenceChange('fileSearchSource', 'wiki')}
 				>
 					Wiki
 				</SettingsButton>
 				<SettingsButton
 					variant="segment"
-					selected={fileSearchSource === 'workspace'}
-					onclick={() => {
-						fileSearchSource = 'workspace';
-						void onFileSearchSourceChange?.('workspace');
-					}}
+					selected={preferences.fileSearchSource === 'workspace'}
+					onclick={() => void onPreferenceChange('fileSearchSource', 'workspace')}
 				>
 					Workspace
 				</SettingsButton>
 				<SettingsButton
 					variant="segment"
-					selected={fileSearchSource === 'content'}
-					onclick={() => {
-						fileSearchSource = 'content';
-						void onFileSearchSourceChange?.('content');
-					}}
+					selected={preferences.fileSearchSource === 'content'}
+					onclick={() => void onPreferenceChange('fileSearchSource', 'content')}
 				>
 					Content
 				</SettingsButton>

@@ -16,6 +16,7 @@ function input(overrides: Partial<BootInputs> = {}): BootInputs {
 	return {
 		connectionReady: false,
 		settingsLoaded: false,
+		runtimeLoaded: true,
 		introOpen: false,
 		setupOpen: false,
 		setupDismissed: false,
@@ -49,6 +50,17 @@ describe('createBootController', () => {
 		const boot = createBootController(calls);
 		boot.sync(input({ settingsLoaded: true }));
 		boot.sync(input({ settingsLoaded: true }));
+		expect(calls.openSetup).toHaveBeenCalledTimes(1);
+	});
+
+	it('refreshes from the runtime but holds setup until runtime settings load', () => {
+		const calls = deps();
+		const boot = createBootController(calls);
+		const waiting = { connectionReady: true, settingsLoaded: true, runtimeLoaded: false };
+		boot.sync(input(waiting));
+		expect(calls.refreshModelLimits).toHaveBeenCalledTimes(1);
+		expect(calls.openSetup).not.toHaveBeenCalled();
+		boot.sync(input({ ...waiting, runtimeLoaded: true }));
 		expect(calls.openSetup).toHaveBeenCalledTimes(1);
 	});
 

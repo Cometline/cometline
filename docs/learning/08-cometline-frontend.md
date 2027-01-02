@@ -5,13 +5,13 @@
 
 ## Purpose
 
-The **renderer** draws the screens. It owns the chat UI, the jobs UI, and the settings UI. It also owns skill drafts, mini routes, and session navigation. It also owns streaming state reduction.
+The **renderer** draws the chat, jobs, and settings screens. It also manages skill drafts, mini-window routes, and navigation between sessions.
 
-A renderer is the part of the app that draws the UI. **Streaming** means the reply arrives in small pieces while the model is still writing. **Reduction** means turning those events into UI state.
+As the model writes a reply, CometMind sends it to the renderer in small pieces. During **streaming**, the renderer turns each group of events into an update to the chat. This step is called **reduction**.
 
-The renderer only reads CometMind's REST/SSE API. **REST** is a request-and-response web API. **SSE** means Server-Sent Events: a live stream of events from the server.
+The renderer reads data only through CometMind's API. It uses **REST** to request data and **SSE** (Server-Sent Events) to receive live updates from the server.
 
-It is never a second source of truth for messages, tool results, jobs, or memories. A source of truth is the one place that stores the real data. That place is CometMind.
+The renderer keeps enough state to display the conversation, but CometMind remains the source of truth for messages, tool results, jobs, memories, personas, and runtime settings.
 
 ## Tech stack
 
@@ -21,97 +21,100 @@ It is never a second source of truth for messages, tool results, jobs, or memori
 | Language | TypeScript strict mode |
 | Styling | Tailwind CSS v4 |
 | State | Module-level Svelte 5 `$state` singletons; `$state.raw` on hot collections |
-| API client | Hand-written `cometmind.ts` + generated OpenAPI types |
+| API client | Hand-written clients in `src/lib/client/` + generated OpenAPI client and types |
 | Tests | Vitest, Storybook |
 
-Runes are the Svelte 5 state tools listed above. Strict mode turns on stricter type checks. A singleton is one shared object for the whole app. A hot collection is a list that changes often. `$state.raw` stores that list without watching every nested field.
+Svelte 5 uses runes such as `$state` to track changes in the UI. Each store has one shared instance, so components can read the same data. For lists that change often, such as a streaming transcript, `$state.raw` lets the renderer replace the list without tracking every nested field. TypeScript checks the code more closely in strict mode.
 
 Patterns reference: `cometline/docs/FRONTEND_PATTERNS.md`
 
 ## Route structure
 
-Rebind means the same view connects to a new session. A drawer is a side panel. A draft is work that is not final. Promote means accept that draft as a real skill. The shell is the frame around the page. A poll repeats a check on a timer. Init means the startup step.
+When you open a page, its route decides what to display. The shared layout handles startup tasks and keeps checking the connection while you move between pages.
 
 | Route | File | Role |
 |-------|------|------|
-| `/` | `routes/+page.svelte` | Start the most recent session, or create an empty saved session |
-| `/session/[id]` | `routes/session/[id]/+page.svelte` | Active chat. One kept `ChatView` rebinds between sessions |
-| `/gallery` | `routes/gallery/+page.svelte` | Generated or presented media. Copy, download, and delete. Warn if the session is gone |
-| `/jobs` | `routes/jobs/+page.svelte` | Jobs board and detail drawer |
+| `/` | `routes/+page.svelte` | Open the most recent session, or show the composer when there is none |
+| `/session/[id]` | `routes/session/[id]/+page.svelte` | Show the active chat and reuse `ChatView` when you switch sessions |
+| `/gallery` | `routes/gallery/+page.svelte` | Copy, download, or delete generated or presented media. Warn if the session is gone |
+| `/jobs` | `routes/jobs/+page.svelte` | Show the jobs board and open job details in a side panel |
 | `/skills` | `routes/skills/+page.svelte` | Browse skills, filter by tag, and open a draft from the same page |
-| `/skill-drafts` | `routes/skill-drafts/+page.svelte` | Review a draft skill, or promote it |
-| `/settings` | `routes/settings/+page.svelte` | Direct settings route, outside the normal shell |
+| `/skill-drafts` | `routes/skill-drafts/+page.ts` | Redirect to `/skills` |
+| `/settings` | `routes/settings/+page.svelte` | Open settings directly, outside the usual app frame |
 | `/mini`, `/mini/session/[id]` | `routes/mini/` | Compact mini-window chat |
-| Layout | `routes/+layout.svelte` | Health poll, settings load, workspace init, runtime SSE |
+| Layout | `routes/+layout.svelte` | Check server health regularly, load settings, set up the workspace, and listen for runtime events over SSE |
 
-**Critical:** The session route keeps `ChatView` mounted on purpose across `/session/[id]` navigation. Mounted means the component stays in the page. It is not destroyed and created again.
+**Critical:** When you navigate between `/session/[id]` pages, the route keeps `ChatView` mounted instead of removing it and creating a new one.
 
-`ChatView` rebinds its controller and store snapshot to the new `sessionId`. A snapshot is a copy of the current state. The lower `ChatThread` boundary owns keyed row rendering. Keyed means each row has a stable id.
+`ChatView` binds to the new `sessionId` and reads a snapshot of that session's current state from the store. Within the view, `ChatThread` uses a stable ID as the key for each row.
 
-This keeps in-flight Markdown when the user switches sessions. It also keeps scroll state and background streams. In-flight means the reply is still arriving.
+This lets you switch sessions without losing your scroll position or the Markdown that has already arrived. Replies can continue streaming in the background.
 
 ## Store architecture
 
-All stores are Svelte 5 `$state` singletons. They are exported from `src/lib/stores/`.
+Components that import a store from `src/lib/stores/` share the same instance and see the same Svelte 5 `$state` updates.
 
 | Store | File | Owns |
 |-------|------|------|
 | `chatStore` | `chat.svelte.ts` | Transcript, streaming, abort, SSE application |
-| `sessionStore` | `session.svelte.ts` | Session list, selection, pending first message |
-| `settingsStore` | `settings.svelte.ts` | Provider settings draft, save orchestration |
-| `modelStore` | `model.svelte.ts` | Flattened model picker options |
+| `sessionTurns` | `chat/session-turns.svelte.ts` | Turn submission, per-session queues, deferred first messages, busy and compaction state |
+| `sessionStore` | `session.svelte.ts` | Session list and selection |
+| `settingsStore` | `settings.svelte.ts` | Combines runtime settings, personas, and client preferences, and saves each part to its owner |
+| `modelStore` | `model.svelte.ts` | Combines model options into one list for the picker |
 | `shellStore` | `shell.svelte.ts` | Sidebar, settings modal, composer focus, session-scoped workspace-panel integration |
-| `connectionState` | `runtime.svelte.ts` | Sidecar health polling and connection status |
-| `memoryToastStore` | `memory-toasts.svelte.ts` | Non-chat memory / compaction feedback from `/events` |
-| `inboxStore` | `inbox.svelte.ts` | Inbox summary, drawer data, replies, dismissals |
+| `connectionState` | `runtime.svelte.ts` | Regularly checks the health of the CometMind process running alongside the app and tracks the connection |
+| `memoryToastStore` | `memory-toasts.svelte.ts` | Shows notices outside chat when `/events` reports memory updates or compaction |
+| `inboxStore` | `inbox.svelte.ts` | Tracks the inbox summary, side panel contents, replies, and items you dismiss |
 | `terminalStore` | `terminal.svelte.ts` | Renderer snapshots of main-process terminal sessions |
 | `skillDraftsStore` | `skill-drafts.svelte.ts` | Draft summary and background refresh state |
 | `unreadSessionOutputStore` | `unread-session-output.svelte.ts` | Cross-session unread output markers |
 
-Orchestration means code that runs steps in order. Flattened means one simple list, not groups inside groups. Compaction means making stored memory shorter. A sidecar is the CometMind process that runs next to the app. A dismissal closes an inbox item.
+For example, when CometMind shortens stored memories during compaction, the renderer shows a notice without adding a row to the conversation.
 
 ### Default model
 
-`ProviderSettings` includes `defaultModelId` and `defaultProviderId`. `modelStore.setProviders()` selects the default on startup. `modelStore.selectDefault()` resets to that default when you return home. Set this under Settings → Providers → Model roles.
+`ProviderSettings` includes `defaultModelId` and `defaultProviderId`. `modelStore.setProviders()` selects the default on startup. `modelStore.selectDefault()` resets to that default when you return home. Set this under Settings → Models → Default model.
 
 ### Persisted message context
 
-The composer can attach context to the user turn. That context includes workspace file selections and line ranges. It also includes web pages, terminal selections, and assistant-response references.
+While writing a message, you can attach workspace files or selected lines, web pages, terminal selections, and references to earlier assistant replies.
 
-The context is sent as `MessageContextRef` metadata. Metadata is extra data about the message, not the message text. The backend saves those references with the message.
+The composer sends each reference as `MessageContextRef` metadata, separate from the message text. The backend saves these references with the message.
 
-`MessageContextChips.svelte` restores clickable chips when the transcript reloads. A chip is a small clickable label.
+When you reopen the conversation, `MessageContextChips.svelte` turns the saved references back into small labels you can click to open the original items.
 
-Keep each reference small. Put the content in the turn payload only when it is needed. A payload is the data sent with the turn. The transcript stores the stable source, label, and role. Those fields are enough to open the item again.
+Keep each reference small. The transcript only needs a stable source, label, and role to reopen the item. Include the content itself in the turn payload only when the turn needs it.
 
 ### chatStore.send - the streaming loop
 
+Views call `sessionTurns.submit()`, which calls `chatStore.send()` when the turn can start.
+
 ```text
-send(sessionId, content, options):
+send(sessionId, payload, options):
   1. Reject a second active stream for the same session
   2. Create a per-session stream handle + AbortController
-  3. Optionally stage/add the user bubble
+  3. Optionally add the user bubble
   4. for await (event of streamMessage(...)):
-       batch token-like deltas until the next animation frame
-       flush before structural events (tool, error, done, etc.)
        reduce into that session's cached ChatItem[]
-  5. finally: flush pending deltas, synthesize done if needed,
+  5. finally: synthesize done if needed,
        clear streaming state, guarantee visible feedback
 ```
 
-A few words in those steps: stage means show the user message early. A bubble is one message block in the chat. A batch groups small text updates. Flush means apply the waiting updates now. A structural event changes which rows exist, not only their text. Synthesize means create a `done` event if the stream did not send one.
+The chat can show your message before the request finishes. The store applies each event in the order it arrives. If the stream ends without a `done` event, the store creates one. If the server queued the message behind another run, the store removes its early rows and follows that run.
 
-`chatStore` keeps a transcript cache for each session. It also keeps a stream handle for each session. A route change does not abort another session's response.
+`chatStore` keeps a separate transcript cache and stream handle for each session. Changing routes leaves other sessions' replies running.
 
-`writeSessionItems()` updates the view that is on screen. It also publishes the new snapshot to other windows.
+`writeSessionItems()` updates the current view and sends a snapshot of the new state to other windows.
 
-Source: `chat.svelte.ts`. Search for `send`, `scheduleBatchForSession`, `applyEventToSession`, and `writeSessionItems`. Search by name. Line numbers change over time.
+`chat.svelte.ts` only connects the parts. Follow `send` in `stores/chat/stream-runner.svelte.ts`, `applyEventToSession` in `turn-events.svelte.ts`, and `writeSessionItems` in `session-cache.svelte.ts`.
 
-Cancel: `chatStore.cancel()` aborts the controller. It also calls `DELETE .../runs/current`.
+When you cancel a reply, `sessionTurns.cancel()` calls `chatStore.cancel()`. That aborts the controller and calls `DELETE .../runs/current`.
 
 ## HTTP/SSE client
 
-`src/lib/client/cometmind.ts` wraps CometMind REST and SSE. A wrapper is a small layer that calls the API for the UI.
+The UI calls the functions in `src/lib/client/` to make REST requests and read SSE streams from CometMind. Most of them are in `cometmind.ts`. `settings.ts`, `personas.ts`, and `provider-auth.ts` cover those areas.
+
+`client-token.ts` gets the client token from Electron, or from `sessionStorage` in a browser. `transport.ts` gives that token to the generated client, which sends it only to protected routes. If you call a protected route with plain `fetch`, add `authHeaders()` yourself.
 
 ### Key functions
 
@@ -121,6 +124,7 @@ Cancel: `chatStore.cancel()` aborts the controller. It also calls `DELETE .../ru
 | `listSessions` | GET /sessions |
 | `getSessionMessages` | GET /sessions/{id}/messages |
 | `streamMessage` | POST /sessions/{id}/messages → async generator of StreamEvent |
+| `enqueueSessionPrompt` | POST /sessions/{id}/queue |
 | `abortSession` | DELETE /sessions/{id}/runs/current |
 | Workspace file helpers | List/read/write previewable workspace files |
 | Memory/MCP/jobs/skill-draft helpers | Settings and feature API calls |
@@ -136,7 +140,7 @@ POST with Accept: text/event-stream
 
 ## Type system
 
-`src/lib/types.ts` matches CometMind wire types. A wire type is the data shape sent over the network.
+The types in `src/lib/types.ts` describe the data CometMind sends over the network and the rows the renderer builds from it.
 
 | Type | Mirrors |
 |------|---------|
@@ -146,30 +150,30 @@ POST with Accept: text/event-stream
 | `StreamEvent` | SSE frame union |
 | `ChatItem` | Renderer-only row model (not on wire) |
 
-A union is one type that can be one of several shapes. Not on the wire means the API does not send this type.
+An SSE frame can carry several kinds of events. The `StreamEvent` union describes the possible shapes so the renderer can handle each kind separately.
 
-`ChatItem` is the UI view of one conversation row. It adds rendering state that the API does not have. That state includes pending activity and segmented reasoning. It also includes tool timing and subagent progress. Segmented reasoning means the reasoning text is split into parts.
+The API sends transcript rows, but the renderer builds its own `ChatItem` for each conversation row. It uses this extra state to show pending activity, split reasoning into sections, track tool timing, and display subagent progress.
 
-Expand and collapse state stays in the thread fold controller. It is not part of the transcript model.
+The thread fold controller tracks which sections you expand or collapse. The transcript model does not store those choices.
 
 ## SSE reducer
 
-`src/lib/reducers/chat.ts` is a pure function layer. A pure function does not change outside state, and it does not fetch. A side effect is a change outside the function, such as a network call.
+The reducer in `src/lib/reducers/chat.ts` uses pure functions to calculate the next chat state from the current state and an event. These functions never fetch data or change state outside the reducer.
 
 ### Entry points and ownership
 
-Hydrate means build UI rows from saved transcript rows.
+When you reopen a chat, the renderer builds rows from the saved transcript. Once a live reply starts, the reducer updates those rows as events arrive.
 
 | Function | When |
 |----------|------|
 | `initChatState` | Create an empty reducer state |
 | `reduceChatState` | Public event reducer; selects the hot or structural path |
 | `reduceChatStateDelta` | Private shallow-copy path for token-like events |
-| `itemsFromTranscript` | Hydrate GET transcript rows in `stores/chat-transcript.ts` |
+| `itemsFromTranscript` | Convert rows from the GET response into UI rows in `stores/chat-transcript.ts` |
 
-A shallow copy copies the list, not every object inside it. The hot path here is the path for token-like events.
+Token updates arrive often, so the reducer takes a faster path. It makes a shallow copy of the list and reuses unchanged objects instead of copying every row.
 
-`chatStore.loadTranscript()` fetches the transcript and publishes the cache. Transcript conversion stays outside the event reducer on purpose. Saved rows and live SSE events have different shapes.
+`chatStore.loadTranscript()` fetches the transcript and publishes the cached result. Saved rows have a different shape from live SSE events, so the store converts them outside the event reducer.
 
 ### Event handling rules
 
@@ -180,21 +184,22 @@ A shallow copy copies the list, not every object inside it. The hot path here is
 | `reasoning_delta` | Append to reasoning block |
 | `tool_call` | Create tool row matched by ID |
 | `tool_result` | Fill output on matching tool row |
-| `step_finish` | Settle pending state, keep assistant |
+| `step_finish` | Mark the step as finished and keep the current assistant row |
 | `context_budget` | Update the active session's context-budget snapshot |
-| `assistant_image` | Attach persisted media to the current assistant row |
+| `assistant_image` | Attach saved media to the current assistant row |
 | `subagent_started` | Create the child-agent progress row |
 | `subagent_progress` | Update subagent bubble |
-| `subagent_finished` | Finalize subagent |
+| `subagent_finished` | Mark the subagent as finished |
 | `memory_injected` | Render retrieved memories in the assistant activity timeline |
 | `turn_status` | Show pre-output activity status |
 | `turn_recover` | Restore partial stream state after mid-turn failure |
+| `queue_popped` | Close the current reply and start the queued message or handoff result |
 | `error` | Auth errors → settings hints; others → error row |
 | `done` | Clear streaming flags |
 
-Settle means mark that step as finished. Finalize means mark the subagent as finished. Persisted means saved.
+A step can finish before the reply does. Keeping the assistant row lets the next step continue in the same bubble.
 
-`memory_updated` and `memory_compaction_completed` come from the runtime event stream. They are not chat rows. That stream is `GET /api/v1/events` in `+layout.svelte`. The handler is `memory-toasts.svelte.ts`.
+Memory updates follow a different path. In `+layout.svelte`, the renderer listens to `GET /api/v1/events`. The handler in `memory-toasts.svelte.ts` shows notices for `memory_updated` and `memory_compaction_completed` instead of adding chat rows. The same listener reloads personas and settings, and `sessions/session-runtime-events.ts` applies run and queue events.
 
 ### Immutability contract
 
@@ -206,21 +211,21 @@ structural event:
   clone ChatState/items → add/remove/relink rows → publish
 ```
 
-The input state is never changed in place. Each reduction publishes a new array reference. Immutability means you do not edit the old value.
+The reducer leaves the input state unchanged and publishes a new array reference after each update.
 
-This split matters. Copying every transcript row for every token would still be correct. It would waste CPU time. CPU is processor time. Editing the published array in place would hide the update. Readers of `$state.raw` would miss it.
+Copying every row for every token would waste CPU time. Editing the existing array would save that work, but readers of `$state.raw` would miss the update because the array reference would stay the same.
 
 ## Performance architecture
 
-Download speed is not the slow part. Electron serves the renderer from the local `app://bundle`.
+Electron serves the renderer from the local `app://bundle`, so download speed is rarely the issue.
 
-The heavy work is local. The app loads files from disk. It parses JavaScript and then evaluates it. Evaluate means it runs the parsed code. It builds reactive objects. A reactive object updates the screen when its data changes. The app reduces streaming events many times. It also draws long transcripts.
+Before the first screen appears, the app reads files from disk, parses and runs JavaScript, and sets up the reactive objects that keep the screen in sync with the data. During a chat, the renderer also has to process frequent events and draw long transcripts.
 
-The frontend improves two areas. One is the startup graph, the set of files loaded at start. The other is the streaming hot path. The hot path is the code that runs for every token.
+The frontend limits how much code it loads at startup and how much work it does for each new token during streaming.
 
 ### Startup work: critical, idle, and on demand
 
-Critical work runs on the first path. Idle work runs after the first screen is ready, while the app is waiting. On demand means the work runs only when the user opens that part. Chrome, in the diagram, means the outer frame of the window.
+The main window first loads the frame around the page (the window chrome) and the active route. Once the first screen is ready, the app can load other panels while idle. Some features, such as the intro, load only when you open them.
 
 ```text
 initial main-window path
@@ -239,37 +244,37 @@ on demand
   → InboxDrawer immediately if opened before idle preload
 ```
 
-The idle deadline is 1.5 seconds. Mount means the component has been added to the page.
+After the shell appears, the app schedules the workspace and inbox panels to preload during idle time, with a deadline of 1.5 seconds.
 
-`AppShell.svelte` stores each dynamic-import promise. A dynamic import loads a file later. Idle preload and an early click then share one request.
+What if you open a panel before the preload finishes? `AppShell.svelte` saves the promise from each dynamic import, so your click and the preload share one request.
 
-If Workspace Panel or Inbox fails to load, the promise is reset. The UI then shows a retry control. If the intro fails, the intro closes. The user is not left on an overlay that cannot load. An overlay is a layer that covers the page.
+If Workspace Panel or Inbox fails to load, the app clears the promise and offers a retry button. If the intro fails, the app closes the overlay so you can still use the page.
 
-A new inbox note also raises an in-app toast in the main window and the mini window. It does not send a desktop notification. Settings does not toast. The toast is skipped when the inbox drawer is already open.
+A new inbox note triggers a brief in-app notice (a toast) in the main and mini windows, unless the inbox drawer is already open. The settings window shows no toast, and the app sends no desktop notification for the note.
 
-The preload callback is cancelled if the shell unmounts. Unmount means the shell component is removed.
+If the shell leaves the page before the preload callback runs, the app cancels the callback.
 
-This is deferral, not permanent removal. Deferral means the work happens later. The feature is not deleted.
+Loading panels later changes when the app does the work, not which features you can use.
 
-The main window normally evaluates Workspace Panel and Inbox after it becomes idle. This moves several parts off the first-render path. Those parts are CodeMirror, the terminal, and file preview. They also include Git diff, Inbox Markdown, and related components.
+The main window normally waits until it is idle to run the code for Workspace Panel and Inbox. That way, it can draw the first screen without waiting for CodeMirror, the terminal, file previews, Git diffs, Inbox Markdown, or related components.
 
-Their memory cost is still there after preload. That is the steady-state cost. Steady-state means after the delayed load has finished.
+Once the preload finishes, those components still take up memory.
 
-Panel state remains available across the lazy boundary because `shellStore` and `terminalStore` own it. A lazy boundary is the point where a file loads later. `WorkspacePanel.svelte` is a projection of session-scoped state. A projection is a view of data stored somewhere else. That state includes content, history, and tree expansion. It also includes editor, web, and terminal state.
+`shellStore` and `terminalStore` keep each session's panel state even when the panel code has not loaded yet. `WorkspacePanel.svelte` displays the session's content, history, expanded folders, and editor, web, and terminal state.
 
-Loading or remounting the component does not create a second source of truth.
+When the panel loads or mounts again, it reads from the same stores rather than keeping its own copy of the state.
 
-While the chunk is not available, Back and Forward use session history. They do not call a panel ref that is not connected. A chunk is the JavaScript file that has not loaded yet. A ref is a handle to that panel.
+Until the panel's JavaScript loads, Back and Forward use the session history. They don't try to call the panel through a reference that isn't connected yet.
 
 Current startup limits:
 
-- `SettingsModal`, `SetupWizard`, and `FileSearchModal` stay as static `AppShell` imports. Static means they load with the shell, not later.
-- The shared root layout also runs in mini windows and settings windows. It runs health polling, runtime SSE, and the Inbox summary. It also runs skill-draft refresh and session loading. Only selected main-window work is gated. Gated means that work is limited to the main window.
-- Idle preload improves first paint and how fast the UI responds. First paint is the first moment the window shows pixels. It does not reduce all bytes parsed during a long main-window session.
+- `AppShell` still imports `SettingsModal`, `SetupWizard`, and `FileSearchModal` statically, so they load with the shell.
+- The mini and settings windows also run the shared root layout. It handles health checks, runtime SSE, the Inbox summary, skill draft refreshes, and session loading. Only some of this work is limited to the main window.
+- Idle preloading helps the window appear and respond sooner, but a long main-window session can still parse just as much code.
 
 ### Permanently smaller resource sets
 
-A tradeoff is a gain in one place and a cost in another.
+For icons and syntax highlighting, the app ships a smaller set of resources. The table shows what users see when a file or language falls outside that set, and when math needs extra styling.
 
 | Resource | Current boundary | Tradeoff |
 |----------|------------------|----------|
@@ -277,161 +282,184 @@ A tradeoff is a gain in one place and a cost in another.
 | Shiki | `createHighlighterCore`, JavaScript regex engine, one theme, explicit grammars | Unsupported language hints fall back to escaped plaintext |
 | KaTeX CSS | Dynamic import only after rendered HTML contains KaTeX markup | The first math render loads the CSS once |
 
-A curated set is a small chosen set, not every file. Fall back means use a simpler option. Escaped plaintext means the text is shown without colors, and special characters are made safe. The first math render loads the KaTeX CSS once.
+For example, an unfamiliar file still has an icon. If Shiki doesn't recognize a language, the renderer shows the code without syntax colors and escapes special characters so the browser treats them as text.
 
-The icon resolver no longer imports the full Material Icon Theme manifest. It also does not import every SVG. `?url&no-inline` emits stable asset URLs for only the curated set. This is a permanent bundle reduction, not delayed work. A bundle is the packaged app files.
+The icon resolver imports only selected SVGs rather than the full Material Icon Theme manifest and every SVG. `?url&no-inline` gives those icons stable asset URLs. Unlike idle preloading, this reduces the size of the packaged app.
 
-The Shiki highlighter is a module-level promise singleton in each renderer. Assistant Markdown and Git diff highlighting share it. If setup fails, the promise is cleared, so a later render can retry.
+Each renderer shares one module-level promise for the Shiki highlighter. Assistant Markdown and Git diffs both use it. If setup fails, the renderer clears the promise so the next render can try again.
 
-The JavaScript regex engine avoids an Oniguruma WASM dependency. WASM is WebAssembly, a small binary format. Aliases are normalized before the code checks the loaded grammar set. An alias is another name for the same language. A grammar is the rule set used to color that language.
+Shiki uses the JavaScript regex engine, so the app doesn't need the WebAssembly (WASM) version of Oniguruma. Before checking whether it has highlighting rules for a language, the renderer maps alternate names to the same language name.
 
-KaTeX JavaScript still belongs to the Markdown module. Its stylesheet is no longer global. `renderMarkdown()` waits for the CSS import only when the parsed output contains `class="katex`. Routes and messages with no math skip that style work.
+The Markdown module still includes KaTeX JavaScript, but the stylesheet no longer loads on every page. `renderMarkdown()` waits for the CSS import only when the parsed HTML contains `class="katex`. Routes and messages without math skip this work.
 
 ### Streaming hot path
 
 ```text
 SSE token events
-  → per-session pendingBatchEvents
-  → one requestAnimationFrame callback
+  → applyEventToSession for each event
   → selective reducer cloning
   → $state.raw ChatItem[] assignment
+  → layoutThread reuses unchanged turns and rows
   → keyed thread rows update
 ```
 
-`text_delta`, `reasoning_delta`, `reasoning_start`, and `step_finish` can be batched. A structural event flushes the waiting batch first. This keeps event order around tool calls, errors, and completion.
+The reducer sends `text_delta`, `reasoning_delta`, `reasoning_start`, and `step_finish` through its faster path. The store sends snapshots to other windows at most once every 64 ms per session.
 
-The `finally` path also flushes. Cancel, or a broken stream, cannot leave buffered text unsent. Buffered text is text waiting in the batch.
+For transcript arrays and other collections that change often, the renderer uses `$state.raw` and replaces the collection reference. Svelte can then detect the update without wrapping nested objects in proxies to track individual changes.
 
-`$state.raw` is a choice for transcript arrays and other hot collections. The renderer replaces the collection reference. It does not ask Svelte to proxy the whole object graph. A proxy is a wrapper that watches every nested change.
+For a text update, the reducer makes a shallow copy of the item array. It makes a full copy only for structural events that change which rows exist or how they are organized.
 
-The reducer delta path shallow-copies the item array. Structural events use a full copy. That slower path runs only when row identity or row shape changes.
+Parsing Markdown and highlighting code can take longer than updating the transcript. During streaming, `AssistantMarkdown.svelte` limits this work to about once every 40 ms.
 
-`AssistantMarkdown.svelte` adds another limit in the slow render layer. During streaming, parse and highlight work runs about once per 40 ms. This limit is a throttle. A throttle caps how often work runs.
+If an earlier render finishes late, the component checks its version and ignores the outdated result. It skips rendering altogether when the cache key for the content and resources hasn't changed.
 
-It rejects stale async results with a render version. Stale means the result belongs to an earlier render. It skips work when the content and resources cache key is unchanged.
-
-`markdown/render.ts` keeps two Marked instances and reuses them. It also keeps a cache of highlighted code. That cache holds at most 128 active entries.
+`markdown/render.ts` reuses two Marked instances and caches up to 128 active entries of highlighted code.
 
 ### Session switching and multiple windows
 
-`chatStore` caches transcript items, errors, context budgets, and stream handles by session ID. A route switch changes the bound session. Other handles keep running.
+`chatStore` keeps transcript items, errors, context budgets, and stream handles for each session ID. Switching routes changes which session you see while streams in other sessions keep running.
 
-The session route keeps `ChatView` mounted. `ChatThread` takes a snapshot of the `$state.raw` items. It uses keyed turns and keyed items. Stable rows then keep their DOM nodes and their scroll state. The DOM is the page structure the browser draws.
+The session route keeps `ChatView` mounted. `ChatThread` reads a snapshot of the `$state.raw` items and uses stable keys for turns and items. This lets the browser reuse the same page elements (DOM nodes) and preserve their scroll positions.
 
-The main window and the mini window keep the same data. They share session metadata, transcript snapshots, streaming flags, and unread markers. They use `BroadcastChannel('cometline-window-sync')`. This avoids asking the backend again for every token.
+The main and mini windows share session metadata, transcript snapshots, streaming flags, and unread markers through `BroadcastChannel('cometline-window-sync')`. Neither window needs to ask the backend for each new token.
 
-A space switch goes through `switchSpace` in `actions/switch-space.ts`. The mini window uses that same helper. A path that only changes the avatar leaves the mini window on the old session. A ready preview for that space is reused. Commit does not fetch the same list again.
+Both windows use `switchSpace` in `actions/switch-space.ts`. Changing only the avatar would leave the mini window on the old session. If the space preview is ready, the switch reuses its session list instead of fetching it again.
 
-`chat-items` currently serializes the full `ChatItem[]` snapshot. Serialize means it turns the whole list into a message. A very long transcript costs more to copy and to send between windows.
+Each `chat-items` message includes the entire `ChatItem[]` snapshot. The longer the transcript, the more work it takes to copy the list and send it between windows.
 
 ### Thread rendering tradeoffs
 
-`ChatThread` groups rows into turns. It attaches reasoning, tools, memory, and subagents to the assistant stack. A stack here is the group of rows under that assistant turn.
+`ChatThread` passes the chat items to `layoutThread` in `features/chat/thread-layout.ts`. This pure function groups items into turns and puts each item in exactly one place. `ChatThread` then draws the result.
 
-Rows that already sit inside that stack are hidden. Scroll work waits for the next animation frame. It does not run on every token.
+Most reasoning, tool calls, memories, and subagent activity go into the timeline of their assistant reply. An item with no reply to join gets its own row. `layoutThread` also decides which rows are visible, which rows continue the same avatar group, and when to hold a placeholder for the first reply. Unchanged turns and rows keep the same objects, so Svelte can skip them.
 
-If several reasoning pieces arrive in a row, `coalesceReasoningEntries` joins several reasoning pieces into one Thinking block. A truncated continuation should not show as a stack of Thinking buttons. Truncated means the text was cut short. A continuation is the next piece after that cut.
+`recognizeTool` in `special-tools.ts` finds tools that need special treatment, such as `propose_job`, `handoff_space`, and `render_artifact`. Add new special tools there.
 
-The thread is **not virtualized**. Virtualized means the UI draws only the rows on screen. Current speed depends on batching, conditional row visibility, stable keys, and selective reactivity. Selective reactivity means only the changed parts update.
+If a reasoning entry ends early and continues in the next entry, `mergeReasoning` joins the consecutive pieces into one Thinking block. You can expand it with a single button.
 
-If a very long transcript becomes the slow part, windowing must keep several behaviors. Windowing means drawing only a slice of the list. It must keep find-in-session and scroll anchoring. Scroll anchoring keeps the scroll position from jumping. It must also keep first-turn flight, expandable activity state, and active-stream behavior.
+The thread is **virtualized**: it renders only the turns near the visible area. `createThreadVirtual` in `thread-virtual.svelte.ts` estimates and measures turn heights. It always keeps the latest turn and the current search match. The thread also waits until the next animation frame to adjust scrolling rather than doing so for every token.
 
-First-turn flight is the animation on the first turn. Windowing cannot be added as a generic list optimization. A generic list optimization would ignore these chat behaviors.
+Because a turn can unmount when you scroll away, keep state that must survive outside the row. Fold choices and artifact heights work this way. After a change, check that search covers the whole session, the first-turn flight animation still plays, and live replies continue to update.
 
 ### Measurement boundaries
 
-The repository does not keep a profiling build. It does not keep startup marks. It does not keep a script that reports bundle size. Profiling means measuring speed while the app runs. A startup mark is a timed point during launch.
+The repository doesn't include a special build for profiling, timestamps for startup steps, or a script that reports bundle size.
 
-This keeps diagnostics out of the shipped architecture. The shipped architecture is the design included in the app that users run. Diagnostics are measurement tools. You must measure again. Do not copy numbers from an old report.
+These measurement tools stay out of the shipped app. Measure the current build rather than relying on numbers from an old report.
 
 When you judge a change:
 
-1. Compare the initial route graph separately from all build artifacts. The route graph is the set of files the first page loads. An artifact is a file the build produces. Lazy loading can improve the route graph without making the full build smaller.
+1. Compare the files the first page loads separately from all the files the build produces. Loading a panel later can reduce the work on the initial route without shrinking the full build.
 2. Use a production Electron build, not only Vite dev mode.
-3. Measure repeated cold launches on the same hardware. A cold launch starts the app from a closed state. Report the median and the p95. The median is the middle result. The p95 is a slow result: 95 percent of runs are faster. A raw or gzip bundle delta is supporting evidence. It is not a launch-time result.
-4. Profile a long active stream separately from startup. Also profile a long transcript separately from startup. Those runs use the reducer, Markdown, the DOM, and cross-window costs. Looking at the bundle cannot show those costs.
-5. After you change a loading boundary, check the related behaviors. Check panel retry, session switching, and active background turns. Also check mini-window sync, first-turn flight, and the fallback for an unsupported code language.
+3. Close the app fully before each launch and repeat the test on the same hardware. Report the median launch time and the p95, the time within which 95 percent of launches finish. Changes in raw or gzip bundle size can help explain the results, but they don't measure launch time.
+4. Measure a long active stream and a long transcript separately from startup. Bundle size won't tell you how much time the reducer, Markdown rendering, DOM updates, or communication between windows take.
+5. After changing when code loads, try reopening a panel after a failure. Switch sessions during a background turn, check that the mini window stays in sync, and test the first-turn flight animation and the fallback for unsupported code languages.
 
 ## Component map
 
-Chrome means the outer frame, such as the sidebar. A surface is the UI area for one feature. A knob, in the table, means a runtime control. An affordance is a control the user can use.
+Start with the component for the part of the screen you're working on. For example, the sidebar lists sessions, but the space picker decides how each persona appears there.
 
 | Component | Role |
 |-----------|------|
-| `AppShell.svelte` | Root chrome, sidebar, shortcuts, and lazy panel boundaries |
+| `AppShell.svelte` | Draws the window frame and sidebar, handles shortcuts, and loads panels as needed |
 | `Sidebar.svelte` | Session list, search, delete, and the space picker |
+| `sidebar-controller.svelte.ts` | Shared logic for the main and mini sidebars |
 | `sidebar/SpacePicker.svelte` | One radio per persona. The mark uses `faceActionForSpace`. An unread space gets a `.notify-dot`. |
-| `ChatView.svelte` | Reactive session binding, first-turn presentation, and controller adapters |
-| `conversation-controller.ts` | Per-session turn queues, send sequencing, pending-message and transcript-load decisions |
+| `ChatView.svelte` | Reactive session binding and first-turn presentation |
+| `session-turns.svelte.ts` | Per-session turn queues, send sequencing, deferred messages, and transcript-load decisions |
 | `chat-view-controller.svelte.ts` | Composer placement and view-level turn actions |
-| `ChatThread.svelte` | Groups and renders keyed turns from `ChatItem[]` |
+| `thread-layout.ts` | Decides where each `ChatItem` appears |
+| `ChatThread.svelte` | Renders the keyed turns from `layoutThread` |
+| `InlineArtifact.svelte` | HTML preview below a reply |
 | `Composer.svelte` | Textarea, model picker, stop, attachments |
-| `WorkspacePanel.svelte` | Lazy-loaded workspace/web/Git/terminal interaction host |
-| `inbox/InboxDrawer.svelte` | Lazy-loaded Inbox interaction surface |
+| `WorkspacePanel.svelte` | Loads on demand and hosts workspace files, web pages, Git, chat artifacts, and the terminal |
+| `inbox/InboxDrawer.svelte` | Loads on demand and shows the Inbox side panel |
 | `SettingsPanel.svelte` | Shell for modular settings sections |
+| `settings-controller.svelte.ts` | Settings draft, unsaved changes, and saving |
 | `settings/SettingsProvidersPanel.svelte` | Providers + model roles |
 | `settings/SettingsMemoryPanel.svelte` | Memory + compaction actions |
 | `settings/SettingsConnectorPanel.svelte` | Connector catalog, MCP servers, tests, reconnect, OAuth, Cursor import |
 | `settings/SettingsModelRolesPanel.svelte` | Generation and embedding model roles |
-| `settings/SettingsCometMindPanel.svelte` | Runtime knobs including coding task delegation |
-| `JobsPage.svelte` / `JobsKanbanBoard.svelte` | Jobs board surface |
-| `SkillDraftsPage.svelte` | Draft skill review and promotion |
+| `settings/SettingsCometMindPanel.svelte` | Runtime controls, including whether to delegate coding tasks |
+| `JobsPage.svelte` / `JobsKanbanBoard.svelte` | Display the jobs board |
+| `SkillsPage.svelte` / `SkillDraftsView.svelte` | Skills page, with draft review and promotion |
 | `FilePreview.svelte` / `FileEditor.svelte` | Workspace file panel |
 | `RuntimeOverlay.svelte` | Blocks UI while sidecar connects |
 | `SubagentMessageRow.svelte` / `SubagentPanel.svelte` | Harness / general subagent progress |
-| `UpdateButton.svelte` | Auto-update affordance |
+| `UpdateButton.svelte` | Lets users control automatic updates |
 
-An adapter connects one part of the UI to another. MCP is a protocol for external tools. OAuth is a standard login flow.
+For example, when you connect an external tool through MCP, the connector panel lets you test the connection or authorize access with OAuth. In the chat, the view controller passes actions on the screen to `sessionTurns`.
+
+### Sidebar and persona roster
+
+`Sidebar.svelte` and `MiniSessionSidebar.svelte` both use `createSidebarController` in `sidebar/sidebar-controller.svelte.ts`. The controller loads workspaces, filters sessions, and remembers which groups are collapsed. It also handles pinning, renaming, deleting, and the confirmations in `SidebarConfirmDialog.svelte`. Each view draws the sections from `sectionsFor()` and only supplies its own navigation.
+
+Components read personas from `personaRoster` in `src/lib/personas/roster.svelte.ts`. `members` lists the installed personas, `spaces` includes every space the app can address, and `current` is the open one. The roster also loads uploaded avatar images. CometMind decides who is on the roster and what each persona allows. `roster.ts` only indexes that answer and provides a placeholder until it arrives.
+
+### Inline artifacts
+
+When a `render_artifact` call succeeds, `InlineArtifact.svelte` shows the HTML below the reply. You can stop or restart the preview, view and copy its source, or expand it.
+
+`ArtifactFrame.svelte` runs the HTML in an iframe with `sandbox="allow-scripts"`, so the preview cannot reach the app. A Content Security Policy in `artifacts/artifact-document.ts` blocks network requests and outside resources.
+
+A small script inside the frame reports the content height. `artifact-size.ts` keeps the preview between 80 and 640 px, and CSS can lower that limit in a short window. It stops resizing if the content keeps growing with the frame. It remembers the height for when the turn mounts again.
+
+In the main window, you can open the preview in a tab of the workspace panel. `WorkspaceArtifactSurface.svelte` uses the same frame. Opening the same artifact again returns to its tab. The tabs live in memory for each session in `stores/shell/artifact-tabs.svelte.ts`.
+
+While its tab is open, the inline preview collapses to its header. It expands again when you close the tab or the panel. Clicking the header overrides this until the tab next opens or closes. `stores/shell/artifact-folds.svelte.ts` keeps that state. The frame stays mounted while collapsed, so the preview keeps what you typed.
 
 ### Workspace panel
 
-Each session has its own Wiki, Workspace, Changes, Web, and Terminal surfaces. They are independent. One session does not replace another's panel state.
+Each session keeps its own Wiki, Workspace, Changes, Web, Terminal, and artifact views. Switching sessions leaves the other session's panel state intact.
 
-The pure transition model is `workspace/workspace-panel-state.ts`. Pure means this module does not touch the screen. `shellStore` adapts it to reactive session maps, panel history, focus, and Electron visibility.
+`workspace/workspace-panel-state.ts` calculates how the panel state should change without touching the screen. `shellStore` applies those changes to the reactive session maps and manages panel history, focus, and visibility in Electron.
 
-`WorkspacePanel.svelte` is the toolbar and the interaction host. It passes webview lifecycle and page capture to `WorkspaceWebSurface.svelte`. Lifecycle means how that part starts, updates, and closes. It passes editor layers to `WorkspaceFileSurface.svelte`. It passes the Git surface to `GitChangesBrowser.svelte`. That browser has a Changes tab and a Graph tab. Changes still uses `GitDiffView.svelte` for a selected diff. Graph uses `GitGraphView.svelte`. It passes terminal lifecycle to `TerminalPanel.svelte`.
+`WorkspacePanel.svelte` provides the toolbar and routes actions to the right component. `WorkspaceWebSurface.svelte` manages the webview from startup to close and captures pages. `WorkspaceFileSurface.svelte` handles the editor layers, and `TerminalPanel.svelte` manages the terminal. In `GitChangesBrowser.svelte`, the Changes tab uses `GitDiffView.svelte` for the selected diff, while the Graph tab uses `GitGraphView.svelte`.
 
-Before a different file is selected, the shell waits for the active editor's leave guard. A leave guard asks you to confirm before you leave unsaved work. If you cancel, the current path stays the same. The draft also stays unchanged.
+If you select another file while you have unsaved edits, the shell waits for the editor to ask whether you want to leave. If you cancel, the current path and draft stay unchanged.
 
-Electron watches the active workspace. It emits coalesced file and Git changes through preload. Coalesced means several changes are joined into one signal. The layout routes those signals to workspace refresh state.
+Electron watches the active workspace and groups file and Git changes into signals. The layout receives these signals through the preload bridge and updates the workspace refresh state.
 
-A file preview can reload. It can keep a dirty draft. Dirty means the draft has edits that are not saved. It can also open a full-page diff. It does not drop an external change without showing it.
+When a file changes outside the app, the preview shows the change. You can reload the file, keep your unsaved edits, or open a full-page diff to compare the versions.
 
-`Cmd+F` inside the CodeMirror editor opens its find panel at the top. Outside the editor, `Cmd+F` still searches the current chat. `Cmd+P` opens quick open. Repeat `Cmd+P` to cycle Wiki, Workspace, and Content. Content searches file text and opens the matched line. Settings can save Content as the default. `Cmd+Shift+F` still searches chats.
+In CodeMirror, `Cmd+F` opens the find panel at the top of the editor. Outside the editor, `Cmd+F` searches the current chat. Press `Cmd+P` to open Quick Open, then repeat `Cmd+P` to cycle through Wiki, Workspace, and Content. Content searches file text and opens the matching line. You can make Content the default in Settings. `Cmd+Shift+F` searches chats.
 
 #### Git graph
 
-The Graph tab is a second view of the same Git surface. It is not a new workspace-panel mode. `createGitGraphViewController` in `git-graph-view.svelte.ts` loads `GET /api/v1/workspaces/git/graph` in pages of 80. Scroll loads the next page. Refresh calls `POST /api/v1/workspaces/git/fetch`, then reloads the graph. If fetch fails, the local graph still reloads.
+The Graph tab shares the Git view with Changes, so it doesn't need a separate workspace panel mode. `createGitGraphViewController` in `git-graph-view.svelte.ts` requests 80 entries at a time from `GET /api/v1/workspaces/git/graph`. Scroll to load the next page. Refresh calls `POST /api/v1/workspaces/git/fetch` and then reloads the local graph, even if the fetch fails.
 
-A commit click loads `GET /api/v1/workspaces/git/commit-detail` with that SHA. A file in that detail can open that commit's diff. Branch and tag menus call the git mutation endpoints: checkout, create, rename, delete, push, and push-tags. Push is not a force push. The Changes tab is unchanged: it still stages, unstages, discards, and reviews working-tree diffs.
+Click a commit to request its details from `GET /api/v1/workspaces/git/commit-detail` using its SHA. Select a file to see its diff for that commit. The branch and tag menus call the Git endpoints for checkout, create, rename, delete, push, and push-tags. Push never forces an update. In Changes, you can still stage, unstage, discard, and review working-tree diffs.
 
 ### Conversation orchestration
 
-`ChatView.svelte` is still where the screen is assembled. The lifecycle rules are split into two controllers.
+`ChatView.svelte` assembles the screen. `sessionTurns`, exported beside `chatStore`, owns what happens to each turn.
 
-A staged user row is shown before the request finishes. Gating means the controller can skip the transcript load. Hero means the centered composer. Docked means the composer is no longer centered.
+For example, when you send the first message, `sessionTurns` shows your message early and skips loading the transcript. The view controller tracks whether the composer is centered (hero) or docked.
 
 | Owner | Responsibilities |
 |-------|------------------|
-| `conversation-controller.ts` | Session-scoped turn queues, staged user rows, send sequencing, pending first-message consumption, transcript-load gating, cancellation, title refresh |
-| `chat-view-controller.svelte.ts` | Hero/docked composer state, enqueue/cancel adapters, view-level commands |
+| `session-turns.svelte.ts` | Session-scoped turn queues, staged user rows, send sequencing, conflicts and retries, deferred first messages, transcript-load gating, cancellation, compaction, title refresh |
+| `chat-view-controller.svelte.ts` | Hero/docked composer state, submit and stop adapters, model changes |
+| `chat-view-activation.svelte.ts` | Activates the session and restores drafts and focus |
 | `ChatView.svelte` | Bind the current session, expose reactive snapshots, adapt desktop/mini first-turn flights, render thread/composer states |
 
-The queue map is module-level, and it is keyed by session ID. A queue can keep taking waiting turns after its original `ChatView` route is no longer active. It continues until the queue is empty. When the user returns, the controller reconnects change notifications to the visible view.
+Call `sessionTurns.submit(sessionId, payload)` to send a turn. If the session is idle, it sends the turn. If a turn is running, it adds the message to the server queue. During compaction, it holds the message locally. If a conflict blocks the turn, `sessionTurns` can put the text back as a draft.
 
-This is why background turns work with the retained route component. Retained means the route component stays mounted.
+Read `queued()`, `isBusy()`, and `isCompacting()` directly. Don't copy that state into a view. A mounted view registers its first-turn animation and draft handling with `attachView()`.
+
+Each session ID has its own queue. Even after you leave the original `ChatView` route, the queue continues processing turns until it is empty. `ChatView` can stay mounted and switch to another session while earlier turns run in the background.
 
 ## Slash commands and skills
 
 `src/lib/features/skills/slash-commands.ts` defines the built-in commands:
 
 - Built-in: `/change`, `/clear`, `/compact`, `/cstack-mode`, `/create-skill`, `/deslop`, `/model`, `/job`
-- The filter scores relevance. Relevance means how well a command matches the typed text. A name prefix match scores 3. A name substring match scores 2. A description match scores 1.
+- The filter ranks commands by how closely they match what you type. A match at the start of a name scores 3, a match elsewhere in the name scores 2, and a match in the description scores 1.
 - Workspace skills are discovered through the CometMind API.
 
-The commands do not all use one dispatch path. A dispatch path is the code that runs the command. `/change`, `/model`, and `/job` open picker flows. The client handles `/clear` locally. `/compact` shortens the current session. `/create-skill` expands into an agent prompt. `/cstack-mode` also expands into a prompt, and it sets `agentMode` to `cstack` for that send only. It does not change the saved session mode. A discovered skill uses the normal conversation path.
+What happens next depends on the command. `/change`, `/model`, and `/job` open pickers. The client handles `/clear` locally, while `/compact` shortens the current session. `/create-skill` expands into an agent prompt. `/cstack-mode` also builds a prompt, but sets `agentMode` to `cstack` for that send only. The saved session mode stays the same. A discovered skill follows the normal conversation path.
 
-`/change`, `/clear`, `/compact`, `/model`, and `/job` are local slash commands. `isLocalSlashCommand` in `slash-commands.ts` marks them. After they run, the composer clears. Session restore must not bring that text back as an unsent draft. `/cstack-mode`, `/create-skill`, `/deslop`, and a discovered skill are not local commands. A normal unsent prompt is still restored.
+In `slash-commands.ts`, `isLocalSlashCommand` marks `/change`, `/clear`, `/compact`, `/model`, and `/job` as local. The composer clears these commands after they run, so reopening the session must not bring them back as drafts. `/cstack-mode`, `/create-skill`, `/deslop`, and discovered skills are not local commands. The composer still restores ordinary unsent prompts.
 
 The Skills page is `/skills`. Search matches name, description, path, and tag. Tag chips filter the list. A skill written by the hidden review can show a recent badge until you open the page. Self-improvement skills can also show an expiry label, such as "archives in N days". A pinned skill does not expire.
 
@@ -441,61 +469,63 @@ The Jobs page views are active, archived, and scheduled. Repeating the jobs shor
 
 ## Settings UI
 
-Settings panels live under `src/lib/features/settings/`. `src/lib/components/` is shared primitives only. Validation lives in `settings/schema.ts`.
+Keep settings panels in `src/lib/features/settings/` and validation in `settings/schema.ts`. Reserve `src/lib/components/` for basic components that other features can reuse.
 
-There are three persistence modes. See [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md). Persistence means how a value is saved.
+Some controls wait for you to save, while others take effect immediately or start an action. See [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md) for details.
 
 1. **Pending-save.** The UI keeps a draft until you choose "Save changes".
-2. **Instant-save.** These save at once: shortcuts, `openAtLogin`, and the Discord toggle.
-3. **Action-based.** These run an action: fetch models, Codex or xAI sign-in, and memory compaction. They also include job operations, and connector tests, reconnect, OAuth, or import. A remote connector row can start OAuth, or re-auth, without opening the editor. The Official Skill Plugin row updates the cstack pack. That row is not an MCP server.
+2. **Instant-save.** Changes to shortcuts, `openAtLogin`, and confirmation prompts take effect as soon as you make them. `settingsStore.savePreferences()` saves client preferences this way.
+3. **Action-based.** Use these controls to save a persona in its editor, fetch models, sign in to Codex or xAI, compact memory, or manage jobs. You can also test, reconnect, import, or authorize connectors. To start OAuth or renew access, use the remote connector row without opening the editor. The Official Skill Plugin row updates the cstack pack rather than managing an MCP server.
 
-Fetch models retries a transient error four times (`MODEL_FETCH_MAX_ATTEMPTS`). A model typed by hand is stored on `manualModels`. A later fetch keeps it. Removing that model from the list drops the hand-added copy.
+If Fetch models encounters a temporary error, it retries four times (`MODEL_FETCH_MAX_ATTEMPTS`). Models you enter by hand stay in `manualModels` across later fetches. Removing a model from the list also removes its manual entry.
 
-Agent run sound uses the existing mute and volume. `playAskUserSound` plays `/sound/ask_user.mp3` when `AskUserDock` first shows a question. It is the same setting as the complete and error chimes. It is not a second player.
+When `AskUserDock` first shows a question, `playAskUserSound` plays `/sound/ask_user.mp3`. It shares the player, mute setting, and volume controls with the completion and error chimes.
 
-The Connector section is not a second settings file. It edits `cometmind.mcp`. On open, it shows the last connector catalog from local storage. It then fetches the remote catalog and replaces that cache. Generation and embedding model choices live in the Models section. They are not in a separate provider form.
+The Connector section edits `cometmind.mcp` without creating a separate settings file. When you open it, you see the last catalog from local storage while the app fetches a fresh copy and updates the cache. To choose generation and embedding models, use the Models section rather than a separate provider form.
 
-Electron merges `cometline-settings.json` and `cometline-desktop.json` for the UI. On write, it splits them again.
+`createSettingsController()` in `settings-controller.svelte.ts` owns the draft of an open settings panel. The `OWNERSHIP` table in `pending-settings.ts` assigns each field to one tab, and `pendingSections()` uses it to find unsaved changes.
+
+`settingsStore` combines runtime settings and personas from CometMind with this client’s own preferences. On save, `settings-patch.ts` splits the changes again. Saved secrets arrive as `__REDACTED__`; use `SecretInput.svelte` to edit one. Persona edits go straight to CometMind through `persona-api.ts`.
 
 ## Cross-route first-message handoff
 
-A handoff passes a message from one route to the next page.
+The home screen or a job can prepare a message before the chat opens. In that case, it leaves the message with `sessionTurns` so the chat can send it after navigation.
 
 ```text
 producer that must send after navigation (for example a job flow):
   create/fork session
-  → sessionStore.queuePendingMessage(sessionId, text, attachments, context)
-  goto(/session/{id})
+  → sessionTurns.defer(sessionId, payload)
+  gotoSession(sessionId)
 
 ChatView mounts or sees the new sessionId:
-  conversation.bindSession()
-  conversation.onMount()
-    → takePendingMessage(sessionId)
+  chatStore.bindSession(sessionId)
+  sessionTurns.activate(sessionId)
+    → take the deferred message for that session
     → enqueue it in that session's queue
-    → skip transcript load while pending/cached/in flight
+    → skip transcript load while deferred/cached/in flight
 ```
 
-The normal new-chat action creates an empty saved session and opens it. The user can then send from that composer. That path does not use this handoff.
+When you use the new chat action, `startNewChat` creates an empty saved session and opens it. You write the first message in the composer, so there's nothing to pass between routes.
 
-The pending-message path is for flows that already have a payload before navigation. It is keyed by session ID. A route change cannot take another session's payload.
+If a message is already waiting, `sessionTurns` uses the session ID to make sure only the intended session can take it.
 
-The queue stages the user row and starts the SSE request once each. Both guards are required. Without them, navigation can race transcript hydration. A race means two actions overlap, and the result depends on which one finishes first. Hydration means loading saved messages into the UI. The race can create a duplicate first bubble, or it can drop the first bubble.
+The queue must show the user row exactly once and start the SSE request exactly once. Navigation can overlap with loading saved messages into the thread. Without both checks, the first message might appear twice or disappear, depending on which operation finishes first.
 
 ## Constraints the components do not show
 
-The renderer files no longer narrate what the next line does. A comment that only restates the code gets copied into the next file. These constraints used to live next to the code. They belong here because a reader, or an agent, cannot see them from the component alone.
+Some rules depend on how several components work together. They're documented here rather than in comments that repeat individual lines of code and can spread to unrelated files.
 
 - The root layout also runs in the mini window and the settings window. Health polling and desktop notifications stay on the main window. A second window polling the same job would raise the same notification again.
 - Agent mode is saved on the session. After the composer binds that mode once, a later store refresh must not overwrite the chip. A refresh that only updates the title still carries `agent_mode`. Writing it back would snap a Tab press to the old mode.
 - `/cstack-mode` is one turn. It must not call the session patch that the mode chip uses. If it did, the next message would stay in cstack after the slash.
 - A space face is derived from the current turn, not from a later pending tool. A reverse scan that returns on that tool keeps the face on `tools` while the assistant is still thinking or composing.
-- Gaze is one shared listener. A new face that adds its own `pointermove` handler writes style on every event. `prefers-reduced-motion` rests every follower.
+- All faces that follow the pointer share one listener. Giving each face its own `pointermove` handler would cause a style update for every face on every event. With `prefers-reduced-motion`, all faces stay at rest.
 - The question card and the todo list already have a dock outside the thread. Their tool rows stay folded. Opening both would show the same control twice.
-- `--workspace-panel-width` has one writer, `AppShell`. A second seed that uses `window.innerWidth` shrinks the panel and then grows it when the sidebar opens.
-- Transcript hydration hides the thread until the first page is anchored. The opacity failsafe is a wall-clock deadline. Resetting it when `threadItems` changes leaves the thread invisible. That was issue 157.
-- A mega assistant body skips full Shiki only while that first paint is running. After hydration, the same mounted instance renders full markdown. Do not add a second, scroll-gated plaintext mode.
-- Virtual row estimates have a floor and a ceiling so an empty turn does not collapse and one huge guess does not punch a blank hole under the spacer. Measured height wins. A height change above the viewport must move `scrollTop` by the same delta, or the text under the cursor jumps.
-- Prepending older pages grows content upward. `scrollTop` has to move with that growth. Leaving it in place looks like a jump to a blank hole.
+- Only `AppShell` sets `--workspace-panel-width`. If another component also sets the initial width from `window.innerWidth`, the panel shrinks and then grows when the sidebar opens.
+- While saved messages load, the thread stays hidden until the first page is in position. A fixed deadline makes it visible again if loading stalls. Resetting that deadline whenever `threadItems` changes can leave the thread invisible, as in issue 157.
+- For a very long assistant reply, skip full Shiki highlighting only while drawing the first screen. Once the transcript loads, the same component renders full Markdown. Don't add a second plain-text mode that waits for scrolling.
+- Keep estimated heights for virtual rows within a minimum and maximum so empty turns don't collapse and large estimates don't leave blank space below the spacer. Use the measured height as soon as it's available. If a row above the visible area changes height, adjust `scrollTop` by the same amount to keep the text under the cursor in place.
+- When you add older pages above the current messages, increase `scrollTop` by the height of the new content. Otherwise, the view can jump to a blank area.
 - Shiki highlighting is async, then cached, because Marked's code renderer is synchronous. If the highlighter fails, the block is escaped plaintext. KaTeX CSS loads only after the HTML actually contains math.
 
 ## Frontend data flow diagram
@@ -506,11 +536,12 @@ flowchart LR
         HOME["+page.svelte"]
         SESS["session/[id]/+page.svelte"]
         JOBS["jobs/+page.svelte"]
-        DRAFTS["skill-drafts/+page.svelte"]
+        DRAFTS["skills/+page.svelte"]
     end
 
     subgraph Stores
         SS[sessionStore]
+        CC[sessionTurns]
         CS[chatStore]
         MS[modelStore]
     end
@@ -521,7 +552,7 @@ flowchart LR
 
     subgraph Pure
         RED[reducers/chat.ts]
-        CC[conversation-controller.ts]
+        TL[thread-layout.ts]
     end
 
     subgraph UI
@@ -531,6 +562,7 @@ flowchart LR
     end
 
     HOME --> SS
+    HOME --> CC
     SESS --> CV
     JOBS --> API
     DRAFTS --> API
@@ -541,7 +573,8 @@ flowchart LR
     CS --> API
     API -->|SSE events| CS
     CS --> RED
-    RED -->|ChatItem[]| CT
+    RED -->|ChatItem[]| TL
+    TL --> CT
 ```
 
 ## Testing
@@ -554,7 +587,7 @@ pnpm run lint        # ESLint
 pnpm run storybook   # Isolated component development
 ```
 
-Reducer tests are useful. They do not need Electron. They do not need CometMind to be running. See `reducers/chat.test.ts` if that file is present.
+You can test the reducer without starting Electron or CometMind. See `reducers/chat.test.ts`. For turn submission, `stores/chat/fake-turn-client.test-helper.ts` provides a fake CometMind client.
 
 ## Common frontend bugs
 
@@ -567,7 +600,7 @@ Reducer tests are useful. They do not need Electron. They do not need CometMind 
 | Memory settings save stays disabled | The dirty-state check is not a pure derivation |
 | Mode chip snaps back after Tab | A store refresh wrote `agent_mode` after the chip already owned it |
 
-A fork is a new session copied from another session. Dirty means the form has unsaved changes. A derivation computes a value from other values. Impure means that check is not a pure function.
+For example, when you fork a session, the new session gets a copy of the conversation. Check that each copied tool result still points to the right call. For the memory settings form, check that the code decides whether there are unsaved changes from the current values alone, without changing them.
 
 ## What's next
 

@@ -5,41 +5,41 @@
 
 ## Purpose
 
-`cometmind` is the local agent runtime. A **runtime** is the program that runs the agent. Other parts of the app trust the data it stores.
+`cometmind` runs the agent on your computer. Other parts of the app rely on this local runtime to keep an accurate record of what happened.
 
-It owns these parts:
+The runtime handles several tasks:
 
-- coordinating reasoning, one step at a time
-- saving sessions and jobs
-- keeping each workspace separate
+- guiding the model through a reply one step at a time
+- saving sessions, jobs, and personas
+- storing and applying runtime settings
+- keeping each project folder (workspace) separate
 - running tools
-- memory
-- MCP
-- the localhost API that the desktop app calls
-
-A **workspace** is one project folder. **MCP** means Model Context Protocol. It connects outside tool servers. An **API** is the HTTP interface other programs call. **Localhost** means the API listens only on this computer.
+- managing the agent's memory
+- connecting to external tool servers through the Model Context Protocol (MCP)
+- serving the desktop app through an HTTP API that listens only on this computer (localhost)
 
 ## Entry points
 
-Each row is one **surface**. A surface is one way to enter the same runtime.
+You can reach the same runtime from the desktop app, a terminal, or a Discord chat. The table shows where each request enters the system.
 
 | Surface | Command / file | Role |
 |---------|----------------|------|
 | HTTP API | `cometmind serve` → generated strict server in `internal/apigen`, exclusions in `internal/server/routes.go` | Main path for Cometline |
 | CLI chat | `cometmind chat "message"` | Test from the terminal |
 | CLI init | `cometmind init` | Create config, the database, and register a workspace |
-| Discord | `cometmind gateway run --platform discord` | Messaging gateway |
+| Discord | `cometmind gateway run --platform discord` | Messaging gateway. `serve` starts one per persona that enabled it. |
 | Settings/process | `cometmind settings reload`, `cometmind process ...` | Control a long-running process |
 | Models | `cometmind model list/set` | Inspect or update enabled and default models |
+| Client token | `cometmind token` | Print the token for protected API routes |
 | Library | `internal/runtime`, `internal/agent` | Shared by all surfaces |
 
-A **gateway** receives messages from another app, such as Discord. The **CLI** is the set of terminal commands.
+For example, the command-line interface (CLI) lets you send a message directly from the terminal. The Discord gateway receives messages from Discord and passes them to the runtime.
 
-All surfaces use the same `agent.Runner` and `session.Service`. There is no second agent implementation.
+All entry points use the same `agent.Runner` and `session.Service`, so they all run the same agent code.
 
 ## Runtime composition
 
-`runtime.New()` in `internal/runtime/runtime.go` builds the runtime. This function is the **composition root**. That is the place where the parts are created and connected.
+To see how the services fit together, start with `runtime.New()` in `internal/runtime/runtime.go`. This function creates the services and connects them to one another, so it acts as the **composition root**.
 
 ```text
 runtime.New()
@@ -47,21 +47,44 @@ runtime.New()
   → sqlite.Open() (SQLite + pragmas + migration)
   → session.New(db)
   → jobs.NewService(db)
+  → runtimesettings.New(...) and persona.New(...)
+  → turnreview.New(...) (one shared review service)
   → scheduler.NewService(db)
   → memory.NewService(...) if enabled
   → mcp.NewManager(...) and background connect
+
+cometmind serve then starts:
+  → gatewaysup.Supervisor for persona gateways
+  → turn.Service and handoff.Service
   → retention, jobs maintenance, scheduler, autonomy workers where enabled
 ```
 
-**JSON** is the settings file format. **SQLite** is the local database. **Pragmas** are SQLite settings applied when the file opens. A **migration** updates a database that already exists. **Retention** is the rule for deleting old data. **Autonomy** means a worker can start jobs with no new user message.
+At startup, the runtime reads the JSON settings and opens the local SQLite database. It applies database settings (pragmas) and runs migrations to update existing databases. Depending on the configuration, background workers can delete old data under the retention rules or start jobs without a new user message.
 
-`RunnerFor(session)` builds an `agent.Runner` for one session. It connects a provider, the session service, and a tool registry. The registry is limited to that workspace.
+For each turn, the runtime builds a new `agent.Runner` in `internal/runtime/runner.go`. The CLI calls `RunnerFor`, the gateway calls `RunnerForGatewayMode`, and `serve` goes through `turn.Service`. The runtime connects the session service to a provider that talks to the model and a tool registry that lists only the tools available in that workspace.
 
-A **provider** is the code that talks to one model service. A **registry** is the list of tools the agent may call.
+## Turn lifecycle
+
+`turn.Service` in `internal/turn` runs every turn inside the `serve` process. This covers chat messages, handoffs, queued follow-ups, and the autonomy and inbox workers. `Runtime.StartTurns` creates one service that all of them share.
+
+For a chat turn, the service:
+
+1. Takes the session's lease, so only one turn runs in that session.
+2. Builds the runner.
+3. Saves the message and sets a title on the first turn.
+4. Publishes `run_started` and keeps the job heartbeat going.
+5. Runs the agent and records failures in the transcript.
+6. Releases the lease, publishes `run_finished`, and then sends `done`.
+
+`Submit` starts a turn or queues the message if the session is busy. `Run` never queues and fails instead. The autonomy and inbox workers use `Run`.
+
+Each session has its own queue in `queue.go`. The running turn can take queued input between steps. If input is still waiting when the turn ends, the service starts a follow-up turn. `Runtime.Close` waits for these background turns to finish.
+
+The CLI and the Discord gateway build their runners directly. The gateway manages its own leases and reports its runs to `serve`, which mirrors them through `ApplyRemote`.
 
 ## Agent Runner
 
-`agent.Runner` in `internal/agent/runner.go` runs each chat turn. A **turn** is one user message plus the work to answer it. A **step** is one model call inside that turn.
+When you send a message, `agent.Runner` in `internal/agent/runner.go` starts a **turn**. The turn includes your message and all the work needed to answer it. Each call to the model counts as one **step**, so a turn can take several steps.
 
 ### Dependencies (via interfaces)
 
@@ -69,12 +92,12 @@ A **provider** is the code that talks to one model service. A **registry** is th
 type TurnStore interface {
     BuildSDKMessages(ctx) ([]cometsdk.Message, error)
     AppendAssistantStep(...)
-    AppendToolResults(...)
+    AppendToolResultMessage(...)
     // ...
 }
 ```
 
-The runner depends on `TurnStore`, not on SQLite itself. An **interface** is a list of methods. Tests can pass a fake store. That makes the loop easier to test.
+The runner calls the methods in the `TurnStore` interface rather than working with SQLite directly. Tests can provide a fake store with the same methods and exercise the loop without a database.
 
 ### Run loop (simplified)
 
@@ -84,7 +107,7 @@ Run(ctx, turn, emit):
 
   for step < MaxSteps:
     messages ← store.BuildSDKMessages()
-    messages ← NormalizeHistoryForProvider(messages)
+    messages ← NormalizeHistory(messages)
     emit(turn_status)
     memories ← memory.RetrieveForTurn(...)
     messages/context ← compact if needed
@@ -106,27 +129,27 @@ Run(ctx, turn, emit):
 
     for each tool call:
       output ← registry.Execute(tool, input)
-      store.AppendToolResult(...)
+      store.AppendToolResultMessage(...)
       emit(tool_result)
 ```
 
-A **token** is a small piece of text that the model counts. `MaxTokens` is the output limit for one step.
+Before each model call, the runner sets `MaxTokens` to limit how many small units of text (tokens) the model can generate in that step.
 
-GitNexus is the code index for this repository. `context Run -f runner.go` shows outgoing calls to `StreamMessage`, all `event.*` emitters, `BuildRequest`, and `NormalizeHistoryForProvider`.
+To trace the loop in GitNexus, the repository's code index, run `context Run -f runner.go`. It shows calls to `StreamMessage`, all `event.*` emitters, `BuildRequest`, and `NormalizeHistory`.
 
 ### Completion and compatibility details
 
-A turn is more than a `done` event. The runtime saves assistant text, tool output, and token usage.
+In addition to sending a `done` event, the runtime saves the assistant's text, tool output, and token usage.
 
-It also keeps provider continuation state. That state is **opaque**. Opaque means CometMind stores it but does not read inside it. The state stays with the provider and model that made it. A different provider or model does not reuse it.
+To let a provider continue a reply later, CometMind saves the provider's continuation state without reading its contents. CometMind only reuses this **opaque** state with the provider and model that created it.
 
-The runtime can save assistant media separately from text. **Media** here means images and similar files.
+The runtime can store images and other assistant media separately from the text.
 
-After the turn, memory extraction runs in the background. This work is **asynchronous**. The chat does not wait for it. It is also **globally bounded**. The runtime limits how many extractions can run at once. A slow extraction does not delay the end of the turn.
+The chat can finish without waiting for memory extraction. This work runs in the background after the turn, and the runtime limits how many extractions can run at once across all sessions.
 
-If a provider or model rejects a feature, the runtime records that failure. A **compatibility policy** uses those records. The runtime then stops requesting features that this provider or model does not support.
+When a provider or model rejects a feature, the runtime records the failure. Its compatibility policy uses that record to avoid requesting the same unsupported feature again.
 
-A stream that closes without a finish reason is not a finished turn. `streamStep` retries that drop, and also timeouts, 429, and 5xx, up to 3 times. A real finish reason is kept, even when the model sent no text. User stop and auth failures are not retried. The wait and the status event live in `stream_recovery.go`.
+If a stream closes without a finish reason, `streamStep` treats it as a dropped stream and retries up to 3 times. The same rule applies to timeouts and HTTP 429 or 5xx errors. If the model sends a finish reason, the runtime keeps it even when the reply contains no text. It never retries after a user stop or an authentication failure. See `stream_recovery.go` for the delay between retries and the status event.
 
 ### Related agent packages
 
@@ -138,46 +161,44 @@ A stream that closes without a finish reason is not a finished turn. `streamStep
 | `job_progress_hook.go` | Reports background job progress during runs |
 | `contextwindow.go`, `compaction.go`, `budget.go` | Step output limit, context reserve, and compaction |
 
-The **context reserve** is space kept for the reply. The step output limit is explained in [05a-output-limit.md](./05a-output-limit.md). Each step sets `MaxTokens` to `min(this model's output limit, 32,000)`. `cometmind.maxTokens` in the settings file is not that limit.
+The runtime reserves part of the context window for the reply. For each step, it sets `MaxTokens` to `min(this model's output limit, 32,000)`, ignoring `cometmind.maxTokens` in the settings file. See [05a-output-limit.md](./05a-output-limit.md) for how the step limit affects the space left for the prompt.
 
 ## Session service and data model
 
 ### SQLite schema (`internal/db/schema.sql`)
 
-A **schema** is the list of tables and columns. An **embedding** is a list of numbers that stands for text. Search uses it to find similar memories. An **audit** row records what changed. A **lease** is a time-limited claim that one worker owns a job. **Durable** means the data stays after the process exits. **Semantic** memory stores facts by meaning, not only by exact words.
+The SQLite schema defines the tables and columns that keep session data, memories, and jobs available after CometMind exits. For example, the runtime stores a list of numbers (an embedding) with each memory. This lets semantic search find related facts even when the wording differs.
 
 | Table | Purpose |
 |-------|---------|
 | `workspaces` | Registered absolute workspace paths |
 | `sessions` | Conversations: model, provider, and token usage JSON |
+| `session_runs` | The lease of each running session |
 | `messages` | User, assistant, tool_result, and system rows |
 | `tool_calls` | Tool-call records plus execution output |
 | `memories` | Semantic memory rows with embeddings |
-| `memory_events` | Memory audit events |
+| `memory_events` | Audit log showing what changed in memory |
 | `memory_reembed_jobs` | Durable work to migrate or rebuild embeddings |
 | `assistant_provider_states` | Opaque continuation state for the provider and model that made it |
 | `model_capability_negatives` | Saved exclusions for model features that failed |
 | `inbox_messages` | Durable notices for the user, plus reply state |
-| `gateway_sessions` | Maps an outside chat thread or channel to a session |
-| `jobs` | Durable job queue: status, leases, retry, archive, and delete data |
-| `scheduled_jobs` | One-shot and recurring schedule definitions |
+| `personas`, `persona_*` | Persona profiles, SOUL text, avatars, preferences, and SOUL history |
+| `gateway_sessions` | Maps an outside chat thread or channel to a session for one persona |
+| `jobs` | Job status, retries, archive and deletion details, and leases that give one worker a job for a limited time |
+| `scheduled_jobs` | Schedules for jobs that run once or repeat |
 | `job_events` | Audit log for job status changes |
-
-**One-shot** means the schedule runs once. **Recurring** means it repeats.
 
 Database path: `~/.cometmind/cometmind.db`
 
 ### Migrations
 
-A fresh database is built from `schema.sql`. An upgrade is a file in `internal/db/migrations/`. `TestMigrationsFromV1MatchFreshSchema` fails if `schema.sql` and those files drift.
+CometMind builds a new database from `schema.sql` but upgrades an existing one step by step using files in `internal/db/migrations/`. `TestMigrationsFromV1MatchFreshSchema` fails if the upgraded database does not match `schema.sql`.
 
-- Tracked with `PRAGMA user_version`. Each file checkpoints that number.
-- A file that contains `DROP TABLE` runs as a transactional rebuild. A transaction is a group of database changes that succeed or fail together.
+- Each migration file records the new database version in `PRAGMA user_version`.
+- If a file contains `DROP TABLE`, the rebuild runs in a single transaction so all changes succeed or fail together.
 - The only Go-side step is `skipIfApplied` in `internal/db/migrate.go`. It skips a file whose change is already present.
 - For existing users, add the next numbered SQL file. A `schema.sql` edit alone is not enough.
-- Never edit generated sqlc files. After a schema or query change, run `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate` from `cometmind/`.
-
-**Incremental** means the change updates the old database in small steps. **sqlc** generates Go code from SQL. Do not edit that generated code by hand.
+- Never edit the Go files that sqlc generates from SQL. After a schema or query change, run `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate` from `cometmind/`.
 
 ### session.Service responsibilities
 
@@ -186,17 +207,20 @@ A fresh database is built from `schema.sql`. An upgrade is a file in `internal/d
 | Register workspace | `EnsureWorkspace` |
 | Create, list, or delete sessions | CRUD methods |
 | Append user message | `AppendUserMessageContent` |
+| First-turn title | `TitleFromText` in `title.go` |
+| Space rules and search | `Persona`, `IsChat`, and `SearchSpace` in `space.go` |
+| Reply to one message | `ReplyTo` in `reply.go` |
 | Save assistant step | `AppendAssistantStep` |
-| Save tool results | `AppendToolResult` |
+| Save tool results | `AppendToolResultMessage` |
 | Rebuild SDK history | `buildSDKMessagesFromRows` |
 | UI transcript | `LoadTranscript` in `transcript.go` |
 | Token usage snapshot | JSON in `sessions.token_usage` |
 
-**CRUD** means create, read, update, and delete. A **transcript** is the chat text shown in the UI. A **snapshot** is the saved totals at one moment.
+The service handles the usual operations for creating, reading, updating, and deleting data (CRUD). When you reopen a chat, the UI can load the saved conversation as a transcript. The token usage snapshot records the totals at the time they were saved.
 
 ### Persisted formats
 
-**Persisted** means saved in the database.
+When you read session data directly from SQLite, expect the following formats:
 
 | Field | Format |
 |-------|--------|
@@ -207,9 +231,9 @@ A fresh database is built from `schema.sql`. An upgrade is a file in `internal/d
 
 ## HTTP/SSE server
 
-The HTTP server is a Gin app built with `server.New(deps)`. Routes come from the generated strict server in `internal/apigen` (`server.gen.go`). **Gin** is the Go HTTP library. **SSE** means Server-Sent Events. The server pushes events to the client on one open connection.
+`server.New(deps)` builds the HTTP server with Gin, a Go web framework. `server.Deps` passes in the services it needs, including `turn.Service`. Most routes come from the generated strict server in `internal/apigen` (`server.gen.go`). For streaming replies, the server keeps one connection open and sends updates to the client as server-sent events (SSE).
 
-These operations stay hand-registered in `internal/server/routes.go`: `postSessionMessage`, `streamSessionEvents`, `streamRuntimeEvents`, `getSessionMedia`, `getMediaContent`, and `exportSkill`. The spec documents two error shapes, and both remain: `{error:{code,message}}` and `{"error":"string"}`.
+These operations stay hand-registered in `internal/server/routes.go`: `postSessionMessage`, `streamSessionEvents`, `streamRuntimeEvents`, `getSessionMedia`, `getMediaContent`, `exportSkill`, and `pullOllamaModel`. The spec documents two error shapes, and both remain: `{error:{code,message}}` and `{"error":"string"}`.
 
 ### Critical handler: POST message
 
@@ -219,30 +243,39 @@ These operations stay hand-registered in `internal/server/routes.go`: `postSessi
 handlePostMessage:
   1. Parse + validate JSON body
   2. Load session + workspace
-  3. runtime.RunnerFor(session)
-  4. runManager.Acquire(sessionID) — one active run
-  5. Persist user message (+ auto-title if first)
-  6. Set SSE headers (text/event-stream)
-  7. goroutine: runner.Run(ctx, turn, writeSSE)
-  8. Flush after each event
-  9. runManager.Release on completion
+  3. turns.Submit(...) — take the lease, build the runner, save the message
+  4. If the session is busy, answer 202 with status "queued"
+  5. Set SSE headers (text/event-stream)
+  6. Turn.Run(onEvent) — agent.RunHostedTurn runs the runner in a goroutine
+  7. writeSSE and flush after each event
+  8. The turn releases the lease, then sends done
 ```
 
-### RunManager
+The turn belongs to the server, so it keeps running if the client disconnects. Cancel it with `DELETE /api/v1/sessions/{id}/runs/current`. That calls `Cancel` on both the handoff service and `turn.Service`.
 
-`internal/server/run_manager.go` allows one in-flight run per session. **In-flight** means the run has started and has not finished. This stops tool results from mixing. It also protects the transcript if the user sends many messages quickly. Mixed results would damage the transcript.
+### Client token
 
-Cancel with `DELETE /api/v1/sessions/{id}/runs/current`. That calls `RunManager.Cancel`.
+Some API routes need a **client token** in the `Authorization: Bearer <token>` header. Without a valid token, they return `401`. This stops an agent that has `run_command` from calling those routes directly.
+
+`requiresClient` in `internal/server/auth.go` decides which routes are protected:
+
+- Every write under `/api/v1/personas`, `/settings`, `/gateways`, `/mcp`, and `/ollama`
+- Every route under `/api/v1/provider-auth`, including reads
+- A few listed routes, such as model lookups, backups, and memory and jobs settings
+
+Other routes, including chats and sessions, need no token. `openapi.yaml` marks each protected route with `clientToken`, and `TestOpenAPIMarksProtectedRoutes` fails if the two lists differ.
+
+`internal/clientauth` reads and checks the token. The desktop app creates a new token on each launch and passes it through `--client-token-fd`. A standalone `serve` keeps one in `~/.cometmind/.private/client-token`, and `cometmind token` prints it. You can also pass your own with `--client-token-stdin`. See [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md) for the limits of this protection.
 
 ### CORS
 
-**CORS** is a browser rule. It decides which sites may call the API. CometMind allows Vite dev origins, localhost, `app://`, `file://`, and an empty origin. **Vite** is the frontend dev server. An **origin** is the site address the browser checks. The empty origin is for the packaged app.
+Browsers use CORS rules to check whether a page can read a response from another origin. CometMind allows requests from the Vite development server, localhost, `app://`, and `file://`. It also accepts an empty origin for the packaged app.
 
 ## Tools
 
 ### Tool surfaces (`internal/tools/surface.go`)
 
-A tool **surface** is a capability policy. It is not a separate registry of chosen tool names. A **capability** is a kind of action the agent may take.
+A tool **surface** controls which actions an agent can take. It sets permissions by capability, such as reading files or running commands, rather than keeping a separate list of tool names.
 
 | Surface | Used by | Capabilities |
 |---------|---------|--------------|
@@ -250,30 +283,33 @@ A tool **surface** is a capability policy. It is not a separate registry of chos
 | `ResearchSurface` | In-process general subagent | Read, skills, and MCP |
 | `CodingSurface` | In-process coding subagent | Read, edit, run, skills, and MCP. No spawn or settings |
 
-**ACP** is the coding-harness feature. A **subagent** is a smaller agent started by the main agent. **In-process** means it runs inside CometMind, not as a separate program. A **harness** is an outside coding program.
+The main agent can start research and coding subagents inside the CometMind process. With ACP enabled, it can also delegate coding work to a separate program called a coding harness.
 
 ### Registry (`internal/tools/registry.go`)
 
-`internal/tools` is the registry. Families live in `fsops`, `web`, `media`, `jobs`, `mcp`, `memory`, `settings`, `subagent`, `skills`, and `inbox`, plus shared `toolkit` and `fs`. A family must not import the parent `tools` package. Each workspace root gets a registry from `newRegistryWithSurface`.
+For each workspace root, `newRegistryWithSurface` builds a registry in `internal/tools`. The tools are grouped into families in `fsops`, `web`, `media`, `jobs`, `mcp`, `memory`, `settings`, `subagent`, `skills`, `inbox`, `spaces`, and `interact`. They share `toolkit` and `fs`, but no family may import the parent `tools` package. `registry_add.go` adds the tools that each surface allows.
 
 | Family | Tools |
 |--------|-------|
-| FS / shell / web | `read_file`, `edit_file`, `write_file`, `list_dir`, `glob`, `grep`, `run_command`, `web_fetch`, `web_search` |
+| File system (FS) / shell commands / web | `read_file`, `edit_file`, `write_file`, `list_dir`, `glob`, `grep`, `run_command`, `web_fetch`, `web_search` |
 | Skills | `load_skill`, `read_skill_file`, `write_skill`, draft tools (`write_skill_draft`, …) |
 | Subagents / harness | `spawn_general_agent`, `wait_subagents`; `delegate_coding_task` when harness enabled |
-| Spaces | `search_space`, `read_space_session`, `handoff_space`, and `save_persona` when the caller is `orb` |
+| Spaces | `search_space`, `read_space_session`, `handoff_space` (only in turns that `serve` hosts), and `save_persona` in the main chats of every installed persona |
+| Interaction | `update_todos`, `ask_user`, and `render_artifact` for inline HTML previews |
 | MCP | `list_mcp_servers`, `reconnect_mcp_server`, `search_mcp_tools`, `use_mcp_tool`. Remote `mcp_{serverId}_{toolName}` tools are called through `use_mcp_tool`, not listed as native tools |
 | Jobs | `list_jobs`, `propose_job`, `create_job`, `claim_job`, `update_job`, `complete_job`, `release_job`, scheduled-job tools |
 | Memory | `recall_task_outcome`, `list_memories`, `search_memories`, `create_memory`, `update_memory`, `delete_memory` |
 | Settings | `list_settings`, `get_settings`, `patch_settings` (parent only; reject desktop keys) |
 
-**FS** means the file system. The **shell** runs terminal commands.
+File tools such as `read_file` and `write_file` expand the `@runtime` alias. The shell does not, so it could create a directory literally named `@runtime` in the workspace. To prevent this, `run_command` rejects commands containing `@runtime`.
 
-`@runtime` is a file-tool alias. `read_file`, `write_file`, and the other file tools expand it. `run_command` rejects any command that contains `@runtime`. The shell would otherwise create a literal `@runtime` directory in the workspace. Large command output is saved under `@runtime/tool-output` by the tool. Do not redirect to that alias. For an external program, pass `$HOME/.cometmind/agent-tmp`, `$HOME/.cometmind/tool-output`, or `$HOME/.cometmind/wiki`.
+The tool already saves large command output under `@runtime/tool-output`, so do not redirect output to that alias. When you call an external program, use `$HOME/.cometmind/agent-tmp`, `$HOME/.cometmind/tool-output`, or `$HOME/.cometmind/wiki`.
 
 ### Sandbox
 
-A **sandbox** limits where tools may act. `internal/tools/sandbox/pathcheck.go` blocks a path escape. A **path escape** is a file path that leaves the workspace root. Every file tool uses this check.
+Every file tool uses `internal/tools/sandbox/pathcheck.go` to block paths that lead outside the workspace root.
+
+`internal/paths` adds more protection. File tools cannot read the client token folder or the Codex and xAI session files. They also cannot write `cometmind.db`, `cometline-desktop.json`, or the old `personas/` folder.
 
 ### Tool interface
 
@@ -284,16 +320,20 @@ type Tool interface {
 }
 ```
 
-Register new tools in `registry.go`, in `init()` or `NewRegistry`.
+Register new tools in `registry_add.go`, which `NewRegistry` uses to fill the registry.
 
 ## Config and provider factory
 
 ### Config loading (`internal/config/config.go`)
 
-1. Read `~/.cometmind/cometline-settings.json`. If it is missing, write a minimal file from defaults first.
-2. Then apply `COMETMIND_*` environment variables over the file values.
+1. Read `~/.cometmind/cometline-settings.json`. If it is missing, `serve` writes the full default file; other commands write a minimal one.
+2. Override matching file settings with any `COMETMIND_*` environment variables set outside the program.
 
-An **environment variable** is a value set outside the program. These variables replace matching values from the file.
+### Runtime settings (`internal/runtimesettings`)
+
+`runtimesettings.Service` owns the settings file while CometMind runs. Clients change it through `PATCH /api/v1/settings`, and agents use `patch_settings`. The service handles one change at a time. It validates the result, writes the file, applies the change, and publishes `settings_changed`.
+
+Clients see `__REDACTED__` in place of saved secrets. Work that needs a real key, such as listing models in `internal/discovery`, runs inside CometMind.
 
 ### Provider factory (`internal/provider/factory.go`)
 
@@ -301,12 +341,10 @@ An **environment variable** is a value set outside the program. These variables 
 
 - Find the provider entry in settings.
 - For key-based methods, find the API key. The order is settings, then the environment, then provider-specific variables.
-- Connect the `codex` and `xai` subscription or session providers.
-- Build the concrete `cometsdk.Provider`.
+- Connect the `codex` and `xai` subscription or session providers. `internal/providerauth` handles their sign-in.
+- Build an instance of the selected provider that implements `cometsdk.Provider`.
 
-**Concrete** means the real provider type, not only an interface.
-
-For `opencode-go`, the factory chooses the wire protocol from models.dev metadata. A **wire protocol** is the exact HTTP message format. **Metadata** here is the model record from models.dev.
+For `opencode-go`, the factory reads the model's record on models.dev to choose the HTTP message format (wire protocol):
 
 - `@ai-sdk/openai` uses OpenAI Responses. That provider is `openairesponses`.
 - `@ai-sdk/anthropic` uses Anthropic Messages.
@@ -318,15 +356,17 @@ The shared Responses wire protocol lives in `comet-sdk/internal/responsesproto`.
 
 ## Event layer
 
-`internal/event/event.go` defines CometMind event types and their JSON format. This set is an **event union**. One JSON object is one of those event types. The runner translates comet-sdk events into these events. Then the server writes SSE frames. An SSE **frame** is one event message on that connection.
+The runner converts comet-sdk events into the runtime event types defined in `internal/event/event.go`. Each JSON object represents one of these types. Together they form an **event union**. The server sends each event as a separate message (frame) on the open SSE connection.
 
 Some events exist only in the runtime. They have no matching SDK event:
 
 - `turn_status`, `turn_recover`
 - `memory_injected`, `memory_updated`, `memory_compaction_completed`
 - `subagent_started`, `subagent_progress`, `subagent_finished`
+- `run_started`, `run_finished`, `queue_popped`
+- `personas_changed`, `settings_changed`
 
-This is a second translation layer. The split is intentional. The OpenAPI contract can differ a little from SDK internals. **OpenAPI** is the written description of the HTTP API.
+This extra translation step lets the HTTP API described in the OpenAPI specification differ from the SDK's internal event format.
 
 ## CLI commands
 
@@ -337,11 +377,10 @@ This is a second translation layer. The split is intentional. The OpenAPI contra
 | `go run . chat "hello"` | Quick test in the terminal |
 | `go run . session list` | List sessions |
 | `go run . gateway run --platform discord` | Start the Discord bot |
-| `go run . settings reload` | Ask running processes to reload safe settings in place |
+| `go run . settings reload` | Ask running processes to reload safe settings without restarting |
 | `go run . process status\|stop\|restart` | Inspect or control long-running CometMind processes |
 | `go run . model list\|set` | Inspect or change model defaults in settings |
-
-**In place** means the running process reloads settings. It does not exit and start again.
+| `go run . token` | Print the client token of a standalone `serve`. `token rotate` replaces it from the next start. |
 
 ## Testing
 
@@ -355,12 +394,11 @@ Server tests use `httptest` and a temporary SQLite database.
 
 ## Invariants checklist
 
-An **invariant** is a rule that must stay true.
-
-Before you change CometMind, check these:
+When you change CometMind, check that these rules still hold:
 
 - [ ] Sessions stay in one workspace and one persona. A list without `persona_id` must not mix spaces.
 - [ ] One run per session is enforced
+- [ ] Routes that change configuration need the client token, and secrets stay hidden from clients
 - [ ] `done` is always sent
 - [ ] Tool calls are saved before their results
 - [ ] `turn_status` and `done` keep UI progress and the end of the turn consistent

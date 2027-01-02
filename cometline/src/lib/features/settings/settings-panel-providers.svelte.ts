@@ -1,12 +1,10 @@
+import { providerAuth } from '#lib/provider-auth/sign-in.svelte.js';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { isFixedBuiltinProvider } from '#lib/features/settings/schema.js';
 import { mergeFetchedModels, withManualModel, withoutManualModel } from './settings-panel-models';
 import type { ProviderConfig, ProviderMethod } from '#lib/types.js';
-import type {
-	CodexAuthStatus,
-	SettingsPanelControllerDeps,
-	XaiAuthStatus
-} from './settings-panel-types';
+import type { SettingsController } from './settings-controller.svelte';
+import type { CodexAuthStatus, XaiAuthStatus } from './settings-panel-types';
 
 const DEFAULT_PROVIDER_IDS = new Set([
 	'anthropic',
@@ -19,13 +17,9 @@ const DEFAULT_PROVIDER_IDS = new Set([
 ]);
 
 export function createSettingsPanelProviders(
-	deps: Pick<
-		SettingsPanelControllerDeps,
-		| 'getDraft'
-		| 'setDraft'
-		| 'setSelectedProviderId'
-		| 'getSelectedProvider'
-		| 'settingsController'
+	settings: Pick<
+		SettingsController,
+		'draft' | 'selectedProviderId' | 'selectedProvider' | 'status'
 	>
 ) {
 	let codexAuthStatus = $state<CodexAuthStatus | undefined>();
@@ -36,8 +30,8 @@ export function createSettingsPanelProviders(
 	let startingXaiLogin = $state(false);
 
 	function updateProvider(providerId: string, patch: Partial<ProviderConfig>) {
-		const draft = deps.getDraft();
-		deps.setDraft({
+		const draft = settings.draft;
+		settings.draft = {
 			...draft,
 			providers: draft.providers.map((provider) => {
 				if (provider.id !== providerId) return provider;
@@ -57,17 +51,17 @@ export function createSettingsPanelProviders(
 					selectedModel: enabledModels[0] ?? patch.selectedModel ?? provider.selectedModel
 				};
 			})
-		});
+		};
 	}
 
 	function updateSelected(patch: Partial<ProviderConfig>) {
-		const selectedProvider = deps.getSelectedProvider();
+		const selectedProvider = settings.selectedProvider;
 		if (!selectedProvider) return;
 		updateProvider(selectedProvider.id, patch);
 	}
 
 	function setSelectedMethod(method: ProviderMethod) {
-		const selectedProvider = deps.getSelectedProvider();
+		const selectedProvider = settings.selectedProvider;
 		if (selectedProvider && isFixedBuiltinProvider(selectedProvider.id)) return;
 		if (method === 'opencode-go') {
 			updateSelected({
@@ -102,13 +96,13 @@ export function createSettingsPanelProviders(
 	}
 
 	function toggleProvider(providerId: string) {
-		const provider = deps.getDraft().providers.find((p) => p.id === providerId);
+		const provider = settings.draft.providers.find((p) => p.id === providerId);
 		if (!provider) return;
 		updateProvider(providerId, { enabled: !provider.enabled });
 	}
 
 	function toggleModel(model: string) {
-		const selectedProvider = deps.getSelectedProvider();
+		const selectedProvider = settings.selectedProvider;
 		if (!selectedProvider) return;
 		const nextEnabledModels = selectedProvider.enabledModels.includes(model)
 			? selectedProvider.enabledModels.filter((enabledModel) => enabledModel !== model)
@@ -120,53 +114,53 @@ export function createSettingsPanelProviders(
 	}
 
 	function addModel(model: string) {
-		const selectedProvider = deps.getSelectedProvider();
+		const selectedProvider = settings.selectedProvider;
 		const patch = selectedProvider && withManualModel(selectedProvider, model);
 		if (patch) updateSelected(patch);
 	}
 
 	function removeModel(model: string) {
-		const selectedProvider = deps.getSelectedProvider();
+		const selectedProvider = settings.selectedProvider;
 		const patch = selectedProvider && withoutManualModel(selectedProvider, model);
 		if (patch) updateSelected(patch);
 	}
 
 	async function fetchModels() {
-		const selectedProvider = deps.getSelectedProvider();
+		const selectedProvider = settings.selectedProvider;
 		if (!selectedProvider) return;
-		deps.settingsController.status = '';
+		settings.status = '';
 		try {
 			const fetched = await settingsStore.fetchModelsFor(selectedProvider);
-			const current = deps.getDraft().providers.find((p) => p.id === selectedProvider.id);
+			const current = settings.draft.providers.find((p) => p.id === selectedProvider.id);
 			if (!current) return;
 			const merged = mergeFetchedModels(current, fetched);
 			updateProvider(current.id, merged);
-			deps.settingsController.status = `Fetched ${fetched.length} model${fetched.length === 1 ? '' : 's'} for ${current.name}.`;
+			settings.status = `Fetched ${fetched.length} model${fetched.length === 1 ? '' : 's'} for ${current.name}.`;
 		} catch {
 			// The model section shows the failure from settingsStore.modelFetchStatus.
 		}
 	}
 
 	async function refreshCodexAuthStatus() {
-		if (!window.electronAPI?.getCodexAuthStatus || checkingCodexAuth) return;
+		if (checkingCodexAuth) return;
 		checkingCodexAuth = true;
 		try {
-			codexAuthStatus = await window.electronAPI.getCodexAuthStatus();
+			codexAuthStatus = await providerAuth.getCodexAuthStatus();
 		} finally {
 			checkingCodexAuth = false;
 		}
 	}
 
 	async function startCodexLogin() {
-		if (!window.electronAPI?.startCodexLogin || startingCodexLogin) return;
+		if (startingCodexLogin) return;
 		startingCodexLogin = true;
-		deps.settingsController.status = '';
+		settings.status = '';
 		try {
-			const result = await window.electronAPI.startCodexLogin();
-			deps.settingsController.status = result.message;
-			setTimeout(() => void refreshCodexAuthStatus(), 1500);
+			const result = await providerAuth.startCodexLogin();
+			settings.status = result.message;
+			await refreshCodexAuthStatus();
 		} catch (error) {
-			deps.settingsController.status =
+			settings.status =
 				error instanceof Error ? error.message : 'Failed to start Codex login.';
 		} finally {
 			startingCodexLogin = false;
@@ -174,23 +168,23 @@ export function createSettingsPanelProviders(
 	}
 
 	async function refreshXaiAuthStatus() {
-		if (!window.electronAPI?.getXaiAuthStatus || checkingXaiAuth) return;
+		if (checkingXaiAuth) return;
 		checkingXaiAuth = true;
 		try {
-			xaiAuthStatus = await window.electronAPI.getXaiAuthStatus();
+			xaiAuthStatus = await providerAuth.getXaiAuthStatus();
 		} finally {
 			checkingXaiAuth = false;
 		}
 	}
 
 	async function startXaiLogin() {
-		if (!window.electronAPI?.startXaiLogin || startingXaiLogin) return;
+		if (startingXaiLogin) return;
 		startingXaiLogin = true;
-		deps.settingsController.status = '';
+		settings.status = '';
 		try {
-			const result = await window.electronAPI.startXaiLogin();
-			deps.settingsController.status = result.message;
-			setTimeout(() => void refreshXaiAuthStatus(), 1500);
+			const result = await providerAuth.startXaiLogin();
+			settings.status = result.message;
+			await refreshXaiAuthStatus();
 		} catch (error) {
 			xaiAuthStatus = {
 				authenticated: false,
@@ -204,8 +198,8 @@ export function createSettingsPanelProviders(
 
 	function addProvider() {
 		const id = `provider-${Date.now()}`;
-		const draft = deps.getDraft();
-		deps.setDraft({
+		const draft = settings.draft;
+		settings.draft = {
 			...draft,
 			providers: [
 				...draft.providers,
@@ -221,13 +215,13 @@ export function createSettingsPanelProviders(
 					enabledModels: []
 				}
 			]
-		});
-		deps.setSelectedProviderId(id);
+		};
+		settings.selectedProviderId = id;
 	}
 
 	function removeProvider(providerId: string) {
 		if (DEFAULT_PROVIDER_IDS.has(providerId)) return;
-		const draft = deps.getDraft();
+		const draft = settings.draft;
 		const nextProviders = draft.providers.filter((p) => p.id !== providerId);
 		let nextDefaultProviderId = draft.defaultProviderId;
 		let nextDefaultModelId = draft.defaultModelId;
@@ -239,16 +233,22 @@ export function createSettingsPanelProviders(
 			nextDefaultProviderId = fallback?.id ?? '';
 			nextDefaultModelId = fallback?.enabledModels[0] ?? '';
 		}
-		deps.setDraft({
+		settings.draft = {
 			...draft,
 			providers: nextProviders,
 			defaultProviderId: nextDefaultProviderId,
 			defaultModelId: nextDefaultModelId
-		});
-		deps.setSelectedProviderId(nextProviders[0]?.id ?? '');
+		};
+		settings.selectedProviderId = nextProviders[0]?.id ?? '';
+	}
+
+	function refreshAuthStatus() {
+		void refreshCodexAuthStatus();
+		void refreshXaiAuthStatus();
 	}
 
 	return {
+		refreshAuthStatus,
 		get codexAuthStatus() {
 			return codexAuthStatus;
 		},
@@ -267,7 +267,6 @@ export function createSettingsPanelProviders(
 		get startingXaiLogin() {
 			return startingXaiLogin;
 		},
-		updateProvider,
 		updateSelected,
 		setSelectedMethod,
 		toggleProvider,

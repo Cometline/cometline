@@ -8,7 +8,7 @@ Cometline is a local-first AI companion with a native desktop chat UI and a powe
 
 ## Personas
 
-Orb is ready on first launch. Open **Settings → Appearance → Persona** to add Minako or Souma, or create a persona of your own. Switch spaces from the sidebar. Each persona has its own chats, memories, and SOUL prompt. The app icon stays Orb.
+Orb, Minako, and Souma are ready on first launch. The setup wizard lets you choose who to talk to first and give each teammate a job. Open **Settings → Personas** to edit them, add back a persona you removed, or create one of your own. Switch spaces from the sidebar. Each persona has its own chats, memories, and SOUL prompt. The app icon stays Orb.
 
 | Persona | Avatar | Style |
 | --- | :---: | --- |
@@ -227,7 +227,7 @@ Every project is a first-class workspace with its own boundary:
 
 Run private chat and memory embeddings through a user-installed [Ollama](https://ollama.com) daemon — Cometline does not bundle or silently install it:
 
-- Settings → Providers → **Ollama Local** (also available in the setup wizard)
+- Settings → Models → **Ollama Local** (also available in the setup wizard)
 - Health check against `http://127.0.0.1:11434`, catalog cards, and in-app model pull
 - Assign roles independently (chat/title vs memory embeddings); no silent fallback to cloud
 - Changing the embedding model triggers a cancellable re-embed job
@@ -250,7 +250,7 @@ CometMind: I'll handle this with native edit tools...
 
 ### Discord Bot
 
-Run CometMind as a Discord bot with the same agent runtime:
+Each persona can have its own Discord bot under **Settings → Personas → Agent**. `cometmind serve` starts and supervises those bots. You can also run a standalone bot with the same agent runtime:
 
 ```bash
 # Set your bot token
@@ -357,7 +357,7 @@ make check     # codegen freshness, Go tests, Svelte checks (what CI runs)
 
 ## Configuration
 
-Cometline and CometMind share settings in `~/.cometmind/cometline-settings.json`. Desktop UI state (appearance, shortcuts, persona) lives in `~/.cometmind/cometline-desktop.json`.
+CometMind owns runtime settings in `~/.cometmind/cometline-settings.json` and stores personas in its database. The app edits both through the CometMind API, which never returns saved API keys or tokens. Desktop UI state (appearance, shortcuts, the open space) lives in `~/.cometmind/cometline-desktop.json`.
 
 ```json
 {

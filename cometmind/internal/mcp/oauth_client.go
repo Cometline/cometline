@@ -3,9 +3,10 @@ package mcp
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 
 	"golang.org/x/oauth2"
 )
@@ -59,7 +60,7 @@ func loadOAuthClientInfo(serverID string) (*oauthClientInfo, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := os.ReadFile(path)
+	raw, err := paths.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
+import { rosterWith } from '#lib/personas/roster.test-helper.js';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/svelte';
-import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '#lib/types.js';
 
@@ -8,24 +8,36 @@ vi.mock('$app/state', () => ({ page: { params: {}, url: { pathname: '/' } } }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => `/${path}` }));
 vi.mock('$app/env', () => ({ browser: false }));
-const { previewSpace, switchSpace, sessions, listRecentWorkspaces, listWorkspaces } = vi.hoisted(
-	() => ({
-		sessions: [] as Session[],
-		previewSpace: vi.fn<(id: string) => Promise<void>>().mockResolvedValue(undefined),
-		switchSpace: vi.fn(async (id: string) => {
-			settingsStore.settings.app.personaId = id;
-			return true;
-		}),
-		listRecentWorkspaces: vi.fn(async () => [] as string[]),
-		listWorkspaces: vi.fn(
-			async () => [] as Array<{ id: string; path: string; session_count: number }>
-		)
-	})
-);
+const {
+	previewSpace,
+	switchSpace,
+	sessions,
+	listRecentWorkspaces,
+	listWorkspaces,
+	deleteWorkspace,
+	navigateToSession,
+	startNewChat
+} = vi.hoisted(() => ({
+	sessions: [] as Session[],
+	deleteWorkspace: vi.fn(async (_path: string) => {}),
+	navigateToSession: vi.fn(async (_session: Session) => {}),
+	startNewChat: vi.fn(async (_path?: string) => {}),
+	previewSpace: vi.fn<(id: string) => Promise<void>>().mockResolvedValue(undefined),
+	switchSpace: vi.fn(async (id: string) => {
+		settingsStore.settings.app.personaId = id;
+		return true;
+	}),
+	listRecentWorkspaces: vi.fn(async () => [] as string[]),
+	listWorkspaces: vi.fn(
+		async () => [] as Array<{ id: string; path: string; session_count: number }>
+	)
+}));
 vi.mock('#lib/client/cometmind.js', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('#lib/client/cometmind.js')>();
-	return { ...actual, listWorkspaces };
+	return { ...actual, listWorkspaces, deleteWorkspace };
 });
+vi.mock('#lib/actions/navigate-to-session.js', () => ({ navigateToSession }));
+vi.mock('#lib/actions/new-chat.js', () => ({ startNewChat, reportNewChatStartError: vi.fn() }));
 vi.mock('#lib/actions/switch-space.js', () => ({
 	activeSpaceId: () => settingsStore.settings.app.personaId,
 	spaceSessions: (id: string) => sessions.filter((item) => item.persona_id === id),
@@ -42,9 +54,7 @@ const footerLabels = ['Settings', 'Jobs', 'Skills', 'Gallery', 'Usage', 'Inbox']
 const custom = {
 	id: 'nova',
 	name: 'Nova',
-	avatarPath: '',
 	avatarToken: '✦',
-	soulPath: '/nova',
 	createdAt: 0
 };
 
@@ -64,7 +74,7 @@ afterEach(() => {
 	vi.clearAllMocks();
 	vi.unstubAllGlobals();
 	settingsStore.settings.app.personaId = 'orb';
-	settingsStore.settings.app.personas.custom = [];
+	settingsStore.settings.app.personas = rosterWith([]);
 	sessions.length = 0;
 	shellStore.resetWorkspacePaths();
 	for (const id of unreadSessionOutputStore.unreadSessionIds) unreadSessionOutputStore.remove(id);
@@ -72,7 +82,7 @@ afterEach(() => {
 
 describe('sidebar space picker', () => {
 	it('lists every space above the footer divider, with the active avatar selected', () => {
-		settingsStore.settings.app.personas.custom = [custom];
+		settingsStore.settings.app.personas = rosterWith([custom]);
 		const { container, getByRole, getAllByRole } = render(Sidebar, { collapsed: false });
 		const group = getByRole('radiogroup', { name: 'Spaces' });
 		const orb = getByRole('radio', { name: 'Orb', checked: true });
@@ -92,10 +102,10 @@ describe('sidebar space picker', () => {
 	});
 
 	it('moves between listed spaces with the keyboard and switches on click', async () => {
-		settingsStore.settings.app.personas.custom = [
+		settingsStore.settings.app.personas = rosterWith([
 			custom,
 			{ ...custom, id: 'souma', name: 'Souma' }
-		];
+		]);
 		sessions.push(session('n1', 'Stargazing', 'nova'));
 		const { getByRole, getByText } = render(Sidebar);
 		const orb = getByRole('radio', { name: 'Orb', checked: true });
@@ -113,7 +123,9 @@ describe('sidebar space picker', () => {
 	});
 
 	it('shows a notify dot on a space avatar when that space has an unread session', () => {
-		settingsStore.settings.app.personas.custom = [{ ...custom, id: 'souma', name: 'Souma' }];
+		settingsStore.settings.app.personas = rosterWith([
+			{ ...custom, id: 'souma', name: 'Souma' }
+		]);
 		sessions.push(session('s1', 'review', 'souma'));
 		unreadSessionOutputStore.rememberSessions(sessions);
 		unreadSessionOutputStore.markUnread('s1', 'souma');
@@ -144,84 +156,57 @@ function session(id: string, title: string, personaId: string): Session {
 	};
 }
 
-describe('sidebar workspace groups', () => {
-	it('does not load or show "/" while the placeholder path is still set', async () => {
+describe('sidebar sessions', () => {
+	beforeEach(() => {
 		vi.useRealTimers();
-		shellStore.resetWorkspacePaths();
-		listRecentWorkspaces.mockResolvedValue(['/keep']);
-
-		const { queryByTitle, queryByRole } = render(Sidebar);
-		await tick();
-		await Promise.resolve();
-
-		expect(listRecentWorkspaces).not.toHaveBeenCalled();
-		expect(queryByTitle('/')).toBeNull();
-		expect(queryByRole('button', { name: 'Delete workspace /' })).toBeNull();
-
-		shellStore.initializeDefaultWorkspace('/Users/me/cometline');
-		await waitFor(() => {
-			expect(listRecentWorkspaces).toHaveBeenCalled();
-		});
-		await tick();
-
-		expect(queryByTitle('/')).toBeNull();
-		expect(queryByTitle('/Users/me/cometline')).toBeTruthy();
+		HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+			this.open = true;
+		};
+		HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+			this.open = false;
+		};
 	});
 
-	it('shows a manually added "/" workspace after the real path arrives', async () => {
-		vi.useRealTimers();
-		shellStore.resetWorkspacePaths();
-		listRecentWorkspaces.mockResolvedValue(['/', '/Users/me/cometline']);
-		listWorkspaces.mockResolvedValue([{ id: 'root', path: '/', session_count: 0 }]);
+	it('renders sessions and wires search, collapse and navigation', async () => {
+		const morning = session('m1', 'morning', 'orb');
+		sessions.push(morning, session('m2', 'evening', 'orb'));
+		const { getByRole, getByText, getByTitle, queryByText } = render(Sidebar);
 
-		const { queryByTitle } = render(Sidebar);
-		await tick();
-		expect(queryByTitle('/')).toBeNull();
+		await fireEvent.click(getByText('morning'));
+		expect(navigateToSession).toHaveBeenCalledWith(morning);
+		await fireEvent.click(getByRole('button', { name: 'New chat' }));
+		expect(startNewChat).toHaveBeenLastCalledWith(undefined);
+		await fireEvent.click(getByRole('button', { name: 'New chat in repo' }));
+		expect(startNewChat).toHaveBeenLastCalledWith('/repo');
 
-		shellStore.initializeDefaultWorkspace('/Users/me/cometline');
-		await waitFor(() => {
-			expect(queryByTitle('/')).toBeTruthy();
-		});
-		expect(queryByTitle('/Users/me/cometline')).toBeTruthy();
+		await fireEvent.input(getByRole('searchbox'), { target: { value: 'morn' } });
+		expect(queryByText('evening')).toBeNull();
+
+		await fireEvent.input(getByRole('searchbox'), { target: { value: '' } });
+		await fireEvent.click(getByTitle('/repo'));
+		expect(getByTitle('/repo').getAttribute('aria-expanded')).toBe('false');
 	});
 
-	it('loads and shows "/" when the delivered workspace path is "/"', async () => {
-		vi.useRealTimers();
-		shellStore.resetWorkspacePaths();
-		listRecentWorkspaces.mockResolvedValue(['/keep']);
-		listWorkspaces.mockResolvedValue([
-			{ id: 'keep', path: '/keep', session_count: 0 },
-			{ id: 'root', path: '/', session_count: 0 }
-		]);
-
-		const { queryByTitle } = render(Sidebar);
-		await tick();
-		expect(listRecentWorkspaces).not.toHaveBeenCalled();
-		expect(queryByTitle('/')).toBeNull();
-
-		shellStore.initializeDefaultWorkspace('/');
-		await waitFor(() => {
-			expect(listRecentWorkspaces).toHaveBeenCalled();
-			expect(queryByTitle('/keep')).toBeTruthy();
-			expect(queryByTitle('/')).toBeTruthy();
-		});
+	it('opens the context menu and rename dialog', async () => {
+		sessions.push(session('m1', 'morning', 'orb'));
+		const { getByRole, getByText } = render(Sidebar);
+		await fireEvent.contextMenu(getByText('morning'));
+		await fireEvent.click(getByRole('menuitem', { name: 'Rename' }));
+		expect(getByRole('textbox', { name: 'Rename session' })).toHaveValue('morning');
 	});
 
-	it('shows the "/" group after switching to "/" with no session open', async () => {
-		vi.useRealTimers();
-		shellStore.initializeDefaultWorkspace('/Users/me/cometline');
-		listRecentWorkspaces.mockResolvedValue(['/Users/me/cometline']);
+	it('removes an empty workspace through the confirmation dialog', async () => {
+		shellStore.initializeDefaultWorkspace('/repo');
+		listRecentWorkspaces.mockResolvedValue(['/empty']);
+		const { container, findByRole, getByRole, queryByTitle } = render(Sidebar);
 
-		const { queryByTitle } = render(Sidebar);
-		await waitFor(() => {
-			expect(queryByTitle('/Users/me/cometline')).toBeTruthy();
-		});
-		expect(queryByTitle('/')).toBeNull();
+		await fireEvent.click(await findByRole('button', { name: 'Delete workspace empty' }));
+		expect(deleteWorkspace).not.toHaveBeenCalled();
+		expect(container.querySelector('aside')?.classList.contains('modal-open')).toBe(true);
 
-		shellStore.commitActiveWorkspace('/');
-		await tick();
-
-		expect(queryByTitle('/')).toBeTruthy();
+		await fireEvent.click(getByRole('button', { name: 'Remove' }));
+		expect(deleteWorkspace).toHaveBeenCalledWith('/empty');
+		await waitFor(() => expect(queryByTitle('/empty')).toBeNull());
 	});
 });
 
@@ -243,7 +228,9 @@ describe('sidebar spaces', () => {
 	});
 
 	it('shows the next space shortcut on the neighbor avatar', async () => {
-		settingsStore.settings.app.personas.custom = [{ ...custom, id: 'souma', name: 'Souma' }];
+		settingsStore.settings.app.personas = rosterWith([
+			{ ...custom, id: 'souma', name: 'Souma' }
+		]);
 		sessions.push(session('m1', 'morning', 'orb'), session('s1', 'review', 'souma'));
 		const { getByRole } = render(Sidebar);
 		const souma = getByRole('radio', { name: 'Souma' });

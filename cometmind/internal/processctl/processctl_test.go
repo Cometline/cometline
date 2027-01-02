@@ -259,3 +259,17 @@ func TestClaimExclusiveStopsOtherRunningProcess(t *testing.T) {
 		t.Fatalf("claimed pid = %d, want %d", state.Metadata.PID, os.Getpid())
 	}
 }
+
+func TestClaimExclusiveAcceptsPersonaGateway(t *testing.T) {
+	t.Setenv("COMETMIND_DATA_DIR", t.TempDir())
+	mode := PersonaGatewayMode("nova-2")
+	if err := ClaimExclusive(mode, time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := ReadState(mode); err != nil || !state.Running {
+		t.Fatalf("state = %+v, %v", state, err)
+	}
+	if err := ClaimExclusive(PersonaGatewayMode("../x"), time.Second); err == nil {
+		t.Fatal("accepted an unsafe persona mode")
+	}
+}
