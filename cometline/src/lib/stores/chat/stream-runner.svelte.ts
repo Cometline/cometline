@@ -5,13 +5,10 @@ import {
 	streamMessage,
 	streamSessionEvents
 } from '#lib/client/cometmind.js';
-import type { ChatItem } from '#lib/types.js';
-import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
-import { contextCompactionStore } from '#lib/features/chat/context-compaction.svelte.js';
+import type { ChatItem, ChatTurnPayload } from '#lib/types.js';
 import { messageContextRefsFromWebContexts } from '#lib/features/chat/message-context.js';
 import { sessionStore } from '#lib/stores/session.svelte.js';
 import { localID } from '#lib/stores/chat-transcript.js';
-import { notifyQueuedTurn } from '#lib/actions/queue-popped.js';
 import type { SessionStream } from '#lib/stores/chat-stream-types.js';
 import {
 	isAbortError,
@@ -25,13 +22,15 @@ import type { SessionCache } from './session-cache.svelte';
 import type { SessionBinding } from './session-binding.svelte';
 import type { TranscriptLoader } from './transcript-loader.svelte';
 import type { RunOutcome, TurnEvents } from './turn-events.svelte';
+import { toPostMessageRequest, type ServerQueueEvents } from './turn-queue.svelte';
 
 export function createStreamRunner(
 	state: ChatState,
 	cache: SessionCache,
 	binding: SessionBinding,
 	loader: TranscriptLoader,
-	turns: TurnEvents
+	turns: TurnEvents,
+	serverQueue: ServerQueueEvents
 ) {
 	const { applyEventToSession, ensureVisibleTurnFeedback, settleRunFeedback } = turns;
 
@@ -88,18 +87,7 @@ export function createStreamRunner(
 		try {
 			for await (const event of streamMessage(
 				nextSessionID,
-				{
-					text,
-					display_text: payload.displayText,
-					images: images?.map((image) => ({
-						media_type: image.media_type,
-						data: image.data
-					})),
-					file_paths: payload.filePaths,
-					web_contexts: payload.webContexts,
-					reasoning_effort: payload.reasoningEffort,
-					agent_mode: payload.agentMode
-				},
+				toPostMessageRequest(payload),
 				handle.abort.signal
 			)) {
 				const current = state.streamHandles.get(nextSessionID);
@@ -129,7 +117,7 @@ export function createStreamRunner(
 				queuedInstead = true;
 				rollbackOptimisticSend(cache, nextSessionID, displayText);
 				if (err.id && err.status !== 'duplicate')
-					notifyQueuedTurn(nextSessionID, err.id, payload);
+					serverQueue.admitted(nextSessionID, err.id, payload);
 				cache.abandonStreaming(nextSessionID);
 				await loader.refreshTranscript(nextSessionID);
 				await resumeRun(nextSessionID);
@@ -278,18 +266,13 @@ export function createStreamRunner(
 		}
 	}
 
-	async function cancel(targetSessionID?: string) {
+	async function cancel(targetSessionID?: string, force = false) {
 		const id = targetSessionID ?? state.sessionID;
 		if (!id) return;
 		const handle = state.streamHandles.get(id);
 		const running =
 			sessionStore.sessions.find((session) => session.id === id)?.running ?? false;
-		if (
-			!handle &&
-			!cache.isStreamingFor(id) &&
-			!running &&
-			!contextCompactionStore.isCompacting(id)
-		) {
+		if (!handle && !cache.isStreamingFor(id) && !running && !force) {
 			return;
 		}
 
@@ -316,6 +299,8 @@ export function createStreamRunner(
 
 	return { send, resumeRun, cancel, cancelSubagent };
 }
+
+export type StreamRunner = ReturnType<typeof createStreamRunner>;
 
 function rollbackOptimisticSend(cache: SessionCache, sessionID: string, displayText: string) {
 	const items = cache.getCachedItems(sessionID).slice();

@@ -5,16 +5,20 @@ import { playErrorSound, playResponseCompleteSound } from '#lib/sound/response-c
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { unreadSessionOutputStore } from '#lib/stores/unread-session-output.svelte.js';
 import { localID } from '#lib/stores/chat-transcript.js';
-import { notifyQueuePopped, queuedPayload } from '#lib/actions/queue-popped.js';
 import { messageContextRefsFromWebContexts } from '#lib/features/chat/message-context.js';
 import type { StreamCtx } from '#lib/stores/chat-stream-types.js';
 import { reconcileStreamCtx, turnHasVisibleContent } from './chat-turn';
 import type { ChatState } from './chat-state.svelte';
 import type { SessionCache } from './session-cache.svelte';
+import type { ServerQueueEvents } from './turn-queue.svelte';
 
 export type RunOutcome = 'success' | 'abort' | 'error';
 
-export function createTurnEvents(state: ChatState, cache: SessionCache) {
+export function createTurnEvents(
+	state: ChatState,
+	cache: SessionCache,
+	serverQueue: ServerQueueEvents
+) {
 	function addUserToSession(
 		targetSessionID: string,
 		text: string,
@@ -43,6 +47,15 @@ export function createTurnEvents(state: ChatState, cache: SessionCache) {
 		contexts?: MessageContextRef[]
 	) {
 		return addUserToSession(targetSessionID, text, images, false, contexts);
+	}
+
+	function removeUserFromSession(targetSessionID: string, id: string) {
+		const current = cache.getCachedItems(targetSessionID);
+		if (!current.some((item) => item.id === id)) return;
+		cache.writeSessionItems(
+			targetSessionID,
+			current.filter((item) => item.id !== id)
+		);
 	}
 
 	function revealStagedUserForSession(targetSessionID: string) {
@@ -74,7 +87,7 @@ export function createTurnEvents(state: ChatState, cache: SessionCache) {
 		}
 		const poppedPayload =
 			event.type === 'queue_popped' && event.source === 'user' && event.id
-				? queuedPayload(targetSessionID, event.id)
+				? serverQueue.popped(targetSessionID, event.id)
 				: undefined;
 		if (cache.isStreamingFor(targetSessionID)) {
 			reconcileStreamCtx(cache.getCachedItems(targetSessionID), ctx);
@@ -107,9 +120,6 @@ export function createTurnEvents(state: ChatState, cache: SessionCache) {
 					...(contexts.length ? { contexts } : {})
 				};
 			}
-		}
-		if (event.type === 'queue_popped' && event.source === 'user' && event.id) {
-			notifyQueuePopped(targetSessionID, event.id);
 		}
 		ctx.assistant.current = reduced.assistant;
 		ctx.reasoning.current = reduced.reasoning;
@@ -195,6 +205,7 @@ export function createTurnEvents(state: ChatState, cache: SessionCache) {
 	return {
 		addUserToSession,
 		stageUserForSession,
+		removeUserFromSession,
 		revealStagedUserForSession,
 		applyEventToSession,
 		ensureVisibleTurnFeedback,

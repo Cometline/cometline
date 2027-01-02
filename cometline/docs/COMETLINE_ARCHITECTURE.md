@@ -184,7 +184,7 @@ Cometline desktop must not:
 ### Chat flow
 
 1. Sending from `/` creates a session, queues the first user message, and navigates to `/session/[id]`.
-2. `ChatView` consumes the pending message through the turn queue and `startChat`.
+2. `ChatView` activates the session and `sessionTurns` sends the pending message.
 3. First turn plays a flight animation before revealing the real user bubble and starting the SSE stream.
 4. Subsequent turns stream immediately; the composer supports queuing while a turn is active.
 

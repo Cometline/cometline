@@ -1,13 +1,10 @@
 package config
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"strings"
-
-	"github.com/Cometline/cometline/cometmind/internal/paths"
 )
 
 // SystemPromptPathForSpace reads only Electron's resolved paths, never the
@@ -16,22 +13,15 @@ func (c *Config) SystemPromptPathForSpace(personaID string) (string, error) {
 	if override := strings.TrimSpace(os.Getenv("COMETMIND_SYSTEM_PROMPT_PATH")); override != "" {
 		return override, nil
 	}
-	path, err := paths.DesktopSettingsPath()
-	if err != nil {
-		return "", err
-	}
-	raw, err := os.ReadFile(path)
+	desktop, err := readDesktopPersonas()
 	if errors.Is(err, os.ErrNotExist) {
 		return c.SystemPromptPath, nil
 	}
+	if errors.Is(err, errDecodeDesktopPersonas) {
+		return "", fmt.Errorf("decode persona prompt paths: %w", err)
+	}
 	if err != nil {
 		return "", fmt.Errorf("read persona prompt paths: %w", err)
-	}
-	var desktop struct {
-		Paths map[string]string `json:"systemPromptPaths"`
-	}
-	if err := json.Unmarshal(raw, &desktop); err != nil {
-		return "", fmt.Errorf("decode persona prompt paths: %w", err)
 	}
 	if desktop.Paths == nil {
 		return c.SystemPromptPath, nil
@@ -57,26 +47,8 @@ type Person struct {
 // People lists builtin and custom personas with display names from desktop settings.
 func People() []Person {
 	people := []Person{{ID: "orb", Name: "Orb", Job: "Keeps the roster, and hands work out only when another job matches"}}
-	path, err := paths.DesktopSettingsPath()
+	desktop, err := readDesktopPersonas()
 	if err != nil {
-		return people
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return people
-	}
-	var desktop struct {
-		App struct {
-			Personas struct {
-				Custom []struct {
-					ID   string `json:"id"`
-					Name string `json:"name"`
-					Job  string `json:"job"`
-				} `json:"custom"`
-			} `json:"personas"`
-		} `json:"app"`
-	}
-	if json.Unmarshal(raw, &desktop) != nil {
 		return people
 	}
 	index := map[string]int{"orb": 0}

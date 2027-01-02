@@ -1,13 +1,12 @@
-import { contextCompactionStore } from '#lib/features/chat/context-compaction.svelte.js';
 import { connectionState } from '#lib/stores/runtime.svelte.js';
 import { shellStore } from '#lib/stores/shell.svelte.js';
-import { chatStore } from '#lib/stores/chat.svelte.js';
+import { chatStore, sessionTurns } from '#lib/stores/chat.svelte.js';
 import { sessionStore } from '#lib/stores/session.svelte.js';
 import { modelStore, type ModelOption } from '#lib/stores/model.svelte.js';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { updateSession } from '#lib/client/cometmind.js';
 import { matchesStopShortcut } from '#lib/features/composer/stop-shortcut.js';
-import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+import type { ChatTurnPayload } from '#lib/types.js';
 
 export function createChatViewController(deps: {
 	getSessionId: () => string;
@@ -16,8 +15,6 @@ export function createChatViewController(deps: {
 	getFirstTurnFlightDone: () => boolean;
 	getAwaitingFirstAssistant: () => boolean;
 	getForceDocked?: () => boolean;
-	enqueue: (payload: ChatTurnPayload | string) => void | Promise<void>;
-	cancelTurn: () => void;
 }) {
 	const canSend = $derived(connectionState.status === 'ready');
 
@@ -34,19 +31,14 @@ export function createChatViewController(deps: {
 
 	function submit(payload: ChatTurnPayload | string) {
 		if (!canSend) return;
-		void deps.enqueue(payload);
+		void sessionTurns.submit(deps.getSessionId(), payload);
 	}
 
 	function stop() {
-		deps.cancelTurn();
+		sessionTurns.cancel(deps.getSessionId());
 	}
 
-	const sessionRunActive = $derived(
-		chatStore.isStreamingFor(deps.getSessionId()) ||
-			contextCompactionStore.isCompacting(deps.getSessionId()) ||
-			(sessionStore.sessions.find((session) => session.id === deps.getSessionId())?.running ??
-				false)
-	);
+	const sessionRunActive = $derived(sessionTurns.isBusy(deps.getSessionId()));
 
 	function syncSessionFromStore() {
 		const sessionId = deps.getSessionId();

@@ -128,11 +128,13 @@ CREATE TABLE gateway_sessions (
     cometmind_session_id TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
     workspace_id         TEXT NOT NULL REFERENCES workspaces (id),
     last_active_at       INTEGER NOT NULL DEFAULT (unixepoch ('now', 'subsec') * 1000),
+    persona_id           TEXT NOT NULL DEFAULT 'minako',
     UNIQUE (
         platform,
         platform_user_id,
         platform_channel_id,
-        thread_id
+        thread_id,
+        persona_id
     )
 );
 

@@ -8,13 +8,23 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
 )
 
-// DiscordJobNotifier delivers job lifecycle messages to Discord channels.
+// DiscordJobNotifier delivers one persona's job lifecycle messages to Discord channels.
 type DiscordJobNotifier struct {
-	Reply func(context.Context, OutboundMessage) error
+	// PersonaID is the owner whose jobs are reported. Empty means the default
+	// persona, matching Router.PersonaID.
+	PersonaID string
+	Reply     func(context.Context, OutboundMessage) error
+}
+
+func jobOwner(personaID string) string {
+	if personaID = strings.TrimSpace(personaID); personaID == "" {
+		return "minako"
+	}
+	return personaID
 }
 
 func (n DiscordJobNotifier) OnJobEvent(ctx context.Context, job jobs.Job, action, detail string) {
-	if n.Reply == nil || job.SourceChannelID == "" {
+	if n.Reply == nil || job.SourceChannelID == "" || jobOwner(job.PersonaID) != jobOwner(n.PersonaID) {
 		return
 	}
 	var text string

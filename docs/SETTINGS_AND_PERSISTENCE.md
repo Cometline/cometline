@@ -36,6 +36,7 @@ Rule:
 
 - CometMind no longer reads `config.toml`. Do not write docs or features that assume it.
 - Do not teach agents to edit `cometline-desktop.json` by hand or via tools.
+- `cometline/electron/src/domains/personas.ts` is the only writer of persona state (profiles, preferences, selection, SOUL review). Each write broadcasts and keeps the per-persona Discord gateways in step. `save_persona` leaves a change request in `~/.cometmind/personas/.requests/` and waits for Electron to apply it.
 
 ## Persistence Categories
 

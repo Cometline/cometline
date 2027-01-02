@@ -22,7 +22,7 @@
 	import { memoryToastStore } from '#lib/stores/memory-toasts.svelte.js';
 	import { inboxStore } from '#lib/stores/inbox.svelte.js';
 	import { skillDraftsStore } from '#lib/stores/skill-drafts.svelte.js';
-	import { refreshOrbSoulProposalPending } from '#lib/features/settings/orb-soul-proposal-client.svelte.js';
+	import { watchSoulReviews } from '#lib/features/settings/soul-reviews.svelte.js';
 	import { skillUpdatesStore } from '#lib/stores/skill-updates.svelte.js';
 	import { startJobNotificationPoller } from '#lib/features/jobs/job-notifications.js';
 	import {
@@ -42,7 +42,7 @@
 		applyWorkspaceChange,
 		refreshWorkspace
 	} from '#lib/features/workspace/workspace-change.svelte.js';
-	import { chatStore } from '#lib/stores/chat.svelte.js';
+	import { chatStore, sessionTurns } from '#lib/stores/chat.svelte.js';
 	import {
 		applySessionRuntimeEvent,
 		reconcileActiveSession
@@ -75,6 +75,8 @@
 			resumeRun: chatStore.resumeRun,
 			refreshSession: getSession,
 			updateSession: sessionStore.updateSession,
+			notePopped: sessionTurns.notePopped,
+			ownsCompaction: sessionTurns.ownsCompaction,
 			isStreamingFor: chatStore.isStreamingFor,
 			hasLocalStream: chatStore.hasLocalStream,
 			consumeLocalRunSettled: chatStore.consumeLocalRunSettled
@@ -197,15 +199,9 @@
 		const refreshOnFocus = () => {
 			if (isMiniRoute || isSettingsRoute) return;
 			refreshWorkspace(shellStore.workspacePath);
-			void refreshOrbSoulProposalPending();
 		};
 		window.addEventListener('focus', refreshOnFocus);
-		const stopOrbSoulProposalChanged = window.electronAPI?.onOrbSoulProposalChanged?.(() => {
-			void refreshOrbSoulProposalPending();
-		});
-		if (!isMiniRoute && !isSettingsRoute) {
-			void refreshOrbSoulProposalPending();
-		}
+		const stopSoulReviews = isMiniRoute || isSettingsRoute ? undefined : watchSoulReviews();
 		void settingsStore.load().then(() => {
 			foreground.id = settingsStore.settings.app.personaId;
 			settingsLoaded = true;
@@ -230,7 +226,7 @@
 			unsubscribeSettingsChanged?.();
 			unsubscribePersonaAvatar?.();
 			unsubscribeWorkspaceChanged?.();
-			stopOrbSoulProposalChanged?.();
+			stopSoulReviews?.();
 			window.removeEventListener('focus', refreshOnFocus);
 		};
 	});

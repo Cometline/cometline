@@ -1,4 +1,4 @@
-import type { WebContext } from '#lib/actions/start-chat.js';
+import type { WebContext } from '#lib/types.js';
 
 const MAX_CONTEXT_TITLE_CHARS = 500;
 
