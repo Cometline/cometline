@@ -8,9 +8,9 @@ import (
 
 	"github.com/Cometline/cometline/cometmind/internal/db"
 	"github.com/Cometline/cometline/cometmind/internal/event"
+	"github.com/Cometline/cometline/cometmind/internal/hiddenchild"
 	"github.com/Cometline/cometline/cometmind/internal/inbox"
 	"github.com/Cometline/cometline/cometmind/internal/logging"
-	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/skillcurator"
 	"github.com/Cometline/cometline/cometmind/internal/skills"
 	"github.com/Cometline/cometline/cometmind/internal/tools"
@@ -148,25 +148,25 @@ func (r *Runtime) runCuratorMerge(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer func() { _ = r.Sessions.DeleteSession(ctx, parent.ID) }()
-	child, err := r.Sessions.NewChildSession(ctx, parent, "skill curator merge", skillCuratorKind)
+	defer func() { _ = r.Sessions.DeleteSession(context.WithoutCancel(ctx), parent.ID) }()
+	result, err := r.hiddenChildren().Run(ctx, hiddenchild.Spec{
+		Parent:       parent,
+		Purpose:      "skill curator merge",
+		Kind:         skillCuratorKind,
+		ProviderID:   providerID,
+		ModelID:      modelID,
+		Prompt:       curatorMergePrompt(live),
+		SystemPrompt: curatorMergeSystemPrompt(),
+		Registry:     tools.NewCuratorMergeRegistry(workspaces[0].Path, nil),
+		MaxSteps:     8,
+	})
 	if err != nil {
 		return err
 	}
-	defer func() { _ = r.Sessions.DeleteSession(ctx, child.ID) }()
-	child, err = r.Sessions.UpdateSessionModel(ctx, child.ID, modelID, providerID)
-	if err != nil {
-		return err
+	if result.RunErr != nil {
+		return result.RunErr
 	}
-	prompt := curatorMergePrompt(live)
-	if _, err := r.Sessions.AppendUserMessage(ctx, child.ID, prompt); err != nil {
-		return err
-	}
-	registry := tools.NewCuratorMergeRegistry(workspaces[0].Path, nil)
-	if err := r.runHiddenChild(ctx, child, registry, 8, curatorMergeSystemPrompt()); err != nil {
-		return err
-	}
-	target, absorbed, wrote := readMergeReport(ctx, r.Sessions, child.ID)
+	target, absorbed, wrote := readMergeReport(result.Calls)
 	sources := skillcurator.MergeSources(target, absorbed, wrote, pinned)
 	for _, name := range sources {
 		if err := skills.ArchiveManagedSkill(name); err != nil {
@@ -208,14 +208,10 @@ func skillPath(name string) string {
 	return root + "/" + name
 }
 
-func readMergeReport(ctx context.Context, sessions *session.Service, childID string) (target string, absorbed []string, wrote bool) {
-	calls, err := sessions.ListToolCallsForSession(ctx, childID)
-	if err != nil {
-		return "", nil, false
-	}
+func readMergeReport(calls []hiddenchild.Call) (target string, absorbed []string, wrote bool) {
 	var written string
 	for _, call := range calls {
-		switch call.ToolName {
+		switch call.Tool {
 		case "report_merged_skills":
 			var in struct {
 				Target   string   `json:"target"`
