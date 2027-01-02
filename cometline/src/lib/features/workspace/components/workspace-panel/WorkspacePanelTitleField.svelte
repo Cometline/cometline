@@ -25,6 +25,19 @@
 			}}
 			onClose={(id) => void panel.closeFileTab(id)}
 		/>
+	{:else if view.showArtifact && view.artifactId}
+		<PanelTabStrip
+			tabs={view.artifacts.map((artifact) => artifact.id)}
+			activeId={view.artifactId}
+			ariaLabel="Open artifacts"
+			labelFor={view.artifactTitle}
+			titleFor={view.artifactTitle}
+			onActivate={(id) => {
+				shellStore.activateArtifactTabForActive(id);
+				panel.applyOwnedFocus();
+			}}
+			onClose={panel.closeArtifactTab}
+		/>
 	{:else if view.showGitDiff && view.panelGitDiffPath}
 		<span class="page-title">Diff</span>
 		<span class="file-path-display" title={view.panelGitDiffPath}>{view.panelGitDiffPath}</span>

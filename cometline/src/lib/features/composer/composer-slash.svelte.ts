@@ -171,6 +171,7 @@ export function createComposerSlashController(deps: {
 		try {
 			await clearSession(sessionId);
 			chatStore.resetTranscript(sessionId);
+			shellStore.clearArtifactsForSession(sessionId);
 			shellStore.centerComposer();
 			deps.onTranscriptCleared?.();
 			deps.getInput()?.clear();

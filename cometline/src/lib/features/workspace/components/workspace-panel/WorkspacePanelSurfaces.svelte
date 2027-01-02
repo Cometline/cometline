@@ -1,5 +1,6 @@
 <script lang="ts">
 	import FileTreeBrowser from '#lib/features/workspace/components/FileTreeBrowser.svelte';
+	import WorkspaceArtifactSurface from '#lib/features/workspace/components/WorkspaceArtifactSurface.svelte';
 	import WorkspaceFileSurface from '#lib/features/workspace/components/WorkspaceFileSurface.svelte';
 	import GitChangesBrowser from '#lib/features/workspace/components/GitChangesBrowser.svelte';
 	import GitDiffView from '#lib/features/workspace/components/GitDiffView.svelte';
@@ -70,6 +71,23 @@
 			/>
 		</WorkspacePanelLayer>
 	{/if}
+	{#each view.artifacts as artifact (artifact.key)}
+		{@const active = view.showArtifact && artifact.id === view.artifactId}
+		<WorkspacePanelLayer variant="content" {active}>
+			{#key panel.artifactRevision(artifact.key)}
+				<WorkspaceArtifactSurface
+					title={artifact.title}
+					html={artifact.html}
+					onFocus={() => {
+						if (active) shellStore.setFocusedPane('web');
+					}}
+					onShortcut={(event) => {
+						if (active) panel.onArtifactShortcut(event);
+					}}
+				/>
+			{/key}
+		</WorkspacePanelLayer>
+	{/each}
 {/if}
 {#each view.webTabs as tab (tab.key)}
 	{@const active = view.panelOpen && view.showWebview && tab.key === view.activeWebTabKey}

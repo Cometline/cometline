@@ -139,3 +139,15 @@ it('keeps the inline height while expanded', async () => {
 		Object.assign(proto, { show, showModal, close });
 	}
 });
+
+it('offers the workspace panel only when one is available', async () => {
+	const alone = render(InlineArtifact, { props });
+	expect(alone.queryByRole('button', { name: 'Open in workspace panel' })).toBeNull();
+	expect(alone.getByRole('button', { name: 'Expand preview' })).toBeTruthy();
+	alone.unmount();
+
+	const onOpenInPanel = vi.fn();
+	const { getByRole } = render(InlineArtifact, { props: { ...props, onOpenInPanel } });
+	await fireEvent.click(getByRole('button', { name: 'Open in workspace panel' }));
+	expect(onOpenInPanel).toHaveBeenCalledOnce();
+});

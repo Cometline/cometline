@@ -65,7 +65,7 @@ The renderer is no longer only the chat route. Current first-class routes are:
 | `/settings`                      | Direct settings route outside `AppShell`  |
 | `/mini` and `/mini/session/[id]` | Compact mini-window chat                  |
 
-Shared shell state is exposed through the `shellStore` facade in [`shell.svelte.ts`](../src/lib/stores/shell.svelte.ts). The facade re-exports the same API while the implementation lives in `src/lib/stores/shell/*.svelte.ts` (chrome, file tree, file preview, focus, panel history, panel navigation, terminal, web context, web tabs, and workspace panel). Route-local state should stay in route components or feature controllers.
+Shared shell state is exposed through the `shellStore` facade in [`shell.svelte.ts`](../src/lib/stores/shell.svelte.ts). The facade re-exports the same API while the implementation lives in `src/lib/stores/shell/*.svelte.ts` (chrome, file tree, file preview, focus, panel history, panel navigation, terminal, web context, web tabs, artifact tabs, and workspace panel). Route-local state should stay in route components or feature controllers.
 
 ## Workspace Panel Pattern
 
@@ -77,6 +77,7 @@ The workspace panel is a session-scoped shell feature, not a route. Keep transit
 - `WorkspaceFileSurface.svelte` composes file preview/editing and reports active editor state; `FilePreview.svelte` owns external-change resolution and full-page diff mode.
 - `GitChangesBrowser.svelte` owns change selection; `GitDiffView.svelte` renders the selected diff.
 - `TerminalPanel.svelte` owns terminal start/focus behavior and `TerminalInstance.svelte` owns terminal rendering.
+- `WorkspaceArtifactSurface.svelte` owns one chat artifact tab and renders it through the same sandboxed `ArtifactFrame.svelte` as the inline preview. Artifact tabs stay in memory per session, and `AppShell.svelte` registers the host that makes them available.
 
 When an action can replace an open file, call `shellStore.openFilePreviewForActive()` and await its boolean result. A false result means the registered dirty-editor leave guard rejected navigation; callers must keep their own UI open rather than assuming the path changed.
 

@@ -124,11 +124,13 @@
 		});
 		const stopShortcuts = shortcuts.install();
 		const stopLayout = layout.install();
+		const unregisterPanelHost = shellStore.registerWorkspacePanelHost();
 
 		return () => {
 			unsubscribeNarrowViewport();
 			stopShortcuts();
 			stopLayout();
+			unregisterPanelHost();
 			if (panelPreloadHandle !== null) {
 				if (panelPreloadUsesIdleCallback)
 					window.cancelIdleCallback(panelPreloadHandle as number);

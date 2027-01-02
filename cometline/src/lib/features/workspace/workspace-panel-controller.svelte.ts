@@ -1,6 +1,8 @@
 import { tick } from 'svelte';
 import { webTabActivity } from '#lib/features/workspace/web-tab-activity.svelte.js';
+import { isCloseWindowKey, matchesShortcut } from '#lib/keyboard-shortcuts.js';
 import { sessionStore } from '#lib/stores/session.svelte.js';
+import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { shellStore } from '#lib/stores/shell.svelte.js';
 import { terminalStore } from '#lib/stores/terminal.svelte.js';
 import { isHttpUrl, normalizeUserUrl } from '#lib/open-link.js';
@@ -43,6 +45,7 @@ export function createWorkspacePanelController(view: WorkspacePanelView) {
 	let terminalPanelRef = $state<TerminalPanelHandle | null>(null);
 	let terminateConfirmOpen = $state(false);
 	let discardChangesConfirmOpen = $state(false);
+	const artifactRestarts = $state<Record<string, number>>({});
 	let resolveDiscardChanges: ((discard: boolean) => void) | null = null;
 
 	const activeTreeBrowser = $derived(
@@ -147,6 +150,37 @@ export function createWorkspacePanelController(view: WorkspacePanelView) {
 		if (shellStore.focusedPane === 'web' && view.panelOpen) {
 			void tick().then(() => applyOwnedFocus());
 		}
+	}
+
+	function refocusPanel() {
+		if (shellStore.focusedPane === 'web' && view.panelOpen) {
+			void tick().then(() => applyOwnedFocus());
+		}
+	}
+
+	function closeArtifactTab(id: string) {
+		shellStore.closeArtifactTabForActive(id);
+		refocusPanel();
+	}
+
+	function artifactRevision(key: string) {
+		return artifactRestarts[key] ?? 0;
+	}
+
+	function restartArtifact() {
+		const key = view.artifacts.find((artifact) => artifact.id === view.artifactId)?.key;
+		if (key) artifactRestarts[key] = artifactRevision(key) + 1;
+	}
+
+	// Chords forwarded by sandboxed content: only panel navigation is honored.
+	function onArtifactShortcut(event: KeyboardEvent) {
+		if (!view.panelOpen || !view.showArtifact) return;
+		const shortcuts = settingsStore.settings.shortcuts;
+		if (isCloseWindowKey(event)) {
+			shellStore.closeWorkspacePanel();
+			refocusPanel();
+		} else if (matchesShortcut(event, shortcuts.navigateBack)) onBack();
+		else if (matchesShortcut(event, shortcuts.navigateForward)) onForward();
 	}
 
 	function resolveLeaveEditor(discard: boolean) {
@@ -355,6 +389,10 @@ export function createWorkspacePanelController(view: WorkspacePanelView) {
 		requestLeaveEditor,
 		closeFileTab,
 		closeUrlTab,
+		closeArtifactTab,
+		artifactRevision,
+		restartArtifact,
+		onArtifactShortcut,
 		resolveLeaveEditor,
 		onSaveClick,
 		onRevertClick,

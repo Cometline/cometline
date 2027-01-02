@@ -30,6 +30,8 @@ export function createWorkspacePanelView() {
 	const workspaceSurfaceFileTabs = $derived(shellStore.workspaceSurfaceFileTabs);
 	const panelGitDiffPath = $derived(shellStore.workspacePanelGitDiffPath);
 	const panelSessionKey = $derived(shellStore.workspacePanelSessionKey);
+	const artifacts = $derived(shellStore.workspacePanelArtifacts);
+	const artifactId = $derived(shellStore.workspacePanelArtifactId);
 	const webSurface = $derived(shellStore.contentSurface);
 
 	const wikiContent = $derived(shellStore.getSurfaceContent('wiki'));
@@ -107,6 +109,7 @@ export function createWorkspacePanelView() {
 			onWebSurface && webSurface === 'changes' && panelMode === 'git-diff' && panelGitDiffPath
 		)
 	);
+	const showArtifact = $derived(Boolean(onWebSurface && artifactId));
 	const wikiLayerActive = $derived(onWebSurface && webSurface === 'wiki' && !wikiContent);
 	const workspaceLayerActive = $derived(
 		onWebSurface && webSurface === 'workspace' && !workspaceContent
@@ -157,6 +160,7 @@ export function createWorkspacePanelView() {
 		if (webSurface === 'workspace') return 'Workspace';
 		if (webSurface === 'changes') return 'Changes';
 		if (webSurface === 'web-search') return 'Web';
+		if (webSurface === 'artifact') return 'Artifacts';
 		return '';
 	});
 	const toolbarCanGoBack = $derived(
@@ -361,6 +365,18 @@ export function createWorkspacePanelView() {
 		},
 		get toolbarCanGoForward() {
 			return toolbarCanGoForward;
+		},
+		get artifacts() {
+			return artifacts;
+		},
+		get artifactId() {
+			return artifactId;
+		},
+		get showArtifact() {
+			return showArtifact;
+		},
+		artifactTitle(id: string) {
+			return artifacts.find((artifact) => artifact.id === id)?.title ?? 'Artifact';
 		},
 		urlTabLabel,
 		beginAddressEdit,

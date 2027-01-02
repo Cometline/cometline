@@ -2,6 +2,7 @@ export interface ArtifactBridgeConfig {
 	stage: number;
 	minStage: number;
 	max: number;
+	fill?: boolean;
 }
 
 /**
@@ -34,6 +35,26 @@ export function artifactBridge(config: ArtifactBridgeConfig) {
 	addEventListener('unhandledrejection', () => send({ type: 'artifact-error' }), {
 		once: true
 	});
+	if (config.fill) {
+		// Key events stop at the frame; the host decides which chords it honors.
+		addEventListener(
+			'keydown',
+			(event) => {
+				if (!event.isTrusted || !(event.metaKey || event.ctrlKey)) return;
+				send({
+					type: 'artifact-key',
+					key: event.key,
+					code: event.code,
+					metaKey: event.metaKey,
+					ctrlKey: event.ctrlKey,
+					altKey: event.altKey,
+					shiftKey: event.shiftKey
+				});
+			},
+			true
+		);
+		return;
+	}
 	addEventListener('keydown', (event) => {
 		if (event.key === 'Escape') send({ type: 'artifact-escape' });
 	});

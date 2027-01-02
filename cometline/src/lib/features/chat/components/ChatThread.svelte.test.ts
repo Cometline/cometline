@@ -19,6 +19,9 @@ import {
 	tool,
 	user
 } from '../chat-items.test-helper';
+import { sessionStore } from '#lib/stores/session.svelte.js';
+import { shellStore } from '#lib/stores/shell.svelte.js';
+import type { Session } from '#lib/types.js';
 import ChatThread from './ChatThread.svelte';
 
 const store = vi.hoisted(() => ({ state: null as ChatState | null }));
@@ -763,6 +766,29 @@ describe('ChatThread placement', () => {
 			'# orphan:a1',
 			'  assistant<avatar>[text(reply a1) copy]'
 		]);
+	});
+
+	it('opens an artifact in the workspace panel when the shell hosts one', async () => {
+		sessionStore.selectSession({ id: SESSION } as Session);
+		const { queryByRole, getByRole } = await mount([
+			user('u1'),
+			assistant('a1'),
+			artifactTool('p1')
+		]);
+		const name = 'Open in workspace panel';
+		expect(queryByRole('button', { name })).toBeNull();
+		expect(getByRole('button', { name: 'Expand preview' })).toBeTruthy();
+
+		const unregister = shellStore.registerWorkspacePanelHost();
+		await settle();
+		await fireEvent.click(getByRole('button', { name }));
+		await settle();
+		expect(shellStore.workspacePanelArtifacts).toMatchObject([
+			{ title: 'Chart', html: '<p>Data</p>' }
+		]);
+		unregister();
+		shellStore.clearWorkspacePanelForSession(SESSION);
+		sessionStore.selectSession(null);
 	});
 
 	it('renders artifact previews between the response and pinned cards', async () => {

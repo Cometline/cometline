@@ -163,3 +163,17 @@ it('pins a percentage height on the root element', () => {
 	layout({ expanded: true });
 	expect(root.style.height).toBe('');
 });
+
+it('uses the same policy for a filling frame and leaves its layout alone', () => {
+	const policy = (doc: string) => doc.match(/Content-Security-Policy" content="([^"]+)"/)?.[1];
+	const filled = artifactDocument('<p>x</p>', { fill: true });
+	expect(policy(filled)).toBeTruthy();
+	expect(policy(filled)).toBe(policy(artifactDocument('<p>x</p>')));
+
+	document.body.innerHTML = '<div style="height: 50vh"></div>';
+	box(document.body, 400);
+	artifactBridge({ stage: 400, minStage: 280, max: 640, fill: true });
+	loaded();
+	expect(sent).toEqual([]);
+	expect(document.querySelector('div')!.style.height).toBe('50vh');
+});

@@ -1,6 +1,6 @@
 import type { ChatTurnPayload } from '#lib/types.js';
 import type { JobResource } from '#lib/client/cometmind.js';
-import type { ToolChatItem } from './special-tools';
+import type { InlinePreview, ToolChatItem } from './special-tools';
 
 export interface AssistantStackFoldController {
 	thinkingExpanded: (segmentKey: string) => boolean;
@@ -25,4 +25,6 @@ export interface AssistantStackContext {
 	onCopyMessage: (id: string, text: string) => void | Promise<void>;
 	onNotifyAgent?: (payload: ChatTurnPayload) => void | Promise<void>;
 	onStartJob?: (job: JobResource) => void | Promise<void>;
+	/** Absent where no workspace panel exists. */
+	onOpenArtifact?: (artifact: InlinePreview) => void;
 }

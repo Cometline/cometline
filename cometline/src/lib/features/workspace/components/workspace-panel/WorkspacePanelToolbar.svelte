@@ -1,5 +1,6 @@
 <script lang="ts">
 	import {
+		AppWindow,
 		ArrowLeft,
 		ArrowRight,
 		BookOpen,
@@ -125,6 +126,23 @@
 				{/if}
 			</button>
 		</Tooltip>
+		{#if view.artifacts.length > 0}
+			<Tooltip label="Artifacts">
+				<button
+					type="button"
+					class={['icon-button', { active: view.showArtifact }]}
+					onmousedown={panel.keepPaneFocus}
+					onclick={() => {
+						shellStore.showArtifactPanel();
+						void tick().then(() => panel.applyOwnedFocus());
+					}}
+					aria-label="Artifacts"
+				>
+					<AppWindow size={16} />
+					<span class="surface-content-dot" aria-hidden="true"></span>
+				</button>
+			</Tooltip>
+		{/if}
 		<Tooltip label="Back" action="navigateBack">
 			<button
 				type="button"
@@ -173,6 +191,19 @@
 					<Play size={16} />
 				</button>
 			{/if}
+		</div>
+	{:else if view.showArtifact}
+		<div class="file-actions">
+			<button
+				type="button"
+				class="icon-button"
+				onmousedown={panel.keepPaneFocus}
+				onclick={panel.restartArtifact}
+				aria-label="Restart artifact"
+				title="Restart preview"
+			>
+				<RotateCcw size={16} />
+			</button>
 		</div>
 	{:else if view.showFilePreview && panel.editorState}
 		<div class="file-actions">

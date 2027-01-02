@@ -1,4 +1,4 @@
-import { ARTIFACT_MAX_HEIGHT, ARTIFACT_STAGE_HEIGHT } from '../artifact-size.js';
+import { ARTIFACT_MAX_HEIGHT, ARTIFACT_STAGE_HEIGHT } from './artifact-bounds.js';
 import { artifactBridge, type ArtifactBridgeConfig } from './artifact-bridge.js';
 
 const policy = [
@@ -19,10 +19,18 @@ const bridgeConfig: ArtifactBridgeConfig = {
 	minStage: 280,
 	max: ARTIFACT_MAX_HEIGHT
 };
-const bridge = `(${artifactBridge.toString()})(${JSON.stringify(bridgeConfig)});`;
+const bridgeFor = (config: ArtifactBridgeConfig) =>
+	`(${artifactBridge.toString()})(${JSON.stringify(config)});`;
+const inlineBridge = bridgeFor(bridgeConfig);
+const fillBridge = bridgeFor({ ...bridgeConfig, fill: true });
 
-// Install the policy and sizing bridge before parsing any generated markup.
-export function artifactDocument(html: string) {
+export const ARTIFACT_SANDBOX = 'allow-scripts';
+
+/**
+ * Install the policy and sizing bridge before parsing any generated markup.
+ * `fill` lays the document out in a fixed viewport instead of fitting content.
+ */
+export function artifactDocument(html: string, { fill = false }: { fill?: boolean } = {}) {
 	return `<!doctype html>
 <html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${policy}">
@@ -39,5 +47,5 @@ img, video, canvas { max-width: 100%; }
 :where(pre) { max-width: 100%; overflow-x: auto; }
 button, input, select, textarea { font: inherit; }
 </style>
-<script>${bridge}</script></head><body>${html}</body></html>`;
+<script>${fill ? fillBridge : inlineBridge}</script></head><body>${html}</body></html>`;
 }
