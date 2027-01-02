@@ -455,7 +455,7 @@ When `AskUserDock` first shows a question, `playAskUserSound` plays `/sound/ask_
 
 The Connector section edits `cometmind.mcp` without creating a separate settings file. When you open it, you see the last catalog from local storage while the app fetches a fresh copy and updates the cache. To choose generation and embedding models, use the Models section rather than a separate provider form.
 
-Electron merges `cometline-settings.json` and `cometline-desktop.json` for the UI. On write, it splits them again.
+`settingsStore` combines runtime settings and personas from CometMind with this client’s own preferences. On save, `settings-patch.ts` splits the changes again. Saved secrets arrive as `__REDACTED__`; use `SecretInput.svelte` to edit one.
 
 ## Cross-route first-message handoff
 

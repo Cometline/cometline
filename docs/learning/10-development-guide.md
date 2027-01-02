@@ -114,7 +114,7 @@ Choose the change you want to make below. Each set of steps points to the files 
 5. In `cometline/src/lib/features/settings/schema.ts`, add validation.
 6. In `cometline/src/lib/types.ts`, add the `ProviderMethod` type.
 7. In `SettingsProvidersPanel.svelte`, add UI fields if the provider is not standard.
-8. If the provider uses a subscription, add model discovery, Codex or xAI authentication, or both in `electron/src/domains/provider-auth.ts`.
+8. Add model discovery in `cometmind/internal/discovery/models.go`. For a built-in provider, add it to `cometmind/internal/runtimesettings/defaults.json` too. Subscription sign-in lives in `electron/src/domains/provider-auth.ts`.
 9. Run `cd comet-sdk && make test && cd ../cometmind && go test ./...`.
 
 When you test the new large language model (LLM) provider, use the right credentials. Subscription providers use a sign-in session rather than an API key.
@@ -141,7 +141,7 @@ Once the tool is available, the agent can use it to pass a coding task to the pr
 
 1. Describe the new API path and its request and response in `cometmind/openapi.yaml`.
 2. Implement the generated strict-server method under `cometmind/internal/server`. Routes come from `internal/apigen` (`server.gen.go`).
-3. Hand-register a route in `internal/server/routes.go` only for the excluded operations: `postSessionMessage`, `streamSessionEvents`, `streamRuntimeEvents`, `getSessionMedia`, `getMediaContent`, and `exportSkill`.
+3. Hand-register a route in `internal/server/routes.go` only for the excluded operations: `postSessionMessage`, `streamSessionEvents`, `streamRuntimeEvents`, `getSessionMedia`, `getMediaContent`, `exportSkill`, and `pullOllamaModel`.
 4. Run `make generate`.
 5. In `cometline/src/lib/client/cometmind.ts`, add the client function. UI code calls CometMind only through `#lib/client`.
 6. Add a server test in `internal/server/*_test.go`.
@@ -179,9 +179,9 @@ With Server-Sent Events (SSE), the server can send updates over an open connecti
 ### Add a settings field
 
 1. In `src/lib/features/settings/schema.ts`, define the field's type and how to convert incoming values to the expected format.
-2. Decide whether the key is desktop or runtime. Desktop keys go in `cometline-desktop.json`, under `appearance`, `shortcuts`, or `app`.
+2. Decide whether the key is desktop or runtime. Desktop keys belong to the client, under `appearance`, `shortcuts`, or `app`.
 3. Add a UI control in a settings panel under `src/lib/features/settings/`.
-4. Update `electron/src/domains/settings.ts` and `settings-domain.ts` if the save or load split must change.
+4. For a runtime key, add its default to `cometmind/internal/runtimesettings/defaults.json`. If the value is a secret, make sure `settingsapply` redacts it.
 5. Update `cometmind/internal/config/` and `settingsapply` so the runtime can read the field and decide whether to reload, restart the gateway, or restart the whole runtime.
 6. Decide whether the control should wait for Save changes, save immediately, or start an action.
 7. See [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md).
@@ -203,9 +203,9 @@ For example, check when a worker's claim on a job expires and how long the syste
 2. If you change which tools the agent can use, update `cometmind/internal/tools/registry.go`. Tool families must not import the parent `tools` package.
 3. For management API changes, update `cometmind/openapi.yaml` and the generated clients.
 4. Update `cometline/src/lib/features/settings/components/SettingsConnectorPanel.svelte`. `SettingsMCPPanel.svelte` is the older panel and is not the Connector page.
-5. For OAuth or import IPC, update `cometline/electron/src/domains/provider-auth.ts`, `runtime-ipc.ts`, `preload.ts`, and `shared/api.ts`.
+5. For Cursor import, update `cometmind/internal/runtimesettings/cursor.go`.
 
-If you change how users authorize a connector with OAuth, follow the IPC messages between Electron processes to check that the sign-in result reaches the UI.
+If you change how users authorize a connector with OAuth, check that the sign-in result reaches the UI through the CometMind API.
 
 ---
 
@@ -262,7 +262,7 @@ Use the module name as the scope: `cometline`, `cometmind`, or `comet-sdk`. For 
 | `~/.cometmind/cometline-settings.json`    | Runtime settings (providers, cometmind) |
 | `~/.cometmind/cometline-desktop.json`     | Desktop UI settings                     |
 | `~/.cometmind/cometline-workspace.json`   | Selected workspace                      |
-| `~/.cometmind/cometmind.db`               | SQLite                                  |
+| `~/.cometmind/cometmind.db`               | SQLite, including personas              |
 | `~/.cometmind/logs/cometline.log`         | Sidecar logs                            |
 | `~/.cometmind/logs/cometline-gateway.log` | Discord gateway logs                    |
 | `~/.cometmind/mcp-oauth/`                 | Saved tokens for signing in to MCP servers |
@@ -319,7 +319,7 @@ If a job still appears to be running, check whether the worker can continue on i
 | 04  | comet-sdk         | The provider interface, streaming, and retries       |
 | 05  | cometmind runtime | Runner, sessions, server, and tools                  |
 | 06  | Features          | Memory, MCP, the coding harness, Discord, skills, and jobs |
-| 07  | Desktop           | Electron, the sidecar, IPC, the settings split, and native OAuth |
+| 07  | Desktop           | Electron, the sidecar, IPC, settings ownership, and sign-in |
 | 08  | Frontend          | Routes, stores, the reducer, and components          |
 | 09  | Contracts         | OpenAPI, sqlc, and the codegen workflow              |
 | 10  | Development       | Commands, recipes, and verification                  |

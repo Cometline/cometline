@@ -16,7 +16,8 @@ There is no root `go.work`. Run Go from `comet-sdk/` or `cometmind/`.
 - A new tool still needs tests for its own schema and failure behavior. Registration coverage does not prove the tool is correct. A family must not import the parent `tools` package. `TestToolFamiliesDoNotImportParent` fails if it does.
 - Schema changes for existing users need a new file in `cometmind/internal/db/migrations/`, not only an edit to `schema.sql`. `TestMigrationsFromV1MatchFreshSchema` checks equivalence, not intent.
 - Do not edit `*.gen.go`, `*.sql.go`, `db.go`, or `models.go`. Change `cometmind/openapi.yaml`, `cometmind/internal/event/event.go`, `schema.sql`, or `queries/`, then `make generate` or the pinned sqlc command in the Makefile.
-- Settings the agent may write live in `~/.cometmind/cometline-settings.json`. Appearance, shortcuts, and persona live in `cometline-desktop.json`. Do not write the desktop file from agent tools.
+- CometMind owns runtime settings (`~/.cometmind/cometline-settings.json`) and personas (database). Write them only through `internal/runtimesettings` and `internal/persona`. Appearance, shortcuts, and the open space belong to the client (`cometline-desktop.json` in Electron). Do not write that file from agent tools.
+- Secrets are write-only for clients. Work that needs a stored key runs in CometMind.
 - MCP OAuth tokens live in `~/.cometmind/mcp-oauth/`, mode `0600`, not in settings JSON.
 - Finish with the tests that cover the change passing. `make test` is `go test -race ./...` in each Go module. A green run without `-race` does not match CI.
 

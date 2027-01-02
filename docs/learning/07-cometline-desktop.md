@@ -47,9 +47,9 @@ To see how Electron enforces this rule, check the **webPreferences** for `Browse
 
 With **contextIsolation** enabled, page scripts cannot access Electron objects directly. They can use only the methods the preload script exposes.
 
-All native requests go through `window.electronAPI`. To trace one, start in `electron/src/domains/runtime.ts` rather than `electron/src/app.ts`, which only starts the app. The runtime connects the modules that manage the sidecar, settings, IPC, windows, and updates. It also connects the terminal, personas, screen capture, and the workspace watcher.
+All native requests go through `window.electronAPI`. To trace one, start in `electron/src/domains/runtime.ts` rather than `electron/src/app.ts`, which only starts the app. The runtime connects the modules that manage the sidecar, settings, IPC, windows, and updates. It also connects the terminal, screen capture, and the workspace watcher.
 
-Each assistant persona has its own space. When you switch spaces, `selectSpace` updates only `app.personaId`. It does not move a running session or change the workspace, the project folder the app uses.
+Each assistant persona has its own space. When you switch spaces, `settingsStore.selectSpace` updates only `app.personaId`. It does not move a running session or change the workspace, the project folder the app uses.
 
 ## Preload bridge
 
@@ -65,13 +65,11 @@ Most of the methods below let the renderer ask Electron for help with desktop ta
 
 | Method                                                                    | Purpose                                              |
 | ------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `restartCometMind()`                                                      | Restart the entire sidecar, usually only after a host or port change. |
+| `restartCometMind()`                                                      | Restart the entire sidecar by hand. |
 | `getWorkspacePath()` / `selectWorkspacePath()` / `setWorkspacePath(path)` | Workspace path management                            |
-| `getProviderSettings()` / `saveProviderSettings(settings)`                | Merge the two files on read, split them on save, and apply changes such as a reload. |
-| `fetchProviderModels(config)`                                             | Model list for providers that use an API key         |
+| `getDesktopSettings()` / `saveDesktopSettings(patch)` | Read and save desktop-only preferences. |
 | Codex / xAI auth helpers                                                  | Subscription session sign-in, or auth path discovery |
 | MCP OAuth                                                                 | CometMind HTTP OAuth flow, not Electron IPC          |
-| `readCursorMcpConfig()`                                                   | Import a Cursor-style MCP config                     |
 | `notifyJob()`                                                             | Desktop notifications for job changes                |
 | `watchWorkspace()` / `onWorkspaceChanged()`                               | Debounce UI refreshes after external file or Git changes. |
 | Screen-capture access / preference methods                                | Read permission state and open OS settings           |
@@ -118,12 +116,14 @@ Electron sends **SIGTERM** to ask the sidecar to stop, then waits for it to exit
 
 ### Reload vs restart vs gateway recycle
 
+CometMind makes this choice and carries it out itself. Electron only starts and stops the sidecar.
+
 | Change class                                                                                                    | Behavior                                                |
 | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | Most runtime settings, including providers, memory, MCP, ACP/harness, storage cleanup, jobs, and autonomy | `Runtime.Reload` applies changes in place, so the process keeps running and the chat turn can continue. |
-| `cometmind.gateway.*` (Discord token or env) | Stop and restart only the gateway (a recycle). The main `serve` process keeps running. |
-| The host address or port the server listens on (the process bind) | Restart the main sidecar. |
-| Desktop-only fields (`appearance`, `shortcuts`, `app`)                                                          | CometMind does not apply these. Only Electron handles them. |
+| `cometmind.gateway.*` or one persona’s Discord settings | Stop and restart only the gateway (a recycle). The main `serve` process keeps running. |
+| `logLevel`, or the host address or port the server listens on | `serve` shuts down and starts itself again in the same process. |
+| Desktop-only fields (`appearance`, `shortcuts`, `app`)                                                          | CometMind does not apply these. The client handles them. |
 
 For example, you can switch the external coding program (the ACP harness) without restarting CometMind. You can also change the jobs reconcile interval to control how often the worker checks the queue, or enable autonomy so jobs can start without a new user message.
 
@@ -131,40 +131,40 @@ A manual `restartCometMind()` IPC call still forces a full restart. Details are 
 
 ## Settings persistence
 
-### Two-file model
+### Who owns what
 
-| File                                   | Owns                                                                                                            |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `~/.cometmind/cometline-settings.json` | Runtime settings: providers and `cometmind.*` (ACP, MCP, memory, jobs, gateway, and more). Mode `0600`.         |
-| `~/.cometmind/cometline-desktop.json`  | Desktop UI: `appearance`, `shortcuts`, `app`, plus a stamped `systemPromptPath`. `patch_settings` rejects these keys. `save_persona` is the exception: Orb writes another persona into `app.personas`. |
+| Store                                  | Owner     | Contents |
+| -------------------------------------- | --------- | -------- |
+| `~/.cometmind/cometline-settings.json` | CometMind | Runtime settings: providers and `cometmind.*` (ACP, MCP, memory, jobs, gateway, and more). Mode `0600`. |
+| `~/.cometmind/cometmind.db`            | CometMind | Personas: profiles, SOUL text, avatars, and each persona’s model, glow, and Discord settings. |
+| `~/.cometmind/cometline-desktop.json`  | Electron  | Desktop UI: `appearance`, `shortcuts`, `app`. `patch_settings` rejects these keys. In a browser, `localStorage` holds them. |
 
-Electron writes `systemPromptPath` into the desktop file. It protects the runtime file with mode `0600`, so only the file owner can read and write it.
+Mode `0600` means only the file owner can read and write the file. The renderer combines the three stores into one view and sends each change to its owner.
 
-When you open Settings, Electron combines the two files into one view. When you save, it splits the settings between the files again.
-
-Older versions kept both groups of settings in one JSON file. The first time Electron reads that file, it moves the desktop keys into the desktop file. This migration is idempotent: running it again leaves the result unchanged. CometMind reads only the runtime file and creates it with default values if it’s missing.
+Older versions kept personas in the desktop file and in `~/.cometmind/personas/`. CometMind copies them into its database once and leaves the old files alone. Electron keeps those old keys in the desktop file unchanged.
 
 ### Save flow
 
 ```text
-Renderer draft → saveProviderSettings IPC
-  → normalize full settings blob
-  → split write: cometline-settings.json + cometline-desktop.json
-  → refresh shortcuts / open-at-login / icon / native listeners
-  → sync Discord gateway process if needed
-  → Runtime.Reload, gateway recycle, or full restart per classify rules
-  → renderer reconnects only when a full restart was requested
+Renderer draft → compare with the settings the draft started from
+  → desktop changes: saveDesktopSettings IPC
+      → write cometline-desktop.json, refresh shortcuts and open-at-login
+  → runtime changes: PATCH /api/v1/settings
+      → CometMind merges, validates, and writes cometline-settings.json
+      → Runtime.Reload, gateway recycle, or full restart per classify rules
+      → settings_changed event tells every window
+  → renderer waits for CometMind only after a full restart
 ```
 
-Before writing either file, Electron normalizes the full settings object (the blob) so its values follow a common format. The classification rules then determine whether to reload settings, restart just the gateway, or restart the entire sidecar.
+The renderer sends only the fields you changed, so a change made elsewhere in the meantime survives. CometMind handles one save at a time.
 
-If another program edits `~/.cometmind/cometline-desktop.json`, you don’t have to refresh the window. `watchSettingsFile` in `electron/src/domains/runtime.ts` detects the change, reads the file, and broadcasts the new settings through `onProviderSettingsChanged`. The layout applies them with `settingsStore.apply`. If the file is missing, the app waits until the next launch without reporting an error.
+Saved API keys and tokens never come back to the renderer. CometMind sends `__REDACTED__` in their place, and sending that value back keeps the saved secret.
+
+If another program edits `~/.cometmind/cometline-desktop.json`, you don’t have to refresh the window. `watchSettingsFile` in `electron/src/domains/runtime.ts` detects the change, reads the file, and broadcasts the new settings through `onDesktopSettingsChanged`. The layout applies them with `settingsStore.apply`. If the file is missing, the app waits until the next launch without reporting an error.
 
 ### Normalization
 
-Both `electron/src/domains/settings.ts` and `settings/schema.ts` normalize settings. The renderer checks values when it loads them, but Electron makes the final decision about which values to save.
-
-Split and merge helpers live in `electron/src/domains/settings-domain.ts`. Classify logic stays on the Go side, in `cometmind/internal/settingsapply/`.
+`settings/schema.ts` normalizes settings in the renderer and in Electron. For runtime settings, `cometmind/internal/runtimesettings/` fills in defaults and validates the result. `cometmind/internal/settingsapply/` holds the merge, redaction, and classification rules.
 
 Key sections:
 
@@ -172,27 +172,27 @@ Key sections:
 | -------- | ----------------------------------------------------- | -------------------------------------------------------------------------------- |
 | settings | `providers[]`, `defaultModelId` / `defaultProviderId` | Provider configs and default model roles                                         |
 | settings | `cometmind`                                           | ACP/harness, MCP, memory, jobs, autonomy, scheduler, storage, gateway. `maxTokens` may still be in the file, but the agent does not use it as the reply limit. |
-| desktop  | `appearance`                                          | Hero glow, caret trail, and more                                                 |
+| desktop  | `appearance`                                          | Caret trail, terminal theme, and more                                                 |
 | desktop  | `shortcuts`                                           | Keyboard bindings                                                                |
 | desktop  | `app`                                                 | openAtLogin, intro completion, `personaId` (the open space), and more            |
 
-To change how the app connects to a model service, edit its provider configuration. For visual effects such as the hero glow or caret trail, use the appearance settings instead.
+To change how the app connects to a model service, edit its provider configuration. For visual effects such as the caret trail, use the appearance settings instead.
 
 ## Model discovery
 
-Electron’s main process finds the available models for each provider. CometMind does not handle this step.
+CometMind finds the available models for each provider in `cometmind/internal/discovery/`, because only CometMind knows the saved keys.
 
 | Provider method                | Discovery                                                            |
 | ------------------------------ | -------------------------------------------------------------------- |
-| `opencode-go`                  | Uses a list built into the source code instead of fetching it over the network. |
+| `opencode-go`                  | `GET {baseURL}/v1/models` without a key. |
 | `anthropic`                    | `GET {baseURL}/v1/models` with header `x-api-key`                    |
-| `openai` / `openai-compatible` | Sends a secret bearer token with `GET {baseURL}/models` to prove access. |
+| `openai` / `openai-compatible` | Sends a secret bearer token with `GET {baseURL}/v1/models` to prove access. |
 | `codex`                        | ChatGPT subscription session (`~/.codex/auth.json` or `$CODEX_HOME`) |
 | `xai`                          | Reuses the local Grok session (`~/.cometmind/xai/auth.json`). |
 
 For example, if you’ve already signed in to Grok locally, xAI can use that session’s token instead of an API key.
 
-For providers that use API keys, Settings calls `fetchProviderModels` over IPC. Codex and xAI have their own authentication calls. If a temporary error interrupts a fetch, the app retries four times before stopping. Models you enter by hand stay in the provider’s `manualModels` list after the next fetch.
+Settings calls `POST /api/v1/providers/model-lookups`. CometMind uses a saved key only with the address it was saved for. Signing in to Codex and xAI still goes through Electron IPC. Ollama checks and downloads use `/api/v1/ollama/*`. If a temporary error interrupts a fetch, the app retries four times before stopping. Models you enter by hand stay in the provider’s `manualModels` list after the next fetch.
 
 ## Workspace management
 
@@ -274,18 +274,15 @@ Use module and symbol names to find the code you need. Line numbers can change b
 | ------------------------------------------ | ---------------------------------------------------------------------------- |
 | Where the ESM main process starts and connects the modules | `electron/src/main.ts`, `app.ts`, `domains/runtime.ts` |
 | Starting, stopping, and checking the sidecar | `domains/cometmind-lifecycle.ts` |
-| Settings merge / split / normalize         | `domains/settings.ts`, `domains/settings-domain.ts`                          |
+| Desktop preferences                        | `domains/settings.ts`, `domains/settings-domain.ts`                          |
 | Outside desktop-settings write             | `watchSettingsFile` in `domains/runtime.ts`                                  |
-| Reload / restart / gateway apply           | `domains/runtime-ipc.ts`, `domains/cometmind-lifecycle.ts`                   |
 | Workspace                                  | `domains/settings.ts`, `domains/runtime-ipc.ts`                              |
-| Model discovery and subscription auth      | `domains/provider-auth.ts`                                                   |
-| Ollama health checks, model management, and downloads | `services/ollama.ts` |
-| Cursor `mcp.json` import                   | `domains/provider-auth.ts`, `domains/runtime-ipc.ts`                         |
+| Codex and xAI sign-in                      | `domains/provider-auth.ts`                                                   |
 | Auto-updater                               | `domains/auto-updater.ts`                                                    |
 | Window / tray / traffic lights             | `domains/windows.ts`, `domains/app-menu-tray.ts`, `domains/window-chrome.ts` |
 | Preload and typed IPC contract             | `preload.ts`, `shared/api.ts`, `domains/ipc.ts`                              |
 
-To trace a model pull, for example, start in the Ollama service to see how it downloads the model. To see how Electron starts the sidecar, follow the lifecycle module instead.
+To see how Electron starts the sidecar, follow the lifecycle module. Settings apply, model discovery, Ollama, and Cursor MCP import live in CometMind.
 
 ## Invariants
 

@@ -386,9 +386,9 @@ cometmind/internal/gateway/
     └── job_proposal.go
 ```
 
-Before you run `cometmind gateway run --platform discord`, set `DISCORD_BOT_TOKEN` in your shell. This environment variable lets you pass the token to the bot from outside the program.
+Each persona can have its own bot, set up under Settings → Personas → Agent. `internal/gatewaysup` runs inside `cometmind serve`. It starts one `gateway run --persona <id>` process for each enabled bot, restarts a bot when its settings change, and stops them all when `serve` stops.
 
-Config is in the `cometmind.gateway.discord` section of the settings JSON.
+You can also run a standalone bot. Before you run `cometmind gateway run --platform discord`, set `DISCORD_BOT_TOKEN` in your shell. This environment variable lets you pass the token to the bot from outside the program. Its config is in the `cometmind.gateway.discord` section of the settings JSON.
 
 ---
 
@@ -475,7 +475,7 @@ Taking a screenshot does not give the agent general access to the renderer or to
 
 The parent agent can use `list_settings`, `get_settings`, and `patch_settings` to work with `cometline-settings.json`. It can read and change settings, but the tools hide API keys from their output.
 
-After a change, the tools use `settingsapply.Classify` to decide whether to reload settings or stop and restart the gateway. They reject `appearance`, `shortcuts`, and `app` because these desktop-only keys belong in `cometline-desktop.json`.
+`patch_settings` goes through the same `runtimesettings` service as the Settings UI, so the two never write at the same time. `settingsapply.Classify` decides whether to reload settings or stop and restart the gateway. The tools reject `appearance`, `shortcuts`, and `app` because these keys belong to the client, and `personas` because personas have their own tools.
 
 ---
 
@@ -483,9 +483,9 @@ After a change, the tools use `settingsapply.Classify` to decide whether to relo
 
 To see how CometMind builds a prompt, follow `RunChat → PromptIndex` and `JobPromptIndex` in GitNexus.
 
-On each turn, the prompt index chooses what to include in the system prompt from the persona’s SOUL file, workspace context, retrieved memories, and loaded skills.
+On each turn, the prompt index chooses what to include in the system prompt from the persona’s SOUL, workspace context, retrieved memories, and loaded skills.
 
-The SOUL file describes the assistant’s character. The space you open determines which file CometMind loads. The built-in files are `SOUL_ORB.md`, `SOUL.md`, and `SOUL_MAN.md`.
+The SOUL describes the assistant’s character. The persona that owns the session determines which SOUL CometMind loads. The built-in texts are embedded from `internal/persona/souls/`.
 
 ---
 
@@ -495,7 +495,9 @@ When you open a persona’s **space**, you see that persona’s chats, jobs, gal
 
 The desktop default is `orb`. CometMind still stores an empty persona as `minako`. A list that omits `persona_id` can include every space when `all=true`. Pass `persona_id` when the UI must stay in one space.
 
-Settings → Appearance → Persona keeps `orb` on the resident list. Add installs Minako or Souma as a custom persona with the shipped SOUL, an empty job, and `f:minako:cobalt` or `f:souma:cobalt` in `avatarToken`. Orb uses `f:circle:cobalt`. A saved image or custom token takes precedence over the default.
+`internal/persona` owns the roster and stores each persona’s profile, SOUL, avatar, and preferences in SQLite. The app reads them from `/api/v1/personas` and reloads on the `personas_changed` event.
+
+Settings → Personas keeps `orb` on the resident list. Add installs Minako or Souma with the shipped SOUL, an empty job, and `f:minako:cobalt` or `f:souma:cobalt` as the avatar token. Orb uses `f:circle:cobalt`. A saved image or custom token takes precedence over the default.
 
 CometMind records the persona on both jobs and scheduled jobs. If the job’s persona is empty, CometMind reads it as `minako`.
 
@@ -517,13 +519,13 @@ Type `#Name` in the composer to mention a persona. The name appears as a chip wi
 
 Use `search_space` and `read_space_session` to read chats in the calling space without running them. To ask another persona on the same runtime for help, use `handoff_space` or `POST /api/v1/sessions/{id}/handoffs`.
 
-The target persona must be installed. A leftover prompt path or a shipped soul file is not enough. The call returns as soon as the persona receives the question, so the card contains `session_id` and `status: pending` but no reply. The transcript stays in the original chat. Use `file_ids` to share owned files the target may read and `target_session_id` to continue an existing chat. A new chat takes its title from the question. A turn can include up to six hops, including questions back to the caller. A later run in the caller’s session receives `session_id`, status, and `reply`. Show the user the persona name and chat title instead of the ids.
+The target persona must be installed. A shipped SOUL is not enough. The call returns as soon as the persona receives the question, so the card contains `session_id` and `status: pending` but no reply. The transcript stays in the original chat. Use `file_ids` to share owned files the target may read and `target_session_id` to continue an existing chat. A new chat takes its title from the question. A turn can include up to six hops, including questions back to the caller. A later run in the caller’s session receives `session_id`, status, and `reply`. Show the user the persona name and chat title instead of the ids.
 
 The Messaged card appears on the reply bubble rather than between the two messages. The first card shares a row with Copy. If several cards appear together, the app keeps the same 8px gap between them.
 
-Only `orb` can call `save_persona` to create or edit another persona. The tool rejects `orb` as a target and cannot delete personas. It writes the other persona’s `SOUL.md` and the job description used for handoffs. If the job field is empty, leave it empty.
+Only `orb` can call `save_persona` to create or edit another persona. The tool rejects `orb` as a target and cannot delete personas. It saves the other persona’s SOUL and the job description used for handoffs through `internal/persona`. `propose_soul_update` suggests a SOUL change that the user must approve. If the job field is empty, leave it empty.
 
-Orb's own job is one prompt sentence, not an internal role label: `Keeps the roster, and hands work out only when another job matches`. `config.People` and `ORB_JOB` both store that sentence. A custom row can replace Orb's display name and job. An empty persona id is still `minako`.
+Orb's own job is one prompt sentence, not an internal role label: `Keeps the roster, and hands work out only when another job matches`. `internal/persona/roster.go` defines that sentence. A saved profile can replace Orb's display name and job. An empty persona id is still `minako`.
 
 ---
 

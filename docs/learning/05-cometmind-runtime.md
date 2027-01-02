@@ -154,6 +154,7 @@ The SQLite schema defines the tables and columns that keep session data, memorie
 | `assistant_provider_states` | Opaque continuation state for the provider and model that made it |
 | `model_capability_negatives` | Saved exclusions for model features that failed |
 | `inbox_messages` | Durable notices for the user, plus reply state |
+| `personas`, `persona_*` | Persona profiles, SOUL text, avatars, preferences, and SOUL review |
 | `gateway_sessions` | Maps an outside chat thread or channel to a session |
 | `jobs` | Job status, retries, archive and deletion details, and leases that give one worker a job for a limited time |
 | `scheduled_jobs` | Schedules for jobs that run once or repeat |
@@ -201,7 +202,7 @@ When you read session data directly from SQLite, expect the following formats:
 
 `server.New(deps)` builds the HTTP server with Gin, a Go web framework. Most routes come from the generated strict server in `internal/apigen` (`server.gen.go`). For streaming replies, the server keeps one connection open and sends updates to the client as server-sent events (SSE).
 
-These operations stay hand-registered in `internal/server/routes.go`: `postSessionMessage`, `streamSessionEvents`, `streamRuntimeEvents`, `getSessionMedia`, `getMediaContent`, and `exportSkill`. The spec documents two error shapes, and both remain: `{error:{code,message}}` and `{"error":"string"}`.
+These operations stay hand-registered in `internal/server/routes.go`: `postSessionMessage`, `streamSessionEvents`, `streamRuntimeEvents`, `getSessionMedia`, `getMediaContent`, `exportSkill`, and `pullOllamaModel`. The spec documents two error shapes, and both remain: `{error:{code,message}}` and `{"error":"string"}`.
 
 ### Critical handler: POST message
 
@@ -282,7 +283,7 @@ Register new tools in `registry.go`, in `init()` or `NewRegistry`.
 
 ### Config loading (`internal/config/config.go`)
 
-1. Read `~/.cometmind/cometline-settings.json`. If it is missing, write a minimal file from defaults first.
+1. Read `~/.cometmind/cometline-settings.json`. If it is missing, `serve` writes the full default file; other commands write a minimal one.
 2. Override matching file settings with any `COMETMIND_*` environment variables set outside the program.
 
 ### Provider factory (`internal/provider/factory.go`)
