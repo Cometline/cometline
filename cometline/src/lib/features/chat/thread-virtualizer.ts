@@ -1,4 +1,5 @@
 import type { ChatItem } from '#lib/stores/chat.svelte.js';
+import { ARTIFACT_DEFAULT_HEIGHT } from './artifact-size';
 import type { ThreadTurn } from './thread-turns';
 
 /** CSS gap between `.thread-turn` siblings, in px. */
@@ -23,6 +24,7 @@ export const THREAD_HYDRATION_FAILSAFE_MS = 400;
 const USER_BASE = 72;
 const ASSISTANT_BASE = 56;
 const TOOL_ROW = 44;
+const ARTIFACT_ROW = TOOL_ROW + ARTIFACT_DEFAULT_HEIGHT;
 const SUBAGENT_ROW = 48;
 const MEMORY_ROW = 40;
 const ERROR_ROW = 40;
@@ -75,6 +77,9 @@ function estimateItemHeight(item: ChatItem): number {
 				(item.reasoning ? 52 : 0)
 			);
 		case 'tool':
+			if (item.toolName === 'render_artifact' && !item.pending && !item.error) {
+				return ARTIFACT_ROW;
+			}
 			return TOOL_ROW + (item.pending ? 8 : 0);
 		case 'subagent':
 			return SUBAGENT_ROW;

@@ -90,7 +90,13 @@
 		</div>
 	{/if}
 	{#each layout.artifacts as artifact (artifact.id)}
-		<InlineArtifact title={artifact.title} html={artifact.html} />
+		<InlineArtifact
+			title={artifact.title}
+			html={artifact.html}
+			onOpenInPanel={context.onOpenArtifact
+				? () => context.onOpenArtifact?.(artifact)
+				: undefined}
+		/>
 	{/each}
 	{#each layout.pinned as jobTool (jobTool.id)}
 		<ToolFoldPanel

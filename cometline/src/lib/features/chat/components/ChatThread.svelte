@@ -177,7 +177,10 @@
 			formatToolFoldLabel(item, clocks.now, settingsStore.settings.cometmind.mcp.servers),
 		onCopyMessage: clocks.copyMessage,
 		onNotifyAgent,
-		onStartJob
+		onStartJob,
+		onOpenArtifact: shellStore.canOpenArtifactForSession(sessionId)
+			? (artifact) => void shellStore.openArtifactForSession(sessionId, artifact)
+			: undefined
 	});
 
 	let showMessages = $derived(

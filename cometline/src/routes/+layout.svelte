@@ -91,6 +91,9 @@
 					void refreshRuntime(event.revision);
 					return;
 				}
+				if (event.type === 'session_cleared' && event.session_id) {
+					shellStore.clearArtifactsForSession(event.session_id);
+				}
 				if (event.type === 'run_started' || event.type === 'run_finished') {
 					void noteSpaceRun(event.session_id, event.type === 'run_started');
 				}

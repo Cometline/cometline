@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsButton from '#lib/features/settings/components/SettingsButton.svelte';
 	import type { SkillsPageController } from '#lib/features/skills/skills-page-controller.svelte.js';
 	import SkillsListPanel from './SkillsListPanel.svelte';
 	import SkillsListRow from './SkillsListRow.svelte';
@@ -26,29 +27,24 @@
 	bind:value={controller.draftContent}
 >
 	{#snippet actions()}
-		<button
-			type="button"
-			class="secondary"
+		<SettingsButton
 			disabled={controller.saveBusy || controller.busy || !controller.draftDirty}
 			onclick={() => void controller.saveDraft(controller.selectedDraftId)}
 		>
 			{controller.saveBusy ? 'Saving...' : 'Save'}
-		</button>
-		<button
-			type="button"
-			class="secondary"
+		</SettingsButton>
+		<SettingsButton
 			disabled={controller.busy || controller.saveBusy}
 			onclick={() => void controller.rejectDraft(controller.selectedDraftId)}
 		>
 			Reject
-		</button>
-		<button
-			type="button"
-			class="primary"
+		</SettingsButton>
+		<SettingsButton
+			variant="primary"
 			disabled={controller.busy || controller.saveBusy || controller.draftDirty}
 			onclick={() => void controller.promoteDraft(controller.selectedDraftId)}
 		>
 			Promote
-		</button>
+		</SettingsButton>
 	{/snippet}
 </SkillsPreviewPanel>

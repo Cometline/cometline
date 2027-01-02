@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsButton from '#lib/features/settings/components/SettingsButton.svelte';
 	import type { SkillsTab } from '#lib/features/skills/skills-page-controller.svelte.js';
 	import { skillDraftsStore } from '#lib/stores/skill-drafts.svelte.js';
 
@@ -61,18 +62,17 @@
 		<p class="page-status">{status}</p>
 	{/if}
 	<div class="page-header-actions">
-		<button
-			class="secondary"
-			class:header-button-hidden={tab !== 'skills'}
-			type="button"
-			onclick={onSync}
-			disabled={busy || tab !== 'skills'}
-			aria-hidden={tab !== 'skills'}
-			tabindex={tab === 'skills' ? 0 : -1}
-		>
-			Sync symlinks
-		</button>
-		<button class="secondary" type="button" onclick={onRefresh} disabled={busy}>
+		<span class={['header-button-slot', { 'header-button-hidden': tab !== 'skills' }]}>
+			<SettingsButton
+				onclick={onSync}
+				disabled={busy || tab !== 'skills'}
+				aria-hidden={tab !== 'skills'}
+				tabindex={tab === 'skills' ? 0 : -1}
+			>
+				Sync symlinks
+			</SettingsButton>
+		</span>
+		<SettingsButton onclick={onRefresh} disabled={busy}>
 			{busy
 				? 'Loading...'
 				: tab === 'drafts'
@@ -80,7 +80,7 @@
 					: tab === 'archived'
 						? 'Refresh archived'
 						: 'Refresh skills'}
-		</button>
+		</SettingsButton>
 	</div>
 </header>
 
@@ -110,6 +110,10 @@
 		gap: var(--space-8);
 		align-items: center;
 		margin-left: auto;
+	}
+
+	.header-button-slot {
+		display: flex;
 	}
 
 	.header-button-hidden {

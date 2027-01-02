@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsButton from '#lib/features/settings/components/SettingsButton.svelte';
 	import type { SkillsPageController } from '#lib/features/skills/skills-page-controller.svelte.js';
 	import type { SkillResource } from '#lib/types.js';
 	import { skillExpiryLabel } from '#lib/features/skills/skill-expiry.js';
@@ -100,9 +101,7 @@
 	bind:value={controller.skillContent}
 >
 	{#snippet actions()}
-		<button
-			type="button"
-			class="secondary"
+		<SettingsButton
 			disabled={controller.saveBusy ||
 				controller.busy ||
 				!controller.skillDirty ||
@@ -110,11 +109,9 @@
 			onclick={() => void controller.saveSkill(controller.selectedSkillId)}
 		>
 			{controller.saveBusy ? 'Saving...' : 'Save'}
-		</button>
+		</SettingsButton>
 		{#if controller.selectedSkill?.skill.origin === 'self-improvement'}
-			<button
-				type="button"
-				class="secondary"
+			<SettingsButton
 				disabled={controller.busy}
 				onclick={() =>
 					void controller.togglePin(
@@ -123,18 +120,17 @@
 					)}
 			>
 				{controller.selectedSkill?.skill.pinned ? 'Unpin' : 'Pin'}
-			</button>
+			</SettingsButton>
 		{/if}
 		{#if controller.canDeleteSkill}
-			<button
-				type="button"
-				class="secondary danger"
+			<SettingsButton
+				variant="danger"
 				disabled={controller.busy || controller.saveBusy}
 				title={`Delete ${controller.selectedSkill?.skill.path}`}
 				onclick={controller.requestDeleteSelectedSkill}
 			>
 				Delete
-			</button>
+			</SettingsButton>
 		{/if}
 	{/snippet}
 </SkillsPreviewPanel>

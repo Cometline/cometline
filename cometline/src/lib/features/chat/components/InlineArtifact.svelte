@@ -6,22 +6,29 @@
 		Eye,
 		Maximize2,
 		Minimize2,
+		PanelRightOpen,
 		RotateCcw,
 		Square
 	} from '@lucide/svelte';
-	import { artifactDocument } from './artifact-document.js';
+	import ArtifactFrame from '#lib/components/ArtifactFrame.svelte';
+	import { createArtifactFit } from '../artifact-size.js';
 
-	let { title, html }: { title: string; html: string } = $props();
+	let {
+		title,
+		html,
+		onOpenInPanel
+	}: { title: string; html: string; onOpenInPanel?: () => void } = $props();
 	let panel: HTMLDialogElement;
-	let frame = $state<HTMLIFrameElement>();
 	let source = $state(false);
 	let expanded = $state(false);
 	let stopped = $state(false);
 	let failed = $state(false);
 	let revision = $state(0);
-	let height = $state(240);
 	let copyState = $state<'idle' | 'copied' | 'failed'>('idle');
-	const documentHtml = $derived(artifactDocument(html));
+	const fit = $derived(createArtifactFit(html, (next) => (height = next)));
+	let height = $derived(fit.initial);
+
+	$effect(() => fit.dispose);
 
 	function resize() {
 		// Keep the same frame (and its form values) when moving into the top layer.
@@ -29,23 +36,16 @@
 		if (expanded) panel.show();
 		else panel.showModal();
 		expanded = !expanded;
+		fit.rebase();
 	}
 
-	function receive(event: MessageEvent) {
-		if (
-			!frame?.contentWindow ||
-			event.source !== frame.contentWindow ||
-			event.origin !== 'null'
-		)
-			return;
-		const { type, height: value } = event.data ?? {};
-		if (type === 'artifact-size' && Number.isFinite(value) && value > 0) {
-			height = Math.min(900, Math.max(80, Math.ceil(value)));
-		} else if (type === 'artifact-error') failed = true;
-		else if (type === 'artifact-escape' && expanded) resize();
+	function openInPanel() {
+		if (expanded) resize();
+		onOpenInPanel?.();
 	}
 
 	function restart() {
+		fit.rebase();
 		failed = false;
 		stopped = false;
 		revision++;
@@ -60,8 +60,6 @@
 		}
 	}
 </script>
-
-<svelte:window onmessage={receive} />
 
 <dialog
 	open
@@ -112,6 +110,15 @@
 		>
 			{#if source}<Eye size={16} />{:else}<CodeXml size={16} />{/if}
 		</button>
+		{#if onOpenInPanel}
+			<button
+				class="message-action"
+				type="button"
+				aria-label="Open in workspace panel"
+				title="Open in workspace panel"
+				onclick={openInPanel}><PanelRightOpen size={16} /></button
+			>
+		{/if}
 		<button
 			class="message-action"
 			type="button"
@@ -138,16 +145,21 @@
 	{/if}
 	{#if !stopped}
 		{#key revision}
-			<iframe
-				hidden={source}
-				bind:this={frame}
+			<ArtifactFrame
 				{title}
-				sandbox="allow-scripts"
-				referrerpolicy="no-referrer"
-				loading="lazy"
-				srcdoc={documentHtml}
-				style:height="{height}px"
-			></iframe>
+				{html}
+				{expanded}
+				{height}
+				hidden={source}
+				onSize={(data) => {
+					// The modal lays out at its own size; keep the inline height for later.
+					if (!expanded) fit.receive(data);
+				}}
+				onError={() => (failed = true)}
+				onEscape={() => {
+					if (expanded) resize();
+				}}
+			/>
 		{/key}
 	{/if}
 </dialog>
@@ -155,7 +167,10 @@
 <style>
 	dialog {
 		position: static;
+		align-self: stretch;
+		box-sizing: border-box;
 		width: 100%;
+		min-width: 0;
 		max-width: 100%;
 		margin: 0;
 		padding: 0;
@@ -195,6 +210,7 @@
 		font-weight: 550;
 	}
 	.message-actions .message-action {
+		flex-shrink: 0;
 		justify-content: center;
 		min-height: 28px;
 	}
@@ -202,14 +218,13 @@
 		display: block;
 		margin: var(--space-16) auto;
 	}
-	iframe:not([hidden]),
 	pre {
 		display: block;
 		width: 100%;
-		max-height: 65dvh;
+		max-height: var(--chat-artifact-max-height);
 		border: 0;
 	}
-	dialog:modal :is(iframe, pre) {
+	dialog:modal pre {
 		flex: 1;
 		min-height: 0;
 		max-height: none;

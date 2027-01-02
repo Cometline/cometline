@@ -4,6 +4,7 @@ import {
 	type WorkspacePanelTreeSource
 } from '#lib/features/workspace/workspace-panel-prefs.js';
 import {
+	artifactTabsFor,
 	fileTabsFor,
 	urlTabsFor,
 	type ContentSurface,
@@ -14,7 +15,7 @@ import {
 import type { PanelHistoryStore } from './panel-history.svelte';
 import type { WorkspacePanelStore } from './workspace-panel.svelte';
 
-export type WorkspacePanelMode = 'url' | 'file' | 'git-diff';
+export type WorkspacePanelMode = SurfaceContent['mode'];
 
 export function createWorkspacePanelView(panel: WorkspacePanelStore, history: PanelHistoryStore) {
 	return {
@@ -82,6 +83,22 @@ export function createWorkspacePanelView(panel: WorkspacePanelStore, history: Pa
 		},
 		get workspaceWebTabs() {
 			return panel.webTabs();
+		},
+		get workspacePanelArtifactId() {
+			const key = getActiveSessionId();
+			if (!key) return null;
+			const content = panel.activeSurfaceContent(key);
+			return content?.mode === 'artifact' ? content.artifactId : null;
+		},
+		get workspacePanelArtifacts() {
+			const key = getActiveSessionId();
+			if (!key) return [];
+			const state = panel.panelStateFor(key);
+			return artifactTabsFor(state).map((id) => ({
+				key: `${key}:${id}`,
+				id,
+				...state.artifacts![id]
+			}));
 		},
 		get workspacePanelGitDiffPath() {
 			const key = getActiveSessionId();

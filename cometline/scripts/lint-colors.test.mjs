@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { inspect, remaining } from './lint-colors.mjs';
+import { unstyled } from './lint-styles.mjs';
 
 const panel = 'lib/features/settings/components/Example.svelte';
 const chat = 'lib/features/chat/Example.svelte';
@@ -75,5 +76,39 @@ test('layout, token definitions, terminal presets and selector-like strings are 
 	assert.deepEqual(
 		inspect('lib/features/workspace/terminal-appearance.ts', "const preset = '#000'"),
 		[]
+	);
+});
+
+test('a button whose styles were removed fails', () => {
+	const sheet = [
+		'app.css',
+		'.page button { cursor: pointer } .page button:focus-visible { outline: none } .action.secondary { padding: 1px } .page .row > button { border: 0 }'
+	];
+	const host = [
+		'lib/Host.svelte',
+		'<script>import Row from \'./Row.svelte\'; import Menu from \'./Menu.svelte\';</script>\n<div class="page"><Row /><Menu><button class="item">Go</button></Menu></div>'
+	];
+	const menu = [
+		'lib/Menu.svelte',
+		'<div class="menu">{@render children()}</div><style>.menu :global(.item) { color: inherit }</style>'
+	];
+	const check = (markup) =>
+		unstyled([sheet, host, menu, ['lib/Row.svelte', markup]]).map((f) => f.message);
+	assert.deepEqual(
+		check(
+			'<SettingsButton>Go</SettingsButton><button class="action secondary">Go</button><div class="row"><button>Go</button></div><button class={[\'own\', { on }]}>Go</button><style>.own { padding: 0 }</style>'
+		),
+		[]
+	);
+	assert.match(
+		check('<div class="page">\n<button class="secondary">Go</button></div>')[0],
+		/Row\.svelte:2: unstyled control: \.secondary — .*SettingsButton/
+	);
+	assert.match(check('<button>Go</button>')[0], /unstyled control: button/);
+	assert.match(
+		check(
+			'<button class="secondary" class:hidden={on}>Go</button><style>.hidden { visibility: hidden }</style>'
+		)[0],
+		/\.secondary/
 	);
 });

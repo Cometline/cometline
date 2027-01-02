@@ -266,6 +266,12 @@
 	--thread-turn-bottom-clearance: 96px;
 	--thread-user-pin-offset-followup: 0px;
 	--user-message-collapsed-height: min(18rem, 42dvh);
+	/* Leaves the preview header and some thread visible above the composer dock. */
+	--chat-artifact-max-height: clamp(
+		15rem,
+		min(65dvh, 100dvh - var(--thread-dock-inset) - 6rem),
+		40rem
+	);
 
 	--settings-control-transition:
 		background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease,

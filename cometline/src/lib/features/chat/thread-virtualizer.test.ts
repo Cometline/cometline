@@ -60,6 +60,18 @@ describe('estimateTurnHeight', () => {
 		]);
 		expect(estimateTurnHeight(withTools)).toBeGreaterThan(estimateTurnHeight(plain));
 	});
+
+	it('reserves preview space for rendered artifacts', () => {
+		const estimate = (toolName: string) =>
+			estimateTurnHeight(
+				turnsFrom([
+					{ id: 'u1', type: 'user', text: 'go' },
+					{ id: 'a1', type: 'assistant', text: 'done' },
+					{ id: 't1', type: 'tool', toolName, input: {}, output: 'Preview ready' }
+				])[0]
+			);
+		expect(estimate('render_artifact')).toBeGreaterThan(estimate('read') + 200);
+	});
 });
 
 describe('resolveTurnSizes', () => {

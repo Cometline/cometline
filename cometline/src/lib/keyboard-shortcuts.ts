@@ -436,6 +436,16 @@ export function normalizeKeyboardShortcuts(
 	return next;
 }
 
+// ⌘W on macOS, Ctrl+W elsewhere. Off macOS the main window's renderer owns it
+// (the main process cannot tell whether the terminal is focused).
+export function isCloseWindowKey(event: KeyboardEvent) {
+	const primary =
+		currentRuntimePlatform() === 'mac'
+			? event.metaKey && !event.ctrlKey
+			: event.ctrlKey && !event.metaKey;
+	return primary && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'w';
+}
+
 export function matchesShortcut(
 	event: KeyboardEvent,
 	binding: ShortcutBinding | undefined
