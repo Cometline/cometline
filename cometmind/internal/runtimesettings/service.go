@@ -134,8 +134,15 @@ func (s *Service) load() (doc, legacy Doc, err error) {
 	for _, key := range settingsapply.DesktopKeysInPatch(raw) {
 		legacy[key] = raw[key]
 	}
+	if v, ok := obj(raw["cometmind"])[promptKey]; ok {
+		legacy[promptKey] = v
+	}
 	return s.complete(settingsapply.StripDesktopKeys(raw)), legacy, nil
 }
+
+// promptKey is set by hand in the settings file. Clients neither see nor
+// change it, and their writes keep it.
+const promptKey = "systemPromptPath"
 
 func (s *Service) save(doc, legacy Doc) error {
 	out := make(Doc, len(doc)+len(legacy))
@@ -143,7 +150,15 @@ func (s *Service) save(doc, legacy Doc) error {
 		out[k] = v
 	}
 	for k, v := range legacy {
-		out[k] = v
+		if k != promptKey {
+			out[k] = v
+			continue
+		}
+		cm := Doc{promptKey: v}
+		for ck, cv := range obj(doc["cometmind"]) {
+			cm[ck] = cv
+		}
+		out["cometmind"] = cm
 	}
 	return s.deps.Store.Save(out)
 }
@@ -201,7 +216,7 @@ func checkClientDoc(doc Doc) error {
 	}
 	if cm, ok := doc["cometmind"].(Doc); ok {
 		if _, ok := cm["systemPromptPath"]; ok {
-			return invalidf("cometmind.systemPromptPath is retired; each persona owns its SOUL")
+			return invalidf("cometmind.systemPromptPath can only be set in the settings file on the host")
 		}
 	}
 	return nil

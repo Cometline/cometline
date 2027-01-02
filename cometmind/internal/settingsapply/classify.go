@@ -54,7 +54,7 @@ func Catalog() []FieldMeta {
 		{Path: "cometmind.gateway", Secret: false, ApplyClass: ApplyGateway, Description: "Gateway platforms (restarts gateway process(es) only; serve stays up)"},
 		{Path: "cometmind.gateway.discord", Secret: false, ApplyClass: ApplyGateway, Description: "Discord gateway platform settings"},
 		{Path: "cometmind.gateway.discord.botToken", Secret: true, ApplyClass: ApplyGateway, Description: "Discord bot token"},
-		{Path: "cometmind.systemPromptPath", Secret: false, ApplyClass: ApplyUnsupported, Description: "Retired; each persona owns its SOUL"},
+		{Path: "cometmind.systemPromptPath", Secret: false, ApplyClass: ApplyUnsupported, Description: "Set only in the settings file on the host; personas own their SOUL"},
 		{Path: "cometmind.host", Secret: false, ApplyClass: ApplyUnsupported, Description: "Listen host — fixed to loopback"},
 		{Path: "cometmind.port", Secret: false, ApplyClass: ApplyUnsupported, Description: "Listen port — set with serve --port"},
 		{Path: "app", Secret: false, ApplyClass: ApplyUnsupported, Description: "Client-only app preferences; personas change through save_persona"},

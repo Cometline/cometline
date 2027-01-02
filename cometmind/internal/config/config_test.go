@@ -121,9 +121,9 @@ func TestLoadReadsCometlineSettingsJSON(t *testing.T) {
 	if cfg.DefaultProviderID != "local-llm" {
 		t.Fatalf("DefaultProviderID = %q, want local-llm", cfg.DefaultProviderID)
 	}
-	// Older desktop releases stamped a packaged SOUL path here.
-	if cfg.SystemPromptPath != "" {
-		t.Fatalf("SystemPromptPath = %q, want the stored path ignored", cfg.SystemPromptPath)
+	// This combined desktop file carries a path the desktop app stamped.
+	if cfg.SystemPromptPath != "" || cfg.StoredPromptPath != "" {
+		t.Fatalf("prompt paths = %q, %q", cfg.SystemPromptPath, cfg.StoredPromptPath)
 	}
 	if cfg.Storage.RetentionDays != 90 {
 		t.Fatalf("Storage.RetentionDays = %d, want 90", cfg.Storage.RetentionDays)

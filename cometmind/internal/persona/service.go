@@ -184,6 +184,27 @@ func (s *Service) Prompt(ctx context.Context, id string) (string, error) {
 	return strings.TrimSpace(soul), err
 }
 
+// PromptOr is Prompt, except that fallback replaces the shipped SOUL of a
+// persona without a saved profile.
+func (s *Service) PromptOr(ctx context.Context, id, fallback string) (string, error) {
+	if fallback == "" {
+		return s.Prompt(ctx, id)
+	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		id = LegacyID
+	}
+	soul := fallback
+	err := s.store.View(ctx, func(r Reader) error {
+		profiles, err := r.Profiles()
+		if p := findProfile(profiles, id); p != nil {
+			soul = p.Soul
+		}
+		return err
+	})
+	return strings.TrimSpace(soul), err
+}
+
 // Avatar returns the uploaded image of a persona.
 func (s *Service) Avatar(ctx context.Context, id string) (Avatar, error) {
 	var avatar Avatar

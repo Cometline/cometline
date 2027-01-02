@@ -83,7 +83,7 @@
 		{"name": "log level", "set": {"cometmind.logLevel": "debug"}, "action": "reload", "client": "restart", "reason": "The log level is read when the serve process starts."},
 		{"name": "listen host", "set": {"cometmind.host": "0.0.0.0"}, "action": "unsupported", "client": "restart", "reason": "Process-level settings take effect when the serve process starts."},
 		{"name": "listen port", "set": {"cometmind.port": 7800}, "action": "unsupported", "client": "restart", "reason": "Process-level settings take effect when the serve process starts."},
-		{"name": "system prompt path", "set": {"cometmind.systemPromptPath": "/souls/b.md"}, "action": "unsupported", "reason": "Retired. Each persona owns its SOUL."},
+		{"name": "system prompt path", "set": {"cometmind.systemPromptPath": "/souls/b.md"}, "action": "unsupported", "reason": "Only the host may point the runtime at a prompt file."},
 		{"name": "app", "set": {"app": {"openAtLogin": true}}, "action": "unsupported", "reason": "Client-only preferences stay on the client."},
 		{"name": "appearance", "set": {"appearance": {"caretTrail": {"enabled": false}}}, "action": "unsupported", "reason": "Client-only preferences stay on the client."},
 		{"name": "shortcuts", "set": {"shortcuts": {"openSettings": {"key": "k"}}}, "action": "unsupported", "reason": "Client-only preferences stay on the client."},

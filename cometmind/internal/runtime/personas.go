@@ -54,10 +54,11 @@ func (r *Runtime) soulFor(personaID string) (string, error) {
 	if r.Config.SystemPromptPath != "" {
 		return loadSystemPrompt(r.Config.SystemPromptPath)
 	}
-	if r.Personas == nil {
-		return "", nil
+	fallback, err := loadSystemPrompt(r.Config.StoredPromptPath)
+	if err != nil || r.Personas == nil {
+		return fallback, err
 	}
-	return r.Personas.Prompt(context.Background(), personaID)
+	return r.Personas.PromptOr(context.Background(), personaID, fallback)
 }
 
 // DiscordConfigForPersona returns one persona's Discord gateway settings. It

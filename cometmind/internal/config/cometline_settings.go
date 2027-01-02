@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/Cometline/cometline/cometmind/internal/paths"
 )
@@ -17,7 +18,34 @@ func loadCometlineSettingsJSON(path string) (*Config, error) {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("parse cometline settings: %w", err)
 	}
-	return adaptCometlineSettings(raw)
+	cfg, err := adaptCometlineSettings(raw)
+	if err == nil && cfg.StoredPromptPath != "" && desktopStampedPrompt(path, data) {
+		cfg.StoredPromptPath = ""
+	}
+	return cfg, err
+}
+
+// desktopStampedPrompt reports whether an older desktop release wrote
+// cometmind.systemPromptPath. Those releases kept desktop keys in the same
+// file or a copy of the path in cometline-desktop.json.
+func desktopStampedPrompt(path string, data []byte) bool {
+	has := func(raw []byte, keys ...string) bool {
+		var doc map[string]json.RawMessage
+		if json.Unmarshal(raw, &doc) != nil {
+			return false
+		}
+		for _, k := range keys {
+			if _, ok := doc[k]; ok {
+				return true
+			}
+		}
+		return false
+	}
+	if has(data, "app", "appearance", "shortcuts") {
+		return true
+	}
+	desktop, err := os.ReadFile(filepath.Join(filepath.Dir(path), "cometline-desktop.json"))
+	return err == nil && has(desktop, "systemPromptPath", "systemPromptPaths")
 }
 
 // ValidateCometlineSettingsJSON checks whether data can be used as Cometline's

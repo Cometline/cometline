@@ -170,7 +170,7 @@ func TestPartialDocumentGetsDefaults(t *testing.T) {
 		t.Fatalf("action = %s", res.Action)
 	}
 	d := f.stored()
-	if at(d, "cometmind.memory.enabled") != true || at(d, "cometmind.gateway.discord.workspacePath") != "/ws" || at(d, "app.personaId") != "x" {
+	if at(d, "cometmind.memory.enabled") != true || at(d, "cometmind.gateway.discord.workspacePath") != "/ws" || at(d, "app.personaId") != "x" || at(d, "cometmind.systemPromptPath") != "/old" {
 		t.Fatalf("stored = %s", encode(d))
 	}
 }

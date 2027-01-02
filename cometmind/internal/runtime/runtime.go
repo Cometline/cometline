@@ -106,7 +106,7 @@ func New(ctx context.Context) (*Runtime, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load config: %w", err)
 	}
-	systemPrompt, err := loadSystemPrompt(cfg.SystemPromptPath)
+	systemPrompt, err := configuredPrompt(cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -216,6 +216,13 @@ func (r *Runtime) registerSkillSynthesis(notifier *jobs.Notifier) {
 	notifier.Register(&skillSynthesisNotifier{provider: p, model: model, memory: r.Memory, usage: r.Usage, sessions: r.Sessions, workers: r.workers})
 }
 
+func configuredPrompt(cfg *config.Config) (string, error) {
+	if cfg.SystemPromptPath != "" {
+		return loadSystemPrompt(cfg.SystemPromptPath)
+	}
+	return loadSystemPrompt(cfg.StoredPromptPath)
+}
+
 func loadSystemPrompt(path string) (string, error) {
 	path = strings.TrimSpace(path)
 	if path == "" {
@@ -294,7 +301,7 @@ func (r *Runtime) Reload(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("reload config: %w", err)
 	}
-	systemPrompt, err := loadSystemPrompt(cfg.SystemPromptPath)
+	systemPrompt, err := configuredPrompt(cfg)
 	if err != nil {
 		return err
 	}
