@@ -3882,6 +3882,182 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/v1/provider-auth/{provider}:
+    get:
+      security:
+        - clientToken: []
+      tags: [Models]
+      summary: Report whether a subscription provider is signed in
+      description: >-
+        provider is codex or xai. No route under provider-auth returns tokens.
+      operationId: getProviderAuthStatus
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderAuthStatus'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/provider-auth/{provider}/flows:
+    post:
+      security:
+        - clientToken: []
+      tags: [Models]
+      summary: Start an interactive sign-in
+      description: >-
+        Replaces any earlier flow of the same provider. Poll the flow until it leaves pending.
+      operationId: startProviderAuthFlow
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartProviderAuthFlowRequest'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderAuthFlow'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '502':
+          $ref: '#/components/responses/InternalError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/provider-auth/{provider}/flows/{flowId}:
+    get:
+      security:
+        - clientToken: []
+      tags: [Models]
+      summary: Poll a sign-in flow
+      operationId: getProviderAuthFlow
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: flowId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderAuthFlow'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/provider-auth/{provider}/flows/{flowId}/cancellation:
+    post:
+      security:
+        - clientToken: []
+      tags: [Models]
+      summary: Cancel a sign-in flow
+      operationId: cancelProviderAuthFlow
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: flowId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderAuthFlow'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/provider-auth/{provider}/flows/{flowId}/redirect:
+    post:
+      security:
+        - clientToken: []
+      tags: [Models]
+      summary: Finish a browser flow with a pasted redirect URL
+      description: >-
+        For browsers that cannot reach the callback listener on the CometMind host. The OAuth state must match the flow.
+      operationId: submitProviderAuthRedirect
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: flowId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitProviderAuthRedirectRequest'
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderAuthFlow'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/InternalError'
+
   /api/v1/ollama/health:
     get:
       tags: [Models]
@@ -4055,6 +4231,68 @@ components:
               message: unexpected server error
 
   schemas:
+    ProviderAuthStatus:
+      type: object
+      additionalProperties: false
+      required: [provider, authenticated]
+      properties:
+        provider:
+          type: string
+        authenticated:
+          type: boolean
+        account_id:
+          type: string
+        message:
+          type: string
+          description: Why the provider is not signed in.
+
+    StartProviderAuthFlowRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        method:
+          type: string
+          enum: [browser, device]
+          description: Defaults to browser for codex and device for xai.
+
+    SubmitProviderAuthRedirectRequest:
+      type: object
+      additionalProperties: false
+      required: [redirect_url]
+      properties:
+        redirect_url:
+          type: string
+
+    ProviderAuthFlow:
+      type: object
+      additionalProperties: false
+      required: [id, provider, method, status, url, callback_listening, expires_at]
+      properties:
+        id:
+          type: string
+        provider:
+          type: string
+        method:
+          type: string
+          enum: [browser, device]
+        status:
+          type: string
+          enum: [pending, succeeded, failed, cancelled]
+        url:
+          type: string
+          description: Page the user opens to sign in.
+        user_code:
+          type: string
+          description: Code the user enters in a device flow.
+        callback_listening:
+          type: boolean
+          description: Whether the CometMind host catches the browser redirect itself.
+        expires_at:
+          type: integer
+          format: int64
+        error:
+          type: string
+
     HealthResponse:
       type: object
       additionalProperties: false

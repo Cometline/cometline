@@ -184,6 +184,21 @@ type ServerInterface interface {
 	// Make an earlier SOUL version live again
 	// (POST /api/v1/personas/{id}/soul-history/{entryId}/restores)
 	RestoreSoulHistory(c *gin.Context, id string, entryId string)
+	// Report whether a subscription provider is signed in
+	// (GET /api/v1/provider-auth/{provider})
+	GetProviderAuthStatus(c *gin.Context, provider string)
+	// Start an interactive sign-in
+	// (POST /api/v1/provider-auth/{provider}/flows)
+	StartProviderAuthFlow(c *gin.Context, provider string)
+	// Poll a sign-in flow
+	// (GET /api/v1/provider-auth/{provider}/flows/{flowId})
+	GetProviderAuthFlow(c *gin.Context, provider string, flowId string)
+	// Cancel a sign-in flow
+	// (POST /api/v1/provider-auth/{provider}/flows/{flowId}/cancellation)
+	CancelProviderAuthFlow(c *gin.Context, provider string, flowId string)
+	// Finish a browser flow with a pasted redirect URL
+	// (POST /api/v1/provider-auth/{provider}/flows/{flowId}/redirect)
+	SubmitProviderAuthRedirect(c *gin.Context, provider string, flowId string)
 	// List the models a provider offers
 	// (POST /api/v1/providers/model-lookups)
 	FetchProviderModels(c *gin.Context)
@@ -1675,6 +1690,168 @@ func (siw *ServerInterfaceWrapper) RestoreSoulHistory(c *gin.Context) {
 	}
 
 	siw.Handler.RestoreSoulHistory(c, id, entryId)
+}
+
+// GetProviderAuthStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetProviderAuthStatus(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", c.Param("provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter provider: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetProviderAuthStatus(c, provider)
+}
+
+// StartProviderAuthFlow operation middleware
+func (siw *ServerInterfaceWrapper) StartProviderAuthFlow(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", c.Param("provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter provider: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.StartProviderAuthFlow(c, provider)
+}
+
+// GetProviderAuthFlow operation middleware
+func (siw *ServerInterfaceWrapper) GetProviderAuthFlow(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", c.Param("provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter provider: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "flowId" -------------
+	var flowId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "flowId", c.Param("flowId"), &flowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter flowId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetProviderAuthFlow(c, provider, flowId)
+}
+
+// CancelProviderAuthFlow operation middleware
+func (siw *ServerInterfaceWrapper) CancelProviderAuthFlow(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", c.Param("provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter provider: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "flowId" -------------
+	var flowId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "flowId", c.Param("flowId"), &flowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter flowId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CancelProviderAuthFlow(c, provider, flowId)
+}
+
+// SubmitProviderAuthRedirect operation middleware
+func (siw *ServerInterfaceWrapper) SubmitProviderAuthRedirect(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", c.Param("provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter provider: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "flowId" -------------
+	var flowId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "flowId", c.Param("flowId"), &flowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter flowId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	c.Set(string(ClientTokenScopes), []string{})
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SubmitProviderAuthRedirect(c, provider, flowId)
 }
 
 // FetchProviderModels operation middleware
@@ -3806,6 +3983,11 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/api/v1/personas/:id/resets", wrapper.ResetPersona)
 	router.GET(options.BaseURL+"/api/v1/personas/:id/soul", wrapper.GetPersonaSoul)
 	router.POST(options.BaseURL+"/api/v1/personas/:id/soul-history/:entryId/restores", wrapper.RestoreSoulHistory)
+	router.GET(options.BaseURL+"/api/v1/provider-auth/:provider", wrapper.GetProviderAuthStatus)
+	router.POST(options.BaseURL+"/api/v1/provider-auth/:provider/flows", wrapper.StartProviderAuthFlow)
+	router.GET(options.BaseURL+"/api/v1/provider-auth/:provider/flows/:flowId", wrapper.GetProviderAuthFlow)
+	router.POST(options.BaseURL+"/api/v1/provider-auth/:provider/flows/:flowId/cancellation", wrapper.CancelProviderAuthFlow)
+	router.POST(options.BaseURL+"/api/v1/provider-auth/:provider/flows/:flowId/redirect", wrapper.SubmitProviderAuthRedirect)
 	router.POST(options.BaseURL+"/api/v1/providers/model-lookups", wrapper.FetchProviderModels)
 	router.GET(options.BaseURL+"/api/v1/scheduled-jobs", wrapper.ListScheduledJobs)
 	router.POST(options.BaseURL+"/api/v1/scheduled-jobs", wrapper.CreateScheduledJob)
@@ -7222,6 +7404,387 @@ func (response RestoreSoulHistory500JSONResponse) VisitRestoreSoulHistoryRespons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProviderAuthStatusRequestObject struct {
+	Provider string `json:"provider"`
+}
+
+type GetProviderAuthStatusResponseObject interface {
+	VisitGetProviderAuthStatusResponse(w http.ResponseWriter) error
+}
+
+type GetProviderAuthStatus200JSONResponse ProviderAuthStatus
+
+func (response GetProviderAuthStatus200JSONResponse) VisitGetProviderAuthStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProviderAuthStatus401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetProviderAuthStatus401JSONResponse) VisitGetProviderAuthStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProviderAuthStatus404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetProviderAuthStatus404JSONResponse) VisitGetProviderAuthStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProviderAuthStatus503JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetProviderAuthStatus503JSONResponse) VisitGetProviderAuthStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProviderAuthFlowRequestObject struct {
+	Provider string `json:"provider"`
+	Body     *StartProviderAuthFlowJSONRequestBody
+}
+
+type StartProviderAuthFlowResponseObject interface {
+	VisitStartProviderAuthFlowResponse(w http.ResponseWriter) error
+}
+
+type StartProviderAuthFlow200JSONResponse ProviderAuthFlow
+
+func (response StartProviderAuthFlow200JSONResponse) VisitStartProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProviderAuthFlow400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response StartProviderAuthFlow400JSONResponse) VisitStartProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProviderAuthFlow401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartProviderAuthFlow401JSONResponse) VisitStartProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProviderAuthFlow404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response StartProviderAuthFlow404JSONResponse) VisitStartProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProviderAuthFlow502JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response StartProviderAuthFlow502JSONResponse) VisitStartProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProviderAuthFlow503JSONResponse ErrorResponse
+
+func (response StartProviderAuthFlow503JSONResponse) VisitStartProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProviderAuthFlowRequestObject struct {
+	Provider string `json:"provider"`
+	FlowId   string `json:"flowId"`
+}
+
+type GetProviderAuthFlowResponseObject interface {
+	VisitGetProviderAuthFlowResponse(w http.ResponseWriter) error
+}
+
+type GetProviderAuthFlow200JSONResponse ProviderAuthFlow
+
+func (response GetProviderAuthFlow200JSONResponse) VisitGetProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProviderAuthFlow401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetProviderAuthFlow401JSONResponse) VisitGetProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProviderAuthFlow404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetProviderAuthFlow404JSONResponse) VisitGetProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProviderAuthFlow503JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response GetProviderAuthFlow503JSONResponse) VisitGetProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelProviderAuthFlowRequestObject struct {
+	Provider string `json:"provider"`
+	FlowId   string `json:"flowId"`
+}
+
+type CancelProviderAuthFlowResponseObject interface {
+	VisitCancelProviderAuthFlowResponse(w http.ResponseWriter) error
+}
+
+type CancelProviderAuthFlow200JSONResponse ProviderAuthFlow
+
+func (response CancelProviderAuthFlow200JSONResponse) VisitCancelProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelProviderAuthFlow401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CancelProviderAuthFlow401JSONResponse) VisitCancelProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelProviderAuthFlow404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CancelProviderAuthFlow404JSONResponse) VisitCancelProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelProviderAuthFlow503JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response CancelProviderAuthFlow503JSONResponse) VisitCancelProviderAuthFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitProviderAuthRedirectRequestObject struct {
+	Provider string `json:"provider"`
+	FlowId   string `json:"flowId"`
+	Body     *SubmitProviderAuthRedirectJSONRequestBody
+}
+
+type SubmitProviderAuthRedirectResponseObject interface {
+	VisitSubmitProviderAuthRedirectResponse(w http.ResponseWriter) error
+}
+
+type SubmitProviderAuthRedirect200JSONResponse ProviderAuthFlow
+
+func (response SubmitProviderAuthRedirect200JSONResponse) VisitSubmitProviderAuthRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitProviderAuthRedirect400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SubmitProviderAuthRedirect400JSONResponse) VisitSubmitProviderAuthRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitProviderAuthRedirect401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SubmitProviderAuthRedirect401JSONResponse) VisitSubmitProviderAuthRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitProviderAuthRedirect404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SubmitProviderAuthRedirect404JSONResponse) VisitSubmitProviderAuthRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitProviderAuthRedirect409JSONResponse struct{ ConflictJSONResponse }
+
+func (response SubmitProviderAuthRedirect409JSONResponse) VisitSubmitProviderAuthRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitProviderAuthRedirect503JSONResponse struct{ InternalErrorJSONResponse }
+
+func (response SubmitProviderAuthRedirect503JSONResponse) VisitSubmitProviderAuthRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -11571,6 +12134,21 @@ type StrictServerInterface interface {
 	// Make an earlier SOUL version live again
 	// (POST /api/v1/personas/{id}/soul-history/{entryId}/restores)
 	RestoreSoulHistory(ctx context.Context, request RestoreSoulHistoryRequestObject) (RestoreSoulHistoryResponseObject, error)
+	// Report whether a subscription provider is signed in
+	// (GET /api/v1/provider-auth/{provider})
+	GetProviderAuthStatus(ctx context.Context, request GetProviderAuthStatusRequestObject) (GetProviderAuthStatusResponseObject, error)
+	// Start an interactive sign-in
+	// (POST /api/v1/provider-auth/{provider}/flows)
+	StartProviderAuthFlow(ctx context.Context, request StartProviderAuthFlowRequestObject) (StartProviderAuthFlowResponseObject, error)
+	// Poll a sign-in flow
+	// (GET /api/v1/provider-auth/{provider}/flows/{flowId})
+	GetProviderAuthFlow(ctx context.Context, request GetProviderAuthFlowRequestObject) (GetProviderAuthFlowResponseObject, error)
+	// Cancel a sign-in flow
+	// (POST /api/v1/provider-auth/{provider}/flows/{flowId}/cancellation)
+	CancelProviderAuthFlow(ctx context.Context, request CancelProviderAuthFlowRequestObject) (CancelProviderAuthFlowResponseObject, error)
+	// Finish a browser flow with a pasted redirect URL
+	// (POST /api/v1/provider-auth/{provider}/flows/{flowId}/redirect)
+	SubmitProviderAuthRedirect(ctx context.Context, request SubmitProviderAuthRedirectRequestObject) (SubmitProviderAuthRedirectResponseObject, error)
 	// List the models a provider offers
 	// (POST /api/v1/providers/model-lookups)
 	FetchProviderModels(ctx context.Context, request FetchProviderModelsRequestObject) (FetchProviderModelsResponseObject, error)
@@ -13389,6 +13967,153 @@ func (sh *strictHandler) RestoreSoulHistory(ctx *gin.Context, id string, entryId
 		sh.options.HandlerErrorFunc(ctx, err)
 	} else if validResponse, ok := response.(RestoreSoulHistoryResponseObject); ok {
 		if err := validResponse.VisitRestoreSoulHistoryResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProviderAuthStatus operation middleware
+func (sh *strictHandler) GetProviderAuthStatus(ctx *gin.Context, provider string) {
+	var request GetProviderAuthStatusRequestObject
+
+	request.Provider = provider
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetProviderAuthStatus(ctx, request.(GetProviderAuthStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProviderAuthStatus")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetProviderAuthStatusResponseObject); ok {
+		if err := validResponse.VisitGetProviderAuthStatusResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartProviderAuthFlow operation middleware
+func (sh *strictHandler) StartProviderAuthFlow(ctx *gin.Context, provider string) {
+	var request StartProviderAuthFlowRequestObject
+
+	request.Provider = provider
+
+	var body StartProviderAuthFlowJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.StartProviderAuthFlow(ctx, request.(StartProviderAuthFlowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartProviderAuthFlow")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(StartProviderAuthFlowResponseObject); ok {
+		if err := validResponse.VisitStartProviderAuthFlowResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProviderAuthFlow operation middleware
+func (sh *strictHandler) GetProviderAuthFlow(ctx *gin.Context, provider string, flowId string) {
+	var request GetProviderAuthFlowRequestObject
+
+	request.Provider = provider
+	request.FlowId = flowId
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetProviderAuthFlow(ctx, request.(GetProviderAuthFlowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProviderAuthFlow")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(GetProviderAuthFlowResponseObject); ok {
+		if err := validResponse.VisitGetProviderAuthFlowResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelProviderAuthFlow operation middleware
+func (sh *strictHandler) CancelProviderAuthFlow(ctx *gin.Context, provider string, flowId string) {
+	var request CancelProviderAuthFlowRequestObject
+
+	request.Provider = provider
+	request.FlowId = flowId
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.CancelProviderAuthFlow(ctx, request.(CancelProviderAuthFlowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelProviderAuthFlow")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(CancelProviderAuthFlowResponseObject); ok {
+		if err := validResponse.VisitCancelProviderAuthFlowResponse(ctx.Writer); err != nil {
+			sh.options.ResponseErrorHandlerFunc(ctx, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(ctx, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitProviderAuthRedirect operation middleware
+func (sh *strictHandler) SubmitProviderAuthRedirect(ctx *gin.Context, provider string, flowId string) {
+	var request SubmitProviderAuthRedirectRequestObject
+
+	request.Provider = provider
+	request.FlowId = flowId
+
+	var body SubmitProviderAuthRedirectJSONRequestBody
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(ctx, err)
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx *gin.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.SubmitProviderAuthRedirect(ctx, request.(SubmitProviderAuthRedirectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitProviderAuthRedirect")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		sh.options.HandlerErrorFunc(ctx, err)
+	} else if validResponse, ok := response.(SubmitProviderAuthRedirectResponseObject); ok {
+		if err := validResponse.VisitSubmitProviderAuthRedirectResponse(ctx.Writer); err != nil {
 			sh.options.ResponseErrorHandlerFunc(ctx, err)
 		}
 	} else if response != nil {

@@ -215,7 +215,7 @@ func pathWithin(path, root string) bool {
 }
 
 func addFileToZip(zw *zip.Writer, srcPath, entryName string) error {
-	src, err := paths.OpenNoFollow(srcPath)
+	src, err := paths.OpenForBackup(srcPath)
 	if errors.Is(err, paths.ErrPrivate) || errors.Is(err, paths.ErrNotRegular) {
 		return nil
 	}

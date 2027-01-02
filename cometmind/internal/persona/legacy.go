@@ -162,7 +162,7 @@ func readLegacyFile(path string) (data []byte, ok bool, err error) {
 	if err != nil {
 		return nil, false, err
 	}
-	if !info.Mode().IsRegular() || paths.InPrivateDir(path) {
+	if !info.Mode().IsRegular() || paths.IsSecretPath(path) {
 		return nil, false, nil
 	}
 	data, err = paths.ReadFile(path)

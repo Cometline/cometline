@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Cometline/cometline/cometmind/internal/providerauth"
+
 	"github.com/Cometline/cometline/cometmind/internal/discovery"
 	"github.com/Cometline/cometline/cometmind/internal/runtimesettings"
 
@@ -59,6 +61,7 @@ type Deps struct {
 	Personas       *persona.Service
 	Settings       *runtimesettings.Service
 	Gateways       Gateways
+	ProviderAuth   *providerauth.Manager
 	// Auth identifies clients on routes that change runtime configuration.
 	Auth Authenticator
 }
@@ -86,6 +89,7 @@ type App struct {
 	personas       *persona.Service
 	settings       *runtimesettings.Service
 	gateways       Gateways
+	providerAuth   *providerauth.Manager
 	auth           Authenticator
 	discovery      *discovery.Client
 	puller         *discovery.Puller
@@ -128,6 +132,7 @@ func New(deps Deps) (*gin.Engine, error) {
 		personas:       deps.Personas,
 		settings:       deps.Settings,
 		gateways:       deps.Gateways,
+		providerAuth:   deps.ProviderAuth,
 		auth:           deps.Auth,
 		discovery:      &discovery.Client{},
 	}

@@ -96,9 +96,9 @@ func searchContentRipgrep(ctx context.Context, rg, root, query string, limit int
 		}
 	}
 	result := parseContentMatches(string(out), limit)
-	if paths.HasPrivateDir() {
+	if paths.HasSecrets() {
 		result.Matches = slices.DeleteFunc(result.Matches, func(m ContentMatch) bool {
-			return paths.InPrivateDir(filepath.Join(root, m.Path))
+			return paths.IsSecretPath(filepath.Join(root, m.Path))
 		})
 	}
 	if ignorer == nil {

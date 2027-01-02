@@ -19,7 +19,7 @@ func ResolveWorkspacePath(root, rel string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if paths.InPrivateDir(abs) {
+	if paths.IsSecretPath(abs) {
 		return "", errors.New("path is private")
 	}
 	return abs, nil

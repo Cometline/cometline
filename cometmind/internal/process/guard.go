@@ -196,12 +196,12 @@ func cleanGuardPath(path string) string {
 }
 
 // GuardedCommand starts a helper program, such as git or ripgrep, that may
-// read files or run code an agent chose. While a private directory exists
-// on macOS, the helper runs under the same guard as GuardedShell. Landlock
+// read files or run code an agent chose. While secret files exist on
+// macOS, the helper runs under the same guard as GuardedShell. Landlock
 // is skipped because it would stop git from writing in a repository that
 // contains the data directory.
 func GuardedCommand(ctx context.Context, dir string, env []string, name string, args ...string) (*exec.Cmd, error) {
-	if runtime.GOOS != "darwin" || !paths.HasPrivateDir() || !WriteGuardEnforced() {
+	if runtime.GOOS != "darwin" || !paths.HasSecrets() || !WriteGuardEnforced() {
 		cmd := CommandContext(ctx, name, args...)
 		cmd.Dir, cmd.Env = dir, env
 		return cmd, nil

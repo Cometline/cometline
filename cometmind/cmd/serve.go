@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Cometline/cometline/cometmind/internal/providerauth"
+
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
 	"github.com/Cometline/cometline/cometmind/internal/logging"
 	"github.com/Cometline/cometline/cometmind/internal/processctl"
@@ -205,6 +207,7 @@ func newServeEngine(ctx context.Context, rt *runtime.Runtime, gateways server.Ga
 		Settings:     rt.Settings,
 		Gateways:     gateways,
 		Auth:         auth,
+		ProviderAuth: providerauth.New(ctx, providerauth.Config{}),
 	})
 	if err != nil {
 		return nil, err

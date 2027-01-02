@@ -141,3 +141,54 @@ func TestIndirectReadsCannotReachClientToken(t *testing.T) {
 		leaks("guarded helper", string(out))
 	}
 }
+
+func TestAgentToolsCannotReadSubscriptionSessions(t *testing.T) {
+	_, _, _, workspace := setupPersonaGuardFixture(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CODEX_HOME", "")
+	t.Setenv("XAI_HOME", filepath.Join(home, "grok"))
+	for _, file := range paths.CredentialFiles() {
+		if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte("session-secret"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		link := filepath.Join(workspace, "link")
+		_ = os.Remove(link)
+		if err := os.Symlink(file, link); err != nil {
+			t.Fatal(err)
+		}
+		ws := Workspace{Root: workspace}
+		for _, p := range []string{file, link, "link"} {
+			if _, err := ws.ResolveReadable(p); err == nil {
+				t.Errorf("read_file resolved %s", p)
+			}
+		}
+		if _, err := (Workspace{Root: home}).ResolveWritable(file); err == nil {
+			t.Errorf("%s is writable", file)
+		}
+		if _, err := paths.ReadFile(link); err == nil {
+			t.Error("ReadFile opened a credential file")
+		}
+		payload, _ := json.Marshal(map[string]string{"pattern": "session", "path": filepath.Dir(file)})
+		if res, _ := (Grep{Workspace: ws}).Execute(t.Context(), payload); strings.Contains(res.Output, "session-secret") {
+			t.Error("grep leaked a credential")
+		}
+		found, _ := files.SearchContent(t.Context(), filepath.Dir(file), "session", 5)
+		if len(found.Matches) > 0 {
+			t.Error("content search leaked a credential")
+		}
+		if process.WriteGuardEnforced() {
+			for _, cmd := range []string{"cat " + shellQuote(file), "cat link", "mv " + shellQuote(filepath.Dir(file)) + " moved; cat moved/auth.json"} {
+				if res := runGuardedCommand(t, workspace, cmd); strings.Contains(res.Output, "session-secret") {
+					t.Errorf("%s leaked a credential", cmd)
+				}
+			}
+			if res := runGuardedCommand(t, workspace, "echo ok > "+shellQuote(filepath.Join(filepath.Dir(file), "other"))); !res.OK {
+				t.Errorf("sibling write failed: %s", res.Output)
+			}
+		}
+	}
+}

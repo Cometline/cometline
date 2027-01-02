@@ -78,7 +78,7 @@ func PrivateDir() (string, error) {
 
 // IsPrivatePath reports whether agent tools must not read abs.
 func IsPrivatePath(abs string) bool {
-	return IsTerminalEnvPath(abs) || InPrivateDir(abs)
+	return IsTerminalEnvPath(abs) || IsSecretPath(abs)
 }
 
 // InPrivateDir reports whether abs is inside PrivateDir. It also compares

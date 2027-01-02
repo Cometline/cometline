@@ -53,5 +53,17 @@ func wrapRunCommand(command, workspace string, env []string) (string, []string, 
 		profile += `(deny file-write-unlink (literal (param "` + name + `")))`
 		parent = filepath.Dir(parent)
 	}
+	for i, file := range paths.CredentialFiles() {
+		name := "C" + strconv.Itoa(i)
+		resolved := filepath.Join(cleanGuardPath(filepath.Dir(file)), filepath.Base(file))
+		if real, err := filepath.EvalSymlinks(file); err == nil {
+			resolved = real
+		}
+		args = append(args, "-D", name+"="+resolved)
+		profile += `(deny file-read* file-write* (literal (param "` + name + `")))`
+		// Renaming the directory would move the file out from under the rule.
+		args = append(args, "-D", name+"D="+filepath.Dir(resolved))
+		profile += `(deny file-write-unlink (literal (param "` + name + `D")))`
+	}
 	return sandboxExec, append(args, "-p", profile, "/bin/sh", "-c", command), env
 }

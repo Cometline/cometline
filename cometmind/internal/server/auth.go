@@ -62,9 +62,17 @@ var clientRoutes = map[string]bool{
 // covered without being listed.
 var clientTrees = []string{"/api/v1/personas", "/api/v1/settings", "/api/v1/gateways", "/api/v1/mcp", "/api/v1/ollama"}
 
+// clientOnlyTrees protect reads too, because they reveal sign-in codes.
+var clientOnlyTrees = []string{"/api/v1/provider-auth"}
+
 func requiresClient(method, route string) bool {
 	if clientRoutes[method+" "+route] {
 		return true
+	}
+	for _, tree := range clientOnlyTrees {
+		if route == tree || strings.HasPrefix(route, tree+"/") {
+			return true
+		}
 	}
 	if method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions {
 		return false

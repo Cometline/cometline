@@ -25,11 +25,15 @@ func applyRunCommandWriteGuard() error {
 	if err := landlockDeny(append(protected, private), landlockHandled(landlockABI())); err != nil {
 		return err
 	}
-	if _, err := os.Stat(private); err != nil {
+	hidden := paths.ExistingCredentialFiles()
+	if _, err := os.Stat(private); err == nil {
+		hidden = append(hidden, private)
+	}
+	if len(hidden) == 0 {
 		return nil
 	}
 	// Listing stays allowed: Landlock would otherwise deny it in every ancestor.
-	return landlockDeny([]string{private}, unix.LANDLOCK_ACCESS_FS_READ_FILE)
+	return landlockDeny(hidden, unix.LANDLOCK_ACCESS_FS_READ_FILE)
 }
 
 func wrapRunCommand(command, workspace string, env []string) (string, []string, []string) {

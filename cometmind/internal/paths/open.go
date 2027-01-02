@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 )
 
-// ErrPrivate means a read would reach a file in PrivateDir.
+// ErrPrivate means a read would reach a secret file.
 var ErrPrivate = errors.New("path is private")
 
 // ErrNotRegular means a read that refuses links met a link or special file.
@@ -30,9 +30,13 @@ func isPrivateFile(dir string, st os.FileInfo) bool {
 // checkOpened compares the opened file itself, so swapping a link after the
 // path check gains nothing.
 func checkOpened(f *os.File, path string) (*os.File, os.FileInfo, error) {
+	return checkOpenedFor(f, path, false)
+}
+
+func checkOpenedFor(f *os.File, path string, credentials bool) (*os.File, os.FileInfo, error) {
 	st, err := f.Stat()
 	if err == nil {
-		if dir := privateDirPath(); dir != "" && isPrivateFile(dir, st) {
+		if dir := privateDirPath(); (dir != "" && isPrivateFile(dir, st)) || (!credentials && isCredential(st)) {
 			err = fmt.Errorf("%s: %w", path, ErrPrivate)
 		}
 	}
@@ -44,7 +48,7 @@ func checkOpened(f *os.File, path string) (*os.File, os.FileInfo, error) {
 }
 
 // Open is os.Open for paths an agent or client may influence. It never
-// opens a file in PrivateDir.
+// opens a file in PrivateDir or a credential file.
 func Open(path string) (*os.File, error) {
 	if HasPrivateDir() && InPrivateDir(path) {
 		return nil, fmt.Errorf("%s: %w", path, ErrPrivate)
@@ -59,7 +63,12 @@ func Open(path string) (*os.File, error) {
 
 // OpenNoFollow is Open for files the runtime owns. It refuses a symlink in
 // the last path element and anything but a regular file.
-func OpenNoFollow(path string) (*os.File, error) {
+func OpenNoFollow(path string) (*os.File, error) { return openNoFollow(path, false) }
+
+// OpenForBackup is OpenNoFollow that also opens credential files.
+func OpenForBackup(path string) (*os.File, error) { return openNoFollow(path, true) }
+
+func openNoFollow(path string, credentials bool) (*os.File, error) {
 	before, err := os.Lstat(path)
 	if err != nil {
 		return nil, err
@@ -71,7 +80,7 @@ func OpenNoFollow(path string) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	f, st, err := checkOpened(f, path)
+	f, st, err := checkOpenedFor(f, path, credentials)
 	if err != nil {
 		return nil, err
 	}

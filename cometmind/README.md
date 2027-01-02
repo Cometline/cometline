@@ -42,6 +42,7 @@ internal/
   persona/           roster, SOUL, avatars, preferences, SOUL history
   runtimesettings/   serves, patches, and applies runtime settings
   clientauth/        client token for protected API routes
+  providerauth/      Codex and xAI sign-in flows
   discovery/         provider model lookup and Ollama management
   agent/runner.go    core agent loop (multi-step tool iteration, default 100 steps)
   agent/request.go   builds cometsdk.Request from session history + memory + skills
@@ -235,6 +236,16 @@ Writes to personas, settings, gateways, MCP, and Ollama, and a few related route
 ```bash
 curl -X POST -H "Authorization: Bearer $(cometmind token)" http://127.0.0.1:7700/api/v1/personas/orb/resets
 ```
+
+### Subscription sign-in
+
+| Method & Path | Purpose |
+|---|---|
+| `GET /api/v1/provider-auth/{provider}` | Whether `codex` or `xai` is signed in |
+| `POST /api/v1/provider-auth/{provider}/flows` | Start a `browser` or `device` sign-in |
+| `GET /api/v1/provider-auth/{provider}/flows/{flowId}` | Poll the flow |
+| `POST /api/v1/provider-auth/{provider}/flows/{flowId}/cancellation` | Cancel the flow |
+| `POST /api/v1/provider-auth/{provider}/flows/{flowId}/redirect` | Finish a browser flow with a pasted redirect URL |
 
 ### Health & workspaces
 

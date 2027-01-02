@@ -743,6 +743,48 @@ func (e PersonaGlowPresetId) Valid() bool {
 	}
 }
 
+// Defines values for ProviderAuthFlowMethod.
+const (
+	ProviderAuthFlowMethodBrowser ProviderAuthFlowMethod = "browser"
+	ProviderAuthFlowMethodDevice  ProviderAuthFlowMethod = "device"
+)
+
+// Valid indicates whether the value is a known member of the ProviderAuthFlowMethod enum.
+func (e ProviderAuthFlowMethod) Valid() bool {
+	switch e {
+	case ProviderAuthFlowMethodBrowser:
+		return true
+	case ProviderAuthFlowMethodDevice:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderAuthFlowStatus.
+const (
+	ProviderAuthFlowStatusCancelled ProviderAuthFlowStatus = "cancelled"
+	ProviderAuthFlowStatusFailed    ProviderAuthFlowStatus = "failed"
+	ProviderAuthFlowStatusPending   ProviderAuthFlowStatus = "pending"
+	ProviderAuthFlowStatusSucceeded ProviderAuthFlowStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the ProviderAuthFlowStatus enum.
+func (e ProviderAuthFlowStatus) Valid() bool {
+	switch e {
+	case ProviderAuthFlowStatusCancelled:
+		return true
+	case ProviderAuthFlowStatusFailed:
+		return true
+	case ProviderAuthFlowStatusPending:
+		return true
+	case ProviderAuthFlowStatusSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QueuePoppedEventSource.
 const (
 	QueuePoppedEventSourceHandoff QueuePoppedEventSource = "handoff"
@@ -868,25 +910,25 @@ func (e ScheduledJobResourceSourcePlatform) Valid() bool {
 
 // Defines values for SessionDelegationStatus.
 const (
-	SessionDelegationStatusCancelled SessionDelegationStatus = "cancelled"
-	SessionDelegationStatusCompleted SessionDelegationStatus = "completed"
-	SessionDelegationStatusFailed    SessionDelegationStatus = "failed"
-	SessionDelegationStatusPending   SessionDelegationStatus = "pending"
-	SessionDelegationStatusRunning   SessionDelegationStatus = "running"
+	Cancelled SessionDelegationStatus = "cancelled"
+	Completed SessionDelegationStatus = "completed"
+	Failed    SessionDelegationStatus = "failed"
+	Pending   SessionDelegationStatus = "pending"
+	Running   SessionDelegationStatus = "running"
 )
 
 // Valid indicates whether the value is a known member of the SessionDelegationStatus enum.
 func (e SessionDelegationStatus) Valid() bool {
 	switch e {
-	case SessionDelegationStatusCancelled:
+	case Cancelled:
 		return true
-	case SessionDelegationStatusCompleted:
+	case Completed:
 		return true
-	case SessionDelegationStatusFailed:
+	case Failed:
 		return true
-	case SessionDelegationStatusPending:
+	case Pending:
 		return true
-	case SessionDelegationStatusRunning:
+	case Running:
 		return true
 	default:
 		return false
@@ -1010,6 +1052,24 @@ func (e SkillReviewChangeAction) Valid() bool {
 	case Created:
 		return true
 	case Updated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StartProviderAuthFlowRequestMethod.
+const (
+	StartProviderAuthFlowRequestMethodBrowser StartProviderAuthFlowRequestMethod = "browser"
+	StartProviderAuthFlowRequestMethodDevice  StartProviderAuthFlowRequestMethod = "device"
+)
+
+// Valid indicates whether the value is a known member of the StartProviderAuthFlowRequestMethod enum.
+func (e StartProviderAuthFlowRequestMethod) Valid() bool {
+	switch e {
+	case StartProviderAuthFlowRequestMethodBrowser:
+		return true
+	case StartProviderAuthFlowRequestMethodDevice:
 		return true
 	default:
 		return false
@@ -2383,6 +2443,40 @@ type PostMessageRequest struct {
 	WebContexts *[]WebContext `json:"web_contexts,omitempty"`
 }
 
+// ProviderAuthFlow defines model for ProviderAuthFlow.
+type ProviderAuthFlow struct {
+	// CallbackListening Whether the CometMind host catches the browser redirect itself.
+	CallbackListening bool                   `json:"callback_listening"`
+	Error             *string                `json:"error,omitempty"`
+	ExpiresAt         int64                  `json:"expires_at"`
+	Id                string                 `json:"id"`
+	Method            ProviderAuthFlowMethod `json:"method"`
+	Provider          string                 `json:"provider"`
+	Status            ProviderAuthFlowStatus `json:"status"`
+
+	// Url Page the user opens to sign in.
+	Url string `json:"url"`
+
+	// UserCode Code the user enters in a device flow.
+	UserCode *string `json:"user_code,omitempty"`
+}
+
+// ProviderAuthFlowMethod defines model for ProviderAuthFlow.Method.
+type ProviderAuthFlowMethod string
+
+// ProviderAuthFlowStatus defines model for ProviderAuthFlow.Status.
+type ProviderAuthFlowStatus string
+
+// ProviderAuthStatus defines model for ProviderAuthStatus.
+type ProviderAuthStatus struct {
+	AccountId     *string `json:"account_id,omitempty"`
+	Authenticated bool    `json:"authenticated"`
+
+	// Message Why the provider is not signed in.
+	Message  *string `json:"message,omitempty"`
+	Provider string  `json:"provider"`
+}
+
 // PruneWorkspacesResponse defines model for PruneWorkspacesResponse.
 type PruneWorkspacesResponse struct {
 	// Pruned Number of workspace registrations removed from the database.
@@ -2761,6 +2855,15 @@ type SpaceSearchResponse struct {
 	Hits []SpaceSearchHit `json:"hits"`
 }
 
+// StartProviderAuthFlowRequest defines model for StartProviderAuthFlowRequest.
+type StartProviderAuthFlowRequest struct {
+	// Method Defaults to browser for codex and device for xai.
+	Method *StartProviderAuthFlowRequestMethod `json:"method,omitempty"`
+}
+
+// StartProviderAuthFlowRequestMethod Defaults to browser for codex and device for xai.
+type StartProviderAuthFlowRequestMethod string
+
 // StatusResponse defines model for StatusResponse.
 type StatusResponse struct {
 	Status string `json:"status"`
@@ -2799,6 +2902,11 @@ type SubagentStartedEvent struct {
 	ChildSessionId string `json:"child_session_id"`
 	Purpose        string `json:"purpose"`
 	Type           string `json:"type"`
+}
+
+// SubmitProviderAuthRedirectRequest defines model for SubmitProviderAuthRedirectRequest.
+type SubmitProviderAuthRedirectRequest struct {
+	RedirectUrl string `json:"redirect_url"`
 }
 
 // SyncSkillsResponse defines model for SyncSkillsResponse.
@@ -3891,6 +3999,12 @@ type SavePersonaJSONRequestBody = SavePersonaRequest
 
 // PatchPersonaPreferencesJSONRequestBody defines body for PatchPersonaPreferences for application/json ContentType.
 type PatchPersonaPreferencesJSONRequestBody = PersonaPreferencePatch
+
+// StartProviderAuthFlowJSONRequestBody defines body for StartProviderAuthFlow for application/json ContentType.
+type StartProviderAuthFlowJSONRequestBody = StartProviderAuthFlowRequest
+
+// SubmitProviderAuthRedirectJSONRequestBody defines body for SubmitProviderAuthRedirect for application/json ContentType.
+type SubmitProviderAuthRedirectJSONRequestBody = SubmitProviderAuthRedirectRequest
 
 // FetchProviderModelsJSONRequestBody defines body for FetchProviderModels for application/json ContentType.
 type FetchProviderModelsJSONRequestBody = FetchProviderModelsRequest
