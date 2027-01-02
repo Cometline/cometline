@@ -1,161 +1,59 @@
 <script lang="ts">
-	import PersonaMark from '#lib/personas/PersonaMark.svelte';
-	import { resolveAvatarToken } from '#lib/personas/face-token.js';
+	import { INTRO_WORDMARK, introTitle } from '#lib/features/shell/intro-timeline.js';
 
-	let {
-		avatarSrc,
-		avatarToken = '',
-		seed = '',
-		showWordmark,
-		showTagline,
-		showFlyIcon,
-		projectIconRef = $bindable(null)
-	}: {
-		avatarSrc: string;
-		avatarToken?: string;
-		seed?: string;
-		showWordmark: boolean;
-		showTagline: boolean;
-		showFlyIcon: boolean;
-		projectIconRef?: HTMLElement | null;
-	} = $props();
+	let { now }: { now: number } = $props();
 
-	const face = $derived(resolveAvatarToken(avatarToken, seed).kind !== 'image');
-
-	function registerIcon(element: HTMLElement) {
-		projectIconRef = element;
-		return () => {
-			projectIconRef = null;
-		};
-	}
+	const letters = Array.from(INTRO_WORDMARK);
+	const title = $derived(introTitle(now));
 </script>
 
 <div class="card">
-	<div
-		{@attach registerIcon}
-		class={['project-icon', { in: showWordmark, 'is-flying': showFlyIcon, face }]}
-	>
-		<PersonaMark {avatarSrc} {avatarToken} {seed} animated={showWordmark && !showFlyIcon} />
-	</div>
-	<h1 class={['wordmark', { in: showWordmark }]}>
-		<span class="lead">Comet</span><span class="trail">line</span>
+	<h1 class="wordmark" aria-label={INTRO_WORDMARK} style:translate="0 {title.rise}px">
+		{#each letters as letter, i (i)}<span
+				class={{ trail: i >= 5 }}
+				style:opacity={title.letters[i]}
+				aria-hidden="true">{letter}</span
+			>{/each}
 	</h1>
-	<p class={['tagline', { in: showTagline }]}>A thought, a task, a file — Cometline continues.</p>
+	<p
+		class="tagline"
+		style:opacity={title.tagline}
+		style:translate="0 {10 * (1 - title.tagline)}px"
+	>
+		A thought, a task, a file — Cometline continues.
+	</p>
 </div>
 
 <style>
 	.card {
-		position: relative;
-		z-index: 2;
 		text-align: center;
-		transform: translateY(58px);
-		pointer-events: none;
 		user-select: none;
-	}
-
-	.project-icon {
-		display: block;
-		width: 120px;
-		height: 120px;
-		margin: 0 auto var(--space-22);
-		opacity: 0;
-		transform: scale(0.92);
-		transition:
-			opacity 0.9s var(--ease-intro, ease),
-			transform 0.9s var(--ease-intro, ease);
-	}
-
-	.project-icon:not(.face) {
-		overflow: hidden;
-		border-radius: var(--radius-circle);
-		box-shadow: var(--shadow-card);
-	}
-
-	.project-icon.in {
-		opacity: 1;
-		transform: scale(1);
-	}
-
-	.project-icon.is-flying {
-		opacity: 0;
-		transition: none;
 	}
 
 	.wordmark {
 		margin: 0;
 		font-family:
-			'Hoefler Text', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
-		font-weight: 600;
-		letter-spacing: 0.12em;
-		font-size: clamp(38px, 6.4vw, 76px);
-		color: var(--intro-ink);
-		opacity: 0;
-		filter: blur(8px);
-		transform: translateY(10px);
-		transition:
-			opacity 0.9s var(--ease-intro, ease),
-			filter 0.9s var(--ease-intro, ease),
-			transform 0.9s var(--ease-intro, ease);
-		text-shadow: 0 1px 0 var(--surface-alpha-60);
-	}
-
-	.wordmark.in {
-		opacity: 1;
-		filter: blur(0);
-		transform: translateY(0);
-	}
-
-	.wordmark .lead {
+			ui-rounded,
+			'SF Pro Rounded',
+			-apple-system,
+			BlinkMacSystemFont,
+			'Segoe UI',
+			sans-serif;
+		font-weight: 700;
+		font-size: 76px;
+		line-height: 1.1;
+		letter-spacing: -1.5px;
 		color: var(--intro-ink);
 	}
 
-	.wordmark .trail {
-		color: var(--hero-composer-glow-color, var(--color-72c0ff));
+	.trail {
+		color: var(--intro-accent);
 	}
 
 	.tagline {
-		margin: var(--space-18) 0 0;
-		font-family: 'Hoefler Text', 'Iowan Old Style', Georgia, serif;
-		font-style: italic;
-		font-size: clamp(13px, 1.7vw, 17px);
-		letter-spacing: 0.04em;
-		color: color-mix(
-			in srgb,
-			var(--hero-composer-glow-color, var(--color-72c0ff)) 42%,
-			var(--intro-ink)
-		);
-		opacity: 0;
-		transform: translateY(8px);
-		transition:
-			opacity 1s var(--ease-intro, ease),
-			transform 1s var(--ease-intro, ease);
-	}
-
-	.tagline.in {
-		opacity: 1;
-		transform: translateY(0);
-	}
-
-	:global(.is-exit) .card {
-		transition:
-			transform 0.76s var(--ease-intro, ease),
-			opacity 0.6s var(--ease-intro, ease);
-		transform: translateY(58px) scale(1.04);
-		opacity: 0;
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.project-icon,
-		.wordmark,
-		.tagline {
-			animation: none !important;
-			transition: opacity 0.3s linear !important;
-		}
-		.project-icon,
-		.wordmark,
-		.tagline {
-			filter: none;
-			transform: none;
-		}
+		margin: 10px 0 0;
+		font-size: 21px;
+		line-height: 1.3;
+		color: var(--intro-ink);
 	}
 </style>

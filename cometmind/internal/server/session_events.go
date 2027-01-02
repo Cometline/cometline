@@ -1,11 +1,12 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/logging"
-	"github.com/Cometline/cometline/cometmind/internal/runstate"
+	"github.com/Cometline/cometline/cometmind/internal/turn"
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 )
@@ -23,14 +24,12 @@ func (a *App) handleSessionEvents(c *gin.Context) {
 	if _, _, ok := a.loadSessionWithWorkspace(c, sessionID); !ok {
 		return
 	}
-	runID, _, ok := a.runs.Current(c.Request.Context(), sessionID)
-	if !ok {
+	sub, err := a.turns.Watch(c.Request.Context(), sessionID)
+	if errors.Is(err, turn.ErrNotRunning) {
 		writeError(c, http.StatusConflict, "session_not_running", "session is not currently running")
 		return
 	}
-
-	sub, ok := a.sessionEvents.Subscribe(sessionID, runID)
-	if !ok {
+	if err != nil {
 		writeError(c, http.StatusConflict, "session_run_mismatch", "session run changed before subscription")
 		return
 	}
@@ -96,39 +95,21 @@ func (a *App) handleIngestSessionEvent(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, "bad_request", "run_id and a valid event payload are required")
 		return
 	}
-	currentRunID, owner, ok := a.runs.Current(c.Request.Context(), sessionID)
-	leaseCurrent := ok && currentRunID == req.RunID && owner == runstate.OwnerGateway
-	if !leaseCurrent {
-		if req.Finish && a.sessionEvents.Finished(sessionID, req.RunID) {
-			c.Status(http.StatusNoContent)
-			return
-		}
+	err := a.turns.ApplyRemote(c.Request.Context(), sessionID, turn.RemoteUpdate{
+		RunID:    req.RunID,
+		Start:    req.Start,
+		Finish:   req.Finish,
+		Sequence: req.Sequence,
+		Event:    req.Event,
+	})
+	switch {
+	case err == nil:
+		c.Status(http.StatusNoContent)
+	case errors.Is(err, turn.ErrStaleRun):
 		writeError(c, http.StatusConflict, "session_run_mismatch", "gateway run is no longer current")
-		return
+	case errors.Is(err, turn.ErrNoStream):
+		writeError(c, http.StatusConflict, "session_run_mismatch", "session event stream is not current")
+	default:
+		writeError(c, http.StatusInternalServerError, "internal_error", "failed to release gateway run")
 	}
-	if req.Start {
-		started := a.sessionEvents.Start(sessionID, req.RunID)
-		if started && a.events != nil {
-			a.events.Publish(event.RunStarted(sessionID))
-		}
-	}
-	if req.Event != nil {
-		accepted, _ := a.sessionEvents.PublishSequenced(sessionID, req.RunID, req.Sequence, *req.Event)
-		if !accepted {
-			writeError(c, http.StatusConflict, "session_run_mismatch", "session event stream is not current")
-			return
-		}
-	}
-	if req.Finish {
-		released, err := a.runs.Release(c.Request.Context(), sessionID, req.RunID)
-		if err != nil {
-			writeError(c, http.StatusInternalServerError, "internal_error", "failed to release gateway run")
-			return
-		}
-		if !released {
-			writeError(c, http.StatusConflict, "session_run_mismatch", "gateway run is no longer current")
-			return
-		}
-	}
-	c.Status(http.StatusNoContent)
 }

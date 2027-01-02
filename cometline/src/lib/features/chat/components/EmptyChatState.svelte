@@ -1,27 +1,20 @@
 <script lang="ts">
 	import ModelPicker from '#lib/features/composer/components/ModelPicker.svelte';
-	import { settingsStore } from '#lib/stores/settings.svelte.js';
-	import { resolvePersona, personaAvatarToken } from '#lib/personas/index.js';
-	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+	import { personaRoster } from '#lib/personas/roster.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
-	import { resolveAvatarToken } from '#lib/personas/face-token.js';
 
-	let resolvedPersona = $derived(
-		resolvePersona(
-			settingsStore.settings.app.personaId,
-			settingsStore.settings.app.personas.custom
-		)
-	);
-	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona));
-	let avatarToken = $derived(
-		personaAvatarToken(resolvedPersona, settingsStore.settings.app.personas.custom)
-	);
-	let face = $derived(resolveAvatarToken(avatarToken, resolvedPersona.id).kind !== 'image');
+	let face = $derived(!personaRoster.current.hasImageAvatar);
 </script>
 
 <div class="empty-state">
 	<div class={['avatar', { face }]}>
-		<PersonaMark {avatarSrc} {avatarToken} seed={resolvedPersona.id} animated follow />
+		<PersonaMark
+			avatarSrc={personaRoster.current.avatarSrc}
+			avatarToken={personaRoster.current.avatarToken}
+			seed={personaRoster.current.id}
+			animated
+			follow
+		/>
 		<ModelPicker avatar />
 	</div>
 	<p class="subtitle">A thought, a task, a file — Cometline continues.</p>

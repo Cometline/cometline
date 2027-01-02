@@ -15,7 +15,6 @@ import (
 
 	cometsdk "github.com/Cometline/cometline/comet-sdk"
 	"github.com/Cometline/cometline/cometmind/internal/acp"
-	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/autonomy"
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/cstack"
@@ -38,6 +37,8 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
 	"github.com/Cometline/cometline/cometmind/internal/subagent"
 	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
+	"github.com/Cometline/cometline/cometmind/internal/turn"
+	"github.com/Cometline/cometline/cometmind/internal/turnreview"
 	"github.com/Cometline/cometline/cometmind/internal/usage"
 	"github.com/Cometline/cometline/cometmind/internal/wakeup"
 	"go.uber.org/zap"
@@ -72,17 +73,17 @@ type Runtime struct {
 	questions          *interact.Gate
 	Handoff            spaces.HandoffFunc
 	TakeHandoffResults func(sessionID string) string
-	ConsumeSteer       agent.ConsumeSteerFunc
-	HasSteer           agent.HasSteerFunc
 	packFetch          chan struct{}
 	cancelPack         context.CancelFunc
 	memorySem          chan struct{} // bounds concurrent memory-extraction goroutines
+	turnReview         *turnreview.Service
 	isRunning          func(sessionID string) bool
 	retentionMu        sync.Mutex
 	reloadMu           sync.Mutex
 	jobsChanged        chan struct{}
 	retentionChanged   chan struct{}
 	backupChanged      chan struct{}
+	turns              *turn.Service
 	autonomyWorker     *autonomy.Worker
 	inboxWorker        *inboxworker.Worker
 	workers            *supervisor
@@ -144,6 +145,7 @@ func New(ctx context.Context) (*Runtime, error) {
 	r.Jobs = jobs.NewService(sqlDB, r.jobSettingsSnapshot, notifier)
 	r.Inbox = inbox.NewService(sqlDB)
 	r.Curator = skillcurator.New(sqlDB)
+	r.turnReview = r.newTurnReview()
 	r.Scheduler = scheduler.NewService(sqlDB)
 	if cfg.MemoryRuntimeEnabled() {
 		r.Memory = newMemoryService(cfg, sqlDB, sessions, usageSvc)

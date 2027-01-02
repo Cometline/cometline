@@ -1,32 +1,13 @@
-import type { CustomPersona } from '#lib/types.js';
-import { BUILTIN_PERSONAS, resolvePersona } from './index';
-
 export interface PersonaChoice {
 	id: string;
 	name: string;
 }
 
-export function listPersonaChoices(custom: CustomPersona[] | undefined): PersonaChoice[] {
-	const seen = new Set<string>();
-	const choices: PersonaChoice[] = [];
-	for (const builtin of BUILTIN_PERSONAS.filter((persona) => persona.id === 'orb')) {
-		const resolved = resolvePersona(builtin.id, custom);
-		seen.add(resolved.id);
-		choices.push({ id: resolved.id, name: resolved.label });
-	}
-	for (const persona of custom ?? []) {
-		if (seen.has(persona.id)) continue;
-		seen.add(persona.id);
-		choices.push({ id: persona.id, name: persona.name });
-	}
-	return choices;
-}
-
-export function filterPersonaChoices(
-	choices: PersonaChoice[],
+export function filterPersonaChoices<T extends PersonaChoice>(
+	choices: readonly T[],
 	selfId: string,
 	query: string
-): PersonaChoice[] {
+): T[] {
 	const needle = query.trim().toLowerCase();
 	return choices.filter((choice) => {
 		if (choice.id === selfId) return false;
@@ -37,10 +18,10 @@ export function filterPersonaChoices(
 	});
 }
 
-export function findPersonaChoice(
-	choices: PersonaChoice[],
+export function findPersonaChoice<T extends PersonaChoice>(
+	choices: readonly T[],
 	nameOrId: string
-): PersonaChoice | undefined {
+): T | undefined {
 	const needle = nameOrId.trim().toLowerCase();
 	if (!needle) return undefined;
 	return choices.find(
@@ -48,15 +29,15 @@ export function findPersonaChoice(
 	);
 }
 
-export type PersonaMentionPart =
+export type PersonaMentionPart<T extends PersonaChoice = PersonaChoice> =
 	| { kind: 'text'; text: string }
-	| { kind: 'persona'; text: string; choice: PersonaChoice };
+	| { kind: 'persona'; text: string; choice: T };
 
 function escapeRegex(value: string): string {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-export function personaMentionRegex(choices: PersonaChoice[]): RegExp | null {
+export function personaMentionRegex(choices: readonly PersonaChoice[]): RegExp | null {
 	const labels = [
 		...new Set(
 			choices.flatMap((choice) => [choice.name, choice.id]).map((label) => label.trim())
@@ -69,10 +50,13 @@ export function personaMentionRegex(choices: PersonaChoice[]): RegExp | null {
 	return new RegExp(`(^|\\s)#(${labels.join('|')})(?=\\s|$)`, 'gi');
 }
 
-export function splitPersonaMentions(text: string, choices: PersonaChoice[]): PersonaMentionPart[] {
+export function splitPersonaMentions<T extends PersonaChoice>(
+	text: string,
+	choices: readonly T[]
+): PersonaMentionPart<T>[] {
 	const re = personaMentionRegex(choices);
 	if (!re || !text) return text ? [{ kind: 'text', text }] : [];
-	const parts: PersonaMentionPart[] = [];
+	const parts: PersonaMentionPart<T>[] = [];
 	let cursor = 0;
 	for (const match of text.matchAll(re)) {
 		const prefix = match[1] ?? '';

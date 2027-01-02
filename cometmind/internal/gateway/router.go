@@ -149,12 +149,9 @@ func contentBlocksFromInbound(msg InboundMessage) []session.ContentBlock {
 }
 
 func titleFromInbound(msg InboundMessage) string {
-	title := strings.TrimSpace(msg.Text)
+	title := session.TitleFromText(msg.Text)
 	if title == "" && len(msg.Images) > 0 {
 		title = "Image message"
-	}
-	if len(title) > 80 {
-		title = title[:80] + "…"
 	}
 	return title
 }

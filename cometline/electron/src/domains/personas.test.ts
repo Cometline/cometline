@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ORB_FACE_TOKEN, ORB_JOB } from '../../../src/lib/personas/builtins.js';
+import { createPersonaRoster } from '../../../src/lib/personas/roster.js';
 import type {
 	AppSettings,
 	PersonaDiscordGateway,
@@ -59,6 +59,7 @@ describe('persona input validation', () => {
 	});
 });
 
+const { job: ORB_JOB, avatarToken: ORB_FACE_TOKEN } = createPersonaRoster().resolveSpace('orb');
 const image = 'data:image/png;base64,YQ==';
 const draft = { id: 'souma', name: 'Souma', soulMarkdown: 'original' };
 const model = { providerId: 'openai', modelId: 'gpt' };

@@ -6,12 +6,12 @@ import (
 
 	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/config"
-	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/inbox"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
+	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
-	"github.com/Cometline/cometline/cometmind/internal/tools"
+	"github.com/Cometline/cometline/cometmind/internal/turn"
 )
 
 func TestInboxRepliesRunAsSourceOwner(t *testing.T) {
@@ -49,10 +49,17 @@ func TestInboxRepliesRunAsSourceOwner(t *testing.T) {
 			t.Fatal(err)
 		}
 		var owner string
-		w.NewRunner = func(sess session.Session, _ string, _ *tools.Registry, _ int) (*agent.Runner, error) {
-			owner = sess.PersonaID
-			return nil, errors.New("stop before provider")
-		}
+		w.Turns = turn.New(ctx, turn.Deps{
+			Sessions: w.Sessions,
+			Leases:   runstate.New(conn),
+			NewRunner: func(spec turn.RunnerSpec) (agent.TurnExecutor, error) {
+				if spec.Kind != turn.Inbox {
+					t.Errorf("turn kind = %v, want a hidden inbox turn", spec.Kind)
+				}
+				owner = spec.Session.PersonaID
+				return nil, errors.New("stop before provider")
+			},
+		})
 		w.processOne(ctx, msg)
 		if owner != tc.want {
 			t.Errorf("runner persona = %q, want %q", owner, tc.want)
@@ -75,29 +82,5 @@ func TestWorkerUpdateConfigSignalsReload(t *testing.T) {
 	}
 	if w.DefaultModelID != "model" || w.DefaultProviderID != "provider" {
 		t.Fatalf("defaults = %q/%q, want model/provider", w.DefaultModelID, w.DefaultProviderID)
-	}
-}
-
-func TestWorkerRegistryOptionsFillsHookGaps(t *testing.T) {
-	jobsSvc := &jobs.Service{}
-	hub := event.NewHub()
-	sess := session.Session{ID: "sess-1"}
-
-	w := &Worker{Jobs: jobsSvc, Events: hub}
-	if got := w.registryOptions(sess, "/ws"); got.Jobs != jobsSvc || got.MemoryEvents != hub || got.SessionID != "sess-1" {
-		t.Fatalf("default options = %+v", got)
-	}
-
-	var hookPath string
-	w.RegistryOptions = func(_ session.Session, workspacePath string) tools.RegistryOptions {
-		hookPath = workspacePath
-		return tools.RegistryOptions{SessionID: "  "}
-	}
-	got := w.registryOptions(sess, "/ws")
-	if hookPath != "/ws" {
-		t.Fatalf("hook workspace path = %q, want /ws", hookPath)
-	}
-	if got.Jobs != jobsSvc || got.MemoryEvents != hub || got.SessionID != "sess-1" {
-		t.Fatalf("hook options = %+v, want worker services and session filled in", got)
 	}
 }

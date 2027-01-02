@@ -1,12 +1,13 @@
 import { isDeepStrictEqual } from 'node:util';
 
 import { personaPreferencePatchSchema } from '../../../src/lib/features/settings/schema.js';
+import { createPersonaRoster } from '../../../src/lib/personas/roster.js';
 import type { AppSettings, PersonaPreferences } from '../../../src/lib/types.js';
 
 /** Returns the next app settings, or null when a model import has nothing to do. */
 export function applyPreferencePatch(app: AppSettings, payload: unknown) {
 	const { id, changes, expected, importKey } = personaPreferencePatchSchema.parse(payload);
-	if (id !== 'orb' && !app.personas.custom.some((persona) => persona.id === id))
+	if (!createPersonaRoster(app.personas.custom).findMember(id))
 		throw new Error('Space no longer exists.');
 	const preferences = { ...app.personas.preferences };
 	const current: PersonaPreferences = Object.hasOwn(preferences, id) ? preferences[id] : {};

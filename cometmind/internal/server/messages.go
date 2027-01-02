@@ -1,15 +1,15 @@
 package server
 
 import (
-	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/logging"
 	"github.com/Cometline/cometline/cometmind/internal/session"
+	"github.com/Cometline/cometline/cometmind/internal/turn"
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 )
@@ -136,111 +136,98 @@ func messageAgentMode(c *gin.Context, requested, persisted string) (session.Agen
 	return mode, true
 }
 
+func (p preparedPostMessage) message() turn.Message {
+	return turn.Message{
+		Text:        p.req.Text,
+		DisplayText: p.req.DisplayText,
+		Blocks:      p.blocks,
+		Contexts:    p.contexts,
+		Mode:        p.mode,
+	}
+}
+
 func (a *App) runPostMessage(c *gin.Context, prepared preparedPostMessage) {
-	if a.runs.Compacting(prepared.sess.ID) {
-		writeError(c, http.StatusConflict, "session_compacting", "session is compacting context")
+	// The turn belongs to the server, not the SSE request. A renderer
+	// disconnect must not cancel the model/tool loop; DELETE /runs/current does.
+	sub, err := a.turns.Submit(a.turns.Context(), turn.Request{
+		Session:         prepared.sess,
+		WorkspacePath:   prepared.wsPath,
+		Kind:            turn.Chat,
+		Message:         prepared.message(),
+		ReasoningEffort: prepared.req.ReasoningEffort,
+	})
+	if sub.Turn == nil {
+		writeAdmission(c, sub.QueuedID, err)
 		return
 	}
-	if a.runs.Running(prepared.sess.ID) {
-		item := steerItemFromPrepared(prepared)
-		queuedID, accepted := a.enqueueUserSteer(prepared.sess.ID, item)
-		if !accepted {
-			c.JSON(http.StatusOK, gin.H{"status": "duplicate"})
-			return
-		}
-		a.noteSteerEnqueued(prepared.sess.ID)
-		c.JSON(http.StatusAccepted, gin.H{"status": "queued", "id": queuedID})
-		return
-	}
-	runner, runCtx, runID, finishRun, ok := a.beginMessageRun(c, prepared)
+	a.streamMessageTurn(c, prepared, sub.Turn)
+}
+
+func (a *App) handlePostQueue(c *gin.Context) {
+	prepared, ok := a.preparePostMessage(c)
 	if !ok {
 		return
 	}
-	defer finishRun()
-	a.touchSessionJob(c, prepared.sess.ID)
-	if !a.persistPostMessage(c, prepared) {
-		return
-	}
-	a.streamMessageTurn(runCtx, c, prepared, runner, runID, finishRun)
+	queuedID, err := a.turns.Enqueue(prepared.sess.ID, prepared.message())
+	writeAdmission(c, queuedID, err)
 }
 
-func (a *App) beginMessageRun(c *gin.Context, prepared preparedPostMessage) (Runner, context.Context, string, func(), bool) {
-	runner, err := a.newRunner(prepared.sess, prepared.wsPath, prepared.mode)
-	if err != nil {
+func (a *App) handleDeleteQueueItem(c *gin.Context) {
+	sessID := c.Param("id")
+	if _, _, ok := a.loadScopedSession(c, sessID); !ok {
+		return
+	}
+	if !a.turns.Remove(sessID, c.Param("itemId")) {
+		writeError(c, http.StatusNotFound, "not_found", "queued prompt not found")
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+// writeAdmission answers a message that was queued or could not start.
+func writeAdmission(c *gin.Context, queuedID string, err error) {
+	switch {
+	case err == nil:
+		c.JSON(http.StatusAccepted, gin.H{"status": "queued", "id": queuedID})
+	case errors.Is(err, turn.ErrDuplicate):
+		c.JSON(http.StatusOK, gin.H{"status": "duplicate"})
+	case errors.Is(err, turn.ErrCompacting):
+		writeError(c, http.StatusConflict, "session_compacting", "session is compacting context")
+	case errors.Is(err, turn.ErrIdle):
+		writeError(c, http.StatusConflict, "session_idle", "session is not running")
+	case turn.StageOf(err) == turn.StageRunner:
 		writeError(c, http.StatusInternalServerError, "runner_init_failed", err.Error())
-		return nil, nil, "", nil, false
-	}
-	// The agent lifetime belongs to the server, not the SSE request. A renderer
-	// disconnect must not cancel the model/tool loop; DELETE /runs/current does.
-	runCtx, finish, err := a.runs.Start(a.runContext, prepared.sess.ID)
-	if err != nil {
-		if a.runs.Compacting(prepared.sess.ID) {
-			writeError(c, http.StatusConflict, "session_compacting", "session is compacting context")
-			return nil, nil, "", nil, false
-		}
-		message := err.Error()
-		if !strings.Contains(message, "session busy") {
-			message = "session busy"
-		}
-		writeError(c, http.StatusConflict, "session_busy", message)
-		return nil, nil, "", nil, false
-	}
-	runFinished := false
-	finishRun := func() {
-		if runFinished {
-			return
-		}
-		runFinished = true
-		finish()
-	}
-	runID, _, running := a.runs.Current(c.Request.Context(), prepared.sess.ID)
-	if !running {
-		finishRun()
-		writeError(c, http.StatusInternalServerError, "run_state_failed", "failed to read the active session run")
-		return nil, nil, "", nil, false
-	}
-	a.sessionEvents.Start(prepared.sess.ID, runID)
-	if a.events != nil {
-		a.events.Publish(event.RunStarted(prepared.sess.ID))
-	}
-	return runner, runCtx, runID, finishRun, true
-}
-
-func (a *App) touchSessionJob(c *gin.Context, sessionID string) {
-	if a.jobs == nil {
-		return
-	}
-	job, ok, _ := a.jobs.JobForSession(c.Request.Context(), sessionID)
-	if ok {
-		_ = a.jobs.Heartbeat(c.Request.Context(), job.ID, sessionID)
-	}
-}
-
-func (a *App) persistPostMessage(c *gin.Context, prepared preparedPostMessage) bool {
-	display := strings.TrimSpace(prepared.req.DisplayText)
-	_, err := a.sessions.AppendUserMessageContent(c.Request.Context(), prepared.sess.ID, prepared.blocks, display, prepared.contexts)
-	if err != nil {
+	case turn.StageOf(err) == turn.StageLease:
+		writeError(c, http.StatusConflict, "session_busy", "session busy")
+	default:
 		writeError(c, http.StatusInternalServerError, "internal_error", err.Error())
-		return false
 	}
-	// Title generation is a no-op after the first turn. Failures leave the fallback.
-	a.maybeGenerateTitle(c.Request.Context(), prepared.sess, prepared.blocks, display)
-	return true
 }
 
-func (a *App) streamMessageTurn(runCtx context.Context, c *gin.Context, prepared preparedPostMessage, runner Runner, runID string, finishRun func()) {
+func (a *App) streamMessageTurn(c *gin.Context, prepared preparedPostMessage, t *turn.Turn) {
 	flusher, ok := beginMessageSSE(c)
 	if !ok {
+		t.Close()
 		return
 	}
 	clientGone := false
-	errorPersisted := false
-	turn := session.AgentTurnFromSession(prepared.sess)
-	turn.ReasoningEffort = strings.TrimSpace(prepared.req.ReasoningEffort)
-	runErr := agent.RunHostedTurn(runCtx, runner, turn, func(ev event.Event) {
-		clientGone, errorPersisted = a.forwardMessageEvent(c, prepared.sess.ID, runID, flusher, ev, clientGone, errorPersisted)
+	runErr := t.Run(func(ev event.Event) {
+		if clientGone {
+			return
+		}
+		if err := writeSSE(c.Writer, ev); err != nil {
+			logging.L().Info("message.sse_client_gone", zap.String("session", prepared.sess.ID), zap.Error(err))
+			clientGone = true
+			return
+		}
+		flusher.Flush()
 	})
-	a.finishMessageTurn(c, prepared, runID, flusher, runErr, clientGone, errorPersisted, finishRun)
+	fields := []zap.Field{zap.String("session", prepared.sess.ID), zap.Int64("duration_ms", time.Since(prepared.started).Milliseconds())}
+	if runErr != nil {
+		logging.L().Error("message.failed", append(fields, zap.Error(runErr))...)
+		return
+	}
+	logging.L().Info("message.completed", fields...)
 }
 
 func beginMessageSSE(c *gin.Context) (http.Flusher, bool) {
@@ -254,106 +241,6 @@ func beginMessageSSE(c *gin.Context) (http.Flusher, bool) {
 		return nil, false
 	}
 	return flusher, true
-}
-
-func (a *App) forwardMessageEvent(c *gin.Context, sessionID, runID string, flusher http.Flusher, ev event.Event, clientGone, errorPersisted bool) (bool, bool) {
-	if ev.Kind == event.KindDone {
-		return clientGone, errorPersisted
-	}
-	if ev.Kind == event.KindError && strings.TrimSpace(ev.Message) != "" {
-		ev.Message = userFacingMessageError(ev.Message)
-		if !errorPersisted {
-			errorPersisted = a.persistMessageError(c, sessionID, ev.Message)
-		}
-	}
-	a.sessionEvents.Publish(sessionID, runID, ev)
-	if clientGone {
-		return true, errorPersisted
-	}
-	if err := writeSSE(c.Writer, ev); err != nil {
-		logging.L().Info("message.sse_client_gone", zap.String("session", sessionID), zap.Error(err))
-		return true, errorPersisted
-	}
-	flusher.Flush()
-	return false, errorPersisted
-}
-
-func (a *App) persistMessageError(c *gin.Context, sessionID, msg string) bool {
-	persistCtx, persistCancel := messagePersistenceContext(c.Request.Context())
-	defer persistCancel()
-	if _, err := a.sessions.AppendErrorMessage(persistCtx, sessionID, msg); err != nil {
-		logging.L().Warn("message.error_persist_failed", zap.String("session", sessionID), zap.Error(err))
-		return false
-	}
-	return true
-}
-
-func (a *App) finishMessageTurn(c *gin.Context, prepared preparedPostMessage, runID string, flusher http.Flusher, runErr error, clientGone, errorPersisted bool, finishRun func()) {
-	if runErr != nil {
-		a.recordMessageFailure(c, prepared, runID, flusher, runErr, clientGone, errorPersisted)
-		finishRun()
-		publishDone(c, a.sessionEvents, prepared.sess.ID, runID, flusher, clientGone)
-		return
-	}
-	finishRun()
-	publishDone(c, a.sessionEvents, prepared.sess.ID, runID, flusher, clientGone)
-	logging.L().Info("message.completed", zap.String("session", prepared.sess.ID), zap.Int64("duration_ms", time.Since(prepared.started).Milliseconds()))
-}
-
-func (a *App) recordMessageFailure(c *gin.Context, prepared preparedPostMessage, runID string, flusher http.Flusher, runErr error, clientGone, errorPersisted bool) {
-	if a.jobs != nil {
-		persistCtx, persistCancel := messagePersistenceContext(c.Request.Context())
-		_ = a.jobs.ReleaseForSession(persistCtx, prepared.sess.ID, runErr.Error())
-		persistCancel()
-	}
-	logging.L().Error("message.failed", zap.String("session", prepared.sess.ID), zap.Int64("duration_ms", time.Since(prepared.started).Milliseconds()), zap.Error(runErr))
-	if errorPersisted {
-		return
-	}
-	msg := userFacingMessageError(runErr.Error())
-	_ = a.persistMessageError(c, prepared.sess.ID, msg)
-	errEvent := event.Errorf(msg, "llm")
-	a.sessionEvents.Publish(prepared.sess.ID, runID, errEvent)
-	if !clientGone {
-		_ = writeSSE(c.Writer, errEvent)
-		flusher.Flush()
-	}
-}
-
-func publishDone(c *gin.Context, hub *event.SessionHub, sessionID, runID string, flusher http.Flusher, clientGone bool) {
-	doneEvent := event.Done()
-	hub.Publish(sessionID, runID, doneEvent)
-	if !clientGone {
-		_ = writeSSE(c.Writer, doneEvent)
-		flusher.Flush()
-	}
-}
-
-// messagePersistenceContext gives each persistence operation its own timeout.
-// Creating one before the agent run causes it to expire during long model/tool
-// turns, exactly when it is needed to record a late failure. It also detaches
-// from request cancellation so a disconnected SSE client cannot suppress the
-// transcript error.
-func messagePersistenceContext(requestCtx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(requestCtx), 10*time.Second)
-}
-
-// userFacingMessageError maps raw runner/provider errors into transcript copy.
-func userFacingMessageError(raw string) string {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return "The request failed."
-	}
-	lower := strings.ToLower(raw)
-	if raw == context.Canceled.Error() ||
-		strings.Contains(lower, "context canceled") ||
-		strings.Contains(lower, "context cancelled") {
-		return "Response interrupted. Send the message again to continue."
-	}
-	if strings.Contains(lower, "deadline exceeded") || strings.Contains(lower, "timeout") {
-		return "The model timed out before finishing. Send another message to continue from here."
-	}
-	return raw
 }
 
 func (a *App) handleAbortSession(c *gin.Context) {
@@ -385,7 +272,7 @@ func (a *App) handleAbortSession(c *gin.Context) {
 		}
 	}
 	a.cancelHandoffs(sessID)
-	if !a.runs.Cancel(sessID) {
+	if !a.turns.Cancel(sessID) {
 		if sess.ParentSessionID != "" {
 			c.JSON(http.StatusAccepted, statusResponse{Status: "aborting"})
 			return

@@ -2,7 +2,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { defaultSettings } from '#lib/features/settings/schema.js';
-import { ORB_JOB } from '#lib/personas/builtins.js';
 import { createSettingsPanelPersonaEditor } from '../../settings-panel-persona-editor.svelte';
 import SettingsPanelPersonaSection from './SettingsPanelPersonaSection.svelte';
 
@@ -77,7 +76,7 @@ describe('installed persona card', () => {
 				name: 'Orb',
 				avatarPath: '',
 				avatarToken: 'f:pebble:curious:cobalt',
-				job: ORB_JOB,
+				job: 'Keeps the roster',
 				soulPath: '/tmp/orb/SOUL.md',
 				createdAt: 1
 			}
@@ -91,5 +90,32 @@ describe('installed persona card', () => {
 		});
 		expect(screen.getAllByRole('button', { name: 'Orb' })).toHaveLength(1);
 		expect(screen.queryByRole('button', { name: 'Delete Orb' })).toBeNull();
+	});
+
+	it('offers reset for Orb and delete for every other member', async () => {
+		const app = defaultSettings().app;
+		const nova = {
+			id: 'nova',
+			name: 'Nova',
+			avatarPath: '',
+			avatarToken: '',
+			soulPath: '/tmp/nova/SOUL.md',
+			createdAt: 1
+		};
+		app.personas.custom = [nova];
+		const editor = createSettingsPanelPersonaEditor({
+			saveCustomPersona: vi.fn(),
+			deleteCustomPersona: vi.fn()
+		});
+		const openBuiltin = vi.spyOn(editor, 'openBuiltinPersonaEditor');
+		const openSaved = vi.spyOn(editor, 'openPersonaEditorForEdit');
+		const { container } = render(SettingsPanelPersonaSection, { props: { app, editor } });
+		expect(openBuiltin).toHaveBeenCalledWith('orb', 'Orb', undefined);
+		const actions = [...container.querySelectorAll('.persona-action-delete')].map((button) =>
+			button.getAttribute('aria-label')
+		);
+		expect(actions).toEqual(['Reset Orb', 'Delete Nova']);
+		await fireEvent.click(screen.getByRole('button', { name: 'Nova' }));
+		expect(openSaved).toHaveBeenCalledWith(nova);
 	});
 });

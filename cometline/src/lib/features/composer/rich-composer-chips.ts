@@ -1,11 +1,9 @@
 import { mount, unmount } from 'svelte';
 import { faviconUrl, domainFromUrl, fileMentionText } from '#lib/markdown/embed.js';
 import { pastedTextLabel } from '#lib/features/composer/rich-composer-paste.js';
-import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
-import { personaAvatarToken, resolvePersona } from '#lib/personas/index.js';
-import { findPersonaChoice, listPersonaChoices, type PersonaChoice } from '#lib/personas/people.js';
+import { findPersonaChoice } from '#lib/personas/people.js';
+import { personaRoster, type PersonaView } from '#lib/personas/roster.svelte.js';
 import PersonaMark from '#lib/personas/PersonaMark.svelte';
-import { settingsStore } from '#lib/stores/settings.svelte.js';
 
 type MountedPersonaMark = ReturnType<typeof mount>;
 
@@ -78,10 +76,6 @@ export function makeDirChip(path: string): HTMLElement {
 	return chip;
 }
 
-export function currentPersonaChoices(): PersonaChoice[] {
-	return listPersonaChoices(settingsStore.settings.app.personas.custom);
-}
-
 export function unmountPersonaChips(root: ParentNode) {
 	for (const chip of root.querySelectorAll('.rce-persona-chip')) {
 		if (!(chip instanceof HTMLElement)) continue;
@@ -92,9 +86,7 @@ export function unmountPersonaChips(root: ParentNode) {
 	}
 }
 
-export function makePersonaChip(choice: PersonaChoice): HTMLElement {
-	const custom = settingsStore.settings.app.personas.custom;
-	const resolved = resolvePersona(choice.id, custom);
+function makePersonaChip(choice: PersonaView): HTMLElement {
 	const chip = document.createElement('span');
 	chip.className = 'rce-chip rce-persona-chip';
 	chip.contentEditable = 'false';
@@ -112,8 +104,8 @@ export function makePersonaChip(choice: PersonaChoice): HTMLElement {
 		mount(PersonaMark, {
 			target: avatar,
 			props: {
-				avatarSrc: personaAvatarCache.avatarSrcFor(resolved),
-				avatarToken: personaAvatarToken(resolved),
+				avatarSrc: choice.avatarSrc,
+				avatarToken: choice.avatarToken,
 				seed: choice.id,
 				animated: false
 			}
@@ -128,7 +120,7 @@ export function makePersonaChip(choice: PersonaChoice): HTMLElement {
 }
 
 export function personaChipForLabel(label: string): HTMLElement | null {
-	const choice = findPersonaChoice(currentPersonaChoices(), label);
+	const choice = findPersonaChoice(personaRoster.members, label);
 	return choice ? makePersonaChip(choice) : null;
 }
 

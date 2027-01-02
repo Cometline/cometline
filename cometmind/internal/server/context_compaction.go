@@ -7,7 +7,7 @@ import (
 	cometsdk "github.com/Cometline/cometline/comet-sdk"
 	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/provider"
-	"github.com/Cometline/cometline/cometmind/internal/runstate"
+	"github.com/Cometline/cometline/cometmind/internal/turn"
 	"github.com/gin-gonic/gin"
 )
 
@@ -25,9 +25,9 @@ func (a *App) handleCompactSessionContext(c *gin.Context) {
 	if !ok {
 		return
 	}
-	runCtx, finish, err := a.runs.StartCompaction(a.runContext, sess.ID)
+	runCtx, finish, err := a.turns.StartCompaction(sess.ID)
 	if err != nil {
-		if errors.Is(err, runstate.ErrAlreadyRunning) {
+		if errors.Is(err, turn.ErrBusy) {
 			writeError(c, http.StatusConflict, "session_running", "session is running")
 			return
 		}

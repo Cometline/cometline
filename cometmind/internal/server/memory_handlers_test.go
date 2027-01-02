@@ -14,7 +14,6 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/memory"
-	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
 	"github.com/gin-gonic/gin"
@@ -48,9 +47,9 @@ func TestMemorySettingsGetPut(t *testing.T) {
 	}
 
 	hub := event.NewHub()
-	engine, err := New(Deps{Config: cfg, Sessions: sessions, Memory: mem, Events: hub, NewRunner: func(session.Session, string, session.AgentMode) (Runner, error) {
+	engine, err := newTestServer(sqlDB, Deps{Config: cfg, Sessions: sessions, Memory: mem, Events: hub}, func(session.Session, string, session.AgentMode) (Runner, error) {
 		return &noopRunner{}, nil
-	}, Runs: NewRunManager(runstate.New(sqlDB))})
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

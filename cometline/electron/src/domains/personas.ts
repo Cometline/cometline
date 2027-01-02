@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { BUILTIN_PERSONAS, ORB_FACE_TOKEN, ORB_JOB } from '../../../src/lib/personas/builtins.js';
+import {
+	createPersonaRoster,
+	DEFAULT_PERSONA_ID,
+	isBuiltinPersonaId
+} from '../../../src/lib/personas/roster.js';
 import type { AppSettings, CustomPersona, ProviderSettings } from '../../../src/lib/types.js';
 import {
 	PERSONA_AVATAR_MAX_BYTES,
@@ -19,11 +23,7 @@ import { EVENT_CHANNELS, type EventChannel } from '../shared/ipc-channels.js';
 import type { CometMindLifecycle } from './cometmind-lifecycle.js';
 import { createChangeRequestInbox } from './persona-change-requests.js';
 import { applyPreferencePatch } from './persona-preferences.js';
-import {
-	isBuiltinPersonaId,
-	normalizePersonaSlug,
-	type PersonaResolution
-} from './persona-resolution.js';
+import { normalizePersonaSlug, type PersonaResolution } from './persona-resolution.js';
 import { createSoulReview } from './persona-soul-review.js';
 import { cometmindDataDir } from './terminal-env.js';
 
@@ -70,7 +70,7 @@ export function nextCustomPersonaId(
 	now: () => number = Date.now
 ) {
 	const existing = new Set([
-		...BUILTIN_PERSONAS.map((persona) => persona.id),
+		...createPersonaRoster().spaces.map((persona) => persona.id),
 		...existingPersonas.map((persona) => persona.id)
 	]);
 	const base = normalizePersonaSlug(requestedId) || normalizePersonaSlug(name) || 'persona';
@@ -249,7 +249,8 @@ export function createPersonas(dependencies: PersonaDependencies) {
 				name,
 				avatarPath: imagePath || (avatarToken ? '' : (existing?.avatarPath ?? '')),
 				avatarToken,
-				job: job ?? (existing ? (existing.job ?? '') : id === 'orb' ? ORB_JOB : ''),
+				job:
+					job ?? createPersonaRoster(existing ? [existing] : []).findSpace(id)?.job ?? '',
 				soulPath,
 				createdAt: existing?.createdAt ?? Date.now()
 			};
@@ -291,13 +292,13 @@ export function createPersonas(dependencies: PersonaDependencies) {
 	async function deleteCustomPersona(id: unknown): Promise<DeleteCustomPersonaResult> {
 		const cleanId = normalizePersonaSlug(id);
 		if (!cleanId) return { ok: false, error: 'Invalid persona id.' };
-		if (cleanId === 'orb') {
-			return { ok: false, error: 'Orb cannot be deleted.' };
-		}
 		const settings = read();
 		const roster = settings.app.personas;
-		if (!roster?.custom.some((row) => row.id === cleanId))
-			return { ok: false, error: 'Persona not found.' };
+		const member = createPersonaRoster(roster?.custom).findMember(cleanId);
+		if (!member) return { ok: false, error: 'Persona not found.' };
+		if (!member.canDelete) {
+			return { ok: false, error: 'Orb cannot be deleted.' };
+		}
 		const personas = { ...roster, custom: roster.custom.filter((row) => row.id !== cleanId) };
 		if (roster.preferences) {
 			personas.preferences = { ...roster.preferences };
@@ -305,7 +306,8 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		}
 		commit({
 			...settings.app,
-			personaId: settings.app.personaId === cleanId ? 'orb' : settings.app.personaId,
+			personaId:
+				settings.app.personaId === cleanId ? DEFAULT_PERSONA_ID : settings.app.personaId,
 			personas
 		});
 		// Remove before yielding so a persona recreated under this id keeps its files.
@@ -329,7 +331,7 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		if (
 			typeof id !== 'string' ||
 			!id ||
-			(!isBuiltinPersonaId(id) && !app.personas.custom.some((p) => p.id === id))
+			!createPersonaRoster(app.personas.custom).findSpace(id)
 		) {
 			throw new Error('Space no longer exists.');
 		}
@@ -340,28 +342,28 @@ export function createPersonas(dependencies: PersonaDependencies) {
 	const review = createSoulReview({
 		targets: () => {
 			const settings = read();
-			const rows = settings.app.personas.custom;
-			const installed = [
-				{ id: 'orb', name: rows.find((row) => row.id === 'orb')?.name.trim() || 'Orb' },
-				...rows.filter((row) => row.id !== 'orb')
-			];
-			return installed.map(({ id, name }) => ({
-				id,
-				name,
-				directory: getPersonaDir(id),
-				livePath: resolveSystemPromptPath(id, settings)
-			}));
+			return createPersonaRoster(settings.app.personas.custom).members.map(
+				({ id, name }) => ({
+					id,
+					name,
+					directory: getPersonaDir(id),
+					livePath: resolveSystemPromptPath(id, settings)
+				})
+			);
 		},
 		readSoul: readPersonaSoul,
-		replaceSoul: (id, soulMarkdown) => {
-			const existing = read().app.personas.custom.find((row) => row.id === id);
-			const bareOrb = id === 'orb' && !existing?.avatarToken && !existing?.avatarPath;
+		replaceSoul: async (id, soulMarkdown) => {
+			const member = createPersonaRoster(read().app.personas.custom).findMember(id);
+			if (!member) return { ok: false, error: 'Persona not found.' };
+			const { saved, canDelete } = member;
+			// A permanent member stores its default face; others keep what they have.
+			const bare = !canDelete && !saved?.avatarToken && !saved?.avatarPath;
 			return saveCustomPersona({
 				id,
-				name: existing?.name.trim() || 'Orb',
+				name: member.name,
 				soulMarkdown,
-				requireExisting: id !== 'orb',
-				...(bareOrb ? { avatarToken: ORB_FACE_TOKEN } : {})
+				requireExisting: canDelete,
+				...(bare ? { avatarToken: member.avatarToken } : {})
 			});
 		},
 		changed: soulReviewsChanged
@@ -372,7 +374,8 @@ export function createPersonas(dependencies: PersonaDependencies) {
 		async (request) => {
 			const id = normalizePersonaSlug(request.id);
 			if (!id) return { ok: false, error: 'Invalid persona id.' };
-			if (id === 'orb') return { ok: false, error: 'orb cannot be edited' };
+			if (createPersonaRoster().findMember(id)?.canDelete === false)
+				return { ok: false, error: `${id} cannot be edited` };
 			return saveCustomPersona({ ...request, id });
 		}
 	);

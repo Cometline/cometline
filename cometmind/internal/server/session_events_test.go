@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -17,13 +18,15 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
+	"github.com/Cometline/cometline/cometmind/internal/turn"
 	"github.com/gin-gonic/gin"
 )
 
 type sessionEventTestServer struct {
 	engine *gin.Engine
+	db     *sql.DB
 	state  *runstate.Service
-	hub    *event.SessionHub
+	turns  *turn.Service
 	events *event.Hub
 	svc    *session.Service
 	sess   session.Session
@@ -47,26 +50,23 @@ func newSessionEventTestServer(t *testing.T) *sessionEventTestServer {
 		t.Fatal(err)
 	}
 	state := runstate.New(database)
-	hub := event.NewSessionHub()
 	events := event.NewHub()
-	runs := NewRunManager(state)
+	turns := newTestTurns(context.Background(), database, turn.Deps{Sessions: sessions, Events: events},
+		func(session.Session, string, session.AgentMode) (Runner, error) { return nil, nil })
 	engine, err := New(Deps{
-		Config:        &config.Config{DefaultProviderID: "provider", DefaultModelID: "model"},
-		Sessions:      sessions,
-		Runs:          runs,
-		SessionEvents: hub,
-		Events:        events,
-		NewRunner: func(session.Session, string, session.AgentMode) (Runner, error) {
-			return nil, nil
-		},
+		Config:   &config.Config{DefaultProviderID: "provider", DefaultModelID: "model"},
+		Sessions: sessions,
+		Turns:    turns,
+		Events:   events,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return &sessionEventTestServer{
 		engine: engine,
+		db:     database,
 		state:  state,
-		hub:    hub,
+		turns:  turns,
 		events: events,
 		svc:    sessions,
 		sess:   sess,
@@ -109,9 +109,14 @@ func TestSessionEventsRejectsFinishedRunInsteadOfOpeningEmptyStream(t *testing.T
 		t.Fatal(err)
 	}
 	defer lease.Finish()
-	s.hub.Start(s.sess.ID, lease.RunID())
-	if !s.hub.Finish(s.sess.ID, lease.RunID()) {
-		t.Fatal("Finish() = false")
+	for _, u := range []turn.RemoteUpdate{{RunID: lease.RunID(), Start: true}, {RunID: lease.RunID(), Finish: true}} {
+		if err := s.turns.ApplyRemote(context.Background(), s.sess.ID, u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Bring the finished run back so the handler reaches the subscription.
+	if _, err := s.db.Exec(`INSERT INTO session_runs (session_id, run_id, owner) VALUES (?, ?, ?)`, s.sess.ID, lease.RunID(), runstate.OwnerGateway); err != nil {
+		t.Fatal(err)
 	}
 
 	recorder := httptest.NewRecorder()
@@ -196,9 +201,9 @@ func TestGatewayIngestIsIdempotentAndReleasesLeaseAfterDone(t *testing.T) {
 	if rec := s.ingest(t, delta); rec.Code != http.StatusNoContent {
 		t.Fatalf("duplicate status = %d body=%s", rec.Code, rec.Body.String())
 	}
-	sub, ok := s.hub.Subscribe(s.sess.ID, lease.RunID())
-	if !ok {
-		t.Fatal("Subscribe() = false")
+	sub, err := s.turns.Watch(context.Background(), s.sess.ID)
+	if err != nil {
+		t.Fatalf("Watch() error = %v", err)
 	}
 	defer sub.Close()
 	if rec := s.ingest(t, map[string]any{
@@ -275,7 +280,11 @@ func TestGatewayIngestRejectsEventsFromHTTPRunEvenWhenHubMatches(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer lease.Finish()
-	s.hub.Start(s.sess.ID, lease.RunID())
+	sub, err := s.turns.Watch(context.Background(), s.sess.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sub.Close()
 
 	rec := s.ingest(t, map[string]any{
 		"run_id": lease.RunID(), "sequence": 1,

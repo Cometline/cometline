@@ -17,10 +17,10 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/event"
-	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
 	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
+	"github.com/Cometline/cometline/cometmind/internal/turn"
 	"github.com/gin-gonic/gin"
 )
 
@@ -626,19 +626,17 @@ func newHandoffEngine(t *testing.T, newRunner RunnerFactory, handoff *spaces.Han
 		t.Fatalf("sqlite.Open() error = %v", err)
 	}
 	svc := session.New(sqlDB)
-	engine, err := New(Deps{
+	engine, err := newTestServer(sqlDB, Deps{
 		Config: &config.Config{
 			DefaultProviderID: "test-provider",
 			DefaultModelID:    "test-model",
 			MaxSteps:          8,
 		},
-		Sessions:  svc,
-		NewRunner: newRunner,
-		Runs:      NewRunManager(runstate.New(sqlDB)),
+		Sessions: svc,
 		BindHandoff: func(fn spaces.HandoffFunc) {
 			*handoff = fn
 		},
-	})
+	}, newRunner)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -772,19 +770,29 @@ func TestRunningCallerCorrelatesIdenticalBusyHandoffs(t *testing.T) {
 	}
 	defer db.Close()
 	svc := session.New(db)
-	app := &App{sessions: svc, runs: NewRunManager(runstate.New(db)), runContext: ctx}
+	hold := make(chan struct{})
+	turns := newTestTurns(ctx, db, turn.Deps{Sessions: svc}, func(session.Session, string, session.AgentMode) (Runner, error) {
+		return fakeRunner(func(ctx context.Context, _ session.AgentTurn, _ chan<- event.Event) error {
+			select {
+			case <-hold:
+			case <-ctx.Done():
+			}
+			return nil
+		}), nil
+	})
+	app := &App{sessions: svc, turns: turns}
 	ws := ensureTempWorkspace(t, svc)
 	caller := spaceSession(t, svc, ws.ID, "minako")
 	target := spaceSession(t, svc, ws.ID, "souma")
-	_, stopCaller, err := app.runs.Start(ctx, caller.ID)
-	if err != nil {
-		t.Fatal(err)
+	occupy := func(sess session.Session) func() {
+		sub, err := turns.Submit(ctx, turn.Request{Session: sess, Message: turn.Message{Text: "hold"}})
+		if err != nil || sub.Turn == nil {
+			t.Fatalf("Submit() = %+v, %v", sub, err)
+		}
+		return sub.Turn.Close
 	}
-	defer stopCaller()
-	_, stopTarget, err := app.runs.Start(ctx, target.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	defer occupy(caller)()
+	stopTarget := occupy(target)
 	ask := func() string {
 		card, err := app.Handoff(ctx, caller.ID, spaces.HandoffRequest{ToPersonaID: "souma", TargetSessionID: target.ID, Text: "same"})
 		if err != nil || card.HandoffID == "" || card.SessionID != target.ID || card.Status != "pending" {
@@ -803,7 +811,7 @@ func TestRunningCallerCorrelatesIdenticalBusyHandoffs(t *testing.T) {
 		t.Fatalf("pending = %d", len(pending))
 	}
 	for i := range 2 {
-		pop, err := app.consumeSteer(ctx, target.ID)
+		pop, err := turns.Take(ctx, target.ID)
 		if err != nil || !pop.Applied || pop.Event.Handoff != nil {
 			t.Fatalf("question pop: %+v %v", pop, err)
 		}
@@ -823,7 +831,7 @@ func TestRunningCallerCorrelatesIdenticalBusyHandoffs(t *testing.T) {
 	}
 	statuses := map[string]string{first: "completed", second: "failed"}
 	for range 2 {
-		pop, err := app.consumeSteer(ctx, caller.ID)
+		pop, err := turns.Take(ctx, caller.ID)
 		if err != nil || !pop.Applied || pop.Event.Handoff == nil {
 			t.Fatalf("reply pop: %+v %v", pop, err)
 		}

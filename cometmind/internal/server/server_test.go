@@ -2,20 +2,47 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/interact"
 	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
+	"github.com/Cometline/cometline/cometmind/internal/turn"
 	"github.com/gin-gonic/gin"
 )
+
+// Runner and RunnerFactory keep the shape the existing test fakes were written for.
+type Runner = agent.TurnExecutor
+
+type RunnerFactory func(sess session.Session, workspacePath string, mode session.AgentMode) (Runner, error)
+
+func newTestTurns(ctx context.Context, db *sql.DB, deps turn.Deps, newRunner RunnerFactory) *turn.Service {
+	deps.Leases = runstate.New(db)
+	deps.NewRunner = func(spec turn.RunnerSpec) (agent.TurnExecutor, error) {
+		return newRunner(spec.Session, spec.WorkspacePath, spec.Mode)
+	}
+	return turn.New(ctx, deps)
+}
+
+// newTestServer builds a server whose turns run on newRunner.
+func newTestServer(db *sql.DB, deps Deps, newRunner RunnerFactory) (*gin.Engine, error) {
+	deps.Turns = newTestTurns(context.Background(), db, turn.Deps{
+		Sessions: deps.Sessions,
+		Jobs:     deps.Jobs,
+		Events:   deps.Events,
+		Config:   deps.Config,
+	}, newRunner)
+	return New(deps)
+}
 
 type fakeRunner func(context.Context, session.AgentTurn, chan<- event.Event) error
 
@@ -52,7 +79,7 @@ func newTestEngineWithQuestions(t *testing.T, newRunner RunnerFactory, questions
 	}
 
 	svc := session.New(sqlDB)
-	engine, err := New(Deps{
+	engine, err := newTestServer(sqlDB, Deps{
 		Config: &config.Config{
 			DefaultProviderID: "test-provider",
 			DefaultModelID:    "test-model",
@@ -64,10 +91,8 @@ func newTestEngineWithQuestions(t *testing.T, newRunner RunnerFactory, questions
 			},
 		},
 		Sessions:  svc,
-		NewRunner: newRunner,
-		Runs:      NewRunManager(runstate.New(sqlDB)),
 		Questions: questions,
-	})
+	}, newRunner)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}

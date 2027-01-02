@@ -7,15 +7,8 @@ import type {
 	SaveCustomPersonaResult,
 	ElectronAPI
 } from '#lib/electron-api.js';
-import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
-import {
-	DEFAULT_PERSONA_ID,
-	builtinFaceToken,
-	ORB_JOB,
-	personaAvatarToken,
-	resolvePersona,
-	type BuiltinPersonaId
-} from '#lib/personas/index.js';
+import { personaRoster } from '#lib/personas/roster.svelte.js';
+import { createPersonaRoster } from '#lib/personas/roster.js';
 import { DEFAULT_FACE_EXPRESSION } from '#lib/personas/face-action.js';
 import {
 	FACE_COLORS,
@@ -54,7 +47,9 @@ export function createSettingsPanelPersonaEditor(deps: {
 			: original
 	);
 	const savedName = $derived(row?.name ?? originalLabel);
-	const savedJob = $derived(row ? (row.job ?? '') : personaEditorId === 'orb' ? ORB_JOB : '');
+	const savedJob = $derived(
+		createPersonaRoster(row ? [row] : []).findSpace(personaEditorId)?.job ?? ''
+	);
 	const preferences = createPreferenceDraft(
 		() =>
 			personaEditorId ? (deps.getApp?.().personas.preferences?.[personaEditorId] ?? {}) : {},
@@ -182,7 +177,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 	}
 
 	function openBuiltinPersonaEditor(
-		id: BuiltinPersonaId,
+		id: string,
 		label: string,
 		override = deps.getApp?.().personas.custom.find((item) => item.id === id)
 	) {
@@ -209,7 +204,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 	async function loadAvatar(id: string, persona?: CustomPersona) {
 		savedImage = undefined;
 		personaEditorAvatarDataUrl = undefined;
-		const token = personaAvatarToken(resolvePersona(id, persona ? [persona] : []));
+		const token = createPersonaRoster(persona ? [persona] : []).resolveSpace(id).avatarToken;
 		personaEditorAvatarToken = token ? faceFromToken(token, id) : '';
 		rememberAvatar(personaEditorAvatarToken);
 
@@ -266,7 +261,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 			personaEditorError = result.error;
 			return;
 		}
-		personaAvatarCache.invalidate(id);
+		personaRoster.invalidateAvatar(id);
 		return true;
 	}
 
@@ -391,7 +386,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 		personaEditorSoulBaseline = personaEditorSoul;
 		personaEditorSavedToken = personaEditorAvatarToken;
 		savedImage = personaEditorAvatarDataUrl;
-		personaAvatarCache.invalidate(persona.id);
+		personaRoster.invalidateAvatar(persona.id);
 
 		return true;
 	}
@@ -429,13 +424,10 @@ export function createSettingsPanelPersonaEditor(deps: {
 		}
 	}
 
-	async function installCatalogPersona(
-		id: Exclude<BuiltinPersonaId, 'orb'>,
-		name: string,
-		soulMarkdown: string
-	) {
+	async function installCatalogPersona(id: string, name: string, soulMarkdown: string) {
 		personaEditorError = '';
-		if (deps.getApp?.().personas.custom.some((persona) => persona.id === id)) return;
+		const persona = createPersonaRoster(deps.getApp?.().personas.custom).findSpace(id);
+		if (!persona?.canInstall) return;
 		if (!soulMarkdown.trim()) {
 			personaEditorError = 'SOUL content cannot be empty.';
 			return;
@@ -445,7 +437,7 @@ export function createSettingsPanelPersonaEditor(deps: {
 			name,
 			installOnly: true,
 			soulMarkdown,
-			avatarToken: builtinFaceToken(id)
+			avatarToken: persona.avatarToken
 		});
 		if (!result.ok) {
 			personaEditorError = result.error;
@@ -454,7 +446,8 @@ export function createSettingsPanelPersonaEditor(deps: {
 	}
 
 	async function removeCustomPersona(id: string) {
-		if (id === DEFAULT_PERSONA_ID) return;
+		// Members that exist without a saved row cannot be deleted. Electron rejects unknown ids.
+		if (createPersonaRoster().findMember(id)?.canDelete === false) return;
 		const result = await deps.deleteCustomPersona(id);
 		if (!result.ok) {
 			personaEditorError = result.error;

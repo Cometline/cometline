@@ -5,30 +5,21 @@
 	import { sessionStore } from '#lib/stores/session.svelte.js';
 	import { reportNewChatStartError, startNewChat } from '#lib/actions/new-chat.js';
 	import { navigateToSession } from '#lib/actions/navigate-to-session.js';
-	import { spaceSessions } from '#lib/actions/switch-space.js';
 	import { spaceTint } from '#lib/space-id.js';
-	import { sessionDisplayTitle } from '#lib/sessions/session-title.js';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
 	import { isNarrowViewport } from '#lib/layout/narrow-viewport.js';
-	import {
-		layoutSessionsForSidebar,
-		PINNED_GROUP_KEY,
-		DISCORD_GROUP_KEY,
-		workspaceLabel
-	} from '#lib/sessions/group-by-workspace.js';
 	import SidebarSearch from '#lib/features/sidebar/components/SidebarSearch.svelte';
 	import PinnedGroup from '#lib/features/sidebar/components/PinnedGroup.svelte';
 	import DiscordGroup from '#lib/features/sidebar/components/DiscordGroup.svelte';
 	import WorkspaceGroup from '#lib/features/sidebar/components/WorkspaceGroup.svelte';
+	import SidebarConfirmDialog from '#lib/features/sidebar/components/SidebarConfirmDialog.svelte';
 	import ConfirmActionModal from '#lib/components/ConfirmActionModal.svelte';
 	import SessionContextMenu from '#lib/features/sidebar/components/SessionContextMenu.svelte';
 	import SidebarFooter from '#lib/features/sidebar/components/sidebar/SidebarFooter.svelte';
-	import { createSidebarSessionActions } from '#lib/features/sidebar/sidebar-session-actions.svelte.js';
 	import { activeSpaceId, switchSpace } from '#lib/actions/switch-space.js';
-	import { loadWorkspacePaths } from '#lib/workspaces/load-workspace-paths.js';
-	import { deleteEmptyWorkspaceRegistration } from '#lib/features/sidebar/delete-empty-workspace.js';
+	import { createSidebarController } from '#lib/features/sidebar/sidebar-controller.svelte.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
-	import { resolvePersona } from '#lib/personas/index.js';
+	import { personaRoster } from '#lib/personas/roster.svelte.js';
 	import SpacePicker from './sidebar/SpacePicker.svelte';
 
 	const WORKSPACE_GROUP_FLIP = { duration: 240 };
@@ -41,7 +32,6 @@
 		onOpenSession?: (session: Session) => void;
 	} = $props();
 	let orderWorkspacePath = $derived(shellStore.sidebarOrderWorkspacePath);
-	let orderDiscordActive = $derived(shellStore.sidebarOrderDiscordActive);
 	let highlightWorkspacePath = $derived.by(() => {
 		const current = sessionStore.current;
 		if (current?.pinned) {
@@ -49,20 +39,15 @@
 		}
 		return current?.workspace_path ?? shellStore.sidebarOrderWorkspacePath;
 	});
-	const actions = createSidebarSessionActions();
-	const custom = $derived(settingsStore.settings.app.personas.custom);
-	const options = $derived.by(() => {
-		const ids = new Set(['orb', ...custom.map(({ id }) => id)]);
-		return Array.from(ids, (id) => resolvePersona(id, custom));
+	const sidebar = createSidebarController({
+		openSession: (session) => navigateToSession(session),
+		startChat: () => startNewChat()
 	});
+	const options = $derived(personaRoster.members);
 	const spaceId = $derived(activeSpaceId());
-	const active = $derived(resolvePersona(spaceId, custom));
+	const active = $derived(personaRoster.resolveSpace(spaceId));
 	const tint = $derived(spaceTint(spaceId, settingsStore.settings.app.personas));
-	let searchQuery = $state('');
 	let searchInput = $state<HTMLInputElement | null>(null);
-	let registeredWorkspacePaths = $state<string[]>([]);
-	let removedWorkspacePaths = $state<string[]>([]);
-	let pendingWorkspaceDelete = $state<string | null>(null);
 
 	export function focusSearch() {
 		searchInput?.focus();
@@ -90,102 +75,10 @@
 	}
 
 	let currentSessionId = $derived(page.params.id ?? null);
-	let collapsedGroups = $state<Record<string, boolean>>({});
-
-	function sessionsFor(id: string) {
-		const query = searchQuery.trim().toLowerCase();
-		const sessions = spaceSessions(id);
-		if (!query) return sessions;
-		return sessions.filter((session) =>
-			sessionDisplayTitle(session.title).toLowerCase().includes(query)
-		);
-	}
-
-	function toggleGroup(path: string) {
-		collapsedGroups = { ...collapsedGroups, [path]: !isGroupCollapsed(path) };
-	}
-
-	async function refreshRegisteredWorkspaces() {
-		if (!shellStore.workspacePathReceived) return;
-		try {
-			const result = await loadWorkspacePaths(orderWorkspacePath);
-			registeredWorkspacePaths = result.paths;
-		} catch {
-			registeredWorkspacePaths = [orderWorkspacePath];
-		}
-	}
-
-	function requestDeleteWorkspace(workspacePath: string) {
-		if (!canDeleteWorkspace(workspacePath)) return;
-		pendingWorkspaceDelete = workspacePath;
-	}
-
-	async function confirmDeleteWorkspace() {
-		const workspacePath = pendingWorkspaceDelete;
-		pendingWorkspaceDelete = null;
-		if (!workspacePath || !canDeleteWorkspace(workspacePath)) return;
-		const removed = await deleteEmptyWorkspaceRegistration(workspacePath);
-		if (!removed) {
-			await refreshRegisteredWorkspaces();
-			return;
-		}
-		removedWorkspacePaths = [...removedWorkspacePaths, workspacePath];
-		registeredWorkspacePaths = registeredWorkspacePaths.filter(
-			(path) => path !== workspacePath
-		);
-	}
-
-	function canDeleteWorkspace(workspacePath: string): boolean {
-		const sessions = spaceSessions(spaceId);
-		return (
-			layoutSessionsForSidebar(
-				sessions,
-				shellStore.workspacePathReceived ? orderWorkspacePath : '',
-				orderDiscordActive,
-				visibleRegisteredPaths(),
-				sessions
-			).workspaceGroups.find((group) => group.workspacePath === workspacePath)?.canDelete ??
-			false
-		);
-	}
-
-	function visibleRegisteredPaths(): string[] {
-		const removed = new Set(removedWorkspacePaths);
-		return registeredWorkspacePaths.filter((path) => !removed.has(path));
-	}
-
-	$effect(() => {
-		if (!shellStore.workspacePathReceived) return;
-		void orderWorkspacePath;
-		void refreshRegisteredWorkspaces();
-	});
-
-	function isGroupCollapsed(path: string, sessionCount = 1): boolean {
-		if (sessionCount === 0) return true;
-		if (searchQuery.trim()) return false;
-		if (path in collapsedGroups) {
-			return Boolean(collapsedGroups[path]);
-		}
-		return path === DISCORD_GROUP_KEY;
-	}
 </script>
 
 {#snippet sessionPage(id: string, preview: boolean, left: string, opacity: number)}
-	{@const filteredSessions = sessionsFor(id)}
-	{@const sidebarLayout = layoutSessionsForSidebar(
-		filteredSessions,
-		shellStore.workspacePathReceived ? orderWorkspacePath : '',
-		orderDiscordActive,
-		visibleRegisteredPaths(),
-		spaceSessions(id)
-	)}
-	{@const pinnedSessions = sidebarLayout.pinnedSessions}
-	{@const groupedSessions = sidebarLayout.workspaceGroups}
-	{@const discordSessions = sidebarLayout.discordSessions}
-	{@const discordFirst = sidebarLayout.discordFirst}
-	{@const hasPinnedSection = pinnedSessions.length > 0}
-	{@const hasWorkspaceSection = groupedSessions.length > 0}
-	{@const hasDiscordSection = discordSessions.length > 0}
+	{@const { pinned, workspaces, discord, isEmpty } = sidebar.sectionsFor(id)}
 	<div
 		class="session-list scrollbar-none"
 		role="region"
@@ -197,81 +90,81 @@
 		style:left
 		style:opacity
 	>
-		{#if pinnedSessions.length > 0}
+		{#if pinned}
 			<PinnedGroup
-				sessions={pinnedSessions}
-				collapsed={isGroupCollapsed(PINNED_GROUP_KEY)}
+				sessions={pinned.sessions}
+				collapsed={pinned.collapsed}
 				{currentSessionId}
-				deletingID={actions.deletingID}
-				pinningID={actions.pinningID}
-				onToggle={() => toggleGroup(PINNED_GROUP_KEY)}
+				deletingID={sidebar.deletingID}
+				pinningID={sidebar.pinningID}
+				onToggle={pinned.toggle}
 				onSelectSession={selectSession}
-				onDeleteSession={actions.removeSession}
-				onPinSession={actions.togglePinSession}
-				onSessionContextMenu={actions.openSessionContextMenu}
+				onDeleteSession={sidebar.removeSession}
+				onPinSession={sidebar.togglePinSession}
+				onSessionContextMenu={sidebar.openContextMenu}
 			/>
 		{/if}
-		{#if hasPinnedSection && (hasWorkspaceSection || hasDiscordSection)}
+		{#if pinned && (workspaces.length > 0 || discord)}
 			<div class="sidebar-section-divider" role="separator" aria-hidden="true"></div>
 		{/if}
-		{#if discordFirst && discordSessions.length > 0}
+		{#if discord?.active}
 			<DiscordGroup
-				sessions={discordSessions}
-				collapsed={isGroupCollapsed(DISCORD_GROUP_KEY)}
+				sessions={discord.sessions}
+				collapsed={discord.collapsed}
 				active
 				{currentSessionId}
-				deletingID={actions.deletingID}
-				onToggle={() => toggleGroup(DISCORD_GROUP_KEY)}
+				deletingID={sidebar.deletingID}
+				onToggle={discord.toggle}
 				onSelectSession={selectSession}
-				onDeleteSession={actions.removeSession}
-				onSessionContextMenu={actions.openSessionContextMenu}
+				onDeleteSession={sidebar.removeSession}
+				onSessionContextMenu={sidebar.openContextMenu}
 			/>
 		{/if}
-		{#if discordFirst && hasDiscordSection && hasWorkspaceSection}
+		{#if discord?.active && workspaces.length > 0}
 			<div class="sidebar-section-divider" role="separator" aria-hidden="true"></div>
 		{/if}
-		{#each groupedSessions as group (group.workspacePath)}
+		{#each workspaces as group (group.workspacePath)}
 			<div animate:flip={WORKSPACE_GROUP_FLIP}>
 				<WorkspaceGroup
 					label={group.label}
 					workspacePath={group.workspacePath}
 					sessions={group.sessions}
 					canDelete={group.canDelete}
-					collapsed={isGroupCollapsed(group.workspacePath, group.sessions.length)}
+					collapsed={group.collapsed}
 					active={group.workspacePath === highlightWorkspacePath}
-					searchActive={!!searchQuery.trim()}
+					searchActive={sidebar.searching}
 					{currentSessionId}
-					deletingID={actions.deletingID}
-					pinningID={actions.pinningID}
-					onToggle={() => toggleGroup(group.workspacePath)}
+					deletingID={sidebar.deletingID}
+					pinningID={sidebar.pinningID}
+					onToggle={group.toggle}
 					onNewSession={newChat}
-					onDeleteWorkspace={requestDeleteWorkspace}
+					onDeleteWorkspace={group.requestDelete}
 					onSelectSession={selectSession}
-					onDeleteSession={actions.removeSession}
-					onPinSession={actions.togglePinSession}
-					onRenameSession={actions.startRenameSession}
-					onSessionContextMenu={actions.openSessionContextMenu}
+					onDeleteSession={sidebar.removeSession}
+					onPinSession={sidebar.togglePinSession}
+					onRenameSession={sidebar.startRename}
+					onSessionContextMenu={sidebar.openContextMenu}
 				/>
 			</div>
 		{/each}
-		{#if !discordFirst && hasDiscordSection && hasWorkspaceSection}
+		{#if discord && !discord.active && workspaces.length > 0}
 			<div class="sidebar-section-divider" role="separator" aria-hidden="true"></div>
 		{/if}
-		{#if !discordFirst && discordSessions.length > 0}
+		{#if discord && !discord.active}
 			<DiscordGroup
-				sessions={discordSessions}
-				collapsed={isGroupCollapsed(DISCORD_GROUP_KEY)}
+				sessions={discord.sessions}
+				collapsed={discord.collapsed}
 				{currentSessionId}
-				deletingID={actions.deletingID}
-				onToggle={() => toggleGroup(DISCORD_GROUP_KEY)}
+				deletingID={sidebar.deletingID}
+				onToggle={discord.toggle}
 				onSelectSession={selectSession}
-				onDeleteSession={actions.removeSession}
-				onSessionContextMenu={actions.openSessionContextMenu}
+				onDeleteSession={sidebar.removeSession}
+				onSessionContextMenu={sidebar.openContextMenu}
 			/>
 		{/if}
-		{#if filteredSessions.length === 0 && groupedSessions.length === 0}
+		{#if isEmpty}
 			<p class="session-empty">
-				{searchQuery.trim() ? 'No chats match your search' : 'No chats yet'}
+				{sidebar.searching ? 'No chats match your search' : 'No chats yet'}
 			</p>
 		{/if}
 	</div>
@@ -282,13 +175,8 @@
 		'sidebar',
 		{
 			collapsed,
-			'modal-open': Boolean(
-				actions.pendingDelete ||
-				actions.terminalDeleteSession ||
-				actions.pendingRename ||
-				pendingWorkspaceDelete
-			),
-			'context-menu-open': Boolean(actions.contextMenu)
+			'modal-open': Boolean(sidebar.confirmation || sidebar.renaming),
+			'context-menu-open': Boolean(sidebar.contextMenu)
 		}
 	]}
 	aria-hidden={collapsed}
@@ -298,7 +186,11 @@
 >
 	<div class="sidebar-content">
 		<div class="sidebar-titlebar-row">
-			<SidebarSearch bind:searchQuery bind:searchInput onNewChat={newChat} />
+			<SidebarSearch
+				bind:searchQuery={sidebar.searchQuery}
+				bind:searchInput
+				onNewChat={newChat}
+			/>
 		</div>
 
 		<div class="session-track">
@@ -309,58 +201,31 @@
 		<SidebarFooter />
 	</div>
 
-	<ConfirmActionModal
-		open={Boolean(pendingWorkspaceDelete)}
-		title={`Remove ${pendingWorkspaceDelete ? workspaceLabel(pendingWorkspaceDelete) : ''}?`}
-		description="This removes the empty workspace from the sidebar. It does not delete files on disk."
-		confirmLabel="Remove"
-		onCancel={() => (pendingWorkspaceDelete = null)}
-		onConfirm={() => void confirmDeleteWorkspace()}
-	/>
+	<SidebarConfirmDialog {sidebar} />
 
 	<ConfirmActionModal
-		open={Boolean(actions.pendingDelete)}
-		title={`Delete "${actions.pendingDelete ? sessionDisplayTitle(actions.pendingDelete.title) : ''}"?`}
-		description="This cannot be undone."
-		confirmLabel="Delete"
-		secondaryLabel="Don't ask again"
-		onSecondary={() => void actions.alwaysDeleteWithoutConfirm()}
-		onCancel={() => (actions.pendingDelete = null)}
-		onConfirm={() => void actions.confirmDelete()}
-	/>
-
-	<ConfirmActionModal
-		open={Boolean(actions.terminalDeleteSession)}
-		title="Delete chat?"
-		description="This will terminate this chat's terminal and every program started from it. This cannot be undone."
-		confirmLabel="Delete chat"
-		onCancel={() => (actions.terminalDeleteSession = null)}
-		onConfirm={() => void actions.confirmTerminalDelete()}
-	/>
-
-	<ConfirmActionModal
-		open={Boolean(actions.pendingRename)}
+		open={sidebar.renaming}
 		title="Rename session"
 		description="Choose a name for this chat."
 		confirmLabel="Save"
 		confirmTone="accent"
 		showInput
-		bind:inputValue={actions.renameTitle}
+		bind:inputValue={sidebar.renameTitle}
 		inputPlaceholder="New Chat"
 		inputMaxLength={200}
-		onCancel={actions.cancelRename}
-		onConfirm={() => void actions.confirmRename()}
+		onCancel={sidebar.cancelRename}
+		onConfirm={() => void sidebar.confirmRename()}
 	/>
 
-	{#if actions.contextMenu}
-		{@const menu = actions.contextMenu}
+	{#if sidebar.contextMenu}
+		{@const menu = sidebar.contextMenu}
 		<SessionContextMenu
 			session={menu.session}
 			x={menu.x}
 			y={menu.y}
-			onPin={() => actions.togglePinSession(menu.session)}
-			onRename={() => actions.startRenameSession(menu.session)}
-			onClose={actions.closeSessionContextMenu}
+			onPin={() => sidebar.togglePinSession(menu.session)}
+			onRename={() => sidebar.startRename(menu.session)}
+			onClose={sidebar.closeContextMenu}
 		/>
 	{/if}
 </aside>

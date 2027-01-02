@@ -1,9 +1,12 @@
 import path from 'node:path';
 
 import { sanitizeAvatarToken } from '../../../src/lib/personas/face-token.js';
+import {
+	builtinSoulFilename,
+	createPersonaRoster,
+	DEFAULT_PERSONA_ID
+} from '../../../src/lib/personas/roster.js';
 import type { CustomPersona, ProviderSettings } from '../../../src/lib/types.js';
-
-const BUILTIN_PERSONA_IDS = new Set(['orb', 'minako', 'souma']);
 
 export function normalizePersonaSlug(value: unknown) {
 	return String(value || '')
@@ -12,16 +15,6 @@ export function normalizePersonaSlug(value: unknown) {
 		.replace(/[^a-z0-9]+/g, '-')
 		.replace(/^-+|-+$/g, '')
 		.slice(0, 48);
-}
-
-export function isBuiltinPersonaId(personaId: unknown) {
-	return BUILTIN_PERSONA_IDS.has(String(personaId || ''));
-}
-
-function builtinSoulFilename(personaId: unknown) {
-	if (personaId === 'souma') return 'SOUL_MAN.md';
-	if (personaId === 'orb') return 'SOUL_ORB.md';
-	return 'SOUL.md';
 }
 
 /**
@@ -81,17 +74,22 @@ export function createPersonaResolution(dependencies: {
 		return customPersonasFromSettings(settings).find((persona) => persona.id === id) ?? null;
 	}
 
+	// Saved rows match by slug, and callers keep the id exactly as requested.
+	function isAddressableSpace(settings: unknown, requested: string) {
+		const row = findCustomPersona(settings, requested);
+		return Boolean(createPersonaRoster(row ? [row] : []).findSpace(row?.id ?? requested));
+	}
+
 	function readSavedPersonaId(saved: unknown) {
 		const settings = saved as ProviderSettings | undefined;
 		const requested = String(settings?.app?.personaId || '').trim();
-		if (isBuiltinPersonaId(requested) || findCustomPersona(saved, requested)) return requested;
-		return 'orb';
+		return isAddressableSpace(saved, requested) ? requested : DEFAULT_PERSONA_ID;
 	}
 
 	function resolveNextPersonaId(settings: Partial<ProviderSettings>, current: ProviderSettings) {
 		const merged = { app: { ...(current.app ?? {}), ...(settings.app ?? {}) } };
 		const requested = String(settings.app?.personaId || '').trim();
-		if (isBuiltinPersonaId(requested) || findCustomPersona(merged, requested)) return requested;
+		if (isAddressableSpace(merged, requested)) return requested;
 		return readSavedPersonaId(current);
 	}
 

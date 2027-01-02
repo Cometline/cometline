@@ -10,17 +10,15 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/generation"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
-	"github.com/Cometline/cometline/cometmind/internal/logging"
 	"github.com/Cometline/cometline/cometmind/internal/provider"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/skills"
 	"github.com/Cometline/cometline/cometmind/internal/subagent"
 	"github.com/Cometline/cometline/cometmind/internal/tools"
-	"go.uber.org/zap"
 )
 
 // RunnerOptions controls how a runner is assembled. Most callers should use
-// RunnerFor, RunnerForMode, SubagentRunnerFor, or RunnerForGateway instead.
+// RunnerFor, SubagentRunnerFor, or RunnerForGateway instead.
 type RunnerOptions struct {
 	MaxSteps        int
 	Platform        string
@@ -37,12 +35,6 @@ func (r *Runtime) RunnerFor(sess session.Session, workspacePath string) (*agent.
 	if err != nil {
 		return nil, err
 	}
-	return r.runnerFor(sess, workspacePath, RunnerOptions{AgentMode: mode})
-}
-
-// RunnerForMode returns an agent runner wired for a specific session, workspace,
-// and explicit per-turn agent mode.
-func (r *Runtime) RunnerForMode(sess session.Session, workspacePath string, mode session.AgentMode) (*agent.Runner, error) {
 	return r.runnerFor(sess, workspacePath, RunnerOptions{AgentMode: mode})
 }
 
@@ -122,7 +114,7 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 		Config:               r.Config,
 		Provider:             p,
 		Sessions:             r.Sessions,
-		Memory:               r.Memory,
+		Memory:               r.memoryStore(),
 		Registry:             registry,
 		Jobs:                 r.Jobs,
 		MaxSteps:             maxSteps,
@@ -137,25 +129,22 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 			Endpoint:   provider.CompatibilityEndpoint(r.Config, sess.ProviderID),
 			ModelID:    sess.ModelID,
 		},
-		Events:         r.Events,
 		HandoffResults: r.TakeHandoffResults,
-		ConsumeSteer:   r.ConsumeSteer,
-		HasSteer:       r.HasSteer,
-		ReviewChild:    r.runSkillReviewChild,
-		SkillUsed: func(name string) {
-			if r.Curator == nil {
-				return
-			}
-			if err := r.Curator.NoteUse(context.Background(), name); err != nil {
-				logging.L().Warn("skills.curator.use_failed", zap.String("skill", name), zap.Error(err))
-			}
-		},
+		OnTurnFinished: r.turnReview.TurnFinished,
 	}
 	if !opts.Subagent {
 		runner.JobIndex = tools.JobPromptIndex(workspacePath, platform)
 		runner.Compactor = &agent.ContextCompactor{Sessions: r.Sessions, Config: r.Config}
 	}
 	return runner, nil
+}
+
+// memoryStore keeps a disabled memory service from becoming a non-nil interface.
+func (r *Runtime) memoryStore() agent.MemoryStore {
+	if r.Memory == nil {
+		return nil
+	}
+	return r.Memory
 }
 
 func (r *Runtime) subagentOrchestratorForRunner(isSubagent bool) *subagent.Orchestrator {
@@ -189,17 +178,10 @@ func (r *Runtime) toolRegistryOptions(skillRegistry skills.Registry, sessionID, 
 			}
 			return r.Config.GenerationBinding(kind)
 		},
-		ACP:    r.Config.ACPSettings(),
-		ACPMgr: r.ACPManager(),
-		Skills: &skillRegistry,
-		SkillUsed: func(name string) {
-			if r.Curator == nil {
-				return
-			}
-			if err := r.Curator.NoteUse(context.Background(), name); err != nil {
-				logging.L().Warn("skills.curator.use_failed", zap.String("skill", name), zap.Error(err))
-			}
-		},
+		ACP:                r.Config.ACPSettings(),
+		ACPMgr:             r.ACPManager(),
+		Skills:             &skillRegistry,
+		SkillUsed:          r.noteSkillUse,
 		MCP:                r.mcpMgr,
 		Orchestrator:       r.SubagentOrchestrator(),
 		Jobs:               r.Jobs,
@@ -227,10 +209,6 @@ func (r *Runtime) toolRegistryOptions(skillRegistry skills.Registry, sessionID, 
 		Todos:     r.todos,
 		Questions: r.questions,
 	}
-}
-
-func (r *Runtime) runSkillReviewChild(ctx context.Context, child session.Session, registry *tools.Registry, maxSteps int, systemPrompt string) error {
-	return r.runHiddenChild(ctx, child, registry, maxSteps, systemPrompt)
 }
 
 func (r *Runtime) runHiddenChild(ctx context.Context, child session.Session, registry *tools.Registry, maxSteps int, systemPrompt string) error {
@@ -283,7 +261,7 @@ func (r *Runtime) RunnerForInbox(sess session.Session, workspacePath string, reg
 		Config:       r.Config,
 		Provider:     p,
 		Sessions:     r.Sessions,
-		Memory:       r.Memory,
+		Memory:       r.memoryStore(),
 		Registry:     registry,
 		Jobs:         r.Jobs,
 		MaxSteps:     maxSteps,

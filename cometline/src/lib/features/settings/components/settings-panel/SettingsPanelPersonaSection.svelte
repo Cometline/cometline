@@ -1,9 +1,7 @@
 <script lang="ts">
 	import SettingsSection from '../SettingsSection.svelte';
 	import type { ProviderSettings } from '#lib/types.js';
-	import { CATALOG_PERSONAS } from '#lib/personas/catalog.js';
-	import { ORB_JOB, resolvePersona, personaAvatarToken } from '#lib/personas/index.js';
-	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+	import { personaRoster, type PersonaView } from '#lib/personas/roster.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
 	import SettingsButton from '../SettingsButton.svelte';
 	import SettingsPanelSoulReview from './SettingsPanelSoulReview.svelte';
@@ -16,25 +14,24 @@
 		app: ProviderSettings['app'];
 		editor: ReturnType<typeof createSettingsPanelPersonaEditor>;
 	} = $props();
-	async function installCatalog(persona: (typeof CATALOG_PERSONAS)[number]) {
+	async function installCatalog(persona: PersonaView) {
 		const soul = await window.electronAPI?.readBuiltinSoul(persona.id);
 		await editor.installCatalogPersona(persona.id, persona.name, soul?.ok ? soul.content : '');
 	}
 
-	const orb = $derived(app.personas.custom.find((row) => row.id === 'orb'));
-	const rows = $derived([
-		{ id: 'orb', name: orb?.name || 'Orb', job: orb ? orb.job : ORB_JOB },
-		...app.personas.custom.filter((row) => row.id !== 'orb')
-	]);
+	function edit(persona: PersonaView) {
+		if (persona.saved && !persona.canReset)
+			return editor.openPersonaEditorForEdit(persona.saved);
+		return editor.openBuiltinPersonaEditor(persona.id, persona.name, persona.saved);
+	}
+
+	const roster = $derived(personaRoster.forRows(app.personas.custom));
+	const rows = $derived(roster.members);
 	$effect(() => {
 		if (editor.personaEditorOpen || rows.length === 0) return;
-		const first = rows[0];
-		if ('soulPath' in first) void editor.openPersonaEditorForEdit(first);
-		else void editor.openBuiltinPersonaEditor('orb', first.name, orb);
+		void edit(rows[0]);
 	});
-	const availableCatalog = $derived(
-		CATALOG_PERSONAS.filter((item) => !rows.some((row) => row.id === item.id))
-	);
+	const availableCatalog = $derived(roster.spaces.filter((persona) => persona.canInstall));
 </script>
 
 <section class="settings-panel-frame">
@@ -44,21 +41,17 @@
 			>{/snippet}
 		<div class="persona-list">
 			{#each rows as row (row.id)}
-				{@const resolved = resolvePersona(row.id, app.personas.custom)}
 				{@const active = editor.personaEditorId === row.id}
 				<button
 					type="button"
 					class="persona-row"
 					class:selected={active}
 					aria-label={row.name}
-					onclick={() =>
-						'soulPath' in row
-							? editor.openPersonaEditorForEdit(row)
-							: editor.openBuiltinPersonaEditor('orb', row.name, orb)}
+					onclick={() => edit(row)}
 				>
 					<PersonaMark
-						avatarSrc={personaAvatarCache.avatarSrcFor(resolved)}
-						avatarToken={personaAvatarToken(resolved)}
+						avatarSrc={row.avatarSrc}
+						avatarToken={row.avatarToken}
 						seed={row.id}
 					/>
 					<span>{row.name}</span>
@@ -68,13 +61,12 @@
 		<div hidden>
 			{#each rows as row (row.id)}
 				<div class="custom-persona-actions">
-					{#if 'soulPath' in row}
-						<SettingsButton
-							class="persona-action-edit"
-							aria-label={`Edit ${row.name}`}
-							onclick={() => editor.openPersonaEditorForEdit(row)}
-							>Edit</SettingsButton
-						>
+					<SettingsButton
+						class="persona-action-edit"
+						aria-label={`Edit ${row.name}`}
+						onclick={() => edit(row)}>Edit</SettingsButton
+					>
+					{#if row.canDelete}
 						<SettingsButton
 							variant="danger"
 							class="persona-action-delete"
@@ -86,18 +78,13 @@
 									void editor.removeCustomPersona(row.id);
 							}}>Delete</SettingsButton
 						>
-					{:else}
-						<SettingsButton
-							class="persona-action-edit"
-							aria-label={`Edit ${row.name}`}
-							onclick={() => editor.openBuiltinPersonaEditor('orb', row.name, orb)}
-							>Edit</SettingsButton
-						>
+					{/if}
+					{#if row.canReset}
 						<SettingsButton
 							variant="danger"
 							class="persona-action-delete"
 							aria-label={`Reset ${row.name}`}
-							onclick={() => editor.resetBuiltinPersona('orb')}>Reset</SettingsButton
+							onclick={() => editor.resetBuiltinPersona(row.id)}>Reset</SettingsButton
 						>
 					{/if}
 				</div>
