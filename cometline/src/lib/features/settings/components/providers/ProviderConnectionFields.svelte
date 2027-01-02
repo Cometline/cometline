@@ -129,18 +129,12 @@
 				</p>
 			{/if}
 			<div class="inline-actions">
-				<SettingsButton
-					onclick={onStartCodexLogin}
-					disabled={startingCodexLogin || !window.electronAPI?.startCodexLogin}
-				>
+				<SettingsButton onclick={onStartCodexLogin} disabled={startingCodexLogin}>
 					{#if startingCodexLogin}<span class="spin"><LoaderCircle size={14} /></span
 						>{:else}<LogIn size={14} />{/if}
 					Sign in with ChatGPT
 				</SettingsButton>
-				<SettingsButton
-					onclick={onRefreshCodexAuth}
-					disabled={checkingCodexAuth || !window.electronAPI?.getCodexAuthStatus}
-				>
+				<SettingsButton onclick={onRefreshCodexAuth} disabled={checkingCodexAuth}>
 					{#if checkingCodexAuth}<span class="spin"><LoaderCircle size={14} /></span
 						>{:else}<RefreshCw size={14} />{/if}
 					Check session
@@ -162,18 +156,12 @@
 				</p>
 			{/if}
 			<div class="inline-actions">
-				<SettingsButton
-					onclick={onStartXaiLogin}
-					disabled={startingXaiLogin || !window.electronAPI?.startXaiLogin}
-				>
+				<SettingsButton onclick={onStartXaiLogin} disabled={startingXaiLogin}>
 					{#if startingXaiLogin}<span class="spin"><LoaderCircle size={14} /></span
 						>{:else}<LogIn size={14} />{/if}
 					Sign in with Grok
 				</SettingsButton>
-				<SettingsButton
-					onclick={onRefreshXaiAuth}
-					disabled={checkingXaiAuth || !window.electronAPI?.getXaiAuthStatus}
-				>
+				<SettingsButton onclick={onRefreshXaiAuth} disabled={checkingXaiAuth}>
 					{#if checkingXaiAuth}<span class="spin"><LoaderCircle size={14} /></span
 						>{:else}<RefreshCw size={14} />{/if}
 					Check session

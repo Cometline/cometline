@@ -281,7 +281,6 @@ Use module and symbol names to find the code you need. Line numbers can change b
 | Desktop preferences                        | `domains/settings.ts`, `domains/settings-domain.ts`                          |
 | Outside desktop-settings write             | `watchSettingsFile` in `domains/runtime.ts`                                  |
 | Workspace                                  | `domains/settings.ts`, `domains/runtime-ipc.ts`                              |
-| Codex and xAI sign-in                      | `domains/provider-auth.ts`                                                   |
 | Auto-updater                               | `domains/auto-updater.ts`                                                    |
 | Window / tray / traffic lights             | `domains/windows.ts`, `domains/app-menu-tray.ts`, `domains/window-chrome.ts` |
 | Preload and typed IPC contract             | `preload.ts`, `shared/api.ts`, `domains/ipc.ts`                              |

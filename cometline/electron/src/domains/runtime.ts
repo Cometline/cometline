@@ -11,7 +11,6 @@ import {
 	shell
 } from 'electron';
 import type { OpenDialogOptions, WebContents } from 'electron';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -36,7 +35,6 @@ import {
 	createPdfPreviewRegistry,
 	registerPdfPreviewProtocol
 } from './pdf-preview.js';
-import { createProviderAuth } from './provider-auth.js';
 import { createRouteSignals } from './route-signals.js';
 import { registerRuntimeIpcHandlers } from './runtime-ipc.js';
 import type { ShellWindowContext } from './runtime-context.js';
@@ -304,18 +302,6 @@ export function initializeRuntime() {
 			reportingPortInUse = false;
 		}
 	}
-	const providerAuth = createProviderAuth({
-		fs,
-		path,
-		http,
-		crypto,
-		fetch,
-		platform: { homedir: os.homedir, environment: process.env },
-		window: {
-			openExternal: shell.openExternal,
-			showMessageBox: (options) => dialog.showMessageBox(options)
-		}
-	});
 	const routeSignals = createRouteSignals(shellContext);
 	const windowChrome = createWindowChrome(shellContext);
 	let deliverCommandEnter = (_webContents: WebContents, _modifiers: CommandEnterModifiers) => {};
@@ -395,7 +381,6 @@ export function initializeRuntime() {
 		windows,
 		terminals,
 		settings: settingsDomain,
-		providerAuth,
 		cometMind,
 		updater,
 		shortcuts,

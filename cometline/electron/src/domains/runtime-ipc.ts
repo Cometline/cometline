@@ -12,7 +12,6 @@ import {
 	requestScreenCaptureAccess
 } from './media-permissions.js';
 import type { createPdfPreviewRegistry } from './pdf-preview.js';
-import type { createProviderAuth } from './provider-auth.js';
 import type { ShellWindowContext } from './runtime-context.js';
 import type {
 	DesktopPatch,
@@ -30,7 +29,6 @@ import type { createWorkspaceWatcher } from './workspace-watcher.js';
 type SettingsDomain = ReturnType<typeof createSettingsDomain>;
 type Windows = ReturnType<typeof createWindows>;
 type Terminals = ReturnType<typeof createTerminalManager>;
-type ProviderAuth = ReturnType<typeof createProviderAuth>;
 type CometMindLifecycle = ReturnType<typeof createCometMindLifecycle>;
 type AutoUpdater = ReturnType<typeof createAutoUpdater>;
 type Shortcuts = ReturnType<typeof createShortcutCoordinator>;
@@ -55,7 +53,6 @@ export interface RuntimeIpcDependencies {
 	windows: Windows;
 	terminals: Terminals;
 	settings: SettingsDomain;
-	providerAuth: ProviderAuth;
 	cometMind: CometMindLifecycle;
 	updater: AutoUpdater;
 	shortcuts: Pick<Shortcuts, 'refreshGlobalShortcuts'>;
@@ -169,10 +166,6 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 		getDesktopSettings: () => dependencies.settings.readDesktopSettings(),
 		saveDesktopSettings: (_event: IpcMainInvokeEvent, patch: unknown) =>
 			saveDesktopSettings(dependencies, record(patch) as DesktopPatch),
-		getCodexAuthStatus: () => dependencies.providerAuth.getCodexAuthStatus(),
-		startCodexLogin: () => dependencies.providerAuth.startCodexLogin(),
-		getXaiAuthStatus: () => dependencies.providerAuth.getXaiAuthStatus(),
-		startXaiLogin: () => dependencies.providerAuth.startXaiLogin(),
 		openSettingsWindow: async () => {
 			await dependencies.windows.showSettingsWindow();
 			return true;

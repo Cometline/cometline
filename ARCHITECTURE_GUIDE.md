@@ -151,7 +151,6 @@ The only renderer-to-native bridge is `window.electronAPI`, exposed in
 | `setWorkspacePath(path)` | Persist chosen workspace path |
 | `getDesktopSettings()` | Read desktop-only preferences |
 | `saveDesktopSettings(patch)` | Persist desktop-only preferences and apply shortcuts and login item |
-| `startCodexLogin()` / `startXaiLogin()` | Browser sign-in for subscription providers |
 | `setSidebarOpen(payload)` | Animate native macOS traffic light position |
 | `getFullScreen()` / `onFullScreenChange(cb)` | Sync fullscreen state |
 | `getAppVersion()` | Read app version |
@@ -502,6 +501,7 @@ cometmind/
     +-- runtime/       composition root for config, DB, sessions, and providers
     +-- runtimesettings/ serves, patches, and applies runtime settings
     +-- clientauth/    client token for protected API routes
+    +-- providerauth/  Codex and xAI sign-in flows
     +-- scheduler/     one-shot and recurring job schedules
     +-- server/        HTTP/SSE API; the only importer of apigen
     +-- session/       domain service over sqlc queries
@@ -691,7 +691,6 @@ Feature code lives under `cometline/src/lib/features/`. `src/lib/components/` ke
 | Desktop preferences, persistence, workspace recents | `electron/src/domains/settings.ts` / `settings-domain.ts` |
 | IPC registration | `electron/src/domains/ipc.ts` / `runtime-ipc.ts` |
 | Windows, chrome, mini windows, macOS hide-on-close | `electron/src/domains/windows.ts` / `window-chrome.ts` |
-| Codex and xAI sign-in | `electron/src/domains/provider-auth.ts` |
 | Packaged bundle protocol and updater | `electron/src/domains/app-protocol.ts` / `auto-updater.ts` |
 | Screen-capture bridge and permissions | `electron/src/domains/screen-capture.ts` / `media-permissions.ts` |
 | Debounced workspace filesystem watching | `electron/src/domains/workspace-watcher.ts` |
@@ -799,7 +798,7 @@ Secrets are write-only for clients, so model discovery runs in `cometmind/intern
 | `codex` / `xai` | Uses the subscription session stored on the host |
 | `ollama` | Lists installed models; `/api/v1/ollama/*` also checks health and pulls models |
 
-Codex and xAI sign-in still run in Electron.
+`cometmind/internal/providerauth` runs Codex and xAI sign-in behind `/api/v1/provider-auth`.
 
 ## Packaging
 

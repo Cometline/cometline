@@ -150,7 +150,6 @@ For example, when you sign in to a protected MCP server, the desktop app asks Co
 | Method                                         | Purpose                                |
 | ---------------------------------------------- | -------------------------------------- |
 | `getDesktopSettings` / `saveDesktopSettings`   | Read and save desktop-only preferences |
-| Codex / xAI auth helpers                       | Sign in with a subscription session    |
 | `getWorkspacePath` / `setWorkspacePath`        | Get or set the workspace path          |
 | `restartCometMind`                             | Full sidecar restart. This is rare.    |
 | `checkForUpdates` / `installUpdate`            | Check for an update, or install one    |
@@ -189,6 +188,7 @@ cometmind/
     ├── persona/            Roster, SOUL, avatars, and persona preferences
     ├── runtimesettings/    Serves, patches, and applies runtime settings
     ├── clientauth/         Client token for protected API routes
+    ├── providerauth/       Codex and xAI sign-in flows
     ├── settingsapply/      Chooses reload, gateway, or full restart; hides secrets
     ├── discovery/          Provider model lists and Ollama downloads
     ├── processctl/         Long-running modes: serve and gateway

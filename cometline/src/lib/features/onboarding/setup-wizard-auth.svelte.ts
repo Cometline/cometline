@@ -1,3 +1,5 @@
+import { providerAuth } from '#lib/provider-auth/sign-in.svelte.js';
+
 // Codex/xAI browser-session auth state (mirrors SettingsProvidersPanel).
 type CodexAuthStatus = {
 	authenticated: boolean;
@@ -21,20 +23,20 @@ export function createSetupWizardAuth() {
 	let startingXaiLogin = $state(false);
 
 	async function refreshCodexAuthStatus() {
-		if (!window.electronAPI?.getCodexAuthStatus || checkingCodexAuth) return;
+		if (checkingCodexAuth) return;
 		checkingCodexAuth = true;
 		try {
-			codexAuthStatus = await window.electronAPI.getCodexAuthStatus();
+			codexAuthStatus = await providerAuth.getCodexAuthStatus();
 		} finally {
 			checkingCodexAuth = false;
 		}
 	}
 
 	async function startCodexLogin() {
-		if (!window.electronAPI?.startCodexLogin || startingCodexLogin) return;
+		if (startingCodexLogin) return;
 		startingCodexLogin = true;
 		try {
-			await window.electronAPI.startCodexLogin();
+			await providerAuth.startCodexLogin();
 			setTimeout(() => void refreshCodexAuthStatus(), 1500);
 		} catch (err) {
 			codexAuthStatus = {
@@ -48,20 +50,20 @@ export function createSetupWizardAuth() {
 	}
 
 	async function refreshXaiAuthStatus() {
-		if (!window.electronAPI?.getXaiAuthStatus || checkingXaiAuth) return;
+		if (checkingXaiAuth) return;
 		checkingXaiAuth = true;
 		try {
-			xaiAuthStatus = await window.electronAPI.getXaiAuthStatus();
+			xaiAuthStatus = await providerAuth.getXaiAuthStatus();
 		} finally {
 			checkingXaiAuth = false;
 		}
 	}
 
 	async function startXaiLogin() {
-		if (!window.electronAPI?.startXaiLogin || startingXaiLogin) return;
+		if (startingXaiLogin) return;
 		startingXaiLogin = true;
 		try {
-			await window.electronAPI.startXaiLogin();
+			await providerAuth.startXaiLogin();
 			setTimeout(() => void refreshXaiAuthStatus(), 1500);
 		} catch (err) {
 			xaiAuthStatus = {

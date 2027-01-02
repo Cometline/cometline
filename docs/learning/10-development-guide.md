@@ -116,7 +116,7 @@ Choose the change you want to make below. Each set of steps points to the files 
 5. In `cometline/src/lib/features/settings/schema.ts`, add validation.
 6. In `cometline/src/lib/types.ts`, add the `ProviderMethod` type.
 7. In `SettingsProvidersPanel.svelte`, add UI fields if the provider is not standard.
-8. Add model discovery in `cometmind/internal/discovery/models.go`. For a built-in provider, add it to `cometmind/internal/runtimesettings/defaults.json` too. Subscription sign-in lives in `electron/src/domains/provider-auth.ts`.
+8. Add model discovery in `cometmind/internal/discovery/models.go`. For a built-in provider, add it to `cometmind/internal/runtimesettings/defaults.json` too. Subscription sign-in lives in `cometmind/internal/providerauth` and the `login.go` files in `comet-sdk`.
 9. Run `cd comet-sdk && make test && cd ../cometmind && go test ./...`.
 
 When you test the new large language model (LLM) provider, use the right credentials. Subscription providers use a sign-in session rather than an API key.

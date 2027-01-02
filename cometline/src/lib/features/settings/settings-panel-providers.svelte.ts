@@ -1,3 +1,4 @@
+import { providerAuth } from '#lib/provider-auth/sign-in.svelte.js';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { isFixedBuiltinProvider } from '#lib/features/settings/schema.js';
 import { mergeFetchedModels, withManualModel, withoutManualModel } from './settings-panel-models';
@@ -141,23 +142,23 @@ export function createSettingsPanelProviders(
 	}
 
 	async function refreshCodexAuthStatus() {
-		if (!window.electronAPI?.getCodexAuthStatus || checkingCodexAuth) return;
+		if (checkingCodexAuth) return;
 		checkingCodexAuth = true;
 		try {
-			codexAuthStatus = await window.electronAPI.getCodexAuthStatus();
+			codexAuthStatus = await providerAuth.getCodexAuthStatus();
 		} finally {
 			checkingCodexAuth = false;
 		}
 	}
 
 	async function startCodexLogin() {
-		if (!window.electronAPI?.startCodexLogin || startingCodexLogin) return;
+		if (startingCodexLogin) return;
 		startingCodexLogin = true;
 		settings.status = '';
 		try {
-			const result = await window.electronAPI.startCodexLogin();
+			const result = await providerAuth.startCodexLogin();
 			settings.status = result.message;
-			setTimeout(() => void refreshCodexAuthStatus(), 1500);
+			await refreshCodexAuthStatus();
 		} catch (error) {
 			settings.status =
 				error instanceof Error ? error.message : 'Failed to start Codex login.';
@@ -167,23 +168,23 @@ export function createSettingsPanelProviders(
 	}
 
 	async function refreshXaiAuthStatus() {
-		if (!window.electronAPI?.getXaiAuthStatus || checkingXaiAuth) return;
+		if (checkingXaiAuth) return;
 		checkingXaiAuth = true;
 		try {
-			xaiAuthStatus = await window.electronAPI.getXaiAuthStatus();
+			xaiAuthStatus = await providerAuth.getXaiAuthStatus();
 		} finally {
 			checkingXaiAuth = false;
 		}
 	}
 
 	async function startXaiLogin() {
-		if (!window.electronAPI?.startXaiLogin || startingXaiLogin) return;
+		if (startingXaiLogin) return;
 		startingXaiLogin = true;
 		settings.status = '';
 		try {
-			const result = await window.electronAPI.startXaiLogin();
+			const result = await providerAuth.startXaiLogin();
 			settings.status = result.message;
-			setTimeout(() => void refreshXaiAuthStatus(), 1500);
+			await refreshXaiAuthStatus();
 		} catch (error) {
 			xaiAuthStatus = {
 				authenticated: false,

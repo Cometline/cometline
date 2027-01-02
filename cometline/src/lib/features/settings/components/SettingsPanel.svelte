@@ -87,9 +87,9 @@
 	});
 
 	onMount(() => {
+		providersController.refreshAuthStatus();
 		if (!window.electronAPI) return;
 		settingsController.loadDesktopPreferences();
-		providersController.refreshAuthStatus();
 		return appController.connect();
 	});
 </script>

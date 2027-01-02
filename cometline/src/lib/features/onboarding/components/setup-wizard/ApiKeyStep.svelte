@@ -59,7 +59,7 @@
 			<SettingsButton
 				variant="primary"
 				onclick={auth.startCodexLogin}
-				disabled={auth.startingCodexLogin || !window.electronAPI?.startCodexLogin}
+				disabled={auth.startingCodexLogin}
 			>
 				{#if auth.startingCodexLogin}<LoaderCircle size={14} class="spin" />{:else}<LogIn
 						size={14}
@@ -69,7 +69,7 @@
 			<SettingsButton
 				variant="secondary"
 				onclick={auth.refreshCodexAuthStatus}
-				disabled={auth.checkingCodexAuth || !window.electronAPI?.getCodexAuthStatus}
+				disabled={auth.checkingCodexAuth}
 			>
 				{#if auth.checkingCodexAuth}<LoaderCircle size={14} class="spin" />{:else}<RefreshCw
 						size={14}
@@ -93,7 +93,7 @@
 			<SettingsButton
 				variant="primary"
 				onclick={auth.startXaiLogin}
-				disabled={auth.startingXaiLogin || !window.electronAPI?.startXaiLogin}
+				disabled={auth.startingXaiLogin}
 			>
 				{#if auth.startingXaiLogin}<LoaderCircle size={14} class="spin" />{:else}<LogIn
 						size={14}
@@ -103,7 +103,7 @@
 			<SettingsButton
 				variant="secondary"
 				onclick={auth.refreshXaiAuthStatus}
-				disabled={auth.checkingXaiAuth || !window.electronAPI?.getXaiAuthStatus}
+				disabled={auth.checkingXaiAuth}
 			>
 				{#if auth.checkingXaiAuth}<LoaderCircle size={14} class="spin" />{:else}<RefreshCw
 						size={14}

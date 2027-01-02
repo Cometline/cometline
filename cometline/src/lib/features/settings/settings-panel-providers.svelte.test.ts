@@ -7,6 +7,14 @@ vi.mock('#lib/client/settings.js', async (original) => ({
 	fetchProviderModels
 }));
 
+const auth = vi.hoisted(() => ({
+	getCodexAuthStatus: vi.fn(),
+	startCodexLogin: vi.fn(),
+	getXaiAuthStatus: vi.fn(),
+	startXaiLogin: vi.fn()
+}));
+vi.mock('#lib/provider-auth/sign-in.svelte.js', () => ({ providerAuth: auth }));
+
 vi.mock('#lib/client/cometmind.js', () => ({
 	lookupModelCatalog: vi.fn(() => Promise.resolve([]))
 }));
@@ -133,5 +141,21 @@ describe('settings panel providers: fetching models', () => {
 		await expect(controller.fetchModels()).resolves.toBeUndefined();
 		expect(find('a').models).toEqual(['keep']);
 		expect(settingsController.status).toBe('');
+	});
+});
+
+describe('settings panel providers: sign-in', () => {
+	it('signs in without Electron and refreshes the status', async () => {
+		const signedIn = { authenticated: true, authPath: '' };
+		auth.getCodexAuthStatus.mockResolvedValue(signedIn);
+		auth.getXaiAuthStatus.mockResolvedValue(signedIn);
+		auth.startCodexLogin.mockResolvedValue({ started: true, message: 'done' });
+		auth.startXaiLogin.mockResolvedValue({ started: true, message: 'done' });
+		const { controller, settingsController } = setup([provider('a')]);
+		await controller.startCodexLogin();
+		await controller.startXaiLogin();
+		expect(controller.codexAuthStatus).toEqual(signedIn);
+		expect(controller.xaiAuthStatus).toEqual(signedIn);
+		expect(settingsController.status).toBe('done');
 	});
 });

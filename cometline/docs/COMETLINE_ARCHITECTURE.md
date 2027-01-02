@@ -348,15 +348,11 @@ Coding-harness permissions are handled by the selected CLI profile; CometMind do
 
 CometMind owns provider config and returns only redacted secrets to the renderer. Keys still sit in a `0600` JSON file; OS keychain integration remains open.
 
-### 3. Subscription Sign-In
-
-Codex and xAI sign-in still run in Electron, so browser clients cannot start them.
-
-### 4. Cross-Platform Desktop
+### 3. Cross-Platform Desktop
 
 Current polish targets macOS (traffic lights, tray, vibrancy, login item). Windows/Linux builds are not first-class yet.
 
-### 5. Gateway Surfaces Beyond Discord
+### 4. Gateway Surfaces Beyond Discord
 
 The gateway adapter interface supports additional platforms; only Discord is implemented today.
 
@@ -365,5 +361,4 @@ The gateway adapter interface supports additional platforms; only Discord is imp
 1. Tool permission events and approval UX for built-in tools.
 2. OS keychain secret storage.
 3. Cross-platform desktop parity.
-4. CometMind-owned subscription sign-in.
-5. Additional messaging gateway platforms.
+4. Additional messaging gateway platforms.

@@ -9,15 +9,6 @@ export interface ElectronAPI {
 	copyMediaFile(sessionId: string, mediaId: string): Promise<CopyMediaFileResult>;
 	getDesktopSettings(): Promise<DesktopSettings>;
 	saveDesktopSettings(patch: DesktopPatch): Promise<DesktopSettings>;
-	getCodexAuthStatus(): Promise<{
-		authenticated: boolean;
-		authPath: string;
-		accountID?: string;
-		error?: string;
-	}>;
-	startCodexLogin(): Promise<{ started: boolean; message: string }>;
-	getXaiAuthStatus(): Promise<{ authenticated: boolean; authPath: string; error?: string }>;
-	startXaiLogin(): Promise<{ started: boolean; message: string }>;
 	getOpenAtLogin(): Promise<OpenAtLoginState>;
 	setOpenAtLogin(enabled: boolean): Promise<OpenAtLoginState>;
 	getScreenCaptureAccess(): Promise<ScreenCaptureAccessState>;

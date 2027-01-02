@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ProviderSignInDialog from '#lib/components/ProviderSignInDialog.svelte';
 	import '../app.css';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
@@ -337,6 +338,8 @@
 </script>
 
 <AssistantMarkdownProse />
+<!-- Before the shell, so its key handler runs first. -->
+{#if !isMiniRoute}<ProviderSignInDialog />{/if}
 {#if isMiniRoute}
 	{#if settingsLoaded}
 		<MiniShell>

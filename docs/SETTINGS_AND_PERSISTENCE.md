@@ -80,7 +80,7 @@ On its first start, CometMind copies them into the database once:
 
 Routes that change personas or runtime configuration, spend stored credentials, or start configured processes need `Authorization: Bearer <token>`. Without it they answer `401`. This keeps an agent with `run_command` from calling them directly.
 
-- Protected: every write under `/api/v1/personas`, `/settings`, `/gateways`, `/mcp`, and `/ollama`, plus memory and jobs settings, re-embedding, backup runs, and model lookups. `openapi.yaml` marks each one with the `clientToken` scheme.
+- Protected: every write under `/api/v1/personas`, `/settings`, `/gateways`, `/mcp`, and `/ollama`, every route under `/provider-auth`, plus memory and jobs settings, re-embedding, backup runs, and model lookups. `openapi.yaml` marks each one with the `clientToken` scheme.
 - `cometmind/internal/server/auth.go` is the one place that checks credentials. `Authenticator` decides who the caller is, and `requiresClient` decides which routes need one. Remote authentication belongs behind the same interface.
 - To protect another route, add it in `auth.go` and mark it in `openapi.yaml`. A test fails when the two disagree.
 
@@ -91,7 +91,7 @@ Where the token comes from:
 - `cometmind serve --client-token-stdin` reads a token of your choice from stdin and keeps it in memory only.
 - In a browser, paste the token into the setup wizard or Settings → App, or open the app with `#token=<token>`. The tab keeps it in `sessionStorage`.
 
-Agent file tools, every file the runtime reads on its own (through `paths.Open`), and the `run_command` guard on macOS and Linux refuse to read `.private`. Skill exports, backups, and media do not follow symlinks. On macOS, `git` and `rg` helpers also run under that guard while the directory exists.
+Agent file tools, every file the runtime reads on its own (through `paths.Open`), and the `run_command` guard on macOS and Linux refuse to read `.private`. Skill exports, backups, and media do not follow symlinks. On macOS, `git` and `rg` helpers also run under that guard while the directory or a subscription session exists.
 
 Limits:
 
@@ -100,6 +100,18 @@ Limits:
 - Windows, and Linux without Landlock, have no OS guard, so `run_command` can read the token file there. `--client-token-stdin` avoids the file.
 - The guard is best effort. A command that gets another program to act for it outside the guard, such as a git hook run through the workspace git API on Linux, can still reach the file.
 - All other routes, including chats and sessions, need no token.
+
+## Subscription Sign-In
+
+CometMind runs ChatGPT (Codex) and Grok (xAI) sign-in in `cometmind/internal/providerauth`. The OAuth protocol lives in `comet-sdk/provider/codex/login.go` and `provider/xai/login.go`.
+
+- `GET /api/v1/provider-auth/{provider}` reports whether a session exists. `POST .../flows` starts a sign-in, `GET .../flows/{id}` polls it, and `POST .../flows/{id}/cancellation` stops it. All of them need the client token and none returns a token.
+- xAI uses the device-code flow. The app shows the code and the link.
+- Codex uses the browser flow with the `http://localhost:1455/auth/callback` redirect when the app runs on the same machine. Otherwise it defaults to the device-code flow that `codex login --device-auth` uses, which the user may have to allow in ChatGPT security settings. As a fallback, the user can paste the redirect address; `POST .../flows/{id}/redirect` checks its OAuth state.
+- Sessions stay in `~/.codex/auth.json` (or `$CODEX_HOME`) and `~/.cometmind/xai/auth.json` (or `$XAI_HOME`).
+- `cometline/src/lib/provider-auth/sign-in.svelte.ts` drives the flow, and `ProviderSignInDialog.svelte` shows it for both settings and setup.
+
+Protection and tradeoff: agent file tools, the workspace file API, and the `run_command` guard refuse both files. Delegated coding harnesses run outside that guard, so a delegated Codex CLI still reads and refreshes `~/.codex/auth.json`. That also means a delegated harness, or an MCP server, can read these files, and running `codex` through `run_command` cannot use the login. Backups still include the xAI session.
 
 ## Secrets
 
