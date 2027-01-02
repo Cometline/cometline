@@ -188,7 +188,6 @@
 								bind:this={memoryPanel}
 								providers={draft.providers}
 								savedEmbedding={draft.cometmind.memory.embedding}
-								onEmbeddingSaved={settingsController.persistMemoryEmbedding}
 							/>
 						</div>
 					{/key}
@@ -201,7 +200,6 @@
 									bind:this={memoryPanel}
 									providers={draft.providers}
 									savedEmbedding={draft.cometmind.memory.embedding}
-									onEmbeddingSaved={settingsController.persistMemoryEmbedding}
 								/>
 							</div>
 						{/key}

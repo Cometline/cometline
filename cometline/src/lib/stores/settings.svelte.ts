@@ -8,7 +8,8 @@ import {
 import {
 	settingsApplyAction,
 	type RuntimeApplyAction,
-	type SettingsApplyException
+	type SettingsApplyException,
+	type SettingsPatch
 } from '#lib/features/settings/settings-apply.js';
 import type { InstantPreferences } from '#lib/features/settings/pending-settings.js';
 import type { RuntimeReloadOutcome } from '#lib/electron-api.js';
@@ -132,18 +133,21 @@ export interface SaveSettingsResult {
 	reload?: RuntimeReloadOutcome | null;
 }
 
-/** The writer decides how the runtime applies the change. */
+/** The writer merges `patch` into what is stored and decides how the runtime applies it. */
 async function writeSettings(
-	previous: ProviderSettings,
-	next: ProviderSettings,
+	current: ProviderSettings,
+	patch: SettingsPatch,
 	exception?: SettingsApplyException
 ): Promise<SaveSettingsResult> {
-	const valid = validateSettings(next);
 	if (window.electronAPI?.saveProviderSettings) {
-		return window.electronAPI.saveProviderSettings(valid, exception);
+		return window.electronAPI.saveProviderSettings(patch, exception);
 	}
-	localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(valid));
-	return { settings: valid, action: settingsApplyAction(previous, valid, exception) };
+	const stored = localStorage.getItem(LOCAL_SETTINGS_KEY) ? readLocalSettings() : current;
+	const next = validateSettings(
+		normalizeSettings({ ...stored, ...patch, app: { ...stored.app, ...patch.app } })
+	);
+	localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(next));
+	return { settings: next, action: settingsApplyAction(stored, next, exception) };
 }
 
 export interface ModelFetchStatus {
@@ -356,7 +360,11 @@ function createSettingsStore() {
 				settings: saved,
 				action,
 				reload
-			} = await writeSettings(settings, normalizeSettings(draft), options.exception);
+			} = await writeSettings(
+				settings,
+				validateSettings(normalizeSettings(draft)),
+				options.exception
+			);
 			const memory = options.memory ? await putMemorySettings(options.memory) : undefined;
 			if (connectionState.status === 'ready') {
 				await runStorageRetentionAndSyncSessions();
@@ -373,27 +381,36 @@ function createSettingsStore() {
 	}
 
 	/**
-	 * Saves desktop preferences at once. They apply before the write finishes and
-	 * skip the runtime follow-up that a full save does.
+	 * Saves desktop preferences at once. Only the changed fields are written, so a
+	 * stale copy here cannot revert runtime settings changed elsewhere.
 	 */
 	async function savePreferences(changes: InstantPreferences): Promise<void> {
-		const { shortcuts = settings.shortcuts, ...app } = changes;
+		const { shortcuts, ...app } = changes;
 		const previous = settings;
-		const next = normalizeSettings({
-			...previous,
-			shortcuts,
-			app: { ...previous.app, ...app }
-		});
-		const touched = (source: ProviderSettings) => {
-			const values: Record<string, unknown> = { ...source.app, shortcuts: source.shortcuts };
-			return JSON.stringify(Object.keys(changes).map((key) => values[key]));
-		};
-		if (touched(next) === touched(previous)) return;
+		const next = validateSettings(
+			normalizeSettings({
+				...previous,
+				shortcuts: shortcuts ?? previous.shortcuts,
+				app: { ...previous.app, ...app }
+			})
+		);
+		const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+		const changedApp = Object.fromEntries(
+			(Object.keys(app) as (keyof typeof app)[])
+				.filter((key) => differs(next.app[key], previous.app[key]))
+				.map((key) => [key, next.app[key]])
+		);
+		const patch: SettingsPatch = {};
+		if (Object.keys(changedApp).length > 0) patch.app = changedApp;
+		if (shortcuts && differs(next.shortcuts, previous.shortcuts)) {
+			patch.shortcuts = next.shortcuts;
+		}
+		if (!patch.app && !patch.shortcuts) return;
 		error = '';
 		apply(next);
 		try {
-			const { settings: saved } = await writeSettings(previous, next);
-			if (saved !== next) apply(saved);
+			const { settings: saved } = await writeSettings(previous, patch);
+			apply(saved);
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to save preference';
 			throw err;

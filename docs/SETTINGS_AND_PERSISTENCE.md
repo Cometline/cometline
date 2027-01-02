@@ -211,7 +211,7 @@ Memory-section behavior:
 - reconnects to CometMind when the writer reports `restart`
 - returns `{ settings, action, memory, reload }`
 
-`settingsStore.savePreferences(...)` uses the same write path for desktop preferences. It applies them immediately, skips unchanged values, and skips retention sync.
+`settingsStore.savePreferences(...)` uses the same write path for desktop preferences. It sends only the changed fields, so a stale renderer copy cannot revert runtime settings. It applies them immediately, skips unchanged values, and skips retention sync.
 
 Key file:
 
@@ -219,10 +219,10 @@ Key file:
 
 ### Electron write path
 
-The `saveProviderSettings` IPC handler calls `saveAndApplySettings(...)`, which:
+The `saveProviderSettings` IPC handler calls the writer from `createSettingsSaver(...)`. Saves run one at a time. Each one:
 
 - reads the stored settings
-- normalizes the incoming settings
+- merges the incoming fields into the stored settings and normalizes the result
 - splits and writes `cometline-settings.json` (runtime) + `cometline-desktop.json` (UI)
 - applies `0600` permissions
 - diffs the settings before and after the write to choose `none`, `reload`, `restart`, or `gateway`
@@ -232,10 +232,7 @@ The `saveProviderSettings` IPC handler calls `saveAndApplySettings(...)`, which:
 - applies open-at-login
 - returns the merged normalized settings, the chosen `action`, and the `reload` outcome
 
-Callers cannot choose the action. Two named exceptions exist:
-
-- `setup-wizard` always restarts CometMind.
-- `memory-embedding-applied` is for an embedding the memory API has already applied. The embedding fields and the provider model enabled for them are ignored; any other change is classified as usual.
+Callers cannot choose the action. The only named exception is `setup-wizard`, which always restarts CometMind.
 
 Key files:
 
@@ -365,6 +362,7 @@ Practical rule for contributors:
 - `cometline/src/lib/features/settings/settings-save.test.ts`
 - `cometline/src/lib/features/settings/settings-apply.test.ts`
 - `cometline/src/lib/stores/settings-save.svelte.test.ts`
+- `cometline/src/lib/stores/settings-save-electron.test.ts`
 - `cometline/electron/src/domains/settings-apply.test.ts`
 - `cometmind/internal/settingsapply/shared_cases_test.go`
 - `cometline/src/lib/features/settings/components/SettingsMemoryPanel.svelte.test.ts`

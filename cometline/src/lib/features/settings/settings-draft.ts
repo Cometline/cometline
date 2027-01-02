@@ -32,9 +32,9 @@ export function providerPayloadFromDraft(draft: ProviderSettings): ProviderSetti
 
 export function applyMemorySettingsToDraft(
 	draft: ProviderSettings,
-	memory: Partial<MemorySettings>
+	memory: MemorySettings
 ): ProviderSettings {
-	const embedding: Partial<MemorySettings['embedding']> = memory.embedding ?? {};
+	const embedding = memory.embedding ?? {};
 	let providerId = String(embedding.provider_id ?? '').trim();
 	const model = String(embedding.model ?? '').trim();
 	if (model) {
@@ -101,7 +101,7 @@ export function applyMemorySettingsToDraft(
 						draft.cometmind.memory.lifecycle.compactionOnExtract
 				},
 				embedding: {
-					providerId: providerId || (embedding.provider_id ?? ''),
+					providerId: providerId || embedding.provider_id,
 					provider: embedding.provider ?? '',
 					model: embedding.model ?? '',
 					baseURL: embedding.base_url ?? '',

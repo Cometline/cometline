@@ -16,6 +16,7 @@ vi.mock('electron', () => ({
 }));
 
 import { normalizeSettings } from '../../../src/lib/features/settings/schema.js';
+import type { SettingsPatch } from '../../../src/lib/features/settings/settings-apply.js';
 import type { ProviderSettings } from '../../../src/lib/types.js';
 import type { RuntimeReloadOutcome, SaveProviderSettingsResult } from '../shared/api.js';
 import { INVOKE_CHANNELS } from '../shared/ipc-channels.js';
@@ -78,7 +79,7 @@ function setup(environment: Record<string, string> = {}) {
 
 	// What the renderer sends back: its own normalized copy of the stored document.
 	const draft = () => normalizeSettings(settings.readProviderSettings());
-	const save = async (next: ProviderSettings, exception?: unknown) =>
+	const save = async (next: SettingsPatch, exception?: unknown) =>
 		(await handlers.get(INVOKE_CHANNELS.saveProviderSettings)!(
 			{},
 			next,
@@ -207,25 +208,65 @@ describe('saving settings over IPC', () => {
 		expect(cometMind.stop).toHaveBeenCalledOnce();
 	});
 
-	it('stores an already applied embedding without reloading', async () => {
-		const { cometMind, draft, save } = setup();
+	it('keeps omitted fields on a partial write', async () => {
+		const { settings, draft, save } = setup();
+		const seeded = draft();
+		seeded.app.hasSeenIntro = true;
+		seeded.app.miniWindowInactivityTimeoutMinutes = 45;
+		seeded.appearance.caretTrail.enabled = false;
+		const before = (await save(seeded)).settings;
+
+		const result = await save({ app: { confirmCloseOnCmdW: false } });
+
+		const expected = { ...before, app: { ...before.app, confirmCloseOnCmdW: false } };
+		expect(result).toEqual({ settings: expected, action: 'none', reload: null });
+		expect(settings.readProviderSettings()).toEqual(expected);
+	});
+
+	it('runs one save at a time', async () => {
+		const { settings, cometMind, draft, save } = setup();
+		let finish = () => {};
+		cometMind.reload.mockImplementationOnce(
+			() =>
+				new Promise((resolve) => {
+					finish = () => {
+						calls.push('reload');
+						resolve({ action: 'reload', healthy: true });
+					};
+				})
+		);
 		const next = draft();
-		next.cometmind.memory.embedding = {
-			providerId: 'openai',
-			provider: 'openai',
-			model: 'text-embedding-3-small',
-			baseURL: '',
-			apiKey: ''
-		};
-		const openai = next.providers.find((provider) => provider.id === 'openai')!;
-		openai.models.push('text-embedding-3-small');
-		openai.enabledModels.push('text-embedding-3-small');
+		next.defaultModelId = 'two';
 
-		const result = await save(next, 'memory-embedding-applied');
+		const first = save(next);
+		const second = save({ app: { hasSeenIntro: true } });
+		await vi.waitFor(() => expect(cometMind.reload).toHaveBeenCalledOnce());
+		expect(settings.readProviderSettings().app.hasSeenIntro).toBe(false);
+		expect(calls).toEqual(['shortcuts', 'menu']);
 
-		expect(result).toMatchObject({ action: 'none', reload: null });
-		expect(result.settings.cometmind.memory.embedding.model).toBe('text-embedding-3-small');
-		expect(cometMind.reload).not.toHaveBeenCalled();
+		finish();
+		expect((await first).action).toBe('reload');
+		const result = await second;
+		expect(result.action).toBe('none');
+		expect(result.settings.defaultModelId).toBe('two');
+		expect(result.settings.app.hasSeenIntro).toBe(true);
+		expect(calls.slice(5)).toEqual([
+			'broadcast',
+			'shortcuts',
+			'menu',
+			'gateway',
+			'login',
+			'broadcast'
+		]);
+	});
+
+	it('accepts the next save after one fails', async () => {
+		const { cometMind, draft, save } = setup();
+		cometMind.syncDiscordGateway.mockRejectedValueOnce(new Error('gateway down'));
+		const failed = save(draft());
+		const next = save({ app: { hasSeenIntro: true } });
+		await expect(failed).rejects.toThrow('gateway down');
+		expect((await next).settings.app.hasSeenIntro).toBe(true);
 	});
 
 	it('rejects a caller-chosen action before writing', async () => {

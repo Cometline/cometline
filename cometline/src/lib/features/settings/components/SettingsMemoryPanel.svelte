@@ -10,15 +10,13 @@
 	interface Props {
 		providers?: ProviderConfig[];
 		savedEmbedding?: SavedEmbeddingRef;
-		onEmbeddingSaved?: (embedding: MemorySettings['embedding']) => void | Promise<void>;
 	}
 
-	let { providers = [], savedEmbedding, onEmbeddingSaved }: Props = $props();
+	let { providers = [], savedEmbedding }: Props = $props();
 
 	const panel = createSettingsMemoryPanel({
 		getProviders: () => providers,
-		getSavedEmbedding: () => savedEmbedding,
-		onEmbeddingSaved: (embedding) => onEmbeddingSaved?.(embedding)
+		getSavedEmbedding: () => savedEmbedding
 	});
 
 	export function isBusy(): boolean {
@@ -39,10 +37,6 @@
 
 	export function syncFields() {
 		panel.syncFields();
-	}
-
-	export async function saveMemorySettings() {
-		await panel.saveMemorySettings();
 	}
 
 	export function controller() {

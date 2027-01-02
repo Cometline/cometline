@@ -1,4 +1,3 @@
-import type { MemorySettings } from '#lib/client/cometmind.js';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import type { AppSettings, ProviderSettings, ShortcutAction, ShortcutBinding } from '#lib/types.js';
 import { normalizeModelRoleDraft } from './model-role-draft';
@@ -156,14 +155,6 @@ export function createSettingsController(
 		}
 	}
 
-	async function persistMemoryEmbedding(embedding: MemorySettings['embedding']) {
-		const next = applyMemorySettingsToDraft(draft, { embedding });
-		setDraft(next);
-		await settingsStore.save(providerPayloadFromDraft(next), {
-			exception: 'memory-embedding-applied'
-		});
-	}
-
 	function discard() {
 		resetDraft(settingsStore.settings);
 		modelSearch = '';
@@ -303,7 +294,6 @@ export function createSettingsController(
 		save,
 		discard,
 		persistDraftForRuntime,
-		persistMemoryEmbedding,
 		pickGatewayWorkspace,
 		loadDesktopPreferences,
 		updateShortcut,

@@ -1,7 +1,8 @@
 import type { CommandEnterSignal, ShortcutAction } from '#lib/keyboard-shortcuts.js';
 import type {
 	RuntimeApplyAction,
-	SettingsApplyException
+	SettingsApplyException,
+	SettingsPatch
 } from '#lib/features/settings/settings-apply.js';
 import type {
 	CustomPersona,
@@ -52,7 +53,7 @@ export interface ElectronAPI {
 	cancelOllamaPull(): Promise<{ ok: boolean; cancelled: boolean; model?: string }>;
 	onOllamaPullProgress(callback: (payload: OllamaPullProgress) => void): () => void;
 	saveProviderSettings(
-		settings: ProviderSettings,
+		settings: SettingsPatch,
 		exception?: SettingsApplyException
 	): Promise<SaveProviderSettingsResult>;
 	setSidebarOpen(state: SidebarChromeState): void;

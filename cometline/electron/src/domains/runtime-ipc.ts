@@ -25,7 +25,8 @@ import type { createPersonas } from './personas.js';
 import type { createPdfPreviewRegistry } from './pdf-preview.js';
 import type { createProviderAuth } from './provider-auth.js';
 import type { ShellWindowContext } from './runtime-context.js';
-import { saveAndApplySettings } from './settings-apply.js';
+import type { SettingsPatch } from '../../../src/lib/features/settings/settings-apply.js';
+import { createSettingsSaver } from './settings-apply.js';
 import type { createSettingsDomain } from './settings.js';
 import type { createShortcutCoordinator } from './shortcuts.js';
 import type { createTerminalManager, TerminalCreateInput } from './terminal.js';
@@ -107,6 +108,7 @@ function terminalInput(value: unknown): TerminalCreateInput {
 }
 
 export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies) {
+	const saveSettings = createSettingsSaver(dependencies);
 	const handlers = {
 		notifyJob: (_event: IpcMainEvent, payload: unknown) => {
 			const notification = record(payload);
@@ -309,12 +311,7 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			_event: IpcMainInvokeEvent,
 			settings: unknown,
 			exception?: unknown
-		) =>
-			saveAndApplySettings(
-				dependencies,
-				record(settings) as Partial<ProviderSettings>,
-				exception
-			),
+		) => saveSettings(record(settings) as SettingsPatch, exception),
 		openSettingsWindow: async () => {
 			await dependencies.windows.showSettingsWindow();
 			return true;

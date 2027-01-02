@@ -8,11 +8,9 @@ import {
 	getMemorySettings,
 	listMemories,
 	putMemorySettings,
-	previewMemoryReembed,
 	startMemoryReembed,
 	getMemoryReembedJob,
 	searchMemories,
-	CometMindApiError,
 	type MemoryResource,
 	type CompactMemoryPreviewResponse,
 	type MemoryCompactionResult,
@@ -25,7 +23,6 @@ import {
 	embeddingOptionKey,
 	embeddingProviderForMethod,
 	mergeEmbeddingFields,
-	savedEmbeddingFromApi,
 	type SavedEmbeddingRef
 } from '#lib/embedding-models.js';
 import type { ProviderConfig } from '#lib/types.js';
@@ -33,7 +30,6 @@ import type { ProviderConfig } from '#lib/types.js';
 export function createSettingsMemoryPanel(deps: {
 	getProviders: () => ProviderConfig[];
 	getSavedEmbedding: () => SavedEmbeddingRef | undefined;
-	onEmbeddingSaved?: (embedding: MemorySettings['embedding']) => void | Promise<void>;
 	getPersonaId?: () => string | null | undefined;
 }) {
 	const s = $state({
@@ -48,7 +44,6 @@ export function createSettingsMemoryPanel(deps: {
 		newRetentionPolicy: 'decaying' as 'protected' | 'decaying',
 		memoryStatus: '',
 		loading: true,
-		saving: false,
 		compacting: false,
 		previewing: false,
 		compactionPreview: null as CompactMemoryPreviewResponse | null,
@@ -200,7 +195,7 @@ export function createSettingsMemoryPanel(deps: {
 	}
 
 	function isBusy(): boolean {
-		return s.loading || s.saving;
+		return s.loading;
 	}
 
 	function applySavedMemory(next: MemorySettings) {
@@ -276,71 +271,6 @@ export function createSettingsMemoryPanel(deps: {
 			s.reembedStatus = error instanceof Error ? error.message : 'Re-embed failed';
 		} finally {
 			s.reembedding = false;
-		}
-	}
-
-	async function saveMemorySettings(): Promise<void> {
-		s.saving = true;
-		s.reembedStatus = '';
-		try {
-			const payload = buildSavePayload();
-			try {
-				s.settings = await putMemorySettings(payload);
-			} catch (error) {
-				const conflict =
-					error instanceof CometMindApiError
-						? error.status === 409
-						: error instanceof Error && /re-embed/i.test(error.message);
-				if (!conflict) throw error;
-
-				const preview = await previewMemoryReembed(payload.embedding);
-				if (!preview.migration_needed) {
-					s.settings = await putMemorySettings(payload);
-				} else {
-					const confirmed = window.confirm(
-						`Switching embedding models requires re-embedding ${preview.needs_migration} memories.\n\n` +
-							`Retrieval keeps using “${preview.current_model || 'the previous model'}” until the new index is ready.\n\n` +
-							`Start background re-embed now?`
-					);
-					if (!confirmed) {
-						throw new Error('Embedding change cancelled — previous model kept.');
-					}
-					s.reembedJob = await startMemoryReembed(payload.embedding);
-					const finished = await pollReembedJob();
-					if (finished?.status === 'failed') {
-						throw new Error(finished.error || 'Re-embed failed');
-					}
-					if (finished?.status === 'cancelled') {
-						throw new Error('Re-embed cancelled');
-					}
-					const refreshed = await getMemorySettings();
-					s.settings = {
-						...payload,
-						embedding: refreshed.embedding.model
-							? refreshed.embedding
-							: payload.embedding
-					};
-					try {
-						s.settings = await putMemorySettings(s.settings);
-					} catch {
-						s.settings = await getMemorySettings();
-					}
-					s.reembedStatus = 'Re-embed complete. Retrieval now uses the new model.';
-				}
-			}
-			const savedFromResponse = savedEmbeddingFromApi(s.settings.embedding);
-			s.selectedEmbeddingKey =
-				embeddingKeyForFields(
-					deps.getProviders(),
-					s.settings.embedding,
-					savedFromResponse
-				) || s.selectedEmbeddingKey;
-			markSavedSnapshot(s.settings);
-			await deps.onEmbeddingSaved?.(s.settings.embedding);
-		} catch (error) {
-			throw error instanceof Error ? error : new Error('Failed to save memory settings');
-		} finally {
-			s.saving = false;
 		}
 	}
 
@@ -496,8 +426,7 @@ export function createSettingsMemoryPanel(deps: {
 		removeMemory,
 		runCompact,
 		previewCompact,
-		forceReembed,
-		saveMemorySettings
+		forceReembed
 	};
 }
 

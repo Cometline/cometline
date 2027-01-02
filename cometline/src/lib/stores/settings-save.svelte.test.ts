@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MemorySettings } from '#lib/client/cometmind.js';
+import type { SettingsPatch } from '#lib/features/settings/settings-apply.js';
 import type { ProviderSettings } from '#lib/types.js';
 
 const mocks = vi.hoisted(() => ({
@@ -30,8 +31,8 @@ function draft(edit: (settings: ProviderSettings) => void = () => {}) {
 }
 
 function useElectron() {
-	saveProviderSettings.mockImplementation(async (settings: ProviderSettings) => ({
-		settings,
+	saveProviderSettings.mockImplementation(async (patch: SettingsPatch) => ({
+		settings: draft((s) => Object.assign(s, patch, { app: { ...s.app, ...patch.app } })),
 		action: 'none',
 		reload: null
 	}));
@@ -130,9 +131,7 @@ describe('settingsStore.savePreferences', () => {
 		expect(settingsStore.isSaving).toBe(false);
 		await pending;
 		expect(saveProviderSettings).toHaveBeenCalledWith(
-			expect.objectContaining({
-				app: expect.objectContaining({ confirmBeforeDeletingMedia: false })
-			}),
+			{ app: { confirmBeforeDeletingMedia: false } },
 			undefined
 		);
 		expect(mocks.retention).not.toHaveBeenCalled();
@@ -156,6 +155,12 @@ describe('settingsStore.savePreferences', () => {
 		await settingsStore.savePreferences({ workspacePanelWidth: 320.2 });
 		await settingsStore.savePreferences({ fileSearchSource: 'wiki' });
 		expect(saveProviderSettings).toHaveBeenCalledOnce();
+
+		await settingsStore.savePreferences({ workspacePanelWidth: 320, hasSeenIntro: true });
+		expect(saveProviderSettings).toHaveBeenLastCalledWith(
+			{ app: { hasSeenIntro: true } },
+			undefined
+		);
 	});
 
 	it('saves shortcuts to localStorage without Electron', async () => {
@@ -165,6 +170,19 @@ describe('settingsStore.savePreferences', () => {
 		});
 		expect(stored().shortcuts.openSettings).toEqual(binding);
 		expect(settingsStore.settings.shortcuts.openSettings).toEqual(binding);
+	});
+
+	it('merges into the stored localStorage document', async () => {
+		const external = draft((s) => {
+			s.cometmind.mcp.enabled = true;
+			s.app.hasSeenIntro = true;
+		});
+		localStorage.setItem('cometline-settings', JSON.stringify(external));
+		await settingsStore.savePreferences({ confirmCloseOnCmdW: false });
+		expect(stored()).toEqual({
+			...external,
+			app: { ...external.app, confirmCloseOnCmdW: false }
+		});
 	});
 
 	it('records and rethrows a failed write', async () => {

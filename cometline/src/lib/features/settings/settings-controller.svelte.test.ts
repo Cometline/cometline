@@ -16,7 +16,11 @@ vi.mock('#lib/retention/storage-retention-sync.js', () => ({
 
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { defaultSettings, normalizeSettings } from './schema';
-import { settingsApplyAction, type SettingsApplyException } from './settings-apply';
+import {
+	settingsApplyAction,
+	type SettingsApplyException,
+	type SettingsPatch
+} from './settings-apply';
 import { createSettingsController } from './settings-controller.svelte';
 import type { MemoryPanelRef } from './settings-panel-types';
 
@@ -70,7 +74,8 @@ function memorySettings(overrides: Partial<MemorySettings> = {}): MemorySettings
 let onDisk: ProviderSettings;
 let forcedOutcome: RuntimeReloadOutcome | undefined;
 const saveProviderSettings = vi.fn(
-	async (settings: ProviderSettings, exception?: SettingsApplyException) => {
+	async (patch: SettingsPatch, exception?: SettingsApplyException) => {
+		const settings = { ...onDisk, ...patch, app: { ...onDisk.app, ...patch.app } };
 		const action = settingsApplyAction(onDisk, settings, exception);
 		onDisk = structuredClone(settings);
 		const reload = forcedOutcome ?? (action === 'none' ? null : { action, healthy: true });
@@ -249,22 +254,6 @@ describe('memory save', () => {
 		const failing = open({ buildSavePayload: () => memorySettings() });
 		await failing.save();
 		expect(failing.status).toBe('re-embed needed');
-	});
-
-	it('mirrors an applied embedding without a reload', async () => {
-		const controller = open({});
-		await controller.persistMemoryEmbedding({
-			provider_id: 'openai',
-			provider: 'openai',
-			model: 'text-embedding-3-small',
-			base_url: ''
-		});
-		expect(saveProviderSettings.mock.calls[0][1]).toBe('memory-embedding-applied');
-		expect((await saveProviderSettings.mock.results[0].value).action).toBe('none');
-		expect(onDisk.cometmind.memory.embedding.model).toBe('text-embedding-3-small');
-		expect(onDisk.providers.find((p) => p.id === 'openai')!.enabledModels).toContain(
-			'text-embedding-3-small'
-		);
 	});
 });
 

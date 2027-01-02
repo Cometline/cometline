@@ -1,23 +1,19 @@
-import type { ProviderConfig, ProviderSettings } from '#lib/types.js';
-import { resolveDefaultModelPair } from './schema.js';
+import type { AppSettings, ProviderSettings } from '#lib/types.js';
+
+/** A whole document, or only the fields to change. Omitted fields keep their stored values. */
+export type SettingsPatch = Partial<Omit<ProviderSettings, 'app'>> & {
+	app?: Partial<AppSettings>;
+};
 
 export type RuntimeApplyAction = 'none' | 'reload' | 'restart' | 'gateway';
 
-/**
- * The only saves whose runtime action is not decided by the diff alone.
- * - `setup-wizard`: first-run setup always starts a fresh sidecar.
- * - `memory-embedding-applied`: the memory API already switched embeddings, so
- *   mirroring that switch into the settings file needs no reload.
- */
-export type SettingsApplyException = 'setup-wizard' | 'memory-embedding-applied';
-
-const EXCEPTIONS: readonly SettingsApplyException[] = ['setup-wizard', 'memory-embedding-applied'];
+/** The only save whose action ignores the diff: first-run setup always starts a fresh sidecar. */
+export type SettingsApplyException = 'setup-wizard';
 
 export function parseSettingsApplyException(value: unknown): SettingsApplyException | undefined {
 	if (value === undefined || value === null) return undefined;
-	const match = EXCEPTIONS.find((exception) => exception === value);
-	if (!match) throw new Error('Unknown settings apply exception');
-	return match;
+	if (value !== 'setup-wizard') throw new Error('Unknown settings apply exception');
+	return value;
 }
 
 type Doc = Record<string, unknown>;
@@ -72,70 +68,10 @@ export function classifySettingsChange(beforeDoc: object, afterDoc: object): Run
 	return changed(beforeRuntime.gateway, afterRuntime.gateway) ? 'gateway' : 'none';
 }
 
-function withoutEmbeddingModel(
-	before: ProviderConfig,
-	after: ProviderConfig,
-	model: string
-): ProviderConfig {
-	const dropAdded = (list: string[], previous: string[]) =>
-		previous.includes(model) ? list : list.filter((id) => id !== model);
-	const enabledModels = dropAdded(after.enabledModels, before.enabledModels);
-	return {
-		...after,
-		enabled: after.enabled ? before.enabled : after.enabled,
-		models: dropAdded(after.models, before.models),
-		enabledModels,
-		selectedModel: after.selectedModel === model ? before.selectedModel : after.selectedModel
-	};
-}
-
-/** Returns `after` with the changes that mirror an applied embedding reverted. */
-function withoutAppliedEmbedding(
-	before: ProviderSettings,
-	after: ProviderSettings
-): ProviderSettings {
-	const { providerId, model } = after.cometmind.memory.embedding;
-	const providers = after.providers.map((provider) => {
-		const previous = before.providers.find((candidate) => candidate.id === provider.id);
-		return previous && model && provider.id === providerId
-			? withoutEmbeddingModel(previous, provider, model)
-			: provider;
-	});
-	const reverted: ProviderSettings = {
-		...after,
-		providers,
-		cometmind: {
-			...after.cometmind,
-			memory: { ...after.cometmind.memory, embedding: before.cometmind.memory.embedding }
-		}
-	};
-	// Enabling the embedding provider can make it the fallback default.
-	const fallback = resolveDefaultModelPair(
-		after.providers,
-		before.defaultProviderId,
-		before.defaultModelId
-	);
-	if (
-		after.defaultProviderId === fallback.defaultProviderId &&
-		after.defaultModelId === fallback.defaultModelId
-	) {
-		reverted.defaultProviderId = before.defaultProviderId;
-		reverted.defaultModelId = before.defaultModelId;
-	}
-	return reverted;
-}
-
 export function settingsApplyAction(
 	before: ProviderSettings,
 	after: ProviderSettings,
 	exception?: SettingsApplyException
 ): RuntimeApplyAction {
-	switch (exception) {
-		case 'setup-wizard':
-			return 'restart';
-		case 'memory-embedding-applied':
-			return classifySettingsChange(before, withoutAppliedEmbedding(before, after));
-		default:
-			return classifySettingsChange(before, after);
-	}
+	return exception === 'setup-wizard' ? 'restart' : classifySettingsChange(before, after);
 }

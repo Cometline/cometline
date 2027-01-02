@@ -1,7 +1,8 @@
 import {
 	parseSettingsApplyException,
 	settingsApplyAction,
-	type RuntimeApplyAction
+	type RuntimeApplyAction,
+	type SettingsPatch
 } from '../../../src/lib/features/settings/settings-apply.js';
 import type { ProviderSettings } from '../../../src/lib/types.js';
 import type { RuntimeReloadOutcome, SaveProviderSettingsResult } from '../shared/api.js';
@@ -43,10 +44,22 @@ async function applyToRuntime(
 	}
 }
 
-/** Writes a settings document and applies whatever the runtime needs for that change. */
-export async function saveAndApplySettings(
+/**
+ * Returns a writer that saves settings and applies whatever the runtime needs for
+ * that change. Saves run one at a time, so each one diffs against a settled state.
+ */
+export function createSettingsSaver(deps: SettingsApplyDependencies) {
+	let queue: Promise<unknown> = Promise.resolve();
+	return (draft: SettingsPatch, rawException?: unknown): Promise<SaveProviderSettingsResult> => {
+		const result = queue.then(() => saveAndApplySettings(deps, draft, rawException));
+		queue = result.catch(() => undefined);
+		return result;
+	};
+}
+
+async function saveAndApplySettings(
 	deps: SettingsApplyDependencies,
-	draft: Partial<ProviderSettings>,
+	draft: SettingsPatch,
 	rawException?: unknown
 ): Promise<SaveProviderSettingsResult> {
 	const exception = parseSettingsApplyException(rawException);
