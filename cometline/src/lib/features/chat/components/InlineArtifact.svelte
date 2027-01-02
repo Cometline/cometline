@@ -9,6 +9,7 @@
 		RotateCcw,
 		Square
 	} from '@lucide/svelte';
+	import { ARTIFACT_MAX_HEIGHT, createArtifactFit } from '../artifact-size.js';
 	import { artifactDocument } from './artifact-document.js';
 
 	let { title, html }: { title: string; html: string } = $props();
@@ -19,9 +20,25 @@
 	let stopped = $state(false);
 	let failed = $state(false);
 	let revision = $state(0);
-	let height = $state(240);
 	let copyState = $state<'idle' | 'copied' | 'failed'>('idle');
 	const documentHtml = $derived(artifactDocument(html));
+	const fit = $derived(createArtifactFit(html, (next) => (height = next)));
+	let height = $derived(fit.initial);
+
+	$effect(() => fit.dispose);
+
+	function syncLayout() {
+		if (!frame?.contentWindow) return;
+		const limit = expanded ? NaN : parseFloat(getComputedStyle(frame).maxHeight);
+		frame.contentWindow.postMessage(
+			{
+				type: 'artifact-layout',
+				expanded,
+				limit: Number.isFinite(limit) ? Math.min(limit, ARTIFACT_MAX_HEIGHT) : undefined
+			},
+			'*'
+		);
+	}
 
 	function resize() {
 		// Keep the same frame (and its form values) when moving into the top layer.
@@ -29,6 +46,8 @@
 		if (expanded) panel.show();
 		else panel.showModal();
 		expanded = !expanded;
+		fit.rebase();
+		syncLayout();
 	}
 
 	function receive(event: MessageEvent) {
@@ -38,14 +57,16 @@
 			event.origin !== 'null'
 		)
 			return;
-		const { type, height: value } = event.data ?? {};
-		if (type === 'artifact-size' && Number.isFinite(value) && value > 0) {
-			height = Math.min(900, Math.max(80, Math.ceil(value)));
+		const { type } = event.data ?? {};
+		if (type === 'artifact-size') {
+			// The modal lays out at its own size; keep the inline height for later.
+			if (!expanded) fit.receive(event.data);
 		} else if (type === 'artifact-error') failed = true;
 		else if (type === 'artifact-escape' && expanded) resize();
 	}
 
 	function restart() {
+		fit.rebase();
 		failed = false;
 		stopped = false;
 		revision++;
@@ -61,7 +82,7 @@
 	}
 </script>
 
-<svelte:window onmessage={receive} />
+<svelte:window onmessage={receive} onresize={syncLayout} />
 
 <dialog
 	open
@@ -144,8 +165,8 @@
 				{title}
 				sandbox="allow-scripts"
 				referrerpolicy="no-referrer"
-				loading="lazy"
 				srcdoc={documentHtml}
+				onload={syncLayout}
 				style:height="{height}px"
 			></iframe>
 		{/key}
@@ -155,7 +176,10 @@
 <style>
 	dialog {
 		position: static;
+		align-self: stretch;
+		box-sizing: border-box;
 		width: 100%;
+		min-width: 0;
 		max-width: 100%;
 		margin: 0;
 		padding: 0;
@@ -195,6 +219,7 @@
 		font-weight: 550;
 	}
 	.message-actions .message-action {
+		flex-shrink: 0;
 		justify-content: center;
 		min-height: 28px;
 	}
@@ -206,7 +231,7 @@
 	pre {
 		display: block;
 		width: 100%;
-		max-height: 65dvh;
+		max-height: var(--chat-artifact-max-height);
 		border: 0;
 	}
 	dialog:modal :is(iframe, pre) {

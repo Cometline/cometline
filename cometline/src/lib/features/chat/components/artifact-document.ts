@@ -1,3 +1,6 @@
+import { ARTIFACT_MAX_HEIGHT, ARTIFACT_STAGE_HEIGHT } from '../artifact-size.js';
+import { artifactBridge, type ArtifactBridgeConfig } from './artifact-bridge.js';
+
 const policy = [
 	"default-src 'none'",
 	"script-src 'unsafe-inline'",
@@ -11,6 +14,13 @@ const policy = [
 	"connect-src 'none'"
 ].join('; ');
 
+const bridgeConfig: ArtifactBridgeConfig = {
+	stage: ARTIFACT_STAGE_HEIGHT,
+	minStage: 280,
+	max: ARTIFACT_MAX_HEIGHT
+};
+const bridge = `(${artifactBridge.toString()})(${JSON.stringify(bridgeConfig)});`;
+
 // Install the policy and sizing bridge before parsing any generated markup.
 export function artifactDocument(html: string) {
 	return `<!doctype html>
@@ -23,17 +33,11 @@ export function artifactDocument(html: string) {
 body { margin: 0; display: flow-root; overflow-wrap: anywhere; }
 *, *::before, *::after { box-sizing: border-box; }
 img, video, canvas { max-width: 100%; }
+:where(svg[viewBox]) { max-width: 100%; }
+:where(svg[viewBox][width][height]:not([width$="%"], [height$="%"])) { height: auto; }
+:where(td, th) { overflow-wrap: break-word; }
+:where(pre) { max-width: 100%; overflow-x: auto; }
 button, input, select, textarea { font: inherit; }
 </style>
-<script>
-(() => {
- const send = (type, height) => parent.postMessage({type, height}, '*');
- addEventListener('error', () => send('artifact-error'), {once:true});
- addEventListener('unhandledrejection', () => send('artifact-error'), {once:true});
- addEventListener('keydown', e => { if (e.key === 'Escape') send('artifact-escape'); });
- addEventListener('DOMContentLoaded', () => {
-  new ResizeObserver(() => send('artifact-size', document.body.getBoundingClientRect().height)).observe(document.body);
- });
-})();
-</script></head><body>${html}</body></html>`;
+<script>${bridge}</script></head><body>${html}</body></html>`;
 }
