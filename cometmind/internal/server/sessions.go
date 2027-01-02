@@ -13,11 +13,11 @@ import (
 )
 
 func (a *App) applyRunFlags(res sessionResource) sessionResource {
-	if a == nil || a.runs == nil {
+	if a == nil || a.turns == nil {
 		return res
 	}
-	res.Running = a.runs.Running(res.ID)
-	res.Compacting = a.runs.Compacting(res.ID)
+	res.Running = a.turns.Running(res.ID)
+	res.Compacting = a.turns.Compacting(res.ID)
 	return res
 }
 
@@ -336,7 +336,7 @@ func (a *App) handleDeleteSession(c *gin.Context) {
 		return
 	}
 
-	a.runs.Cancel(sessID)
+	a.turns.Cancel(sessID)
 	if err := a.sessions.DeleteSession(c.Request.Context(), sessID); err != nil {
 		writeError(c, http.StatusInternalServerError, "internal_error", err.Error())
 		return
@@ -350,11 +350,11 @@ func (a *App) handleClearSession(c *gin.Context) {
 	if _, _, ok := a.loadScopedSession(c, sessID); !ok {
 		return
 	}
-	if a.runs.Running(sessID) {
+	if a.turns.Running(sessID) {
 		writeError(c, http.StatusConflict, "session_running", "session is running")
 		return
 	}
-	a.clearSteer(sessID)
+	a.turns.ClearQueue(sessID)
 	if children, err := a.sessions.ListChildSessions(c.Request.Context(), sessID); err == nil && a.acpMgr != nil {
 		for _, child := range children {
 			if child.DelegationStatus != session.DelegationRunning {

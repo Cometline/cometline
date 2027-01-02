@@ -7,7 +7,7 @@ import type {
 	ProviderConfig,
 	ProviderSettings
 } from '../../../src/lib/types.js';
-import { isBuiltinPersonaId } from '../../../src/lib/personas/builtins.js';
+import { createPersonaRoster } from '../../../src/lib/personas/roster.js';
 import type { RuntimeReloadOutcome, SettingsFileResult } from '../shared/api.js';
 import { EVENT_CHANNELS } from '../shared/ipc-channels.js';
 import type { createOllamaService } from '../services/ollama.js';
@@ -202,7 +202,7 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			const { id, changes, expected, importKey } =
 				personaPreferencePatchSchema.parse(payload);
 			const { app } = dependencies.settings.readSavedProviderSettings();
-			if (id !== 'orb' && !app.personas.custom.some((persona) => persona.id === id))
+			if (!createPersonaRoster(app.personas.custom).findMember(id))
 				throw new Error('Space no longer exists.');
 			const preferences = { ...app.personas.preferences };
 			const current: PersonaPreferences = Object.hasOwn(preferences, id)
@@ -265,7 +265,7 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			if (
 				typeof id !== 'string' ||
 				!id ||
-				(!isBuiltinPersonaId(id) && !current.app.personas.custom.some((p) => p.id === id))
+				!createPersonaRoster(current.app.personas.custom).findSpace(id)
 			) {
 				throw new Error('Space no longer exists.');
 			}

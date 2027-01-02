@@ -11,7 +11,6 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/inbox"
-	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
 )
@@ -27,14 +26,12 @@ func TestInboxHandlersReplyAndDismiss(t *testing.T) {
 	sessions := session.New(sqlDB)
 	inboxSvc := inbox.NewService(sqlDB)
 	hub := event.NewHub()
-	engine, err := New(Deps{
-		Config:    config.Defaults(),
-		Sessions:  sessions,
-		Inbox:     inboxSvc,
-		Events:    hub,
-		Runs:      NewRunManager(runstate.New(sqlDB)),
-		NewRunner: func(session.Session, string, session.AgentMode) (Runner, error) { return nil, nil },
-	})
+	engine, err := newTestServer(sqlDB, Deps{
+		Config:   config.Defaults(),
+		Sessions: sessions,
+		Inbox:    inboxSvc,
+		Events:   hub,
+	}, func(session.Session, string, session.AgentMode) (Runner, error) { return nil, nil })
 	if err != nil {
 		t.Fatal(err)
 	}

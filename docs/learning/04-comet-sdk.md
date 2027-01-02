@@ -3,15 +3,13 @@
 > **Prerequisite:** [03-data-flows.md](./03-data-flows.md)  
 > **Next:** [05-cometmind-runtime.md](./05-cometmind-runtime.md)
 
-Prerequisite means read that page first.
-
 ## Purpose
 
-`comet-sdk` is the **provider-normalized LLM I/O boundary**. **LLM** means large language model. **I/O** means input and output. **Provider-normalized** means every provider looks the same to the caller. A **boundary** means this library does only LLM input and output.
+`comet-sdk` handles input and output (I/O) for large language models (LLMs). It translates between CometMind and each provider so that CometMind can send requests and read replies in the same way across providers.
 
-It provides one `Provider` interface and one event vocabulary. A **vocabulary** here is the shared set of event names. CometMind does not need to know the backend. The backend may be Anthropic Messages, OpenAI Chat Completions, ChatGPT Codex, or xAI Grok.
+Whether the request goes to Anthropic Messages, OpenAI Chat Completions, ChatGPT Codex, or xAI Grok, CometMind uses one `Provider` interface and the same set of event names.
 
-On purpose, it does **not** own agent loops, tool execution, sessions, persistence, or UI. **Persistence** means saved data.
+The SDK stops there. It does **not** run the agent loop, execute tools, manage sessions, save data, or control the UI.
 
 ## The Provider interface
 
@@ -24,8 +22,8 @@ type Provider interface {
 
 Every provider returns one of two results:
 
-- A **pre-stream error** (auth, rate limit, or bad request). **Pre-stream** means the error happens before events start. **Auth** means the key or sign-in was rejected. A **rate limit** means too many requests in a short time.
-- A **channel of Events** that closes on `DoneEvent`, `ErrorEvent`, or EOF. A **channel** is a Go queue of events. **EOF** means end of file. The stream has ended.
+- A **pre-stream error** if the request fails before the first event. For example, the provider may reject the API key or sign-in, receive too many requests in a short time, or report a bad request.
+- A **Go channel** that delivers events as the reply arrives. It closes on `DoneEvent`, `ErrorEvent`, or when the stream reaches its end (EOF).
 
 ## Core types
 
@@ -33,17 +31,15 @@ Every provider returns one of two results:
 |------|------|
 | `Request` | Messages, tools, system prompt, max tokens, temperature, provider options |
 | `Message` | One turn: role, content blocks, and optional reasoning |
-| `Block` variants | `TextBlock`, `ReasoningBlock`, `ToolCallBlock`, `ToolResultBlock` |
+| `Block` variants | A message can contain different kinds of blocks: `TextBlock`, `ReasoningBlock`, `ToolCallBlock`, `ToolResultBlock` |
 | `Tool` | JSON-schema tool definition for the model |
 | `Event` variants | `TextDeltaEvent`, `ReasoningDeltaEvent`, `ToolCallDeltaEvent`, `StepFinishEvent`, … |
 | `TokenUsage` | Input, output, and cache token counts per step |
 | `ProviderConfig` | Base URL, HTTP client, timeout, retry count, auth |
 
-A **variant** is one kind of that type.
+Models count text in small units called tokens. `Request.MaxTokens` limits how many tokens the model can generate in one step. Before calling the provider, CometMind sets it to `min(current model output limit, 32,000)`. Using `min` keeps the step within both limits. The SDK only uses the provider default if the caller leaves the field at `0`.
 
-`Request.MaxTokens` is the size limit for one model step. A **token** is a small piece of text that the model counts. CometMind sets this limit to `min(current model output limit, 32,000)` before it calls the provider. `min` means the smaller number. The SDK does not choose that number. `0` means "use the provider default" only when the caller leaves it empty.
-
-Finish reasons are normalized by `NormalizeFinishReason` to `stop`, `tool_use`, `max_tokens`, and `error`. **Normalized** means every provider uses these same words.
+Providers use different names for why a reply ended. `NormalizeFinishReason` maps them to four values: `stop`, `tool_use`, `max_tokens`, and `error`.
 
 ## Package layout
 
@@ -66,7 +62,7 @@ comet-sdk/
     └── sse/            SSE frame scanner
 ```
 
-In that tree, **exponential backoff** means each retry waits longer than the last. **SSE** means server-sent events. A **frame scanner** reads one SSE event at a time. A **subscription session** is a saved sign-in, not an API key. **Borrowed** means that sign-in comes from an existing login.
+The providers share code for retries and streaming. When a request fails, exponential backoff increases the wait between retries. Once the reply starts, the frame scanner reads one server-sent event (SSE) at a time. Subscription providers use a saved sign-in session instead of an API key. They can also borrow a session from an existing login.
 
 ## StreamMessage - the API CometMind uses
 
@@ -82,25 +78,23 @@ In that tree, **exponential backoff** means each retry waits longer than the las
 4. Caller calls Result() → final message + error
 ```
 
-A **goroutine** is a Go task that runs in the background. **Substantive** means the events that carry text, reasoning, or tool calls. **Suppress** means those two end events are not sent on the public channel. **Drain** means read every event until the channel closes.
+While a Go task (goroutine) runs in the background, you can read text, reasoning, and tool calls from the public channel. The stream handles the final done or error event internally. Keep reading until the channel closes, then ask for the result.
 
 Source: `comet-sdk/llm/stream.go`
 
-GitNexus shows `Runner.Run` as the only production caller of `StreamMessage`. **Production** means the running app, not tests.
+Outside tests, GitNexus finds only one caller of `StreamMessage`: `Runner.Run`.
 
 ### Invariants
 
-An **invariant** is a rule that must stay true.
+If you change how the SDK handles a stream, check these rules first.
 
 | Rule | If the rule is broken |
 |------|------------------------|
-| Drain `Events()` before `Result()` | Deadlock |
-| Providers close channel on terminal event | Goroutine leak |
-| `Request.Options` can't override SDK-managed fields | Broken payloads |
-| OpenAI usage may arrive after finish reason | Lost token counts |
-| Anthropic tool call IDs sanitized before wire | API rejection |
-
-A **deadlock** means both sides wait, and neither finishes. A **terminal event** is the last event, such as done or error. A **goroutine leak** means that background task never stops. A **payload** is the request body. **SDK-managed** fields are fields the SDK sets itself. **Sanitized** means unsafe characters are removed. The **wire** is the data sent to the provider.
+| Read from `Events()` until it closes before calling `Result()` | The caller and the stream can end up waiting for each other forever (deadlock) |
+| Providers must close the channel after the final event | A background goroutine may never finish |
+| `Request.Options` must not override fields the SDK sets | The provider may receive an invalid request body |
+| Keep reading after OpenAI sends the finish reason | Token counts can arrive later and get lost |
+| Remove invalid characters from Anthropic tool call IDs before sending them | The API may reject the request |
 
 ## Provider implementation pattern
 
@@ -119,38 +113,38 @@ constructor(config) → Provider
 
 ### Anthropic (`provider/anthropic/`)
 
-- Uses the native Messages API. **Native** means Anthropic's own API.
-- Builds content blocks from streaming deltas. A **delta** is one small update in the stream.
-- Stores cache token usage in `TokenUsage`
-- Sanitizes tool call IDs before they are sent
-- Retries on 529 (overloaded). **Overloaded** means the provider is too busy.
+- Uses Anthropic's Messages API.
+- Builds content blocks as small updates (deltas) arrive in the stream.
+- Records cache token usage in `TokenUsage`.
+- Removes invalid characters from tool call IDs before sending them.
+- Retries when Anthropic returns 529 because the service is too busy.
 
 ### OpenAI (`provider/openai/`)
 
-- Uses a Chat Completions-compatible format. **Compatible** means the request has the same shape.
-- Sends `stream_options.include_usage` so the response includes token counts
-- Builds tool calls by index from parallel deltas. **Parallel** means several updates arrive together.
-- Supports `reasoning_content` as another name for reasoning text on reasoning models. An **alias** is another name for the same field.
+- Formats requests to match the Chat Completions API.
+- Sends `stream_options.include_usage` so the response includes token counts.
+- Uses the index to match each update to the right tool call when several calls are in progress.
+- Accepts `reasoning_content` as another name for the reasoning text returned by reasoning models.
 
 ### Codex (`provider/codex/`)
 
-- Uses ChatGPT Codex-specific auth and endpoints
-- Loads the subscription OAuth session from `~/.codex/auth.json` (or `$CODEX_HOME/auth.json`). **OAuth** is a sign-in flow that saves a session.
-- Does not store an API key in Cometline settings. Electron or the Codex CLI owns sign-in.
+- Uses the sign-in method and endpoints specific to ChatGPT Codex.
+- Reuses the subscription's saved OAuth session from `~/.codex/auth.json` (or `$CODEX_HOME/auth.json`).
+- Leaves sign-in to Electron or the Codex CLI, so Cometline settings do not store an API key.
 
 ### OpenAI Responses (`provider/openairesponses/`)
 
-- This is the API-key Responses provider used by OpenCode Go models (`@ai-sdk/openai` metadata)
-- Sends `store: false` and `include: ["reasoning.encrypted_content"]` for stateless encrypted reasoning replay. **Stateless** means the provider does not store the turn. **Replay** means a later step sends the saved reasoning again.
-- Uses the same capability fallbacks as Codex (`max_output_tokens`, reasoning summary, encrypted replay). A **capability** is one feature of that model call. A **fallback** is the second choice when the first one is not used.
+- Connects OpenCode Go models marked with `@ai-sdk/openai` to the Responses API using an API key.
+- Sends `store: false` so the provider does not store the turn. With `include: ["reasoning.encrypted_content"]`, the client can send the encrypted reasoning back in a later step.
+- Uses the same fallback rules as Codex when a model does not support `max_output_tokens`, reasoning summaries, or encrypted replay.
 
-Codex and OpenCode Go share one wire protocol. It lives in `internal/responsesproto`. That package converts requests. It parses SSE events: `response.completed`, `response.incomplete`, and `response.failed`. It captures encrypted reasoning state. It also classifies errors.
+Codex and OpenCode Go use the same HTTP message format. The shared package `internal/responsesproto` converts requests and parses SSE events such as `response.completed`, `response.incomplete`, and `response.failed`. It also captures encrypted reasoning state and classifies errors.
 
 ### xAI (`provider/xai/`)
 
-- Uses Grok subscription auth, or a borrowed session
-- Stores the session token at `~/.cometmind/xai/auth.json`
-- Is connected through `cometmind/internal/provider/factory.go`, like the other methods
+- Uses a Grok subscription or borrows an existing session.
+- Stores the session token at `~/.cometmind/xai/auth.json`.
+- Connects to CometMind through `cometmind/internal/provider/factory.go`, just like the other providers.
 
 ## API-key vs subscription providers
 
@@ -159,26 +153,24 @@ Codex and OpenCode Go share one wire protocol. It lives in `internal/responsespr
 | API key | `anthropic`, `openai`, `openai-compatible`, `opencode-go` | Key in settings / env (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, …) |
 | Subscription session | `codex`, `xai` | Local auth JSON; Electron IPC for sign-in / discovery |
 
-**IPC** means messages between Electron processes. **Discovery** means finding a sign-in that is already on the machine.
+For subscription providers, Electron processes exchange messages (IPC) to start sign-in or find a session already saved on the computer.
 
 ## Error handling
 
-Typed errors live in `errors.go`. A **typed error** has its own Go type, not only a text string.
+Each error in `errors.go` has its own Go type, so callers can tell what went wrong without matching the text of an error message.
 
 | Error | When |
 |-------|------|
-| `AuthError` | 401/403, invalid API key |
-| `RateLimitError` | 429, includes `RetryAfter` |
-| `ServerError` | 5xx from provider |
-| `StreamError` | Mid-stream parse or connection failure |
+| `AuthError` | The server rejects the sign-in or API key (401/403) |
+| `RateLimitError` | Too many requests (429). The error includes `RetryAfter` |
+| `ServerError` | The provider reports a server failure (5xx) |
+| `StreamError` | Parsing or the connection fails after the stream starts |
 
-401 and 403 mean the server rejected the sign-in. 429 means too many requests. `RetryAfter` is the wait time included with that error. 5xx means the provider server failed. **Mid-stream** means the failure happens after events have started.
-
-`internal/providerbase` classifies HTTP responses in the same way for every provider.
+`internal/providerbase` classifies HTTP responses consistently across providers. For example, when a provider limits requests, the caller can check `RetryAfter` to see how long to wait.
 
 ## Retry behavior
 
-`internal/retry` handles **pre-stream** HTTP failures only (429, 5xx, Anthropic 529). Once the SSE body starts, errors become `StreamError`. The SDK does not retry in the middle of a stream. CometMind can retry a dropped stream after that. That recovery lives in `cometmind/internal/agent`, not in this package.
+`internal/retry` retries HTTP failures (429, 5xx, including Anthropic 529) only **before the stream starts**. Once the SSE body starts, the SDK reports failures as `StreamError` instead of retrying. CometMind can still retry a dropped stream through `cometmind/internal/agent`.
 
 ## Testing strategy
 
@@ -194,9 +186,9 @@ make test          # CI-safe
 make test-live     # Requires ANTHROPIC_API_KEY / OPENAI_API_KEY
 ```
 
-**CI-safe** means `make test` does not need a live API key.
+You can run `make test` in CI without a live API key.
 
-Fixtures under `provider/*/fixtures/` are checked-in SSE snapshots. A **fixture** is a saved sample used by tests. Update the fixtures when parser behavior changes.
+Parser tests use saved samples of SSE streams from `provider/*/fixtures/`. Update these fixtures in the repository when you change how the parser handles events.
 
 ## Adding a new provider
 
@@ -204,7 +196,7 @@ Fixtures under `provider/*/fixtures/` are checked-in SSE snapshots. A **fixture*
 2. Implement `cometsdk.Provider`
 3. Use `internal/sse` for SSE parsing
 4. Use `internal/retry` and `internal/providerbase`
-5. Emit only canonical SDK event types. **Canonical** means the shared event names, not provider-specific names.
+5. Convert provider-specific events to the shared SDK event types before sending them to the caller.
 6. Add fixtures and unit tests
 7. Register the provider in `cometmind/internal/provider/factory.go`
 8. Add provider defaults and validation in `cometline/src/lib/features/settings/schema.ts`
@@ -212,13 +204,13 @@ Fixtures under `provider/*/fixtures/` are checked-in SSE snapshots. A **fixture*
 
 ## Mental model
 
-`comet-sdk` converts provider wire format into SDK events while the reply is still arriving:
+`comet-sdk` translates each provider's response into SDK events as the reply arrives:
 
 ```
 Provider wire format  →  cometsdk.Event channel  →  assembled Message + TokenUsage
 ```
 
-CometMind only sees the middle and the right side of that diagram. The left side stays inside this library. **Encapsulated** means those wire details stay behind the `Provider` interface.
+CometMind reads the events and gets the assembled message and token counts. Only the SDK needs to understand the provider's original format, which stays behind the `Provider` interface.
 
 ## What's next
 

@@ -11,44 +11,21 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/config"
-	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
 	"github.com/Cometline/cometline/cometmind/internal/memory"
 	"github.com/Cometline/cometline/cometmind/internal/session"
+	"github.com/Cometline/cometline/cometmind/internal/turn"
 	"github.com/Cometline/cometline/cometmind/internal/usage"
 	"github.com/Cometline/cometline/cometmind/internal/wakeup"
 )
 
-// RunGuard registers a session as "currently running an agent turn" so the
-// rest of the system (job reconciliation, the HTTP API's own run tracking)
-// knows not to treat it as orphaned or let a second turn start concurrently.
-//
-// *server.RunManager already implements this interface structurally; no
-// changes to that type are required.
-type RunGuard interface {
-	// Start registers sessionID as running, returning a cancelable context
-	// derived from parent and a finish func to call when the run ends. It
-	// returns an error if sessionID is already registered as running.
-	Start(parent context.Context, sessionID string) (context.Context, func(), error)
-	// Running reports whether sessionID is currently registered as running.
-	Running(sessionID string) bool
-}
-
-// RunnerFactory builds an *agent.Runner for a session bound to a workspace
-// path and the autonomy worker's configured step budget.
-type RunnerFactory func(sess session.Session, workspacePath string, maxSteps int) (*agent.Runner, error)
-
 // Worker polls the job queue and autonomously claims + executes ready jobs.
 type Worker struct {
-	Jobs       *jobs.Service
-	Sessions   *session.Service
-	Memory     *memory.Service // optional; nil disables the task_outcome memory write
-	NewRunner  RunnerFactory
-	Guard      RunGuard
-	OnRunState func(sessionID string, running bool)
-	OnEvent    func(sessionID string, ev event.Event)
+	Jobs     *jobs.Service
+	Sessions *session.Service
+	Memory   *memory.Service // optional; nil disables the task_outcome memory write
+	Turns    *turn.Service
 
 	mu     sync.RWMutex
 	Config config.AutonomousJobsConfig
@@ -215,55 +192,40 @@ func (w *Worker) runJob(ctx context.Context, job jobs.Job) {
 		return
 	}
 
-	runCtx, finish, err := w.Guard.Start(ctx, sess.ID)
-	if err != nil {
+	var claimed jobs.Job
+	err = w.Turns.Run(ctx, turn.Request{
+		Session:       sess,
+		WorkspacePath: ws.Path,
+		Kind:          turn.Autonomy,
+		MaxSteps:      w.configSnapshot().MaxStepsPerRun,
+		Prepare: func(ctx context.Context) (turn.Message, error) {
+			var err error
+			if claimed, err = w.Jobs.Claim(ctx, job.ID, sess.ID); err != nil {
+				return turn.Message{}, err
+			}
+			return turn.Message{Text: jobs.ExecutionPrompt(claimed)}, nil
+		},
+		Settle: func(_ context.Context, out turn.Outcome) error {
+			w.finalizeJob(ctx, claimed, sess, out.Err)
+			w.discardSessionIfFinished(ctx, claimed.ID, sess.ID)
+			return out.Err
+		},
+	})
+	switch turn.StageOf(err) {
+	case turn.StageLease:
 		// Someone else (a human, or a concurrent autonomy tick) is already
 		// running this session; back off, the job remains unclaimed.
 		log.Printf("autonomy: run guard rejected session %s for job %s: %v", sess.ID, job.ID, err)
-		return
-	}
-	if w.OnRunState != nil {
-		w.OnRunState(sess.ID, true)
-	}
-	defer func() {
-		if w.OnRunState != nil {
-			w.OnRunState(sess.ID, false)
-		}
-		finish()
-	}()
-
-	claimed, err := w.Jobs.Claim(runCtx, job.ID, sess.ID)
-	if err != nil {
+	case turn.StagePrepare:
 		// Lost the race to claim (another worker/session claimed first);
 		// this is expected and not an error worth logging loudly.
-		return
-	}
-
-	prompt := jobs.ExecutionPrompt(claimed)
-	if _, err := w.Sessions.AppendUserMessage(runCtx, sess.ID, prompt); err != nil {
+	case turn.StageAppend:
 		log.Printf("autonomy: seed prompt for job %s: %v", claimed.ID, err)
-		_, _ = w.Jobs.ReleaseWithClass(runCtx, claimed.ID, sess.ID, "worker: failed to seed execution prompt", jobs.FailureWorkerError)
-		return
-	}
-
-	runner, err := w.NewRunner(sess, ws.Path, w.configSnapshot().MaxStepsPerRun)
-	if err != nil {
+		_, _ = w.Jobs.ReleaseWithClass(ctx, claimed.ID, sess.ID, "worker: failed to seed execution prompt", jobs.FailureWorkerError)
+	case turn.StageRunner:
 		log.Printf("autonomy: build runner for job %s: %v", claimed.ID, err)
-		_, _ = w.Jobs.ReleaseWithClass(runCtx, claimed.ID, sess.ID, "worker: failed to build runner", jobs.FailureWorkerError)
-		return
+		_, _ = w.Jobs.ReleaseWithClass(ctx, claimed.ID, sess.ID, "worker: failed to build runner", jobs.FailureWorkerError)
 	}
-
-	stopHeartbeat := jobs.StartHeartbeatDuringTurn(runCtx, w.Jobs, sess.ID)
-	defer stopHeartbeat()
-
-	runErr := agent.RunHostedTurn(runCtx, runner, session.AgentTurnFromSession(sess), func(ev event.Event) {
-		if w.OnEvent != nil {
-			w.OnEvent(sess.ID, ev)
-		}
-	})
-
-	w.finalizeJob(ctx, claimed, sess, runErr)
-	w.discardSessionIfFinished(ctx, claimed.ID, sess.ID)
 }
 
 // finalizeJob is the safety-net path: the agent is expected to call

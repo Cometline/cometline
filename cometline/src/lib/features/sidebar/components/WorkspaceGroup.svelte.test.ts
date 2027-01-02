@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '#lib/types.js';
-import ConfirmHeader from './WorkspaceGroupDeleteHarness.svelte';
 import WorkspaceGroup from './WorkspaceGroup.svelte';
 
 function session(id: string): Session {
@@ -29,9 +28,6 @@ function session(id: string): Session {
 	};
 }
 
-const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal');
-const originalClose = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close');
-
 const props = {
 	label: 'repo',
 	workspacePath: '/work/repo',
@@ -50,37 +46,9 @@ const props = {
 };
 
 describe('WorkspaceGroup header', () => {
-	beforeEach(() => {
-		Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
-			configurable: true,
-			value(this: HTMLDialogElement) {
-				this.open = true;
-			}
-		});
-		Object.defineProperty(HTMLDialogElement.prototype, 'close', {
-			configurable: true,
-			value(this: HTMLDialogElement) {
-				this.open = false;
-			}
-		});
-	});
-
 	afterEach(() => {
 		cleanup();
 		vi.clearAllMocks();
-	});
-
-	afterAll(() => {
-		if (originalShowModal) {
-			Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal);
-		} else {
-			Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
-		}
-		if (originalClose) {
-			Object.defineProperty(HTMLDialogElement.prototype, 'close', originalClose);
-		} else {
-			Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
-		}
 	});
 
 	it('hides the trash icon when the group has sessions and still shows the count', () => {
@@ -117,19 +85,9 @@ describe('WorkspaceGroup header', () => {
 		expect(getByRole('button', { name: 'New chat in repo' })).toBeTruthy();
 	});
 
-	it('asks for confirmation, then calls delete', async () => {
-		const onDeleteWorkspace = vi.fn();
-		const { getByRole } = render(ConfirmHeader, {
-			label: 'repo',
-			workspacePath: '/work/repo',
-			onDeleteWorkspace
-		});
-
+	it('requests deletion of its workspace', async () => {
+		const { getByRole } = render(WorkspaceGroup, { ...props, sessions: [], canDelete: true });
 		await fireEvent.click(getByRole('button', { name: 'Delete workspace repo' }));
-		expect(onDeleteWorkspace).not.toHaveBeenCalled();
-		expect(getByRole('button', { name: 'Remove' })).toBeTruthy();
-
-		await fireEvent.click(getByRole('button', { name: 'Remove' }));
-		expect(onDeleteWorkspace).toHaveBeenCalledWith('/work/repo');
+		expect(props.onDeleteWorkspace).toHaveBeenCalledWith('/work/repo');
 	});
 });

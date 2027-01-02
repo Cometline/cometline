@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ORB_JOB } from '../../../src/lib/personas/builtins.js';
+import { createPersonaRoster } from '../../../src/lib/personas/roster.js';
 import type { CustomPersona, ProviderSettings } from '../../../src/lib/types.js';
 
 import {
@@ -9,6 +9,8 @@ import {
 	normalizePersonaSlug,
 	type PersonaDependencies
 } from './personas.js';
+
+const ORB_JOB = createPersonaRoster().resolveSpace('orb').job;
 
 describe('persona input validation', () => {
 	it('normalizes custom IDs into traversal-safe slugs', () => {

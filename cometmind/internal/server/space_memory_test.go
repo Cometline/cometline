@@ -11,7 +11,6 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/memory"
-	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
 	"github.com/gin-gonic/gin"
@@ -34,15 +33,13 @@ func TestSpaceSeesOnlyItsOwnMemories(t *testing.T) {
 		t.Fatal(err)
 	}
 	mem.SetEmbedder(spaceLexicalEmbedder{})
-	engine, err := New(Deps{
+	engine, err := newTestServer(sqlDB, Deps{
 		Config:   cfg,
 		Sessions: sessions,
 		Memory:   mem,
 		Events:   event.NewHub(),
-		NewRunner: func(session.Session, string, session.AgentMode) (Runner, error) {
-			return &noopRunner{}, nil
-		},
-		Runs: NewRunManager(runstate.New(sqlDB)),
+	}, func(session.Session, string, session.AgentMode) (Runner, error) {
+		return &noopRunner{}, nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -114,15 +111,13 @@ func TestLegacyEmptyPersonaMemoryBelongsToMinako(t *testing.T) {
 		t.Fatal(err)
 	}
 	mem.SetEmbedder(spaceLexicalEmbedder{})
-	engine, err := New(Deps{
+	engine, err := newTestServer(sqlDB, Deps{
 		Config:   cfg,
 		Sessions: sessions,
 		Memory:   mem,
 		Events:   event.NewHub(),
-		NewRunner: func(session.Session, string, session.AgentMode) (Runner, error) {
-			return &noopRunner{}, nil
-		},
-		Runs: NewRunManager(runstate.New(sqlDB)),
+	}, func(session.Session, string, session.AgentMode) (Runner, error) {
+		return &noopRunner{}, nil
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -16,8 +16,7 @@
 	import { groupThreadItemsIntoTurns } from '#lib/features/chat/thread-turns.js';
 	import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
 	import type { JobResource } from '#lib/client/cometmind.js';
-	import { resolvePersona, personaAvatarToken } from '#lib/personas/index.js';
-	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+	import { personaRoster } from '#lib/personas/roster.svelte.js';
 	import { faceExpressionForTurn } from '#lib/personas/face-action.js';
 	import SessionFindBar from '#lib/features/chat/components/SessionFindBar.svelte';
 	import { createSessionFindController } from '#lib/features/chat/session-find.svelte.js';
@@ -41,16 +40,9 @@
 		onStartJob?: (job: JobResource) => void | Promise<void>;
 	} = $props();
 
-	let resolvedPersona = $derived(
-		resolvePersona(
-			settingsStore.settings.app.personaId,
-			settingsStore.settings.app.personas.custom
-		)
-	);
-	let avatarSrc = $derived(personaAvatarCache.avatarSrcFor(resolvedPersona));
-	let avatarToken = $derived(
-		personaAvatarToken(resolvedPersona, settingsStore.settings.app.personas.custom)
-	);
+	let resolvedPersona = $derived(personaRoster.current);
+	let avatarSrc = $derived(resolvedPersona.avatarSrc);
+	let avatarToken = $derived(resolvedPersona.avatarToken);
 
 	let isSessionSynced = $derived(chatStore.sessionID === sessionId);
 	let sessionStreaming = $derived(chatStore.isStreamingFor(sessionId));
