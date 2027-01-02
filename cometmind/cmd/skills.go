@@ -21,12 +21,10 @@ var skillsListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List discovered skills",
 	RunE: func(_ *cobra.Command, _ []string) error {
-		ctx := context.Background()
-		rt, reg, err := skillsRegistryForCommand(ctx)
+		reg, err := discoverSkillsForCommand()
 		if err != nil {
 			return err
 		}
-		defer rt.Close()
 		for _, skill := range reg.Skills {
 			fmt.Printf("%s\t%s\n", skill.Name, skill.Description)
 		}
@@ -42,12 +40,10 @@ var skillsShowCmd = &cobra.Command{
 	Short: "Print one skill's SKILL.md",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(_ *cobra.Command, args []string) error {
-		ctx := context.Background()
-		rt, reg, err := skillsRegistryForCommand(ctx)
+		reg, err := discoverSkillsForCommand()
 		if err != nil {
 			return err
 		}
-		defer rt.Close()
 		_, markdown, err := reg.SkillMarkdown(args[0])
 		if err != nil {
 			return err
@@ -110,12 +106,10 @@ var skillsExportCmd = &cobra.Command{
 	Short: "Export a skill directory as zip bytes to stdout",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(_ *cobra.Command, args []string) error {
-		ctx := context.Background()
-		rt, reg, err := skillsRegistryForCommand(ctx)
+		reg, err := discoverSkillsForCommand()
 		if err != nil {
 			return err
 		}
-		defer rt.Close()
 		skill, ok := reg.Find(args[0])
 		if !ok {
 			return fmt.Errorf("unknown skill: %s", args[0])
@@ -145,4 +139,12 @@ func skillsRegistryForCommand(ctx context.Context) (*runtime.Runtime, skills.Reg
 		return nil, skills.Registry{}, err
 	}
 	return rt, rt.SkillsForWorkspace(root), nil
+}
+
+func discoverSkillsForCommand() (skills.Registry, error) {
+	root, err := WorkspaceRoot()
+	if err != nil {
+		return skills.Registry{}, err
+	}
+	return runtime.DiscoverSkills(root)
 }

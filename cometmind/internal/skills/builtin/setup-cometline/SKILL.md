@@ -20,7 +20,7 @@ Use this skill when the user wants help configuring Cometline or CometMind. This
    - `patch_settings` — deep-merge a JSON patch into the runtime settings file (mode `0600`), then auto-apply (in-place reload and/or gateway process restart)
    - Rejected via tools: `appearance`, `shortcuts`, `app`, `personas`, `systemPromptPath`, host/port — tell the user to use the Settings UI
    - When patching secrets, send a new string to set the key, or `__REDACTED__` / `***` to keep the previous value. Never ask the user to paste secrets into chat when a safer path exists.
-4. CLI fallbacks remain available (`cometmind settings path|show|export|import|reload`, `cometmind process status|stop|restart`) when tools are unavailable. If `cometmind` is not found, try `~/.cometmind/bin/cometmind`.
+4. CLI fallbacks remain available (`cometmind settings path|show|export|import|reload`, `cometmind process status`) when tools are unavailable. Never stop or restart the CometMind process from a shell; ask the user to do that. If `cometmind` is not found, try `~/.cometmind/bin/cometmind`.
 5. After changes, almost all runtime fields hot-reload without killing the current chat turn. Changes under `cometmind.gateway` recycle **gateway process(es) only**. Full main-sidecar restart is reserved for process-level changes such as the log level, made in the Settings UI.
 
 ## Provider Setup
