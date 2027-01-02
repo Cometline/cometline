@@ -315,8 +315,8 @@ func TestLoadBootsWithNoEnabledProviders(t *testing.T) {
 	if cfg.DefaultModelID != "" {
 		t.Fatalf("DefaultModelID = %q, want empty (no provider configured)", cfg.DefaultModelID)
 	}
-	if cfg.MaxSteps != 100 {
-		t.Fatalf("MaxSteps = %d, want 100", cfg.MaxSteps)
+	if cfg.MaxSteps != 500 {
+		t.Fatalf("MaxSteps = %d, want 500", cfg.MaxSteps)
 	}
 }
 

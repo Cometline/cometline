@@ -39,7 +39,7 @@ internal/
   runtime/           shared composition root (config · DB · services · runner factory)
   turn/              turn lifecycle: lease, input, events, errors, per-session queue
   handoff/           persona handoffs: targets, hop limit, result delivery
-  agent/runner.go    core agent loop (multi-step tool iteration, default 100 steps)
+  agent/runner.go    core agent loop (multi-step tool iteration, default 500 steps)
   agent/request.go   builds cometsdk.Request from session history + memory + skills
   agent/contextwindow.go context budget and transcript compaction helpers
   session/           domain types + Service (workspaces, sessions, messages, delegation)
@@ -63,7 +63,7 @@ openapi.yaml         OpenAPI 3.1 spec for the local serve API
 
 ### Agent loop
 
-The runner iterates up to `max_steps` work rounds (default 100), then makes one
+The runner iterates up to `max_steps` work rounds (default 500), then makes one
 tool-free request for a best-effort final answer if the work budget was exhausted:
 
 1. **Retrieve memories** (when enabled) → inject into system prompt → emit `memory_injected` and `turn_status`.
