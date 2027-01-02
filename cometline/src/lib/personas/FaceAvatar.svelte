@@ -230,8 +230,15 @@
 		transform-style: preserve-3d;
 	}
 
+	/* Scripted scenes, such as the intro, steer the eyes from outside. */
+	.gaze {
+		translate: var(--face-look-x, 0px) 0;
+	}
+
 	.eyes {
 		fill: none;
+		transform: scaleY(var(--face-eyes-open, 1));
+		opacity: clamp(0, calc(var(--face-eyes-open, 1) * 20), 1);
 	}
 
 	.eyes,
