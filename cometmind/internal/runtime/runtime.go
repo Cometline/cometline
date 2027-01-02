@@ -38,6 +38,7 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
 	"github.com/Cometline/cometline/cometmind/internal/subagent"
 	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
+	"github.com/Cometline/cometline/cometmind/internal/turnreview"
 	"github.com/Cometline/cometline/cometmind/internal/usage"
 	"github.com/Cometline/cometline/cometmind/internal/wakeup"
 	"go.uber.org/zap"
@@ -77,6 +78,7 @@ type Runtime struct {
 	packFetch          chan struct{}
 	cancelPack         context.CancelFunc
 	memorySem          chan struct{} // bounds concurrent memory-extraction goroutines
+	turnReview         *turnreview.Service
 	isRunning          func(sessionID string) bool
 	retentionMu        sync.Mutex
 	reloadMu           sync.Mutex
@@ -144,6 +146,7 @@ func New(ctx context.Context) (*Runtime, error) {
 	r.Jobs = jobs.NewService(sqlDB, r.jobSettingsSnapshot, notifier)
 	r.Inbox = inbox.NewService(sqlDB)
 	r.Curator = skillcurator.New(sqlDB)
+	r.turnReview = r.newTurnReview()
 	r.Scheduler = scheduler.NewService(sqlDB)
 	if cfg.MemoryRuntimeEnabled() {
 		r.Memory = newMemoryService(cfg, sqlDB, sessions, usageSvc)

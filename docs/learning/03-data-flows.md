@@ -3,15 +3,15 @@
 > **Prerequisite:** [02-architecture.md](./02-architecture.md)  
 > **Next:** [04-comet-sdk.md](./04-comet-sdk.md)
 
-Prerequisite means read that page first.
+Start with desktop startup, or go straight to the flow you want to trace.
 
-This page follows the main execution flows that GitNexus indexes. An **execution flow** is the ordered steps for one job. GitNexus is the code index for this project. Each flow lists the steps, the key symbols, and the source files. A **symbol** is a function or type name in the code.
+Each flow follows one task through the code, using the project’s GitNexus index. The diagrams show the steps in order. Use the function names, types, and file paths to find the code behind each step.
 
 ---
 
 ## Flow 1: Desktop startup
 
-What happens when you launch Cometline.
+When you launch Cometline, Electron starts CometMind as a separate helper process, the **sidecar**. It waits for CometMind to pass a health check before opening the window.
 
 ```mermaid
 sequenceDiagram
@@ -31,7 +31,7 @@ sequenceDiagram
     R->>R: Start retention sync + job notification poller
 ```
 
-In the diagram, spawn means start a process. A **sidecar** is a helper process. The desktop app starts it and stops it. The **renderer** is the window that shows the UI. **IPC** is a message between that window and the Electron main process. A **poller** repeats a check on a timer.
+The **renderer** draws the interface and asks Electron’s main process for provider settings through inter-process communication (**IPC**). It also checks the sidecar’s health and looks for new job notifications at regular intervals.
 
 | Step                   | Source                                                                        |
 | ---------------------- | ----------------------------------------------------------------------------- |
@@ -42,13 +42,13 @@ In the diagram, spawn means start a process. A **sidecar** is a helper process. 
 | Renderer boot          | `cometline/src/routes/+layout.svelte`                                         |
 | Runtime health store   | `cometline/src/lib/stores/runtime.svelte.ts`                                  |
 
-**Invariant:** An **invariant** is a rule that must stay true. Sidecar stop waits for process exit before a restart. That wait releases port 7700. It also releases the SQLite WAL lock. **WAL** means write-ahead log. SQLite holds that lock while the database is open.
+**Invariant:** Before restarting the sidecar, Electron must wait for the old process to exit. This gives the process time to release port 7700 and the lock on SQLite’s write-ahead log (**WAL**).
 
 ---
 
 ## Flow 2: First message from home screen
 
-Creating a new session and sending the first message. The **hero composer** is the message box on the home screen.
+When you send a message from the home screen’s message box (the **hero composer**), Cometline creates a session before it sends the message.
 
 ```text
 User submits hero composer (+page.svelte)
@@ -73,15 +73,15 @@ User submits hero composer (+page.svelte)
 | SSE client                  | `cometline/src/lib/client/cometmind.ts`          |
 | Reducer                     | `cometline/src/lib/reducers/chat.ts`             |
 
-**Why the pending-message queue exists:** Without it, opening `/session/{id}` overlaps transcript load. A **transcript** is the saved chat text. The first user bubble can then disappear. It can also appear twice. A **bubble** is one message box on the screen.
+**Why the pending-message queue exists:** When you open `/session/{id}`, the chat view loads the saved conversation. If the app adds your first message while that transcript is loading, the message can disappear or appear twice. The queue holds it until the chat view can take it.
 
-**SSE** means server-sent events. The server pushes those events over one open HTTP response. A **reducer** turns the events into UI state.
+As the reply arrives, the server sends updates over a single HTTP response using Server-Sent Events (**SSE**). The chat reducer applies each update to the UI state so you can read the reply as it grows.
 
 ---
 
 ## Flow 3: CometMind HTTP turn execution
 
-What the server does when it receives `POST /api/v1/sessions/{id}/messages`. A **turn** is one user message plus the work to answer it.
+When you send a message to `POST /api/v1/sessions/{id}/messages`, you start a **turn**. During that turn, CometMind saves your message, runs the agent, and streams the response back to you.
 
 ```mermaid
 sequenceDiagram
@@ -112,7 +112,7 @@ sequenceDiagram
     H->>RM: Release run slot
 ```
 
-A **goroutine** is a Go task that runs in the background. **Flush** means send each event at once, not later. In the diagram, opt means that step is optional. A **run slot** allows one active turn for that session.
+Each session has one **run slot**, so only one turn can run at a time. The handler starts the runner in a **goroutine**, which lets Go run it in the background. The server sends each event as soon as it is ready. The optional block marked **opt** runs only when the model asks to use tools.
 
 | Step               | Source                                                |
 | ------------------ | ----------------------------------------------------- |
@@ -121,13 +121,13 @@ A **goroutine** is a Go task that runs in the background. **Flush** means send e
 | Single-run lock    | `cometmind/internal/server/run_manager.go`                     |
 | Runner factory     | `cometmind/internal/runtime/runtime.go` → `RunnerFor` |
 
-GitNexus process `proc_78_appendusermessageand` follows user message persistence. **Persistence** means the app saves the data. The path goes through `Service.AppendUserMessageContent` in `session/service.go`.
+To see how CometMind saves your message, follow GitNexus process `proc_78_appendusermessageand` to `Service.AppendUserMessageContent` in `session/service.go`.
 
 ---
 
 ## Flow 4: Agent step and tool loop
 
-This is the main loop of the agent. The function is `Runner.Run` in `cometmind/internal/agent/runner.go`.
+In `cometmind/internal/agent/runner.go`, `Runner.Run` calls the model, runs any tools it requests, and adds their results to the history for the next step.
 
 ```text
 Run(ctx, userTurn, eventCh)
@@ -157,28 +157,28 @@ Run(ctx, userTurn, eventCh)
   Post-turn: extract memories (async)
 ```
 
-In that loop, compact context means shorten older chat if needed. Async means memory extraction after the turn runs in the background.
+If the conversation gets too long, the runner shortens older parts of the chat before sending the next request. After the turn ends, CometMind looks for new memories in the background.
 
 **Outgoing calls from `Runner.Run` (GitNexus):**
 
-**Outgoing** means these calls leave `Runner.Run`.
+To trace one step in `Runner.Run`, follow these calls:
 
-- `llm.StreamMessage`: provider streaming
-- `event.TextDelta`, `ReasoningStart`, `ReasoningDelta`, `ToolCall`, `ToolResult`, `StepFinish`: SSE emission
-- `BuildRequest`, `NormalizeHistoryForProvider`: request assembly
-- `TurnStore` methods: persistence through an interface, not the concrete database
+- `llm.StreamMessage` opens the provider stream.
+- `event.TextDelta`, `ReasoningStart`, `ReasoningDelta`, `ToolCall`, `ToolResult`, and `StepFinish` carry updates to the client over SSE.
+- `BuildRequest` and `NormalizeHistoryForProvider` prepare the request for the provider.
+- `TurnStore` methods save the turn.
 
-**Concrete** means the real database type, not only the interface. An **interface** is a list of methods, not the real database. SSE emission means those calls send server-sent events.
+The runner only needs to know which methods the store provides. It works through this interface rather than calling a specific database directly.
 
-**Finish reasons** are normalized in comet-sdk (`stop`, `tool_use`, `max_tokens`, `error`). **Normalized** means every provider uses those same words. The runner does not look at provider-specific strings.
+Providers use different names for the reasons a step ends. The SDK maps them to four **finish reasons** (`stop`, `tool_use`, `max_tokens`, `error`), so the runner can handle every provider the same way.
 
-`max_tokens` means the step reached the output limit. The limit is the smaller of the current model's output limit and 32,000 tokens. A **token** is a small piece of text that the model counts. On `max_tokens`, the runner can continue a few times, then stop. See [05a-output-limit.md](./05a-output-limit.md). Thinking tokens and answer tokens share that limit on current models. Thinking tokens are the model's reasoning. Answer tokens are the reply text.
+When a step reaches its output limit, the runner receives `max_tokens`. The limit is the smaller of 32,000 tokens and the model’s own output limit. Models count text in small pieces called **tokens**. On current models, both reasoning and the visible reply count toward the same limit. After `max_tokens`, the runner can continue for a few more steps before it stops. See [05a-output-limit.md](./05a-output-limit.md).
 
 ---
 
 ## Flow 5: SDK streaming pipeline
 
-How `StreamMessage` turns provider wire format into agent events. **Wire format** is the raw data shape from the provider.
+Each provider sends data in its own format over HTTP. `StreamMessage` turns that data into events the agent can use and collects the full message as it arrives.
 
 ```text
 Runner.Run
@@ -199,15 +199,15 @@ Runner.Run
 | Pre-stream retry  | `comet-sdk/internal/retry/retry.go`                |
 | Mid-stream recovery | `cometmind/internal/agent/stream_step.go`        |
 
-**Critical invariant:** Callers must drain `Events()` before `Result()`. **Drain** means read every event until the channel closes. If you do not, the call deadlocks. A **deadlock** means both sides wait, and neither one finishes.
+**Critical invariant:** Read every event from `Events()` until the channel closes. Only then call `Result()`. Calling it earlier causes a deadlock: the caller waits for the result while the SDK waits for the caller to read the remaining events.
 
-The SDK retry above is only for failures before the stream body starts. After the body starts, `agent.Runner` owns recovery. A dropped stream, a timeout, or a 429/5xx can be retried up to 3 times. A real finish reason is not a drop, even when the model sent no text. User stop and auth failures are not retried. See [05-cometmind-runtime.md](./05-cometmind-runtime.md).
+The SDK retries requests only before the response body starts. After that, `agent.Runner` can retry a dropped stream, a timeout, or an HTTP 429 or 5xx response up to 3 times. If the provider sends a finish reason, the runner treats the stream as complete even if it contains no text. It never retries after a user stop or an authentication failure. See [05-cometmind-runtime.md](./05-cometmind-runtime.md).
 
 ---
 
 ## Flow 6: Renderer SSE → UI state
 
-How stream events become chat bubbles. In the flow below, immutable means the old list is not changed.
+As each event arrives, the reducer builds a new list of chat items without changing the old one. Svelte detects the new list and updates the chat bubbles.
 
 ```text
 chatStore.send()
@@ -229,16 +229,16 @@ Key symbols (line numbers change, so search by name):
 
 | Rule                                                     | Why                                            |
 | -------------------------------------------------------- | ---------------------------------------------- |
-| Clone inputs, return new state                           | Svelte 5 needs new references for live updates |
-| Match tool rows by tool ID                               | Pair call with result                          |
-| Attach reasoning to assistant bubble                     | Single visual block                            |
-| Auth errors → settings hints                             | Actionable user message                        |
-| `step_finish` settles pending without clearing assistant | Multi-step continuity                          |
-| `turn_recover` restores partial stream state             | Survives mid-turn failures                     |
+| Clone inputs and return new state | Svelte 5 detects the new object references and updates the screen. |
+| Match tool rows by tool ID | Each result appears with the call that produced it. |
+| Attach reasoning to the assistant bubble | Readers can see the reasoning and reply together. |
+| Show a settings hint for authentication errors | Users know where to fix the problem. |
+| On `step_finish`, mark pending work as settled | The assistant’s text stays visible across steps. |
+| On `turn_recover`, restore the partial stream | Readers keep the text that arrived before the failure. |
 
-A **reference** is the object the UI holds. Svelte 5 updates the screen when that object is new. **Actionable** means the user can act on the message. **Continuity** means the assistant text stays across steps. **Survives** means the partial text is kept after a failure in the middle of the turn.
+For example, when a tool runs between two model steps, the reader can still see what the assistant wrote before the tool call.
 
-Session chat SSE is separate from the **runtime event stream** (`GET /api/v1/events`). That stream is used for memory toasts and compaction feedback. A **toast** is a short notice on screen. **Compaction** means making stored memory shorter. See Flow 7b.
+The renderer listens separately to the **runtime event stream** (`GET /api/v1/events`). When CometMind saves memories or shortens them through compaction, the app can show a brief notice (a toast) outside the chat. See Flow 7b.
 
 ---
 
@@ -260,13 +260,13 @@ SettingsPanel Save
   → renderer reconnects only when a full restart was requested
 ```
 
-Almost all runtime settings use **in-place reload**. **In place** means the running process loads the new settings and does not exit. This covers providers, memory, MCP, ACP/harness, storage cleanup, jobs reconcile, and autonomy.
+When you save most settings, CometMind loads the changes without stopping the process. This **in-place reload** covers providers, memory, MCP connections, storage cleanup, and ACP settings for external coding programs such as OpenCode, Claude, and Codex (see Flow 10).
 
-A **harness** is an outside coding program. Flow 10 names OpenCode, Claude, and Codex. **Reconcile** means check saved jobs and bring their records back into agreement. **Autonomy** means jobs can start with no new user message.
+CometMind can also check saved jobs and bring their records back into agreement during a reload. Changes to autonomy settings take effect the same way. These settings control whether jobs can start without a new user message.
 
-A gateway token or env change recycles the gateway process only. **Recycle** means stop that one process and start it again. A full sidecar restart remains for process bind changes, such as host or port. **Bind** means the address and port the server listens on. See [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md).
+Changing a gateway token or environment variable restarts only the gateway process. Changing the host or port that CometMind listens on requires a full sidecar restart. See [../SETTINGS_AND_PERSISTENCE.md](../SETTINGS_AND_PERSISTENCE.md).
 
-GitNexus processes `proc_53_save` through `proc_55_save` follow settings normalization. **Normalization** means the app rewrites settings into one standard shape. The function is `normalizeCometMindSettings` in `settings/schema.ts`.
+To see how the app puts settings into a standard format, follow GitNexus processes `proc_53_save` through `proc_55_save` to `normalizeCometMindSettings` in `settings/schema.ts`.
 
 ---
 
@@ -279,13 +279,13 @@ GitNexus processes `proc_53_save` through `proc_55_save` follow settings normali
   → memory-toasts.svelte.ts shows non-chat UI feedback
 ```
 
-Chat-turn SSE (`POST …/messages`) still carries `memory_injected` and `memory_updated`. Those events are cues inside the transcript. A **cue** is a small signal in the chat. Compaction completion is often shown on this runtime stream, not in chat rows.
+Inside the chat, `memory_injected` and `memory_updated` tell you when CometMind uses or saves a memory. These events arrive on the chat stream (`POST …/messages`). When compaction finishes, the app often shows a notice from the runtime stream instead of adding a chat row.
 
 ---
 
 ## Flow 8: Semantic memory
 
-**Semantic** memory stores facts by meaning, not only by exact words.
+With **semantic memory**, CometMind can find facts related to your message even if you use different words.
 
 ```text
 Before turn:
@@ -298,11 +298,11 @@ After turn:
   → persist new memory entries with embeddings
 ```
 
-An **embedding** is a list of numbers that stands for text. **Top-k** means the best matches, up to a count of k.
+When CometMind saves a memory, it also stores a list of numbers that represents the text’s meaning, called an **embedding**. Before a turn, it compares embeddings to find related memories and adds up to *k* of the best matches (the **top-k** results) to the system prompt.
 
 GitNexus process `proc_198_search` follows `Service.Search` → `retriever.search` → `retriever.retrieve` in `internal/memory/`.
 
-Memories belong to one persona. A row with an empty `persona_id` is read as `minako`. Another space does not retrieve it. Manage the open space's memories in Settings → Memory. A **workspace** is still one project folder. File tools stay inside it. Sessions do not.
+Each persona has its own memories. If a row has an empty `persona_id`, CometMind treats it as a memory for `minako`. Other spaces cannot retrieve it. Use Settings → Memory to manage the open space’s memories. A space can include sessions from several projects, but each session’s file tools stay inside its **workspace**, the project folder.
 
 ---
 
@@ -330,7 +330,7 @@ OAuth remote servers:
     → headless refresh at connect time
 ```
 
-**Headless** refresh means the saved token is refreshed with no browser window. **OAuth** is a sign-in flow that can save that token.
+When you sign in to a remote server through **OAuth**, CometMind saves the tokens. The next time it connects, it can refresh the token without opening a browser window.
 
 GitNexus follows `StartOAuth` through `oauth_flow.go` and `oauth_login.go`. Runtime connect uses `connectServer` in `mcp/client.go`.
 
@@ -348,7 +348,7 @@ Model calls delegate_coding_task tool (only if acp.enabled + harness binary avai
   → result returns to agent loop as tool_result
 ```
 
-Configure this in Settings → CometMind → **Coding task delegation**. Only the harness choice (`cometmind.acp.defaultHarness`) is a user setting. CLI args are not user-editable. Tool: `cometmind/internal/tools/subagent/delegatecoding.go`. Runner: `cometmind/internal/acp/runner.go`.
+Choose an external coding program (the harness) in Settings → CometMind → **Coding task delegation**. You can change `cometmind.acp.defaultHarness`, but the command-line arguments are fixed. Follow the tool call from `cometmind/internal/tools/subagent/delegatecoding.go` to the runner in `cometmind/internal/acp/runner.go`.
 
 ---
 
@@ -368,9 +368,9 @@ Scheduled job:
   → normal job lease/completion path handles execution
 ```
 
-A **lease** means one worker owns the job for a limited time. A **heartbeat** is a regular signal that the work is still running.
+When a worker claims a job, it gets a **lease** that gives it control of the job for a limited time. While it works, it sends regular **heartbeats** to report that it is still running.
 
-Cometline renders `/jobs`. It also polls for optional desktop notifications. **Poll** means ask the server again on a timer. Discord can propose jobs. It can also send job updates through the gateway.
+Cometline shows the job board at `/jobs` and checks the server at regular intervals for optional desktop notifications. Discord can propose jobs and send job updates through the gateway.
 
 ---
 
@@ -384,7 +384,7 @@ Discord message arrives
   → stream response back to Discord channel/thread
 ```
 
-Sessions are per thread. Each thread session maps to one CometMind session. Start with:
+The gateway maps each Discord thread to its own CometMind session. Start the gateway with:
 
 ```bash
 cometmind gateway run --platform discord
@@ -404,7 +404,7 @@ make package
   → production app serves via app://bundle protocol
 ```
 
-The sidecar is bundled as an `extraResource`. It is not inside the asar archive. **asar** is Electron's app archive. `extraResource` means the file is placed next to that archive.
+Electron normally bundles app files in an asar archive. The build lists the sidecar as an `extraResource` because it needs to run separately. Electron places each `extraResource` next to the archive.
 
 ---
 
@@ -419,17 +419,17 @@ Filesystem/Git change under active workspace
   → a clean preview reloads; a dirty editor retains its draft and can show a full-page diff
 ```
 
-**Coalesce** means group many path changes into one event. The wait in the flow is 300 ms.
+If several files change in quick succession, the watcher groups their paths into one event over a 300 ms interval.
 
-The watcher skips dependency and build directories on purpose. Those directories change too often. It treats `.git` changes as a Git refresh signal. This is a hint to refresh the UI. It is not a second file-sync system.
+The watcher skips dependency and build directories because they change frequently. A change under `.git` tells the UI to refresh its Git data. The watcher does not sync files.
 
-The Git surface has two tabs: Changes and Graph. Changes still stages, unstages, discards, and reviews diffs. Graph reads `GET /api/v1/workspaces/git/graph`. Refresh runs `POST /api/v1/workspaces/git/fetch` (`git fetch --all --prune`), then reloads the page. A fetch failure still reloads the local graph. Push, checkout, and branch or tag changes are separate mutations. Push is not a force push. A non-fast-forward update is rejected.
+In the Git panel, use Changes to review diffs and stage, unstage, or discard changes. Graph loads the history from `GET /api/v1/workspaces/git/graph`. When you select Refresh, the app calls `POST /api/v1/workspaces/git/fetch` (`git fetch --all --prune`) and reloads the page. Even if the fetch fails, you still see the local graph. Pushing, checking out a branch, and changing branches or tags are separate actions. Push never forces an update, so Git rejects non-fast-forward pushes.
 
 ---
 
 ## Flow 15: Cstack mode on one turn
 
-Cstack is a workflow mode. It is not a smaller tool list. The saved session mode is `auto` or `cstack`. The old value `plan` is accepted and stored as `cstack`.
+Cstack changes the workflow for a turn without reducing the set of available tools. CometMind saves the session mode as `auto` or `cstack`. If it reads the older value `plan`, it saves it as `cstack`.
 
 ```text
 Composer chip (Tab)                         /cstack-mode in the composer
@@ -476,7 +476,7 @@ Startup calls `cstack.Root`, then `cstack.EnsurePack` in the background with a c
 
 ## Flow 16: Switch persona space
 
-A **space** is one persona's chats, jobs, and memories. It is not a workspace. The open space is `app.personaId` in `cometline-desktop.json`. Built-in ids are `orb`, `minako`, and `souma`. `orb` is the first-launch default in the desktop app. A session created with an empty persona still stores `minako`.
+When you switch **spaces**, you switch to another persona’s chats, jobs, and memories rather than choosing a project folder. The desktop app saves the open space in `app.personaId` in `cometline-desktop.json`. The built-in IDs are `orb`, `minako`, and `souma`. The app opens `orb` on first launch, but a session created without a persona still stores `minako`.
 
 ```text
 sidebar radio, or previousSpace / nextSpace
@@ -500,9 +500,9 @@ session list and face follow that space
         +-- not the open space, and idle --> sleep
 ```
 
-`previousSpace` and `nextSpace` default to Command-Option-Left and Command-Option-Right. They walk `listPersonaChoices`. They do not wrap at the ends. The finger-follow swipe was removed. Click and these chords are the switch.
+Click a space or use `previousSpace` and `nextSpace` (Command-Option-Left and Command-Option-Right by default). The shortcuts follow the order in `listPersonaChoices` and stop at either end. The app no longer supports swiping between spaces.
 
-Back and Forward (`sessionVisitHistory`) are a different chord. They use one visit stack and one last-visit key, `cometline:last-active-session-id`. The stack is not a map keyed by space. A visit in another space switches to that space.
+Back and Forward (`sessionVisitHistory`) use different shortcuts. They follow one shared history stack across all spaces and store the last visit under `cometline:last-active-session-id`. If you return to a chat in another space, the app switches spaces for you.
 
 A running session keeps the persona it was created with. Changing `app.personaId` does not move that run.
 
@@ -512,9 +512,9 @@ A running session keeps the persona it was created with. Changing `app.personaId
 
 ## What's next
 
-You now know how data moves. Read each module next.
+To follow a request in more detail, start with the SDK and then look at the runtime.
 
-**LLM** means large language model. An **adapter** changes one data format into another.
+The SDK uses **adapters** to convert responses from different large language model (**LLM**) providers into events the runtime can handle.
 
 - [04-comet-sdk.md](./04-comet-sdk.md): LLM adapter layer
 - [05-cometmind-runtime.md](./05-cometmind-runtime.md): agent runtime and persistence
