@@ -41,6 +41,10 @@ func registerExcludedRoutes(r *gin.Engine, app *App) {
 	r.DELETE("/api/v1/sessions/:id/queue/:itemId", app.handleDeleteQueueItem)
 	r.GET("/api/v1/sessions/:id/events", app.handleSessionEvents)
 	r.GET("/api/v1/events", app.handleEvents)
+	r.POST("/api/v1/ollama/pulls", func(c *gin.Context) {
+		useOriginalBody(c)
+		app.handlePullOllamaModel(c)
+	})
 	r.GET("/api/v1/sessions/:id/media/:mediaId", app.handleGetSessionMedia)
 	r.GET("/api/v1/media/:id/content", app.handleGetMediaContent)
 	r.GET("/api/v1/skills/:name/archive", app.handleExportSkill)

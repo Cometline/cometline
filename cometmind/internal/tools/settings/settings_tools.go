@@ -6,11 +6,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"time"
 
-	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/paths"
-	"github.com/Cometline/cometline/cometmind/internal/processctl"
 	"github.com/Cometline/cometline/cometmind/internal/settingsapply"
 )
 
@@ -24,9 +21,10 @@ func AddSettingsTools(add func(Tool), runtime SettingsRuntime) {
 	add(patchSettingsTool{Runtime: runtime})
 }
 
-// SettingsRuntime applies settings changes without killing the current agent turn.
+// SettingsRuntime applies settings changes without killing the current agent
+// turn. It shares one queue with changes made by clients.
 type SettingsRuntime interface {
-	Reload(ctx context.Context) error
+	AgentPatch(ctx context.Context, patch map[string]any) ([]string, error)
 }
 
 type listSettingsTool struct{}
@@ -35,7 +33,7 @@ func (listSettingsTool) Spec() ToolSpec {
 	return ToolSpec{
 		Name: "list_settings",
 		Description: "List agent-editable paths in ~/.cometmind/cometline-settings.json (runtime). " +
-			"Desktop UI state (appearance, shortcuts, app/persona) lives in cometline-desktop.json and is unsupported here. " +
+			"Client preferences (appearance, shortcuts, app) and personas are unsupported here. " +
 			"Apply classes: reload, gateway, or unsupported.",
 		Parameters: json.RawMessage(`{"type":"object","properties":{}}`),
 	}
@@ -105,7 +103,7 @@ func (patchSettingsTool) Spec() ToolSpec {
 		Description: "Deep-merge a JSON patch into ~/.cometmind/cometline-settings.json (mode 0600), then apply: " +
 			"in-place Runtime.Reload for almost all fields, or gateway process restart when cometmind.gateway changes. " +
 			"Secret fields set to " + settingsapply.SecretSentinel + " or *** keep the previous value. " +
-			"Rejects appearance/shortcuts/app (cometline-desktop.json), systemPromptPath, and host/port. " +
+			"Rejects appearance/shortcuts/app, personas, systemPromptPath, and host/port. " +
 			"Does not restart the main CometMind serve process.",
 		Parameters: json.RawMessage(`{
 			"type":"object",
@@ -131,52 +129,16 @@ func (t patchSettingsTool) Execute(ctx context.Context, input json.RawMessage) (
 		return Result{OK: false, Output: settingsapply.FormatUnsupported(desktopKeys)}, nil
 	}
 
-	before, err := readSettingsDoc()
+	if t.Runtime == nil {
+		return Result{OK: false, Output: "settings runtime is not wired"}, nil
+	}
+	applied, err := t.Runtime.AgentPatch(ctx, in.Patch)
 	if err != nil {
 		return Result{OK: false, Output: err.Error()}, nil
-	}
-	before = settingsapply.StripDesktopKeys(before)
-	merged := settingsapply.MergePatch(before, in.Patch)
-	settingsapply.RestoreSecretsInProviders(merged, before)
-	merged = settingsapply.StripDesktopKeys(merged)
-	plan, err := settingsapply.Classify(before, merged)
-	if err != nil {
-		return Result{OK: false, Output: err.Error()}, nil
-	}
-	if plan.Action == settingsapply.ApplyUnsupported {
-		return Result{OK: false, Output: settingsapply.FormatUnsupported(plan.Unsupported)}, nil
-	}
-
-	formatted, err := encodeSettingsJSON(merged)
-	if err != nil {
-		return Result{OK: false, Output: err.Error()}, nil
-	}
-	if err := config.ValidateCometlineSettingsJSON(formatted); err != nil {
-		return Result{OK: false, Output: "invalid settings after patch: " + err.Error()}, nil
 	}
 	settingsPath, err := paths.SettingsPath()
 	if err != nil {
 		return Result{OK: false, Output: err.Error()}, nil
-	}
-	if err := os.WriteFile(settingsPath, formatted, 0o600); err != nil {
-		return Result{OK: false, Output: "write settings: " + err.Error()}, nil
-	}
-
-	applied := []string{}
-	if plan.Action == settingsapply.ApplyNone && !plan.Gateway {
-		applied = append(applied, "none")
-	}
-	if plan.Action == settingsapply.ApplyReload {
-		if err := t.reload(ctx); err != nil {
-			return Result{OK: false, Output: fmt.Sprintf("settings written but reload failed: %v", err)}, nil
-		}
-		applied = append(applied, "reload")
-	}
-	if plan.Gateway || plan.Action == settingsapply.ApplyGateway {
-		if err := restartGateways(); err != nil {
-			return Result{OK: false, Output: fmt.Sprintf("settings written but gateway restart failed: %v", err)}, nil
-		}
-		applied = append(applied, "gateway")
 	}
 
 	out := map[string]any{
@@ -187,33 +149,6 @@ func (t patchSettingsTool) Execute(ctx context.Context, input json.RawMessage) (
 	}
 	b, _ := json.MarshalIndent(out, "", "  ")
 	return Result{OK: true, Output: string(b)}, nil
-}
-
-func (t patchSettingsTool) reload(ctx context.Context) error {
-	if t.Runtime == nil {
-		return fmt.Errorf("settings runtime reload is not wired")
-	}
-	return t.Runtime.Reload(ctx)
-}
-
-func restartGateways() error {
-	var firstErr error
-	for _, mode := range processctl.GatewayModes() {
-		state, err := processctl.ReadState(mode)
-		if err != nil {
-			if firstErr == nil {
-				firstErr = err
-			}
-			continue
-		}
-		if !state.Running && !state.Present {
-			continue
-		}
-		if err := processctl.Restart(mode, 10*time.Second); err != nil && firstErr == nil {
-			firstErr = fmt.Errorf("restart %s: %w", mode, err)
-		}
-	}
-	return firstErr
 }
 
 func readSettingsDoc() (map[string]any, error) {
@@ -233,15 +168,6 @@ func readSettingsDoc() (map[string]any, error) {
 		return nil, fmt.Errorf("parse settings: %w", err)
 	}
 	return doc, nil
-}
-
-func encodeSettingsJSON(doc map[string]any) ([]byte, error) {
-	b, err := json.MarshalIndent(doc, "", "  ")
-	if err != nil {
-		return nil, err
-	}
-	b = append(b, '\n')
-	return b, nil
 }
 
 func valueAtPath(doc map[string]any, path string) (any, error) {

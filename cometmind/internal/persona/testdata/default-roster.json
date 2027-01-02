@@ -1,0 +1,57 @@
+{
+  "revision": 0,
+  "default_id": "orb",
+  "members": [
+    {
+      "id": "orb",
+      "name": "Orb",
+      "job": "Keeps the roster, and hands work out only when another job matches",
+      "avatar_token": "f:circle:cobalt",
+      "avatar_revision": "",
+      "can_delete": false,
+      "can_reset": true,
+      "can_install": false,
+      "saved": false,
+      "created_at": 0
+    }
+  ],
+  "spaces": [
+    {
+      "id": "orb",
+      "name": "Orb",
+      "job": "Keeps the roster, and hands work out only when another job matches",
+      "avatar_token": "f:circle:cobalt",
+      "avatar_revision": "",
+      "can_delete": false,
+      "can_reset": true,
+      "can_install": false,
+      "saved": false,
+      "created_at": 0
+    },
+    {
+      "id": "minako",
+      "name": "Minako",
+      "job": "",
+      "avatar_token": "f:minako:cobalt",
+      "avatar_revision": "",
+      "can_delete": false,
+      "can_reset": false,
+      "can_install": true,
+      "saved": false,
+      "created_at": 0
+    },
+    {
+      "id": "souma",
+      "name": "Souma",
+      "job": "",
+      "avatar_token": "f:souma:cobalt",
+      "avatar_revision": "",
+      "can_delete": false,
+      "can_reset": false,
+      "can_install": true,
+      "saved": false,
+      "created_at": 0
+    }
+  ],
+  "preferences": {}
+}

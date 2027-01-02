@@ -169,7 +169,7 @@ func (a *App) handleSearchMemories(c *gin.Context) {
 }
 
 func (a *App) handleGetMemorySettings(c *gin.Context) {
-	c.JSON(http.StatusOK, a.config.EffectiveMemoryConfig())
+	c.JSON(http.StatusOK, a.memorySettingsView())
 }
 
 func (a *App) handlePutMemorySettings(c *gin.Context) {
@@ -178,6 +178,7 @@ func (a *App) handlePutMemorySettings(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	req.Embedding = a.restoreEmbeddingKey(req.Embedding)
 	if a.memory != nil {
 		prev := a.config.Memory
 		a.config.Memory = req
@@ -205,11 +206,11 @@ func (a *App) handlePutMemorySettings(c *gin.Context) {
 		} else {
 			a.memory.SetProvider(p)
 		}
-		c.JSON(http.StatusOK, a.config.EffectiveMemoryConfig())
+		c.JSON(http.StatusOK, a.memorySettingsView())
 		return
 	}
 	a.config.Memory = req
-	c.JSON(http.StatusOK, a.config.EffectiveMemoryConfig())
+	c.JSON(http.StatusOK, a.memorySettingsView())
 }
 
 func embeddingSettingsFromRequest(cfg *config.Config, emb config.MemoryEmbeddingConfig) memory.EmbeddingSettings {
@@ -230,7 +231,7 @@ func (a *App) handlePreviewMemoryReembed(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	preview, err := a.memory.PreviewReembed(c.Request.Context(), embeddingSettingsFromRequest(a.config, req))
+	preview, err := a.memory.PreviewReembed(c.Request.Context(), embeddingSettingsFromRequest(a.config, a.restoreEmbeddingKey(req)))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -268,6 +269,7 @@ func (a *App) handleStartMemoryReembed(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	req.Embedding = a.restoreEmbeddingKey(req.Embedding)
 	target := embeddingSettingsFromRequest(a.config, req.Embedding)
 	job, err := a.memory.StartReembed(c.Request.Context(), target, req.Force)
 	if err != nil {

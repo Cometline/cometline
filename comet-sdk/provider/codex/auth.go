@@ -199,3 +199,15 @@ func jwtExpiry(token string) (time.Time, bool) {
 	}
 	return time.Unix(claims.Exp, 0), true
 }
+
+// Authorize sets the headers that authenticate a request with the local
+// ChatGPT session, refreshing it when needed.
+func Authorize(ctx context.Context, client *http.Client, header http.Header) error {
+	token, err := borrowCodexToken(ctx, client)
+	if err != nil {
+		return err
+	}
+	header.Set("Authorization", "Bearer "+token.AccessToken)
+	addCodexResponseHeaders(header, token, false)
+	return nil
+}

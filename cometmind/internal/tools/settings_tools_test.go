@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Cometline/cometline/cometmind/internal/runtimesettings"
+
 	"github.com/Cometline/cometline/cometmind/internal/settingsapply"
 	"github.com/Cometline/cometline/cometmind/internal/tools"
 )
@@ -19,6 +21,9 @@ func (s *stubReload) Reload(context.Context) error {
 	s.calls++
 	return nil
 }
+
+func (s *stubReload) RestartGateways(context.Context) error { return nil }
+func (s *stubReload) Restart()                              {}
 
 func TestSettingsToolsParentOnlyAndRedactionRoundTrip(t *testing.T) {
 	dir := t.TempDir()
@@ -71,7 +76,7 @@ func TestSettingsToolsParentOnlyAndRedactionRoundTrip(t *testing.T) {
 	}
 
 	stub := &stubReload{}
-	r := tools.NewRegistry(dir, tools.RegistryOptions{SettingsRuntime: stub})
+	r := tools.NewRegistry(dir, tools.RegistryOptions{SettingsRuntime: runtimesettings.New(runtimesettings.Deps{Store: runtimesettings.FileStore{Path: settingsPath}, Applier: stub})})
 	for _, name := range []string{"list_settings", "get_settings", "patch_settings"} {
 		if !r.Has(name) {
 			t.Fatalf("parent registry missing %s", name)

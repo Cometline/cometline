@@ -9,16 +9,14 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/settingsapply"
 )
 
-// The desktop classifier runs the same table in
-// cometline/src/lib/features/settings/settings-apply.test.ts.
 type sharedCases struct {
 	Base  json.RawMessage `json:"base"`
 	Cases []struct {
-		Name    string                    `json:"name"`
-		Set     map[string]any            `json:"set"`
-		Action  settingsapply.ApplyAction `json:"action"`
-		Desktop string                    `json:"desktop"`
-		Reason  string                    `json:"reason"`
+		Name   string                    `json:"name"`
+		Set    map[string]any            `json:"set"`
+		Action settingsapply.ApplyAction `json:"action"`
+		Client settingsapply.ApplyAction `json:"client"`
+		Reason string                    `json:"reason"`
 	} `json:"cases"`
 }
 
@@ -36,11 +34,8 @@ func TestClassifySharedCases(t *testing.T) {
 	}
 	for _, tc := range table.Cases {
 		t.Run(tc.Name, func(t *testing.T) {
-			if (tc.Desktop == "") != (tc.Reason == "") {
-				t.Fatal("desktop and reason must be set together")
-			}
-			if tc.Action == settingsapply.ApplyUnsupported && tc.Desktop == "" {
-				t.Fatal("an unsupported change needs a desktop action")
+			if tc.Client != "" && tc.Reason == "" {
+				t.Fatal("a client action needs a reason")
 			}
 			before, after := decodeDoc(t, table.Base), decodeDoc(t, table.Base)
 			for path, value := range tc.Set {
@@ -52,6 +47,17 @@ func TestClassifySharedCases(t *testing.T) {
 			}
 			if res.Action != tc.Action {
 				t.Fatalf("Classify() = %q, want %q", res.Action, tc.Action)
+			}
+			want := tc.Client
+			if want == "" {
+				want = tc.Action
+			}
+			res, err = settingsapply.ClassifyClient(before, after)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.Action != want {
+				t.Fatalf("ClassifyClient() = %q, want %q", res.Action, want)
 			}
 		})
 	}

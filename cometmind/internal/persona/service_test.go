@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -453,5 +454,20 @@ func TestWatchReportsOtherWriters(t *testing.T) {
 			t.Fatal("no change reported")
 		case <-time.After(20 * time.Millisecond):
 		}
+	}
+}
+
+// The renderer draws this roster until CometMind answers.
+func TestDefaultRosterFixture(t *testing.T) {
+	got, err := json.MarshalIndent(buildRoster(nil), "", "\t")
+	ok(t, err)
+	const path = "testdata/default-roster.json"
+	want, err := os.ReadFile(path)
+	ok(t, err)
+	var a, b any
+	ok(t, json.Unmarshal(got, &a))
+	ok(t, json.Unmarshal(want, &b))
+	if !reflect.DeepEqual(a, b) {
+		t.Fatalf("%s is stale; want:\n%s", path, got)
 	}
 }

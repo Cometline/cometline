@@ -64,6 +64,7 @@ func TestStreamEventMarshalJSONMatchesOpenAPI(t *testing.T) {
 		{name: "assistant_video", ev: event.AssistantVideo("vid_01", "video/mp4", "clip")},
 		{name: "error", ev: event.Errorf("boom", "llm")},
 		{name: "done", ev: event.Done()},
+		{name: "settings_changed", ev: event.SettingsChanged("abc")},
 		{name: "personas_changed", ev: event.PersonasChanged("nova")},
 		{name: "queue_popped_user", ev: event.QueuePoppedUser("q-1", "fix the test", "fix the test")},
 		{name: "queue_popped_handoff", ev: event.QueuePoppedHandoff("q-2", event.HandoffReply{HandoffID: "h-1", PersonaID: "souma", SessionID: "s-1", Status: "completed"})},

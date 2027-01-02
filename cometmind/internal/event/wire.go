@@ -63,6 +63,12 @@ var wirePayloads = map[Kind]func(Event) any{
 	KindAssistantVideo:            assistantMediaPayload,
 	KindError:                     errorPayload,
 	KindQueuePopped:               queuePoppedPayload,
+	KindSettingsChanged: func(e Event) any {
+		return struct {
+			Type     string `json:"type"`
+			Revision string `json:"revision"`
+		}{string(e.Kind), e.Revision}
+	},
 	KindPersonasChanged: func(e Event) any {
 		return struct {
 			Type      string `json:"type"`
@@ -321,6 +327,7 @@ type eventWire struct {
 	DataURL          string              `json:"data_url"`
 	Code             string              `json:"code"`
 	PersonaID        string              `json:"persona_id"`
+	Revision         string              `json:"revision"`
 }
 
 // UnmarshalJSON decodes the same discriminated wire shape emitted by MarshalJSON.
@@ -387,5 +394,6 @@ func (w eventWire) event() Event {
 		Message:             w.Message,
 		Code:                w.Code,
 		PersonaID:           w.PersonaID,
+		Revision:            w.Revision,
 	}
 }

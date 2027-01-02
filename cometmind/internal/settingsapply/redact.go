@@ -14,6 +14,16 @@ func RedactSecrets(doc map[string]any) map[string]any {
 	if cm, ok := asMap(out["cometmind"]); ok {
 		redactMemoryEmbedding(cm)
 		redactDiscord(cm)
+		for _, server := range mcpServers(cm) {
+			for field := range secretMaps {
+				values, _ := server[field].(map[string]any)
+				for name, value := range values {
+					if s, _ := value.(string); s != "" {
+						values[name] = SecretSentinel
+					}
+				}
+			}
+		}
 		out["cometmind"] = cm
 	}
 	return out
@@ -59,6 +69,9 @@ func redactDiscord(cm map[string]any) {
 		return
 	}
 	redactStringField(discord, "botToken")
+	if env, _ := discord["botTokenEnv"].(string); LooksLikeDiscordToken(env) {
+		discord["botTokenEnv"] = SecretSentinel
+	}
 	gw["discord"] = discord
 	cm["gateway"] = gw
 }
@@ -128,6 +141,7 @@ func mergeInto(dst, patch map[string]any) {
 // still contain sentinels (MergePatch already skipped sentinel leafs inside maps,
 // but a full providers array replace may carry sentinel apiKeys that need restore).
 func RestoreSecretsInProviders(merged, before map[string]any) {
+	restoreMCPSecrets(merged, before)
 	beforeByID := providerAPIKeysByID(before)
 	arr, ok := merged["providers"].([]any)
 	if !ok {
@@ -239,4 +253,37 @@ func deepCloneValue(v any) any {
 		return v
 	}
 	return out
+}
+
+func mcpServers(cm map[string]any) []map[string]any {
+	list, _ := getPath(cm, "mcp", "servers").([]any)
+	var out []map[string]any
+	for _, v := range list {
+		if server, ok := v.(map[string]any); ok {
+			out = append(out, server)
+		}
+	}
+	return out
+}
+
+func restoreMCPSecrets(merged, before map[string]any) {
+	list, _ := getPath(before, "cometmind", "mcp", "servers").([]any)
+	known := byID(list)
+	cm, _ := merged["cometmind"].(map[string]any)
+	for _, server := range mcpServers(cm) {
+		for field := range secretMaps {
+			values, _ := server[field].(map[string]any)
+			prev, _ := known[itemID(server)][field].(map[string]any)
+			for name, value := range values {
+				if !IsSecretSentinel(value) {
+					continue
+				}
+				if stored, ok := prev[name]; ok {
+					values[name] = stored
+				} else {
+					delete(values, name)
+				}
+			}
+		}
+	}
 }

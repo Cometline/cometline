@@ -10,7 +10,7 @@ import (
 )
 
 // The face vocabulary mirrors cometline/src/lib/personas/face-token.ts, which
-// draws these faces. testdata/avatar-tokens.json keeps the two in step.
+// draws these faces. testdata/avatar-tokens.json keeps the two in step (see roster.test.ts).
 var (
 	seededShapes = []string{"circle", "pebble", "squircle", "capsule", "triangle", "hexagon", "cloud", "droplet", "square", "diamond", "pentagon", "ghost", "jellyfish", "octopus"}
 	faceShapes   = append(slices.Clone(seededShapes), "minako", "souma")

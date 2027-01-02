@@ -8,6 +8,9 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Cometline/cometline/cometmind/internal/discovery"
+	"github.com/Cometline/cometline/cometmind/internal/runtimesettings"
+
 	"github.com/Cometline/cometline/cometmind/internal/persona"
 
 	"github.com/Cometline/cometline/cometmind/internal/acp"
@@ -54,6 +57,8 @@ type Deps struct {
 	Questions      *interact.Gate
 	Todos          *interact.TodoStore
 	Personas       *persona.Service
+	Settings       *runtimesettings.Service
+	Gateways       Gateways
 }
 
 type App struct {
@@ -77,6 +82,10 @@ type App struct {
 	questions      *interact.Gate
 	todos          *interact.TodoStore
 	personas       *persona.Service
+	settings       *runtimesettings.Service
+	gateways       Gateways
+	discovery      *discovery.Client
+	puller         *discovery.Puller
 }
 
 func New(deps Deps) (*gin.Engine, error) {
@@ -114,7 +123,11 @@ func New(deps Deps) (*gin.Engine, error) {
 		questions:      deps.Questions,
 		todos:          deps.Todos,
 		personas:       deps.Personas,
+		settings:       deps.Settings,
+		gateways:       deps.Gateways,
+		discovery:      &discovery.Client{},
 	}
+	app.puller = &discovery.Puller{Client: app.discovery}
 	if deps.Memory != nil && deps.Events != nil {
 		deps.Memory.SetCompactionCompletedNotifier(func(result memory.CompactionResult) {
 			deps.Events.Publish(event.MemoryCompactionCompleted(result.Before, result.After, result.Trigger))

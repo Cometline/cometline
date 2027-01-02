@@ -42,6 +42,9 @@ func bindStrict(c *gin.Context, dst any) bool {
 
 // personaCall runs fn and writes its result, or 204 when fn returns nil.
 func (a *App) personaCall(c *gin.Context, fn func(ctx context.Context, s *persona.Service) (any, error)) {
+	if rejectForeignOrigin(c) {
+		return
+	}
 	if a.personas == nil {
 		writeError(c, http.StatusServiceUnavailable, "personas_unavailable", "personas are unavailable")
 		return

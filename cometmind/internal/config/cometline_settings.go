@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 )
 
 func loadCometlineSettingsJSON(path string) (*Config, error) {
@@ -62,4 +64,26 @@ func writeMinimalCometlineSettingsJSON(path string, def *Config) error {
 		return err
 	}
 	return os.WriteFile(path, data, 0o600)
+}
+
+// SavedLogLevel returns cometmind.logLevel from the settings file without
+// creating one.
+func SavedLogLevel() string {
+	path, err := paths.SettingsPath()
+	if err != nil {
+		return ""
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	var raw struct {
+		Cometmind struct {
+			LogLevel string `json:"logLevel"`
+		} `json:"cometmind"`
+	}
+	if json.Unmarshal(data, &raw) != nil {
+		return ""
+	}
+	return raw.Cometmind.LogLevel
 }

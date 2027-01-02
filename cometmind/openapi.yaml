@@ -23,6 +23,7 @@ tags:
   - name: Storage
   - name: Inbox
   - name: Usage
+  - name: Settings
   - name: Personas
 paths:
   /api/v1/health:
@@ -3702,6 +3703,238 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/v1/settings:
+    get:
+      tags: [Settings]
+      summary: Read runtime settings with secrets redacted
+      operationId: getRuntimeSettings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuntimeSettingsSnapshot'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Settings]
+      summary: Merge a patch into runtime settings and apply it
+      description: >-
+        Writes and applies run one at a time. CometMind decides whether to reload, restart gateways, or restart itself. After a restart outcome the server goes away briefly and returns on the same address.
+      operationId: patchRuntimeSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchRuntimeSettingsRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuntimeSettingsResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/settings/export:
+    get:
+      tags: [Settings]
+      summary: Export runtime settings without secrets
+      description: >-
+        Secrets are replaced by __REDACTED__. Use `cometmind settings export` on the host for a copy that includes them.
+      operationId: exportRuntimeSettings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuntimeSettingsExport'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/settings/import:
+    post:
+      tags: [Settings]
+      summary: Replace runtime settings with an exported document
+      description: >-
+        Omitted or redacted secrets keep their stored values. Client-only keys are ignored.
+      operationId: importRuntimeSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RuntimeSettingsExport'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuntimeSettingsResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/settings/mcp/cursor-imports:
+    post:
+      tags: [Settings]
+      summary: Read MCP servers from the Cursor config on the runtime host
+      description: >-
+        Nothing is saved. Secret values come back redacted and are filled in when the client saves these servers.
+      operationId: previewCursorMcpImport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CursorMcpImportRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CursorMcpImportResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/gateways:
+    get:
+      tags: [Settings]
+      summary: List the Discord gateways CometMind supervises
+      operationId: listGateways
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayList'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/providers/model-lookups:
+    post:
+      tags: [Models]
+      summary: List the models a provider offers
+      description: >-
+        Also serves as a connection test. Error messages starting with "Failed to reach" or a 408, 429, or 5xx status may succeed on retry.
+      operationId: fetchProviderModels
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FetchProviderModelsRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FetchProviderModelsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/ollama/health:
+    get:
+      tags: [Models]
+      summary: Check a local Ollama daemon
+      operationId: getOllamaHealth
+      parameters:
+        - name: base_url
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OllamaHealth'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/ollama/models:
+    get:
+      tags: [Models]
+      summary: List installed Ollama models
+      operationId: listOllamaModels
+      parameters:
+        - name: base_url
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OllamaModelList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/ollama/pulls:
+    post:
+      tags: [Models]
+      summary: Download an Ollama model
+      description: >-
+        Streams progress as SSE frames. The last frame has type result or error.
+        Closing the stream cancels the download.
+      operationId: pullOllamaModel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OllamaPullRequest'
+      responses:
+        '200':
+          description: Progress stream
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/OllamaPullEvent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/ollama/pulls/current/cancellation:
+    post:
+      tags: [Models]
+      summary: Cancel the running Ollama download
+      operationId: cancelOllamaPull
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OllamaPullCancellation'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   parameters:
     SessionId:
@@ -5642,6 +5875,17 @@ components:
         persona_id:
           type: string
 
+    SettingsChangedEvent:
+      type: object
+      additionalProperties: false
+      required: [type, revision]
+      properties:
+        type:
+          type: string
+          const: settings_changed
+        revision:
+          type: string
+
     IngestSessionEventRequest:
       type: object
       additionalProperties: false
@@ -5690,6 +5934,7 @@ components:
         - $ref: '#/components/schemas/ErrorEvent'
         - $ref: '#/components/schemas/DoneEvent'
         - $ref: '#/components/schemas/QueuePoppedEvent'
+        - $ref: '#/components/schemas/SettingsChangedEvent'
         - $ref: '#/components/schemas/PersonasChangedEvent'
       discriminator:
         propertyName: type
@@ -5723,6 +5968,7 @@ components:
           error: '#/components/schemas/ErrorEvent'
           done: '#/components/schemas/DoneEvent'
           queue_popped: '#/components/schemas/QueuePoppedEvent'
+          settings_changed: '#/components/schemas/SettingsChangedEvent'
           personas_changed: '#/components/schemas/PersonasChangedEvent'
 
     MemoryResource:
@@ -7012,3 +7258,240 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SoulReview'
+
+    RuntimeSettingsDocument:
+      type: object
+      additionalProperties: true
+      description: >-
+        The runtime settings document: providers, defaultProviderId, defaultModelId,
+        and cometmind.*. Keys keep the camelCase names of cometline-settings.json.
+        Secrets (API keys, tokens, MCP env and header values) are write-only. A
+        stored secret reads as __REDACTED__ and an unset one as "". On write, an
+        omitted or __REDACTED__ secret keeps the stored value and "" clears it.
+
+    RuntimeSettingsSnapshot:
+      type: object
+      additionalProperties: false
+      required: [settings, revision]
+      properties:
+        settings:
+          $ref: '#/components/schemas/RuntimeSettingsDocument'
+        revision:
+          type: string
+
+    PatchRuntimeSettingsRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        patch is a JSON merge patch (RFC 7386). providers and cometmind.mcp.servers also accept an object keyed by id, which merges into single items and removes items set to null. base_revision rejects the patch with 409 if settings changed since. exception setup-wizard always restarts.
+      required: [patch]
+      properties:
+        patch:
+          $ref: '#/components/schemas/RuntimeSettingsDocument'
+        base_revision:
+          type: string
+        exception:
+          type: string
+          enum: [setup-wizard]
+
+    RuntimeApplyOutcome:
+      type: object
+      additionalProperties: false
+      required: [action, healthy]
+      properties:
+        action:
+          type: string
+          enum: [reload,restart,restart-fallback,gateway]
+        healthy:
+          type: boolean
+        error:
+          type: string
+
+    RuntimeSettingsResult:
+      type: object
+      additionalProperties: false
+      required: [settings, revision, action]
+      properties:
+        settings:
+          $ref: '#/components/schemas/RuntimeSettingsDocument'
+        revision:
+          type: string
+        action:
+          type: string
+          enum: [none,reload,restart,gateway]
+        reload:
+          $ref: '#/components/schemas/RuntimeApplyOutcome'
+
+    RuntimeSettingsExport:
+      type: object
+      additionalProperties: false
+      required: [settings]
+      properties:
+        settings:
+          $ref: '#/components/schemas/RuntimeSettingsDocument'
+
+    CursorMcpImportRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        existing_ids:
+          type: array
+          items:
+            type: string
+
+    CursorMcpImportResponse:
+      type: object
+      additionalProperties: false
+      description: >-
+        MCP server entries in the settings document shape.
+      required: [servers]
+      properties:
+        servers:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+
+    GatewayStatus:
+      type: object
+      additionalProperties: false
+      required: [persona_id, running]
+      properties:
+        persona_id:
+          type: string
+        running:
+          type: boolean
+        error:
+          type: string
+
+    GatewayList:
+      type: object
+      additionalProperties: false
+      required: [gateways]
+      properties:
+        gateways:
+          type: array
+          items:
+            $ref: '#/components/schemas/GatewayStatus'
+
+    FetchProviderModelsRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        An omitted or __REDACTED__ api_key uses the key stored for provider_id, provided method and base_url match the stored ones.
+      required: [method]
+      properties:
+        provider_id:
+          type: string
+        method:
+          type: string
+        base_url:
+          type: string
+        api_key:
+          type: string
+
+    FetchProviderModelsResponse:
+      type: object
+      additionalProperties: false
+      required: [models]
+      properties:
+        models:
+          type: array
+          items:
+            type: string
+
+    OllamaHealth:
+      type: object
+      additionalProperties: false
+      required: [ok, state, base_url]
+      properties:
+        ok:
+          type: boolean
+        state:
+          type: string
+          enum: [healthy,missing,unreachable]
+        base_url:
+          type: string
+        version:
+          type: string
+        error:
+          type: string
+
+    OllamaModel:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+        size:
+          type: integer
+          format: int64
+        digest:
+          type: string
+        modified_at:
+          type: string
+
+    OllamaModelList:
+      type: object
+      additionalProperties: false
+      required: [base_url, models]
+      properties:
+        base_url:
+          type: string
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/OllamaModel'
+
+    OllamaPullRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Give catalog_id or model.
+      properties:
+        base_url:
+          type: string
+        catalog_id:
+          type: string
+        model:
+          type: string
+
+    OllamaPullEvent:
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [progress,result,error]
+        model:
+          type: string
+        status:
+          type: string
+        total:
+          type: integer
+          format: int64
+        completed:
+          type: integer
+          format: int64
+        percent:
+          type: integer
+        done:
+          type: boolean
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/OllamaModel'
+        error:
+          type: string
+
+    OllamaPullCancellation:
+      type: object
+      additionalProperties: false
+      required: [cancelled]
+      properties:
+        cancelled:
+          type: boolean
+        model:
+          type: string

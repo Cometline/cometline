@@ -164,6 +164,7 @@ type cometlineGenerationJSON struct {
 }
 
 type cometlineCometmindJSON struct {
+	LogLevel        string               `json:"logLevel,omitempty"`
 	TitleProviderID string               `json:"titleProviderId"`
 	TitleModelID    string               `json:"titleModelId"`
 	ACP             cometlineACPJSON     `json:"acp"`

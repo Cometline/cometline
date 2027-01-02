@@ -1211,6 +1211,11 @@ export type PersonasChangedEvent = {
     persona_id?: string;
 };
 
+export type SettingsChangedEvent = {
+    type: 'settings_changed';
+    revision: string;
+};
+
 export type IngestSessionEventRequest = {
     run_id: string;
     sequence?: number;
@@ -1276,6 +1281,8 @@ export type StreamEvent = ({
 } & DoneEvent) | ({
     type?: 'queue_popped';
 } & QueuePoppedEvent) | ({
+    type?: 'settings_changed';
+} & SettingsChangedEvent) | ({
     type?: 'personas_changed';
 } & PersonasChangedEvent);
 
@@ -1905,6 +1912,127 @@ export type SoulReview = {
 
 export type SoulReviewList = {
     reviews: Array<SoulReview>;
+};
+
+/**
+ * The runtime settings document: providers, defaultProviderId, defaultModelId, and cometmind.*. Keys keep the camelCase names of cometline-settings.json. Secrets (API keys, tokens, MCP env and header values) are write-only. A stored secret reads as __REDACTED__ and an unset one as "". On write, an omitted or __REDACTED__ secret keeps the stored value and "" clears it.
+ */
+export type RuntimeSettingsDocument = {
+    [key: string]: unknown;
+};
+
+export type RuntimeSettingsSnapshot = {
+    settings: RuntimeSettingsDocument;
+    revision: string;
+};
+
+/**
+ * patch is a JSON merge patch (RFC 7386). providers and cometmind.mcp.servers also accept an object keyed by id, which merges into single items and removes items set to null. base_revision rejects the patch with 409 if settings changed since. exception setup-wizard always restarts.
+ */
+export type PatchRuntimeSettingsRequest = {
+    patch: RuntimeSettingsDocument;
+    base_revision?: string;
+    exception?: 'setup-wizard';
+};
+
+export type RuntimeApplyOutcome = {
+    action: 'reload' | 'restart' | 'restart-fallback' | 'gateway';
+    healthy: boolean;
+    error?: string;
+};
+
+export type RuntimeSettingsResult = {
+    settings: RuntimeSettingsDocument;
+    revision: string;
+    action: 'none' | 'reload' | 'restart' | 'gateway';
+    reload?: RuntimeApplyOutcome;
+};
+
+export type RuntimeSettingsExport = {
+    settings: RuntimeSettingsDocument;
+};
+
+export type CursorMcpImportRequest = {
+    existing_ids?: Array<string>;
+};
+
+/**
+ * MCP server entries in the settings document shape.
+ */
+export type CursorMcpImportResponse = {
+    servers: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type GatewayStatus = {
+    persona_id: string;
+    running: boolean;
+    error?: string;
+};
+
+export type GatewayList = {
+    gateways: Array<GatewayStatus>;
+};
+
+/**
+ * An omitted or __REDACTED__ api_key uses the key stored for provider_id, provided method and base_url match the stored ones.
+ */
+export type FetchProviderModelsRequest = {
+    provider_id?: string;
+    method: string;
+    base_url?: string;
+    api_key?: string;
+};
+
+export type FetchProviderModelsResponse = {
+    models: Array<string>;
+};
+
+export type OllamaHealth = {
+    ok: boolean;
+    state: 'healthy' | 'missing' | 'unreachable';
+    base_url: string;
+    version?: string;
+    error?: string;
+};
+
+export type OllamaModel = {
+    name: string;
+    size?: number;
+    digest?: string;
+    modified_at?: string;
+};
+
+export type OllamaModelList = {
+    base_url: string;
+    models: Array<OllamaModel>;
+};
+
+/**
+ * Give catalog_id or model.
+ */
+export type OllamaPullRequest = {
+    base_url?: string;
+    catalog_id?: string;
+    model?: string;
+};
+
+export type OllamaPullEvent = {
+    type: 'progress' | 'result' | 'error';
+    model?: string;
+    status?: string;
+    total?: number;
+    completed?: number;
+    percent?: number;
+    done?: boolean;
+    models?: Array<OllamaModel>;
+    error?: string;
+};
+
+export type OllamaPullCancellation = {
+    cancelled: boolean;
+    model?: string;
 };
 
 /**
@@ -6366,6 +6494,317 @@ export type RestoreSoulHistoryResponses = {
 };
 
 export type RestoreSoulHistoryResponse = RestoreSoulHistoryResponses[keyof RestoreSoulHistoryResponses];
+
+export type GetRuntimeSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings';
+};
+
+export type GetRuntimeSettingsErrors = {
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type GetRuntimeSettingsError = GetRuntimeSettingsErrors[keyof GetRuntimeSettingsErrors];
+
+export type GetRuntimeSettingsResponses = {
+    /**
+     * OK
+     */
+    200: RuntimeSettingsSnapshot;
+};
+
+export type GetRuntimeSettingsResponse = GetRuntimeSettingsResponses[keyof GetRuntimeSettingsResponses];
+
+export type PatchRuntimeSettingsData = {
+    body: PatchRuntimeSettingsRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings';
+};
+
+export type PatchRuntimeSettingsErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * State conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type PatchRuntimeSettingsError = PatchRuntimeSettingsErrors[keyof PatchRuntimeSettingsErrors];
+
+export type PatchRuntimeSettingsResponses = {
+    /**
+     * OK
+     */
+    200: RuntimeSettingsResult;
+};
+
+export type PatchRuntimeSettingsResponse = PatchRuntimeSettingsResponses[keyof PatchRuntimeSettingsResponses];
+
+export type ExportRuntimeSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/export';
+};
+
+export type ExportRuntimeSettingsErrors = {
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type ExportRuntimeSettingsError = ExportRuntimeSettingsErrors[keyof ExportRuntimeSettingsErrors];
+
+export type ExportRuntimeSettingsResponses = {
+    /**
+     * OK
+     */
+    200: RuntimeSettingsExport;
+};
+
+export type ExportRuntimeSettingsResponse = ExportRuntimeSettingsResponses[keyof ExportRuntimeSettingsResponses];
+
+export type ImportRuntimeSettingsData = {
+    body: RuntimeSettingsExport;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/import';
+};
+
+export type ImportRuntimeSettingsErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type ImportRuntimeSettingsError = ImportRuntimeSettingsErrors[keyof ImportRuntimeSettingsErrors];
+
+export type ImportRuntimeSettingsResponses = {
+    /**
+     * OK
+     */
+    200: RuntimeSettingsResult;
+};
+
+export type ImportRuntimeSettingsResponse = ImportRuntimeSettingsResponses[keyof ImportRuntimeSettingsResponses];
+
+export type PreviewCursorMcpImportData = {
+    body: CursorMcpImportRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/mcp/cursor-imports';
+};
+
+export type PreviewCursorMcpImportErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type PreviewCursorMcpImportError = PreviewCursorMcpImportErrors[keyof PreviewCursorMcpImportErrors];
+
+export type PreviewCursorMcpImportResponses = {
+    /**
+     * OK
+     */
+    200: CursorMcpImportResponse;
+};
+
+export type PreviewCursorMcpImportResponse = PreviewCursorMcpImportResponses[keyof PreviewCursorMcpImportResponses];
+
+export type ListGatewaysData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/gateways';
+};
+
+export type ListGatewaysErrors = {
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type ListGatewaysError = ListGatewaysErrors[keyof ListGatewaysErrors];
+
+export type ListGatewaysResponses = {
+    /**
+     * OK
+     */
+    200: GatewayList;
+};
+
+export type ListGatewaysResponse = ListGatewaysResponses[keyof ListGatewaysResponses];
+
+export type FetchProviderModelsData = {
+    body: FetchProviderModelsRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/providers/model-lookups';
+};
+
+export type FetchProviderModelsErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type FetchProviderModelsError = FetchProviderModelsErrors[keyof FetchProviderModelsErrors];
+
+export type FetchProviderModelsResponses = {
+    /**
+     * OK
+     */
+    200: FetchProviderModelsResponse;
+};
+
+export type FetchProviderModelsResponse2 = FetchProviderModelsResponses[keyof FetchProviderModelsResponses];
+
+export type GetOllamaHealthData = {
+    body?: never;
+    path?: never;
+    query?: {
+        base_url?: string;
+    };
+    url: '/api/v1/ollama/health';
+};
+
+export type GetOllamaHealthErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type GetOllamaHealthError = GetOllamaHealthErrors[keyof GetOllamaHealthErrors];
+
+export type GetOllamaHealthResponses = {
+    /**
+     * OK
+     */
+    200: OllamaHealth;
+};
+
+export type GetOllamaHealthResponse = GetOllamaHealthResponses[keyof GetOllamaHealthResponses];
+
+export type ListOllamaModelsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        base_url?: string;
+    };
+    url: '/api/v1/ollama/models';
+};
+
+export type ListOllamaModelsErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type ListOllamaModelsError = ListOllamaModelsErrors[keyof ListOllamaModelsErrors];
+
+export type ListOllamaModelsResponses = {
+    /**
+     * OK
+     */
+    200: OllamaModelList;
+};
+
+export type ListOllamaModelsResponse = ListOllamaModelsResponses[keyof ListOllamaModelsResponses];
+
+export type PullOllamaModelData = {
+    body: OllamaPullRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ollama/pulls';
+};
+
+export type PullOllamaModelErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+};
+
+export type PullOllamaModelError = PullOllamaModelErrors[keyof PullOllamaModelErrors];
+
+export type PullOllamaModelResponses = {
+    /**
+     * Progress stream
+     */
+    200: OllamaPullEvent;
+};
+
+export type PullOllamaModelResponse = PullOllamaModelResponses[keyof PullOllamaModelResponses];
+
+export type CancelOllamaPullData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ollama/pulls/current/cancellation';
+};
+
+export type CancelOllamaPullErrors = {
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type CancelOllamaPullError = CancelOllamaPullErrors[keyof CancelOllamaPullErrors];
+
+export type CancelOllamaPullResponses = {
+    /**
+     * OK
+     */
+    200: OllamaPullCancellation;
+};
+
+export type CancelOllamaPullResponse = CancelOllamaPullResponses[keyof CancelOllamaPullResponses];
 
 export type ClientOptions = {
     baseUrl: 'http://127.0.0.1:7700' | (string & {});

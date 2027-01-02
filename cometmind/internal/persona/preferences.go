@@ -167,6 +167,9 @@ func redactDiscord(d Discord) Discord {
 	if strings.TrimSpace(d.BotToken) != "" {
 		d.BotToken = settingsapply.SecretSentinel
 	}
+	if settingsapply.LooksLikeDiscordToken(d.BotTokenEnv) {
+		d.BotTokenEnv = settingsapply.SecretSentinel
+	}
 	return d
 }
 
@@ -205,7 +208,9 @@ func applyPatch(current Preferences, patch PreferencePatch) (next Preferences, c
 	seen := stored
 	if stored != nil && expected.Discord.Value != nil && settingsapply.IsSecretSentinel(expected.Discord.Value.BotToken) {
 		d := redactDiscord(*stored)
-		d.BotToken = expected.Discord.Value.BotToken
+		if d.BotToken != "" {
+			d.BotToken = expected.Discord.Value.BotToken
+		}
 		seen = &d
 	}
 	if stale(changes.DefaultModel, expected.DefaultModel, current.DefaultModel) ||
@@ -228,11 +233,17 @@ func applyPatch(current Preferences, patch PreferencePatch) (next Preferences, c
 	}
 	if changes.Discord.Present {
 		next.Discord = changes.Discord.Value
-		if next.Discord != nil && settingsapply.IsSecretSentinel(next.Discord.BotToken) {
+		if next.Discord != nil {
 			d := *next.Discord
-			d.BotToken = ""
+			var prev Discord
 			if stored != nil {
-				d.BotToken = stored.BotToken
+				prev = *stored
+			}
+			if settingsapply.IsSecretSentinel(d.BotToken) {
+				d.BotToken = prev.BotToken
+			}
+			if settingsapply.IsSecretSentinel(d.BotTokenEnv) {
+				d.BotTokenEnv = prev.BotTokenEnv
 			}
 			next.Discord = &d
 		}

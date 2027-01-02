@@ -56,6 +56,7 @@ func adaptCometlineSettings(raw cometlineSettingsJSON) (*Config, error) {
 		TitleProvider:     strings.TrimSpace(cm.TitleProviderID),
 		TitleModel:        strings.TrimSpace(cm.TitleModelID),
 		MaxSteps:          Defaults().MaxSteps,
+		LogLevel:          strings.TrimSpace(cm.LogLevel),
 		Providers:         adaptProvidersJSON(runtimeProviders),
 		ACP:               adaptACPJSON(cm.ACP),
 		Skills:            adaptSkillsJSON(cm.Skills),

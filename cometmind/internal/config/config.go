@@ -75,6 +75,7 @@ type Config struct {
 	TitleProvider     string `mapstructure:"title_provider"`
 	TitleModel        string `mapstructure:"title_model"`
 	MaxSteps          int    `mapstructure:"max_steps"`
+	LogLevel          string `mapstructure:"log_level"`
 	// SystemPromptPath comes only from COMETMIND_SYSTEM_PROMPT_PATH and
 	// replaces every persona SOUL.
 	SystemPromptPath string               `mapstructure:"system_prompt_path"`
@@ -139,6 +140,7 @@ func Load() (*Config, error) {
 	}
 
 	applyEnvOverrides(cfg, def)
+	overlayProviderEnv(cfg)
 	cfg.Memory = cfg.EffectiveMemoryConfig()
 	cfg.Storage = cfg.EffectiveStorageConfig()
 	cfg.Subagent = cfg.EffectiveSubagentSettings()

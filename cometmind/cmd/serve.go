@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -39,43 +41,71 @@ func init() {
 func runServe(_ *cobra.Command, _ []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	hupCh := make(chan os.Signal, 1)
-	signal.Notify(hupCh, syscall.SIGHUP)
-	defer signal.Stop(hupCh)
-
 	if serveWatchParent {
 		watchCtx, cancel := context.WithCancel(ctx)
 		defer cancel()
 		watchParent(watchCtx, cancel)
 		ctx = watchCtx
 	}
-
-	rt, err := runtime.New(ctx)
-	if err != nil {
+	restart, err := serveOnce(ctx)
+	if err != nil || !restart || ctx.Err() != nil {
 		return err
 	}
+	return reexec()
+}
+
+// serveOnce runs the server until ctx ends or a settings change asks for a
+// restart. Everything is released when it returns.
+func serveOnce(parent context.Context) (restart bool, err error) {
+	ctx, stop := context.WithCancel(parent)
+	defer stop()
+	hupCh := make(chan os.Signal, 1)
+	signal.Notify(hupCh, syscall.SIGHUP)
+	defer signal.Stop(hupCh)
+
+	if err := runtime.SeedSettings(); err != nil {
+		return false, err
+	}
+	rt, err := runtime.New(ctx)
+	if err != nil {
+		return false, err
+	}
 	defer rt.Close()
+	defer stop()
+	var restarting atomic.Bool
+	rt.OnRestartRequest(func() {
+		if restarting.CompareAndSwap(false, true) {
+			// Let the response that announced the restart reach the client.
+			time.AfterFunc(300*time.Millisecond, stop)
+		}
+	})
 	if err := processctl.WriteMetadata(processctl.ModeServe); err != nil {
-		return err
+		return false, err
 	}
 	defer processctl.RemoveMetadata(processctl.ModeServe)
 	go handleReloadSignal(ctx, hupCh, processctl.ModeServe, func(reloadCtx context.Context) error {
+		defer rt.Settings.NotifyExternal()
 		return rt.Reload(reloadCtx)
 	})
 
 	cleanupStartupSessions(ctx, rt)
 
-	engine, err := newServeEngine(ctx, rt)
+	gateways, err := rt.StartGateways(ctx, fmt.Sprintf("http://127.0.0.1:%d", servePort))
 	if err != nil {
-		return err
+		return false, err
+	}
+	engine, err := newServeEngine(ctx, rt, gateways)
+	if err != nil {
+		return false, err
 	}
 
-	if _, err := rt.StartGateways(ctx, fmt.Sprintf("http://127.0.0.1:%d", servePort)); err != nil {
-		return err
-	}
 	startServeWorkers(ctx, rt)
 
-	return listenAndServe(ctx, engine)
+	err = listenAndServe(ctx, engine)
+	if restarting.Load() {
+		return true, nil
+	}
+	return false, err
 }
 
 // cleanupStartupSessions prunes sessions and workspaces that should not show
@@ -106,7 +136,7 @@ func cleanupStartupSessions(ctx context.Context, rt *runtime.Runtime) {
 	}()
 }
 
-func newServeEngine(ctx context.Context, rt *runtime.Runtime) (http.Handler, error) {
+func newServeEngine(ctx context.Context, rt *runtime.Runtime, gateways server.Gateways) (http.Handler, error) {
 	engine, err := server.New(server.Deps{
 		Config:    rt.Config,
 		Sessions:  rt.Sessions,
@@ -134,6 +164,8 @@ func newServeEngine(ctx context.Context, rt *runtime.Runtime) (http.Handler, err
 		Questions:    rt.Questions(),
 		Todos:        rt.Todos(),
 		Personas:     rt.Personas,
+		Settings:     rt.Settings,
+		Gateways:     gateways,
 	})
 	if err != nil {
 		return nil, err
@@ -152,11 +184,15 @@ func startServeWorkers(ctx context.Context, rt *runtime.Runtime) {
 }
 
 func listenAndServe(ctx context.Context, handler http.Handler) error {
+	// Event streams never end on their own; closing them lets shutdown finish.
+	streams, endStreams := context.WithCancel(context.Background())
+	defer endStreams()
 	httpServer := &http.Server{
 		Addr:              fmt.Sprintf("127.0.0.1:%d", servePort),
-		Handler:           handler,
+		Handler:           endStreamsOn(streams, handler),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
+	httpServer.RegisterOnShutdown(endStreams)
 
 	errCh := make(chan error, 1)
 	go func() {
@@ -181,4 +217,16 @@ func listenAndServe(ctx context.Context, handler http.Handler) error {
 		}
 		return nil
 	}
+}
+
+func endStreamsOn(streams context.Context, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/events") {
+			ctx, cancel := context.WithCancel(r.Context())
+			defer cancel()
+			defer context.AfterFunc(streams, cancel)()
+			r = r.WithContext(ctx)
+		}
+		next.ServeHTTP(w, r)
+	})
 }
