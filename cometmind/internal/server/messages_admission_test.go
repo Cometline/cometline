@@ -31,7 +31,7 @@ func TestMessageAdmissionResponses(t *testing.T) {
 	turns := newTestTurns(ctx, db, turn.Deps{Sessions: svc}, func(session.Session, string, session.AgentMode) (Runner, error) {
 		return fakeRunner(func(context.Context, session.AgentTurn, chan<- event.Event) error { return nil }), buildErr
 	})
-	engine, err := New(Deps{Config: &config.Config{}, Sessions: svc, Turns: turns})
+	engine, err := New(Deps{Config: &config.Config{}, Sessions: svc, Turns: turns, Handoffs: &fakeHandoffs{}})
 	if err != nil {
 		t.Fatal(err)
 	}

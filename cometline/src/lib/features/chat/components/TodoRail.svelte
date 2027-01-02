@@ -1,23 +1,14 @@
 <script lang="ts">
 	import { ChevronDown } from '@lucide/svelte';
-	import { parseTodos, type TodoItem } from '#lib/features/chat/parse-ask-user.js';
+	import { latestTool, toolTodos } from '#lib/features/chat/special-tools.js';
 	import { chatStore } from '#lib/stores/chat.svelte.js';
 
 	let { compact = false }: { compact?: boolean } = $props();
 	let open = $state(false);
 
 	let todos = $derived.by(() => {
-		const latest = [...chatStore.items]
-			.reverse()
-			.find(
-				(item) =>
-					item.type === 'tool' &&
-					item.toolName === 'update_todos' &&
-					!item.pending &&
-					!item.error
-			);
-		if (!latest || latest.type !== 'tool') return [] as TodoItem[];
-		return parseTodos(typeof latest.output === 'string' ? latest.output : '');
+		const latest = latestTool(chatStore.items, 'todos');
+		return latest ? toolTodos(latest) : [];
 	});
 
 	let done = $derived(todos.filter((todo) => todo.status === 'completed').length);

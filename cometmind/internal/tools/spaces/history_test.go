@@ -29,7 +29,7 @@ func (f fakeStore) ListSessionsInSpace(_ context.Context, _, personaID string) (
 	out := make([]session.Session, 0)
 	for _, id := range f.order {
 		sess := f.sessions[id]
-		if Persona(sess) == personaID {
+		if sess.Persona() == personaID {
 			out = append(out, sess)
 		}
 	}
@@ -122,7 +122,7 @@ func TestGrepSessionReturnsOffsets(t *testing.T) {
 	}
 }
 
-func TestSearchIncludesTitle(t *testing.T) {
+func TestSearchSpaceToolIncludesTitle(t *testing.T) {
 	store := fakeStore{
 		sessions: map[string]session.Session{
 			"from":   chat("from", "now", "minako"),
@@ -133,12 +133,13 @@ func TestSearchIncludesTitle(t *testing.T) {
 			"review": {row("user", "ship the spec")},
 		},
 	}
-	hits, err := Search(context.Background(), store, "from", "", "ship the spec")
-	if err != nil {
-		t.Fatal(err)
+	tool := SearchSpace{Sessions: store, SessionID: "from"}
+	res, err := tool.Execute(context.Background(), []byte(`{"query":"ship the spec"}`))
+	if err != nil || !res.OK {
+		t.Fatalf("result = %+v err=%v", res, err)
 	}
-	if len(hits) != 1 || hits[0].Title != "review" {
-		t.Fatalf("hits = %+v", hits)
+	if want := `{"hits":[{"session_id":"review","title":"review","excerpt":"ship the spec"}]}`; res.Output != want {
+		t.Fatalf("output = %s", res.Output)
 	}
 }
 

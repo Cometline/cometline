@@ -26,6 +26,9 @@ type RunnerOptions struct {
 	Subagent        bool
 	SubagentMode    tools.SubagentMode
 	AgentMode       session.AgentMode
+	// hosted marks a runner built for the turn service, which can deliver
+	// handoff results.
+	hosted bool
 }
 
 // RunnerFor returns an agent runner wired for a specific session and workspace
@@ -107,7 +110,11 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 				return nil, err
 			}
 		}
-		registry = r.toolRegistryWithJobMeta(workspacePath, skillRegistry, sess.ID, platform, opts.SourceChannelID, agentMode)
+		regOpts := r.toolRegistryOptions(skillRegistry, sess.ID, platform, opts.SourceChannelID, agentMode)
+		if opts.hosted && r.handoffs != nil {
+			regOpts.Handoff = r.handoffs.Ask
+		}
+		registry = tools.NewRegistry(workspacePath, regOpts)
 	}
 
 	runner := &agent.Runner{
@@ -129,7 +136,6 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 			Endpoint:   provider.CompatibilityEndpoint(r.Config, sess.ProviderID),
 			ModelID:    sess.ModelID,
 		},
-		HandoffResults: r.TakeHandoffResults,
 		OnTurnFinished: r.turnReview.TurnFinished,
 	}
 	if !opts.Subagent {
@@ -162,10 +168,6 @@ func skillIndexForMode(reg skills.Registry, mode session.AgentMode) string {
 	return index + reg.UserInvokedIndex()
 }
 
-func (r *Runtime) toolRegistryWithJobMeta(workspacePath string, skillRegistry skills.Registry, sessionID, platform, sourceChannelID string, mode session.AgentMode) *tools.Registry {
-	return tools.NewRegistry(workspacePath, r.toolRegistryOptions(skillRegistry, sessionID, platform, sourceChannelID, mode))
-}
-
 func (r *Runtime) toolRegistryOptions(skillRegistry skills.Registry, sessionID, platform, sourceChannelID string, mode session.AgentMode) tools.RegistryOptions {
 	sub := r.Config.EffectiveSubagentSettings()
 	return tools.RegistryOptions{
@@ -191,7 +193,6 @@ func (r *Runtime) toolRegistryOptions(skillRegistry skills.Registry, sessionID, 
 		MemoryEvents:       r.Events,
 		SessionID:          sessionID,
 		SpaceSessions:      r.Sessions,
-		Handoff:            r.Handoff,
 		JobPlatform:        platform,
 		JobSourceChannelID: sourceChannelID,
 		AgentMode:          mode,

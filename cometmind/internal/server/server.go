@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"sync"
 
 	"github.com/Cometline/cometline/cometmind/internal/acp"
 	"github.com/Cometline/cometline/cometmind/internal/apigen"
@@ -23,7 +22,6 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/skillcurator"
 	"github.com/Cometline/cometline/cometmind/internal/subagent"
-	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
 	"github.com/Cometline/cometline/cometmind/internal/turn"
 	"github.com/Cometline/cometline/cometmind/internal/usage"
 	"github.com/gin-gonic/gin"
@@ -34,26 +32,25 @@ type RetentionResult = retention.Result
 type RetentionRunner func(context.Context) (RetentionResult, error)
 
 type Deps struct {
-	Config             *config.Config
-	Sessions           *session.Service
-	Memory             *memory.Service
-	Events             *event.Hub
-	Jobs               *jobs.Service
-	Inbox              *inbox.Service
-	Usage              *usage.Service
-	Scheduler          *scheduler.Service
-	RunRetention       RetentionRunner
-	RunBackup          BackupRunner
-	SetJobSettings     func(jobs.Settings)
-	Turns              *turn.Service
-	ACPMgr             *acp.SessionManager
-	MCPMgr             *mcppkg.Manager
-	SubagentOrch       *subagent.Orchestrator
-	Curator            *skillcurator.Service
-	Questions          *interact.Gate
-	Todos              *interact.TodoStore
-	BindHandoff        func(spaces.HandoffFunc)
-	BindHandoffResults func(func(string) string)
+	Config         *config.Config
+	Sessions       *session.Service
+	Memory         *memory.Service
+	Events         *event.Hub
+	Jobs           *jobs.Service
+	Inbox          *inbox.Service
+	Usage          *usage.Service
+	Scheduler      *scheduler.Service
+	RunRetention   RetentionRunner
+	RunBackup      BackupRunner
+	SetJobSettings func(jobs.Settings)
+	Turns          *turn.Service
+	Handoffs       Handoffs
+	ACPMgr         *acp.SessionManager
+	MCPMgr         *mcppkg.Manager
+	SubagentOrch   *subagent.Orchestrator
+	Curator        *skillcurator.Service
+	Questions      *interact.Gate
+	Todos          *interact.TodoStore
 }
 
 type App struct {
@@ -69,16 +66,13 @@ type App struct {
 	runBackup      BackupRunner
 	setJobSettings func(jobs.Settings)
 	turns          *turn.Service
+	handoffs       Handoffs
 	acpMgr         *acp.SessionManager
 	mcpMgr         *mcppkg.Manager
 	subagentOrch   *subagent.Orchestrator
 	curator        *skillcurator.Service
 	questions      *interact.Gate
 	todos          *interact.TodoStore
-	handoffs       sync.Mutex
-	handoffInbox   map[string][]handoffResult
-	handoffRuns    map[string][]*pendingHandoff
-	handoffChats   map[string]string
 }
 
 func New(deps Deps) (*gin.Engine, error) {
@@ -90,6 +84,9 @@ func New(deps Deps) (*gin.Engine, error) {
 	}
 	if deps.Turns == nil {
 		return nil, fmt.Errorf("turn service is required")
+	}
+	if deps.Handoffs == nil {
+		return nil, fmt.Errorf("handoff service is required")
 	}
 
 	app := &App{
@@ -105,18 +102,13 @@ func New(deps Deps) (*gin.Engine, error) {
 		runBackup:      deps.RunBackup,
 		setJobSettings: deps.SetJobSettings,
 		turns:          deps.Turns,
+		handoffs:       deps.Handoffs,
 		acpMgr:         deps.ACPMgr,
 		mcpMgr:         deps.MCPMgr,
 		subagentOrch:   deps.SubagentOrch,
 		curator:        deps.Curator,
 		questions:      deps.Questions,
 		todos:          deps.Todos,
-	}
-	if deps.BindHandoff != nil {
-		deps.BindHandoff(app.Handoff)
-	}
-	if deps.BindHandoffResults != nil {
-		deps.BindHandoffResults(app.handoffResultBlock)
 	}
 	if deps.Memory != nil && deps.Events != nil {
 		deps.Memory.SetCompactionCompletedNotifier(func(result memory.CompactionResult) {

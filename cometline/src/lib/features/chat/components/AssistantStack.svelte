@@ -8,15 +8,8 @@
 	import TimelineEntryRow from '#lib/features/chat/components/TimelineEntryRow.svelte';
 	import { setReactiveChatTurnContext } from '#lib/features/chat/chat-turn-context.js';
 	import { assistantThinkingWait } from '#lib/features/chat/thread-format.js';
-	import {
-		buildAssistantTimeline,
-		pinnedJobProposalsForAssistant,
-		shouldGroupAssistantTimeline
-	} from '#lib/features/chat/thinking-attribution.js';
-	import { handoffRepliesForAssistant } from '#lib/features/chat/parse-handoff-reply.js';
-	import { timelineEntryKey } from '#lib/features/chat/thread-view-helpers.js';
+	import type { AssistantLayout } from '#lib/features/chat/thread-layout.js';
 	import type { AssistantStackContext } from '#lib/features/chat/assistant-stack-props.js';
-	import type { ChatItem } from '#lib/stores/chat.svelte.js';
 	import ImageLightbox from '#lib/features/chat/components/ImageLightbox.svelte';
 	import SelectionAddToChat from '#lib/components/SelectionAddToChat.svelte';
 	import { assistantResponseSource } from '#lib/features/chat/assistant-response-context.js';
@@ -25,73 +18,54 @@
 
 	import InlineArtifact from './InlineArtifact.svelte';
 
-	type AssistantItem = Extract<ChatItem, { type: 'assistant' }>;
-
 	let {
-		item,
+		layout,
 		context,
-		showActivitySpinner,
 		deferMarkdown = false
 	}: {
-		item: AssistantItem;
+		layout: AssistantLayout;
 		context: AssistantStackContext;
-		showActivitySpinner: boolean;
 		deferMarkdown?: boolean;
 	} = $props();
 
 	let lightbox = $state<{ src: string; alt: string } | null>(null);
 
+	const item = $derived(layout.item);
+	const streaming = $derived(layout.streaming);
+	const handoffs = $derived(layout.handoffs);
+	const thinkingWait = $derived(assistantThinkingWait(item, context.now));
+	const responseSource = $derived(assistantResponseSource(context.sessionId, layout.ordinal));
+
 	const selection = createAssistantStackSelection({
-		getItemId: () => item.id,
-		getStreamingAssistantId: () => context.streamingAssistantId,
-		getSessionId: () => context.sessionId,
-		getThreadItems: () => context.threadItems
+		getOrdinal: () => layout.ordinal,
+		getStreaming: () => streaming,
+		getSessionId: () => context.sessionId
 	});
 
 	setReactiveChatTurnContext(() => context);
-
-	const timeline = $derived(
-		buildAssistantTimeline(item.id, context.threadItems, context.thinkingForAssistant)
-	);
-	const grouped = $derived(shouldGroupAssistantTimeline(item, timeline));
-	const artifacts = $derived(context.thinkingForAssistant.map.get(item.id)?.artifacts ?? []);
-	const pinnedTools = $derived(pinnedJobProposalsForAssistant(item.id, context.threadItems));
-	const handoffReplies = $derived(handoffRepliesForAssistant(context.threadItems, item.id));
-	const maxVisible = $derived(
-		item.id === context.streamingAssistantId && context.sessionStreaming ? 3 : 0
-	);
-	const cycling = $derived(item.id === context.streamingAssistantId && context.sessionStreaming);
-	const thinkingWait = $derived(assistantThinkingWait(item, context.now));
-	const showThinkingSpinner = $derived(
-		!item.text.trim() &&
-			!item.images?.length &&
-			!(item.id === context.streamingAssistantId && context.sessionStreaming)
-	);
-	const responseSource = $derived(
-		assistantResponseSource(context.sessionId, item.id, context.threadItems)
-	);
 </script>
 
 <div class="assistant-stack" data-assistant-response-source={responseSource ?? undefined}>
-	{#if grouped}
+	{#if layout.grouped}
 		<AssistantActivityGroup
-			assistant={item}
 			assistantId={item.id}
-			{timeline}
-			parentExpanded={context.fold.activityGroupExpanded(item.id, item)}
-			onToggleParent={() => context.fold.toggleActivityGroup(item.id, item)}
-			{timelineEntryKey}
-			{showThinkingSpinner}
-			maxVisibleReasoning={maxVisible}
-			{cycling}
+			timeline={layout.timeline}
+			parentExpanded={context.fold.activityGroupExpanded(
+				item.id,
+				layout.groupExpandedByDefault
+			)}
+			onToggleParent={() =>
+				context.fold.toggleActivityGroup(item.id, layout.groupExpandedByDefault)}
+			showThinkingSpinner={layout.showThinkingSpinner}
+			maxVisibleReasoning={streaming ? 3 : 0}
+			cycling={streaming}
 		/>
 	{:else}
-		{#each timeline as entry (timelineEntryKey(entry))}
+		{#each layout.timeline as entry (entry.key)}
 			<TimelineEntryRow
 				{entry}
-				assistant={item}
 				assistantId={item.id}
-				{showThinkingSpinner}
+				showThinkingSpinner={layout.showThinkingSpinner}
 			/>
 		{/each}
 	{/if}
@@ -103,7 +77,7 @@
 			onOpenImage={(image) => (lightbox = image)}
 		/>
 	{/if}
-	{#if item.text.trim()}
+	{#if layout.hasText}
 		<div
 			use:selection.selectableResponse
 			class="bubble assistant-bubble"
@@ -112,17 +86,13 @@
 			role="article"
 			aria-label="Assistant response"
 		>
-			<AssistantMarkdown
-				source={item.text}
-				streaming={item.id === context.streamingAssistantId}
-				deferred={deferMarkdown}
-			/>
+			<AssistantMarkdown source={item.text} {streaming} deferred={deferMarkdown} />
 		</div>
 	{/if}
-	{#each artifacts as artifact (artifact.id)}
+	{#each layout.artifacts as artifact (artifact.id)}
 		<InlineArtifact title={artifact.title} html={artifact.html} />
 	{/each}
-	{#each pinnedTools as jobTool (jobTool.id)}
+	{#each layout.pinned as jobTool (jobTool.id)}
 		<ToolFoldPanel
 			item={jobTool}
 			label={context.toolFoldLabel(jobTool)}
@@ -133,8 +103,8 @@
 			onStartJob={context.onStartJob}
 		/>
 	{/each}
-	{#if item.text.trim() && item.id !== context.streamingAssistantId}
-		<div class="message-actions m-1" class:has-handoff={handoffReplies.length > 0}>
+	{#if layout.hasText && !streaming}
+		<div class="message-actions m-1" class:has-handoff={handoffs.length > 0}>
 			<button
 				type="button"
 				class="message-action m-1"
@@ -151,22 +121,22 @@
 					<span>Copy</span>
 				{/if}
 			</button>
-			{#if handoffReplies.length}
+			{#if handoffs.length}
 				<div class="handoff-replies">
-					{#each handoffReplies as reply (reply.id)}
-						<HandoffReplyCard handoff={reply} />
+					{#each handoffs as chip (chip.reply.id)}
+						<HandoffReplyCard handoff={chip.reply} />
 					{/each}
 				</div>
 			{/if}
 		</div>
-	{:else if handoffReplies.length}
+	{:else if handoffs.length}
 		<div class="handoff-replies alone">
-			{#each handoffReplies as reply (reply.id)}
-				<HandoffReplyCard handoff={reply} />
+			{#each handoffs as chip (chip.reply.id)}
+				<HandoffReplyCard handoff={chip.reply} />
 			{/each}
 		</div>
 	{/if}
-	{#if showActivitySpinner}
+	{#if streaming}
 		<AssistantThinkingWait
 			label={thinkingWait.label}
 			detail={thinkingWait.detail}

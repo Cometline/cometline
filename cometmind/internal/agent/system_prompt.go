@@ -30,6 +30,9 @@ func (r *Runner) buildSystemPrompt(s *turnState, contextSummary string, maxToken
 		parts = append(parts, block)
 	}
 	if block := FormatPeoplePrompt(s); block != "" {
+		if r.Registry != nil && !r.Registry.Has("handoff_space") {
+			block = strings.Replace(block, "search_space, read_space_session, and handoff_space", "search_space and read_space_session", 1)
+		}
 		parts = append(parts, block)
 	}
 	if block := FormatAgentModePrompt(r.AgentMode); block != "" {

@@ -2,7 +2,8 @@
 import { render } from '@testing-library/svelte';
 import { expect, it } from 'vitest';
 import { mockChatTurnContext } from '../chat-turn-context.test-helper';
-import { buildThinkingAttribution, type ToolChatItem } from '../thinking-attribution';
+import { assistantLayout } from '../chat-items.test-helper';
+import type { ToolChatItem } from '../special-tools';
 import AssistantStack from './AssistantStack.svelte';
 
 it('mounts one preview per completed call below the response, outside the activity fold', async () => {
@@ -23,26 +24,22 @@ it('mounts one preview per completed call below the response, outside the activi
 		input,
 		pending: true
 	};
-	function context(...calls: ToolChatItem[]) {
-		const threadItems = [item, read, ...calls];
-		return mockChatTurnContext({
-			threadItems,
-			thinkingForAssistant: buildThinkingAttribution(threadItems)
-		});
+	function layout(...calls: ToolChatItem[]) {
+		return assistantLayout([item, read, ...calls]);
 	}
 	const { container, rerender } = render(AssistantStack, {
-		props: { item, context: context(call), showActivitySpinner: false }
+		props: { layout: layout(call), context: mockChatTurnContext() }
 	});
 	expect(container.querySelector('iframe')).toBeNull();
 	const ready = { ...call, pending: false, output: 'Preview ready' };
-	await rerender({ context: context(ready) });
+	await rerender({ layout: layout(ready) });
 	const frame = container.querySelector('iframe');
 	expect(frame?.title).toBe(input.title);
 	expect(frame?.srcdoc).toContain(input.html);
 	expect(container.querySelector('.assistant-bubble + dialog iframe')).toBe(frame);
 	expect(container.querySelector('.activity-group iframe')).toBeNull();
 	await rerender({
-		context: context(ready, { ...ready, id: 'replay' }, { ...ready, id: 't2', toolId: 'call2' })
+		layout: layout(ready, { ...ready, id: 'replay' }, { ...ready, id: 't2', toolId: 'call2' })
 	});
 	expect(container.querySelectorAll('iframe')).toHaveLength(2);
 	expect(container.querySelector('iframe')).toBe(frame);

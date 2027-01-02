@@ -44,6 +44,22 @@ linters:
           deny:
             - pkg: github.com/Cometline/cometline/cometmind/internal/server
               desc: the turn lifecycle sits below the HTTP server
+        handoff-below-server:
+          files:
+            - "**/cometmind/internal/handoff/**"
+          deny:
+            - pkg: github.com/Cometline/cometline/cometmind/internal/server
+              desc: persona handoff sits below the HTTP server
+            - pkg: github.com/Cometline/cometline/cometmind/internal/tools
+              desc: the tool adapts to persona handoff, never the reverse
+        no-space-tools-in-hosts:
+          files:
+            - "**/cometmind/internal/server/**"
+            - "**/cometmind/internal/runtime/**"
+            - "**/cometmind/cmd/**"
+          deny:
+            - pkg: github.com/Cometline/cometline/cometmind/internal/tools/spaces
+              desc: use internal/handoff or internal/session instead of the space tool family
     errcheck:
       exclude-functions:
         # Deferred Rollback after a successful Commit returns sql.ErrTxDone by design.

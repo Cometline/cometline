@@ -38,6 +38,7 @@ internal/
     mcp_handlers.go    MCP status, tools, reconnect, OAuth start
   runtime/           shared composition root (config · DB · services · runner factory)
   turn/              turn lifecycle: lease, input, events, errors, per-session queue
+  handoff/           persona handoffs: targets, hop limit, result delivery
   agent/runner.go    core agent loop (multi-step tool iteration, default 100 steps)
   agent/request.go   builds cometsdk.Request from session history + memory + skills
   agent/contextwindow.go context budget and transcript compaction helpers

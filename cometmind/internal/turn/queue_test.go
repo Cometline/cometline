@@ -8,7 +8,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/event"
 	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/session"
@@ -19,11 +18,18 @@ func TestFinishedTurnDrainsQueueInOrder(t *testing.T) {
 	f := newFixture(t)
 	var mu sync.Mutex
 	var runs []string
-	f.setRunner(func(ctx context.Context, _ session.AgentTurn, _ chan<- event.Event) error {
+	f.setRunner(func(ctx context.Context, in session.AgentTurn, _ chan<- event.Event) error {
 		items := f.transcript()
 		last := items[len(items)-1]
-		if nudge := agent.HandoffResultFromContext(ctx); nudge != "" {
-			last += " +" + nudge
+		if in.OpensWithSteer {
+			if !f.svc.HasQueued(in.ID) {
+				t.Error("opening nudge is not reported as queued")
+			}
+			got, _ := f.svc.Take(ctx, in.ID)
+			if !got.Applied || got.Event.Kind != "" {
+				t.Errorf("opening Take() = %+v", got)
+			}
+			last += " +" + got.Nudge
 		}
 		mu.Lock()
 		runs = append(runs, last)
@@ -123,7 +129,7 @@ func TestTakeDuringTurn(t *testing.T) {
 		t.Fatalf("waiters got %v", taken)
 	}
 	got, _ = f.svc.Take(t.Context(), f.sess.ID)
-	if got.HandoffNudge != "n" || got.Event.Handoff == nil || got.Event.Handoff.HandoffID != "h1" {
+	if got.Nudge != "n" || got.Event.Handoff == nil || got.Event.Handoff.HandoffID != "h1" {
 		t.Fatalf("notice Take() = %+v", got)
 	}
 	if got, _ = f.svc.Take(t.Context(), f.sess.ID); got.Applied {
@@ -147,6 +153,18 @@ func TestNoticeStartsFollowUpWithCarriedContext(t *testing.T) {
 	assertEqual(t, "carried", <-got, any("carried"))
 	f.waitIdle()
 	assertEqual(t, "kind", f.built()[0].Kind, Delegated)
+}
+
+func TestUntakenOpeningNudgeEndsWithItsTurn(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.svc.Notify(f.sess.ID, Notice{Marker: "m", Nudge: "n"})
+	eventually(t, "follow-up", func() bool { return len(f.built()) == 1 })
+	f.waitIdle()
+	if f.svc.HasQueued(f.sess.ID) {
+		t.Fatal("untaken nudge outlived its turn")
+	}
+	assertEqual(t, "runs", len(f.built()), 1)
 }
 
 func TestFailedFollowUpKeepsQueue(t *testing.T) {

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Cometline/cometline/cometmind/internal/agent"
+	"github.com/Cometline/cometline/cometmind/internal/handoff"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
 	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/tools"
@@ -30,6 +31,20 @@ func (r *Runtime) StartTurns(ctx context.Context) *turn.Service {
 	return r.turns
 }
 
+// EnableHandoffs creates the persona handoff service and offers handoff_space
+// to the turns this runtime hosts. Only serve enables it. Call it before
+// starting workers or serving requests.
+func (r *Runtime) EnableHandoffs(ctx context.Context) *handoff.Service {
+	if r.handoffs == nil {
+		r.handoffs = handoff.New(handoff.Deps{
+			Sessions:   r.Sessions,
+			Turns:      r.StartTurns(ctx),
+			Supervisor: r.workers,
+		})
+	}
+	return r.handoffs
+}
+
 func (r *Runtime) turnRunner(spec turn.RunnerSpec) (agent.TurnExecutor, error) {
 	var (
 		runner *agent.Runner
@@ -40,7 +55,7 @@ func (r *Runtime) turnRunner(spec turn.RunnerSpec) (agent.TurnExecutor, error) {
 		registry := tools.NewInboxProcessRegistry(spec.WorkspacePath, opts)
 		runner, err = r.RunnerForInbox(spec.Session, spec.WorkspacePath, registry, spec.MaxSteps)
 	} else {
-		runner, err = r.runnerFor(spec.Session, spec.WorkspacePath, RunnerOptions{MaxSteps: spec.MaxSteps, AgentMode: spec.Mode})
+		runner, err = r.runnerFor(spec.Session, spec.WorkspacePath, RunnerOptions{MaxSteps: spec.MaxSteps, AgentMode: spec.Mode, hosted: true})
 		if err == nil {
 			runner.ConsumeSteer = r.turns.Take
 			runner.HasSteer = r.turns.HasQueued
