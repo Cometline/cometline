@@ -8,7 +8,10 @@ export type SubagentChatItem = Extract<ChatItem, { type: 'subagent' }>;
 export type AssistantItem = Extract<ChatItem, { type: 'assistant' }>;
 export type ErrorChatItem = Extract<ChatItem, { type: 'error' }>;
 
+type InlinePreview = { id: string; title: string; html: string };
+
 export type ThinkingBlock = {
+	artifacts?: InlinePreview[];
 	reasoning?: { text: string; pending?: boolean };
 	tools: ToolChatItem[];
 	subagents: SubagentChatItem[];
@@ -35,6 +38,21 @@ export type ThinkingAttribution = {
 	memoryIdsInBuffer: Set<string>;
 	errorIdsInBuffer: Set<string>;
 };
+
+function inlinePreview(tool: ToolChatItem): InlinePreview | undefined {
+	if (
+		tool.toolName !== 'render_artifact' ||
+		tool.pending ||
+		tool.error ||
+		tool.output !== 'Preview ready'
+	)
+		return;
+	const { input } = tool;
+	if (!input || typeof input !== 'object' || !('title' in input) || !('html' in input)) return;
+	const { title, html } = input;
+	if (typeof title !== 'string' || typeof html !== 'string') return;
+	return { id: tool.toolId || tool.id, title, html };
+}
 
 export function isPinnedJobProposalTool(item: ToolChatItem): boolean {
 	return item.toolName === 'propose_job' && !item.pending && !item.error;
@@ -160,7 +178,13 @@ export function buildThinkingAttribution(items: readonly ChatItem[]): ThinkingAt
 			}
 			const block = map.get(currentAssistantId);
 			if (block) {
-				block.tools.push(item);
+				const preview = inlinePreview(item);
+				if (preview) {
+					const artifacts = (block.artifacts ??= []);
+					if (!artifacts.some(({ id }) => id === preview.id)) artifacts.push(preview);
+				} else {
+					block.tools.push(item);
+				}
 				toolIdsInBuffer.add(item.id);
 			}
 		} else if (item.type === 'subagent' && currentAssistantId) {

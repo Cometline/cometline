@@ -141,4 +141,4 @@ const electronAPI: ElectronAPI = {
 	appendComposerHistory: (entry) => invoke('appendComposerHistory', entry)
 };
 
-contextBridge.exposeInMainWorld('electronAPI', electronAPI);
+if (process.isMainFrame) contextBridge.exposeInMainWorld('electronAPI', electronAPI);

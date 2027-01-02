@@ -27,7 +27,10 @@ export function hasVisibleThinkingBlock(
 	threadItems: readonly ChatItem[],
 	thinkingForAssistant: ThinkingAttribution
 ) {
-	return buildAssistantTimeline(itemId, threadItems, thinkingForAssistant).length > 0;
+	return Boolean(
+		thinkingForAssistant.map.get(itemId)?.artifacts?.length ||
+		buildAssistantTimeline(itemId, threadItems, thinkingForAssistant).length
+	);
 }
 
 export function qualifiesAsFirstAssistantItem(
