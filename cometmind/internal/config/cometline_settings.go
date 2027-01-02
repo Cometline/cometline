@@ -10,7 +10,7 @@ import (
 )
 
 func loadCometlineSettingsJSON(path string) (*Config, error) {
-	data, err := os.ReadFile(path)
+	data, err := paths.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +43,7 @@ func desktopStampedPrompt(path string, data []byte) bool {
 	if has(data, "app", "appearance", "shortcuts") {
 		return true
 	}
-	desktop, err := os.ReadFile(filepath.Join(filepath.Dir(path), "cometline-desktop.json"))
+	desktop, err := paths.ReadFile(filepath.Join(filepath.Dir(path), "cometline-desktop.json"))
 	return err == nil && has(desktop, "systemPromptPath", "systemPromptPaths")
 }
 
@@ -100,7 +100,7 @@ func SavedLogLevel() string {
 	if err != nil {
 		return ""
 	}
-	data, err := os.ReadFile(path)
+	data, err := paths.ReadFile(path)
 	if err != nil {
 		return ""
 	}

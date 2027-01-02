@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 )
 
 // defaultsJSON is the document a fresh runtime starts with. The renderer's
@@ -31,7 +33,7 @@ func Defaults() Doc {
 type FileStore struct{ Path string }
 
 func (f FileStore) Load() (Doc, error) {
-	raw, err := os.ReadFile(f.Path)
+	raw, err := paths.ReadFile(f.Path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return Doc{}, nil
 	}

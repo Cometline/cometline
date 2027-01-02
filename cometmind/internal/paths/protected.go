@@ -1,7 +1,6 @@
 package paths
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,24 +26,42 @@ func ProtectedPersonaPaths() ([]string, error) {
 }
 
 // IsProtectedPersonaPath reports whether abs is inside a protected path.
-// Comparison ignores case because common desktop filesystems do.
+// Comparison ignores case because common desktop filesystems do, and also
+// uses file identity to catch aliases.
 func IsProtectedPersonaPath(abs string) bool {
 	protected, err := ProtectedPersonaPaths()
 	if err != nil {
 		return false
 	}
-	abs = strings.ToLower(filepath.Clean(abs))
 	for _, p := range protected {
-		dir := filepath.Dir(p)
-		if resolved, err := filepath.EvalSymlinks(dir); err == nil {
-			dir = resolved
-		}
-		p = strings.ToLower(filepath.Join(dir, filepath.Base(p)))
-		if abs == p || strings.HasPrefix(abs, p+string(filepath.Separator)) {
+		if insideFold(p, abs) || sameOrInside(p, abs) {
 			return true
 		}
 	}
 	return false
+}
+
+// sameOrInside reports whether abs, or an ancestor of it, is root.
+func sameOrInside(root, abs string) bool {
+	info, err := os.Stat(root)
+	if err != nil {
+		return false
+	}
+	target, err := filepath.Abs(abs)
+	if err != nil {
+		return false
+	}
+	if resolved, err := filepath.EvalSymlinks(target); err == nil {
+		target = resolved
+	}
+	for p := target; ; p = filepath.Dir(p) {
+		if st, err := os.Stat(p); err == nil && os.SameFile(st, info) {
+			return true
+		}
+		if !info.IsDir() || p == filepath.Dir(p) {
+			return false
+		}
+	}
 }
 
 // PrivateDirName holds credentials of the local API inside the data dir.
@@ -74,8 +91,7 @@ func InPrivateDir(abs string) bool {
 	if dir == "" {
 		return false
 	}
-	info, err := os.Stat(dir)
-	if err != nil {
+	if _, err := os.Stat(dir); err != nil {
 		return insideFold(dir, abs)
 	}
 	if insideFold(dir, abs) {
@@ -88,22 +104,10 @@ func InPrivateDir(abs string) bool {
 	if resolved, err := filepath.EvalSymlinks(target); err == nil {
 		target = resolved
 	}
-	if st, err := os.Stat(target); err == nil && st.Mode().IsRegular() {
-		entries, _ := os.ReadDir(dir)
-		for _, e := range entries {
-			if private, err := e.Info(); err == nil && os.SameFile(st, private) {
-				return true
-			}
-		}
+	if st, err := os.Stat(target); err == nil && isPrivateFile(dir, st) {
+		return true
 	}
-	for p := target; ; p = filepath.Dir(p) {
-		if st, err := os.Stat(p); err == nil && os.SameFile(st, info) {
-			return true
-		}
-		if p == filepath.Dir(p) {
-			return false
-		}
-	}
+	return sameOrInside(dir, target)
 }
 
 // HasPrivateDir reports whether a private directory exists.
@@ -114,14 +118,6 @@ func HasPrivateDir() bool {
 	}
 	_, err := os.Stat(dir)
 	return err == nil
-}
-
-// ReadFile is os.ReadFile for paths an agent or client may influence.
-func ReadFile(path string) ([]byte, error) {
-	if InPrivateDir(path) {
-		return nil, fmt.Errorf("%s: path is private", path)
-	}
-	return os.ReadFile(path)
 }
 
 // privateDirPath is PrivateDir without creating the data directory.

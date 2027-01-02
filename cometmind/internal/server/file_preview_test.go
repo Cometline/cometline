@@ -81,3 +81,33 @@ func TestWorkspaceFilesHideClientToken(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkspaceFilesRefuseProtectedWrites(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("COMETMIND_DATA_DIR", dir)
+	if err := os.Mkdir(filepath.Join(dir, "personas"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"cometline-desktop.json", "cometmind.db", "personas/SOUL.md"} {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte("keep"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := writeWorkspaceFileContent(dir, name, "changed"); err == nil {
+			t.Errorf("wrote %s", name)
+		}
+		if got, _ := os.ReadFile(p); string(got) != "keep" {
+			t.Errorf("%s = %q", name, got)
+		}
+	}
+	p := filepath.Join(dir, "note.txt")
+	if err := os.WriteFile(p, []byte("longer text"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeWorkspaceFileContent(dir, "note.txt", "short"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(p); string(got) != "short" {
+		t.Errorf("note = %q", got)
+	}
+}

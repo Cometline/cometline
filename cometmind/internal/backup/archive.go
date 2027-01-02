@@ -158,16 +158,10 @@ func writeArchive(dataDir, dbSnapshot string, out io.Writer) error {
 			}
 			return nil
 		}
-		// WalkDir uses lstat and can discover a symlink even when its target no
-		// longer exists. The archiver follows symlinks when adding files, so skip
-		// only dangling links instead of failing the entire backup.
-		if d.Type()&os.ModeSymlink != 0 {
-			if _, err := os.Stat(path); err != nil {
-				if errors.Is(err, os.ErrNotExist) {
-					return nil
-				}
-				return err
-			}
+		// Following a link could pull in files from anywhere, including
+		// the private directory.
+		if !d.Type().IsRegular() {
+			return nil
 		}
 		rel, err := filepath.Rel(dataDir, path)
 		if err != nil {
@@ -221,12 +215,17 @@ func pathWithin(path, root string) bool {
 }
 
 func addFileToZip(zw *zip.Writer, srcPath, entryName string) error {
-	info, err := os.Stat(srcPath)
+	src, err := paths.OpenNoFollow(srcPath)
+	if errors.Is(err, paths.ErrPrivate) || errors.Is(err, paths.ErrNotRegular) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	if info.IsDir() {
-		return nil
+	defer src.Close()
+	info, err := src.Stat()
+	if err != nil {
+		return err
 	}
 	hdr, err := zip.FileInfoHeader(info)
 	if err != nil {
@@ -238,11 +237,6 @@ func addFileToZip(zw *zip.Writer, srcPath, entryName string) error {
 	if err != nil {
 		return err
 	}
-	src, err := os.Open(srcPath)
-	if err != nil {
-		return err
-	}
-	defer src.Close()
 	_, err = io.Copy(w, src)
 	return err
 }

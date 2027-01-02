@@ -13,6 +13,8 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/Cometline/cometline/cometmind/internal/paths"
+
 	"github.com/Cometline/cometline/cometmind/internal/logging"
 	"go.uber.org/zap"
 )
@@ -120,7 +122,7 @@ type legacyDoc struct {
 
 func readLegacyDoc(path string) (legacyDoc, error) {
 	var doc legacyDoc
-	raw, err := os.ReadFile(path)
+	raw, err := paths.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return doc, nil
 	}
@@ -160,10 +162,10 @@ func readLegacyFile(path string) (data []byte, ok bool, err error) {
 	if err != nil {
 		return nil, false, err
 	}
-	if !info.Mode().IsRegular() {
+	if !info.Mode().IsRegular() || paths.InPrivateDir(path) {
 		return nil, false, nil
 	}
-	data, err = os.ReadFile(path)
+	data, err = paths.ReadFile(path)
 	if err != nil {
 		return nil, false, err
 	}
@@ -363,7 +365,7 @@ func (l *legacyImport) readReview(src LegacySource, id string) error {
 		if err != nil {
 			return err
 		}
-		soul, err := os.ReadFile(filepath.Join(historyDir, entry.Name()))
+		soul, err := paths.ReadFileNoFollow(filepath.Join(historyDir, entry.Name()))
 		if err != nil {
 			return err
 		}

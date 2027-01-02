@@ -57,7 +57,7 @@ has a working roster.
 - `save_persona` calls the service directly. Every installed persona has it in its main chats. A persona can create others and edit itself or another persona. Only Orb edits Orb. The tool cannot delete personas, and Orb cannot be deleted at all.
 - Before `save_persona` replaces a SOUL, the previous text goes to SOUL history in the same transaction. Users restore earlier versions in Settings → Personas.
 - SOUL proposals are retired. A proposal that was still pending is kept in history, marked as proposed.
-- File tools and sandboxed commands cannot write `cometmind.db` and its journal files, `cometline-desktop.json`, or the old `personas/` directory.
+- File tools, the workspace file API, and sandboxed commands cannot write `cometmind.db` and its journal files, `cometline-desktop.json`, or the old `personas/` directory.
 - Backups include personas because they include the database.
 - The TypeScript roster (`cometline/src/lib/personas/roster.ts`) only indexes what CometMind served. Its placeholder for the time before the first answer and its face vocabulary are checked against `cometmind/internal/persona/testdata/`.
 
@@ -91,7 +91,7 @@ Where the token comes from:
 - `cometmind serve --client-token-stdin` reads a token of your choice from stdin and keeps it in memory only.
 - In a browser, paste the token into the setup wizard or Settings → App, or open the app with `#token=<token>`. The tab keeps it in `sessionStorage`.
 
-Agent file tools, the workspace file API, and the `run_command` guard on macOS and Linux refuse to read `.private`. On macOS, `git` and `rg` helpers also run under that guard while the directory exists.
+Agent file tools, every file the runtime reads on its own (through `paths.Open`), and the `run_command` guard on macOS and Linux refuse to read `.private`. Skill exports, backups, and media do not follow symlinks. On macOS, `git` and `rg` helpers also run under that guard while the directory exists.
 
 Limits:
 

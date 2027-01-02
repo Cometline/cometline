@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cometline/cometline/cometmind/internal/paths"
+
 	"github.com/gofrs/flock"
 	"golang.org/x/oauth2"
 )
@@ -51,7 +53,7 @@ func LoadOAuthToken(serverID string) (*oauth2.Token, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := os.ReadFile(path)
+	raw, err := paths.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}

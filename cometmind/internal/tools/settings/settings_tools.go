@@ -156,7 +156,7 @@ func readSettingsDoc() (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(settingsPath)
+	data, err := paths.ReadFile(settingsPath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, fmt.Errorf("settings file does not exist at %s", settingsPath)

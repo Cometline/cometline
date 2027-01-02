@@ -232,7 +232,7 @@ func ReadReloadResult(mode string) (ReloadResult, error) {
 	if err != nil {
 		return ReloadResult{}, err
 	}
-	data, err := os.ReadFile(path)
+	data, err := paths.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return ReloadResult{}, nil
@@ -378,7 +378,7 @@ func ReadState(mode string) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	data, err := os.ReadFile(metaPath)
+	data, err := paths.ReadFile(metaPath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return State{}, nil

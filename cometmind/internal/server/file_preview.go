@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Cometline/cometline/cometmind/internal/paths"
+
 	"github.com/Cometline/cometline/cometmind/internal/tools/sandbox"
 )
 
@@ -46,7 +48,7 @@ func readWorkspaceFilePreview(workspacePath, relativePath string) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("file not found")
 	}
-	if info.IsDir() {
+	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("not a file")
 	}
 
@@ -55,7 +57,7 @@ func readWorkspaceFilePreview(workspacePath, relativePath string) (any, error) {
 		if info.Size() > maxWorkspaceImagePreviewBytes {
 			return nil, fmt.Errorf("file exceeds %d KB preview limit", maxWorkspaceImagePreviewBytes/1024)
 		}
-		data, err := os.ReadFile(abs)
+		data, err := paths.ReadFile(abs)
 		if err != nil {
 			return nil, fmt.Errorf("cannot read file")
 		}
@@ -70,7 +72,7 @@ func readWorkspaceFilePreview(workspacePath, relativePath string) (any, error) {
 		return nil, fmt.Errorf("file exceeds %d KB preview limit", maxMessageFileBytes/1024)
 	}
 
-	data, err := os.ReadFile(abs)
+	data, err := paths.ReadFile(abs)
 	if err != nil {
 		return nil, fmt.Errorf("cannot read file as text")
 	}
@@ -96,11 +98,14 @@ func writeWorkspaceFileContent(workspacePath, relativePath, content string) erro
 		return err
 	}
 
+	if paths.IsProtectedPersonaPath(abs) || paths.IsPrivatePath(abs) {
+		return fmt.Errorf("path is protected and cannot be written")
+	}
 	info, err := os.Stat(abs)
 	if err != nil {
 		return fmt.Errorf("file not found")
 	}
-	if info.IsDir() {
+	if !info.Mode().IsRegular() {
 		return fmt.Errorf("not a file")
 	}
 
@@ -116,11 +121,7 @@ func writeWorkspaceFileContent(workspacePath, relativePath, content string) erro
 		return fmt.Errorf("binary file cannot be previewed")
 	}
 
-	mode := info.Mode().Perm()
-	if mode == 0 {
-		mode = 0o644
-	}
-	if err := os.WriteFile(abs, data, mode); err != nil {
+	if err := paths.Overwrite(abs, info, data); err != nil {
 		return fmt.Errorf("cannot write file")
 	}
 

@@ -155,7 +155,7 @@ func RegisterFileLimited(sessionID, absPath, alt string, maxBytes int) (Ref, err
 	if absPath == "" {
 		return Ref{}, fmt.Errorf("path is required")
 	}
-	data, err := os.ReadFile(absPath)
+	data, err := paths.ReadFile(absPath)
 	if err != nil {
 		return Ref{}, err
 	}
@@ -188,7 +188,7 @@ func CopyFile(sessionID, absPath, mediaType, alt string) (Ref, error) {
 	}
 	mediaType = strings.ToLower(strings.TrimSpace(mediaType))
 	if mediaType == "" {
-		data, readErr := os.ReadFile(absPath)
+		data, readErr := paths.ReadFileNoFollow(absPath)
 		if readErr != nil {
 			return Ref{}, readErr
 		}
@@ -210,7 +210,7 @@ func CopyFile(sessionID, absPath, mediaType, alt string) (Ref, error) {
 	if err != nil {
 		return Ref{}, err
 	}
-	src, err := os.Open(absPath)
+	src, err := paths.OpenNoFollow(absPath)
 	if err != nil {
 		return Ref{}, err
 	}
@@ -263,7 +263,7 @@ func Open(sessionID, mediaID string) (*os.File, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	file, err := os.Open(path)
+	file, err := paths.OpenNoFollow(path)
 	if err != nil {
 		return nil, "", err
 	}
@@ -340,7 +340,7 @@ func ListSessionFiles(sessionID string) ([]FileInfo, error) {
 	}
 	out := make([]FileInfo, 0, len(entries))
 	for _, entry := range entries {
-		if entry.IsDir() {
+		if !entry.Type().IsRegular() {
 			continue
 		}
 		name := entry.Name()
@@ -402,7 +402,7 @@ func locate(sessionID, mediaID string) (path string, mediaType string, err error
 	}
 	prefix := mediaID + "."
 	for _, e := range entries {
-		if e.IsDir() {
+		if !e.Type().IsRegular() {
 			continue
 		}
 		name := e.Name()

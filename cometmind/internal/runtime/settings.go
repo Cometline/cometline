@@ -39,7 +39,7 @@ func defaultWorkspace(dataDir, home string) string {
 	var store struct {
 		WorkspacePath string `json:"workspacePath"`
 	}
-	if raw, err := os.ReadFile(filepath.Join(dataDir, "cometline-workspace.json")); err == nil && json.Unmarshal(raw, &store) == nil {
+	if raw, err := paths.ReadFile(filepath.Join(dataDir, "cometline-workspace.json")); err == nil && json.Unmarshal(raw, &store) == nil {
 		if path := strings.TrimSpace(store.WorkspacePath); path != "" {
 			if info, err := os.Stat(path); err == nil && info.IsDir() {
 				return path

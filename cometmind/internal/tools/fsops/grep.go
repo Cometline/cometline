@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -171,7 +170,7 @@ func grepNative(ctx context.Context, workspaceRoot, searchRoot, pattern, include
 			}
 		}
 
-		f, err := os.Open(absPath)
+		f, err := paths.Open(absPath)
 		if err != nil {
 			return nil
 		}

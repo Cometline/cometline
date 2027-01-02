@@ -154,10 +154,7 @@ func searchContentNative(ctx context.Context, root, query string, limit int) (Co
 }
 
 func scanContentFile(absPath, rel, query string, limit int) ([]ContentMatch, error) {
-	if paths.InPrivateDir(absPath) {
-		return nil, nil
-	}
-	f, err := os.Open(absPath)
+	f, err := paths.OpenNoFollow(absPath)
 	if err != nil {
 		return nil, err
 	}

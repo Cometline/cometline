@@ -7,10 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 
 	"github.com/Cometline/cometline/cometmind/internal/settingsapply"
 )
@@ -65,7 +66,7 @@ func textMap(in map[string]any) Doc {
 
 // readCursor returns Cursor's servers in file order with their secrets.
 func readCursor(path string, taken map[string]bool) ([]Doc, error) {
-	raw, err := os.ReadFile(path)
+	raw, err := paths.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, ErrNoCursorConfig
 	}

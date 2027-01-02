@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cometline/cometline/cometmind/internal/paths"
+
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 	"golang.org/x/oauth2"
 )
@@ -280,7 +282,7 @@ func saveOAuthCredentials(ctx context.Context, serverID string, info *oauthClien
 		if err != nil {
 			return err
 		}
-		previousClient, readErr := os.ReadFile(clientPath)
+		previousClient, readErr := paths.ReadFile(clientPath)
 		if readErr != nil && !os.IsNotExist(readErr) {
 			return fmt.Errorf("read previous oauth client info: %w", readErr)
 		}
