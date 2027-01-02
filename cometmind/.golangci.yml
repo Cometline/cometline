@@ -38,6 +38,12 @@ linters:
           deny:
             - pkg: github.com/Cometline/cometline/cometmind/internal/apigen
               desc: wire types belong to the HTTP layer; map them in the server package
+        turn-below-server:
+          files:
+            - "**/cometmind/internal/turn/**"
+          deny:
+            - pkg: github.com/Cometline/cometline/cometmind/internal/server
+              desc: the turn lifecycle sits below the HTTP server
     errcheck:
       exclude-functions:
         # Deferred Rollback after a successful Commit returns sql.ErrTxDone by design.
