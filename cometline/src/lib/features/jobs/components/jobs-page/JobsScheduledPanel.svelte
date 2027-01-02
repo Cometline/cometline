@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SettingsButton from '#lib/features/settings/components/SettingsButton.svelte';
 	import { CalendarClock, LoaderCircle, Pencil, Play, Plus, Trash2, X } from '@lucide/svelte';
 	import {
 		formatClock,
@@ -24,13 +25,13 @@
 		<h2>Scheduled</h2>
 		<div class="scheduled-header-actions">
 			{#if schedule.showForm}
-				<button type="button" class="secondary" onclick={schedule.cancelForm}>
+				<SettingsButton onclick={schedule.cancelForm}>
 					<X size={14} />
 					Cancel
-				</button>
-				<button
+				</SettingsButton>
+				<SettingsButton
 					type="submit"
-					class="primary"
+					variant="primary"
 					form="schedule-job-form"
 					disabled={saving || !schedule.description.trim()}
 				>
@@ -38,12 +39,12 @@
 						<LoaderCircle size={14} class="spin" />
 					{/if}
 					{schedule.editingId ? 'Save schedule' : 'Create schedule'}
-				</button>
+				</SettingsButton>
 			{:else}
-				<button type="button" class="secondary" onclick={schedule.openNewForm}>
+				<SettingsButton onclick={schedule.openNewForm}>
 					<Plus size={14} />
 					Schedule job
-				</button>
+				</SettingsButton>
 			{/if}
 		</div>
 	</header>

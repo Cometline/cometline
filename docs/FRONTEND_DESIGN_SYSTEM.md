@@ -57,6 +57,7 @@ Run `cd cometline && pnpm run lint:colors`. The **Check design system** step in 
 
 - `@apply` fails anywhere under `src`, including fixtures and terminal presets.
 - The check matches reserved selectors in Svelte styles, local button and switch styles, and literal colors. Only `src/app.css` defines shared color tokens. TypeScript test data and the terminal preset file are not app paints.
+- `scripts/lint-styles.mjs` fails when no resting style rule reaches a raw `<button>`, for example after a shared class is renamed or removed. Use `SettingsButton` for primary, secondary and danger actions on any page. The check reads literal class names, so a button styled only by Tailwind utilities fails too.
 - `src/lib/features/settings/` has no baseline exceptions. Use `SettingsToggle` rather than a raw checkbox or switch.
 - `scripts/design-baseline.json` records the remaining non-Settings control rules and runtime color literals at rollout. Each entry covers one occurrence in one file. Remove entries as you fix them. CI compares the list with the PR base or the previous push (`DESIGN_BASE`, default `HEAD` locally). An addition requires a change to this spec in the same diff. Do not regenerate the list to make CI green.
 
@@ -201,7 +202,7 @@ Rule:
 
 ### Settings primitives
 
-- `SettingsButton.svelte`
+- `SettingsButton.svelte`, also for action buttons on the jobs and skills pages and in job cards. Bare `secondary` and `primary` classes have no styles.
 - `SettingsToggle.svelte`
 - `SettingsField.svelte`
 - `SettingsSearchField.svelte` for shortcut and MCP tool filters. Use `compact` for the 34px tool filter.
