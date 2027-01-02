@@ -1,0 +1,142 @@
+{
+	"comment": "Shared by settingsapply.Classify and the desktop classifier in cometline/src/lib/features/settings/settings-apply.ts. Each case assigns the dotted paths in `set` to a copy of `base`. `action` is what both sides return. `desktop` and `reason` record the few cases where the desktop writer deliberately differs.",
+	"base": {
+		"providers": [{ "id": "openai", "apiKey": "sk-old", "enabled": true }],
+		"defaultProviderId": "openai",
+		"defaultModelId": "gpt-a",
+		"cometmind": {
+			"systemPromptPath": "/souls/a.md",
+			"logLevel": "error",
+			"titleProviderId": "",
+			"titleModelId": "",
+			"acp": { "enabled": false },
+			"skills": { "enabled": true },
+			"memory": { "enabled": true, "embedding": { "model": "embed-a" } },
+			"storage": { "cleanupIntervalMinutes": 60 },
+			"gateway": { "discord": { "enabled": false, "botToken": "" } },
+			"mcp": { "enabled": false, "servers": [] },
+			"jobs": { "reconcileIntervalSeconds": 120 },
+			"autonomy": { "enabled": false },
+			"scheduler": { "enabled": false },
+			"generation": { "image": { "model": "image-a" } }
+		}
+	},
+	"cases": [
+		{ "name": "no change", "set": {}, "action": "none" },
+		{ "name": "same value written again", "set": { "defaultModelId": "gpt-a" }, "action": "none" },
+		{
+			"name": "key order only",
+			"set": { "cometmind.gateway.discord": { "botToken": "", "enabled": false } },
+			"action": "none"
+		},
+		{
+			"name": "provider api key",
+			"set": { "providers": [{ "id": "openai", "apiKey": "sk-new", "enabled": true }] },
+			"action": "reload"
+		},
+		{ "name": "default model", "set": { "defaultModelId": "gpt-b" }, "action": "reload" },
+		{ "name": "default provider", "set": { "defaultProviderId": "anthropic" }, "action": "reload" },
+		{ "name": "title provider", "set": { "cometmind.titleProviderId": "openai" }, "action": "reload" },
+		{ "name": "title model", "set": { "cometmind.titleModelId": "gpt-b" }, "action": "reload" },
+		{ "name": "acp", "set": { "cometmind.acp.enabled": true }, "action": "reload" },
+		{ "name": "skills", "set": { "cometmind.skills.enabled": false }, "action": "reload" },
+		{ "name": "memory", "set": { "cometmind.memory.enabled": false }, "action": "reload" },
+		{
+			"name": "memory embedding",
+			"set": { "cometmind.memory.embedding.model": "embed-b" },
+			"action": "reload"
+		},
+		{
+			"name": "storage",
+			"set": { "cometmind.storage.cleanupIntervalMinutes": 99 },
+			"action": "reload"
+		},
+		{ "name": "mcp", "set": { "cometmind.mcp.servers": [{ "id": "fs" }] }, "action": "reload" },
+		{ "name": "jobs", "set": { "cometmind.jobs.reconcileIntervalSeconds": 42 }, "action": "reload" },
+		{ "name": "autonomy", "set": { "cometmind.autonomy.enabled": true }, "action": "reload" },
+		{ "name": "scheduler", "set": { "cometmind.scheduler.enabled": true }, "action": "reload" },
+		{
+			"name": "generation",
+			"set": { "cometmind.generation.image.model": "image-b" },
+			"action": "reload"
+		},
+		{ "name": "unknown top-level key", "set": { "futureSetting": true }, "action": "reload" },
+		{ "name": "unknown runtime key", "set": { "cometmind.futureSetting": true }, "action": "reload" },
+		{
+			"name": "gateway toggle",
+			"set": { "cometmind.gateway.discord.enabled": true },
+			"action": "gateway"
+		},
+		{
+			"name": "gateway token",
+			"set": { "cometmind.gateway.discord.botToken": "tok" },
+			"action": "gateway"
+		},
+		{
+			"name": "gateway with memory",
+			"set": { "cometmind.gateway.discord.enabled": true, "cometmind.memory.enabled": false },
+			"action": "reload"
+		},
+		{
+			"name": "gateway with default model",
+			"set": { "cometmind.gateway.discord.enabled": true, "defaultModelId": "gpt-b" },
+			"action": "reload"
+		},
+		{
+			"name": "log level",
+			"set": { "cometmind.logLevel": "debug" },
+			"action": "reload",
+			"desktop": "restart",
+			"reason": "Electron passes the log level as COMETMIND_LOG_LEVEL when it starts the sidecar."
+		},
+		{
+			"name": "listen host",
+			"set": { "cometmind.host": "0.0.0.0" },
+			"action": "unsupported",
+			"desktop": "restart",
+			"reason": "Only the desktop writer may change the process bind address."
+		},
+		{
+			"name": "listen port",
+			"set": { "cometmind.port": 7800 },
+			"action": "unsupported",
+			"desktop": "restart",
+			"reason": "Only the desktop writer may change the process bind address."
+		},
+		{
+			"name": "system prompt path",
+			"set": { "cometmind.systemPromptPath": "/souls/b.md" },
+			"action": "unsupported",
+			"desktop": "reload",
+			"reason": "Electron owns the packaged prompt path and reloads the sidecar when it moves."
+		},
+		{
+			"name": "app",
+			"set": { "app": { "openAtLogin": true } },
+			"action": "unsupported",
+			"desktop": "none",
+			"reason": "Desktop-only settings do not reach the sidecar."
+		},
+		{
+			"name": "appearance",
+			"set": { "appearance": { "caretTrail": { "enabled": false } } },
+			"action": "unsupported",
+			"desktop": "none",
+			"reason": "Desktop-only settings do not reach the sidecar."
+		},
+		{
+			"name": "shortcuts",
+			"set": { "shortcuts": { "openSettings": { "key": "k" } } },
+			"action": "unsupported",
+			"desktop": "none",
+			"reason": "Desktop-only settings do not reach the sidecar."
+		},
+		{
+			"name": "desktop setting with a runtime setting",
+			"set": { "app": { "openAtLogin": true }, "defaultModelId": "gpt-b" },
+			"action": "unsupported",
+			"desktop": "reload",
+			"reason": "The desktop writer ignores desktop-only settings and classifies the rest."
+		}
+	]
+}
