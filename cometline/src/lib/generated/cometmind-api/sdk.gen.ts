@@ -1239,12 +1239,6 @@ export const compactMemoryPreview = <ThrowOnError extends boolean = false>(optio
  */
 export const runStorageRetention = <ThrowOnError extends boolean = false>(options?: Options<RunStorageRetentionData, ThrowOnError>) => {
     return (options?.client ?? _heyApiClient).post<RunStorageRetentionResponse2, RunStorageRetentionError, ThrowOnError>({
-        security: [
-            {
-                scheme: 'bearer',
-                type: 'http'
-            }
-        ],
         url: '/api/v1/storage/retention/runs',
         ...options
     });

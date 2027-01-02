@@ -5118,10 +5118,6 @@ export type RunStorageRetentionData = {
 
 export type RunStorageRetentionErrors = {
     /**
-     * The client token is missing or wrong
-     */
-    401: ErrorResponse;
-    /**
      * Unexpected server error
      */
     500: ErrorResponse;

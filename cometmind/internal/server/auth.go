@@ -55,7 +55,6 @@ var clientRoutes = map[string]bool{
 	"POST /api/v1/memories/reembed-jobs/current/cancellation": true,
 	"PUT /api/v1/jobs/settings":                               true,
 	"POST /api/v1/storage/backup/runs":                        true,
-	"POST /api/v1/storage/retention/runs":                     true,
 	"POST /api/v1/providers/model-lookups":                    true,
 }
 

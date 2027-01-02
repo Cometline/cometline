@@ -2744,8 +2744,6 @@ func (siw *ServerInterfaceWrapper) RunStorageBackup(c *gin.Context) {
 // RunStorageRetention operation middleware
 func (siw *ServerInterfaceWrapper) RunStorageRetention(c *gin.Context) {
 
-	c.Set(string(ClientTokenScopes), []string{})
-
 	for _, middleware := range siw.HandlerMiddlewares {
 		middleware(c)
 		if c.IsAborted() {
@@ -9653,20 +9651,6 @@ func (response RunStorageRetention200JSONResponse) VisitRunStorageRetentionRespo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RunStorageRetention401JSONResponse struct{ UnauthorizedJSONResponse }
-
-func (response RunStorageRetention401JSONResponse) VisitRunStorageRetentionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
 	_, err := buf.WriteTo(w)
 	return err
 }

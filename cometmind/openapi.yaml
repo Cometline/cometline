@@ -2660,8 +2660,6 @@ paths:
 
   /api/v1/storage/retention/runs:
     post:
-      security:
-        - clientToken: []
       tags: [Storage]
       summary: Run storage retention cleanup
       description: |
@@ -2670,8 +2668,6 @@ paths:
         purge, and optional vacuuming.
       operationId: runStorageRetention
       responses:
-        '401':
-          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Retention result
           content:
