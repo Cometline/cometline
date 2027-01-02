@@ -51,18 +51,49 @@ function mainProcessSources() {
 
 let exposedMethods: string[] = [];
 
+const handler = vi.fn();
+const sender = { mainFrame: {}, isDestroyed: () => false };
+
 beforeAll(async () => {
+	vi.stubGlobal('process', { ...process, isMainFrame: true });
 	await import('../preload.js');
+	vi.unstubAllGlobals();
 	const api = electron.exposeInMainWorld.mock.calls[0]?.[1] as Record<
 		string,
 		(...args: unknown[]) => unknown
 	>;
 	exposedMethods = Object.keys(api);
 	for (const method of Object.values(api)) method(() => {});
-	registerIpcHandlers(new Proxy({}, { get: () => () => undefined }) as IpcHandlers);
+	registerIpcHandlers(
+		new Proxy({}, { get: () => handler }) as IpcHandlers,
+		(contents) => contents === sender
+	);
 });
 
 describe('IPC channel registry', () => {
+	it('rejects child, missing and guest senders before dispatch on every channel', () => {
+		const guest = { ...sender, mainFrame: {} };
+		for (const event of [
+			{ sender, senderFrame: {} },
+			{ sender, senderFrame: null },
+			{ sender: guest, senderFrame: guest.mainFrame }
+		]) {
+			for (const [, listener] of electron.mainOn.mock.calls) listener(event);
+			for (const [, invoke] of electron.mainHandle.mock.calls) {
+				expect(() => invoke(event)).toThrow('Untrusted IPC sender');
+			}
+		}
+		expect(handler).not.toHaveBeenCalled();
+		const main = { sender, senderFrame: sender.mainFrame };
+		for (const [, dispatch] of [
+			...electron.mainOn.mock.calls,
+			...electron.mainHandle.mock.calls
+		]) {
+			dispatch(main, 'payload');
+			expect(handler).toHaveBeenLastCalledWith(main, 'payload');
+		}
+	});
+
 	it('names each channel after the preload method that uses it', () => {
 		const registryMethods = [
 			...Object.keys(INVOKE_CHANNELS),

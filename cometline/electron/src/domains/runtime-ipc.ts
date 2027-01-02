@@ -388,5 +388,5 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 		installUpdate: () => dependencies.updater.install()
 	} satisfies IpcHandlers;
 
-	registerIpcHandlers(handlers);
+	registerIpcHandlers(handlers, dependencies.windows.isAppContents);
 }

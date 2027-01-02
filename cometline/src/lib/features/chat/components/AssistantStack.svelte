@@ -23,6 +23,8 @@
 	import { createAssistantStackSelection } from '#lib/features/chat/assistant-stack-selection.svelte.js';
 	import AssistantImageGallery from '#lib/features/chat/components/assistant-stack/AssistantImageGallery.svelte';
 
+	import InlineArtifact from './InlineArtifact.svelte';
+
 	type AssistantItem = Extract<ChatItem, { type: 'assistant' }>;
 
 	let {
@@ -52,6 +54,7 @@
 		buildAssistantTimeline(item.id, context.threadItems, context.thinkingForAssistant)
 	);
 	const grouped = $derived(shouldGroupAssistantTimeline(item, timeline));
+	const artifacts = $derived(context.thinkingForAssistant.map.get(item.id)?.artifacts ?? []);
 	const pinnedTools = $derived(pinnedJobProposalsForAssistant(item.id, context.threadItems));
 	const handoffReplies = $derived(handoffRepliesForAssistant(context.threadItems, item.id));
 	const maxVisible = $derived(
@@ -116,6 +119,9 @@
 			/>
 		</div>
 	{/if}
+	{#each artifacts as artifact (artifact.id)}
+		<InlineArtifact title={artifact.title} html={artifact.html} />
+	{/each}
 	{#each pinnedTools as jobTool (jobTool.id)}
 		<ToolFoldPanel
 			item={jobTool}
