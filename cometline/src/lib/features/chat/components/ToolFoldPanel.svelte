@@ -16,7 +16,7 @@
 		jobProposalDismissalSummary,
 		type JobProposalDismissAction
 	} from '#lib/features/jobs/job-proposal-dismissals.js';
-	import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+	import type { ChatTurnPayload } from '#lib/types.js';
 	import type { JobResource } from '#lib/client/cometmind.js';
 	import EditDiffBlock from '#lib/features/chat/components/EditDiffBlock.svelte';
 	import TodoCard from '#lib/features/chat/components/TodoCard.svelte';

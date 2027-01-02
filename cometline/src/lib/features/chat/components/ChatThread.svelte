@@ -14,7 +14,7 @@
 	import { createThreadVirtual } from '#lib/features/chat/thread-virtual.svelte.js';
 	import { createThreadClocks } from '#lib/features/chat/thread-clocks.svelte.js';
 	import { groupThreadItemsIntoTurns } from '#lib/features/chat/thread-turns.js';
-	import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+	import type { ChatTurnPayload } from '#lib/types.js';
 	import type { JobResource } from '#lib/client/cometmind.js';
 	import { personaRoster } from '#lib/personas/roster.svelte.js';
 	import { faceExpressionForTurn } from '#lib/personas/face-action.js';

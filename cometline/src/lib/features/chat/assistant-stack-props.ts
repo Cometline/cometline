@@ -1,4 +1,4 @@
-import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+import type { ChatTurnPayload } from '#lib/types.js';
 import type { JobResource } from '#lib/client/cometmind.js';
 import type { ToolChatItem } from './special-tools';
 
