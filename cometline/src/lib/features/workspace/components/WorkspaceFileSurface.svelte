@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import FilePreview from '#lib/features/workspace/components/FilePreview.svelte';
-	import type { FileRevealRange } from '#lib/features/workspace/workspace-panel-state.js';
+	import type {
+		ContentSurface,
+		FileRevealRange
+	} from '#lib/features/workspace/workspace-panel-state.js';
 
 	type FileEditorState = {
 		dirty: boolean;
@@ -31,7 +34,7 @@
 		workspaceFilePath: string | null;
 		wikiRevealRange?: FileRevealRange | null;
 		workspaceRevealRange?: FileRevealRange | null;
-		activeSurface: 'wiki' | 'workspace' | 'changes' | 'web-search';
+		activeSurface: ContentSurface;
 		active: boolean;
 		onEditorState: (state: FileEditorState | null) => void;
 		onDirtyByPath?: (dirtyByPath: Record<string, boolean>) => void;

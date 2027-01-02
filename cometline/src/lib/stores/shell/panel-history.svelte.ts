@@ -6,6 +6,7 @@ import {
 	entriesEqual,
 	goBack as historyGoBack,
 	goForward as historyGoForward,
+	pruneEntries,
 	pushEntry,
 	type PanelHistoryEntry,
 	type PanelHistoryState
@@ -25,6 +26,13 @@ function pushSurfaceHistory(
 		if (base.length === 0 && entry.kind === 'url' && entry.url) {
 			base = [{ kind: 'url', url: '' }];
 		}
+		return { entries: [...base, entry], index: base.length };
+	}
+	if (surface === 'artifact') {
+		// No browse view to seed; history only spans opened artifacts.
+		const current = currentEntry(state);
+		if (current && entriesEqual(current, entry)) return state;
+		const base = state.entries.slice(0, state.index + 1);
 		return { entries: [...base, entry], index: base.length };
 	}
 	const seed: WorkspacePanelTreeSource =
@@ -74,6 +82,15 @@ export function createPanelHistoryStore() {
 			if (applyingPanelHistory) return;
 			const next = pushSurfaceHistory(historyFor(sessionId, surface), entry, surface);
 			setHistoryFor(sessionId, surface, next);
+		},
+		prune(
+			sessionId: string,
+			surface: SurfaceContentKey,
+			keep: (entry: PanelHistoryEntry) => boolean
+		) {
+			const prev = historyFor(sessionId, surface);
+			const next = pruneEntries(prev, keep);
+			if (next !== prev) setHistoryFor(sessionId, surface, next);
 		},
 		canGoBack(sessionId: string, surface: SurfaceContentKey) {
 			return historyCanGoBack(historyFor(sessionId, surface));

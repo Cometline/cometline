@@ -61,6 +61,7 @@
 		void view.panelFileTabs.length;
 		void view.panelUrlTabs.length;
 		void view.activeWebTabKey;
+		void view.artifactId;
 		void view.showWebview;
 		void view.showFilePreview;
 		if (!view.panelOpen) return;

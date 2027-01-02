@@ -10,9 +10,9 @@ import {
 	navigateToRecentSession
 } from '#lib/actions/navigate-session-history.js';
 import { openSettings } from '#lib/actions/open-settings.js';
-import { currentRuntimePlatform } from '#lib/platform.js';
 import { shouldUseWorkspacePanelHistory } from '#lib/features/shell/focus-nav.js';
 import {
+	isCloseWindowKey,
 	isReloadShortcut,
 	isTerminalPassthroughKey,
 	matchesShortcut,
@@ -80,16 +80,6 @@ export function createAppShellShortcuts(deps: {
 		const updated = await updateSession(pendingRename.id, { title: renameTitle.trim() });
 		sessionStore.updateSession(updated);
 		pendingRename = null;
-	}
-
-	// ⌘W on macOS, Ctrl+W elsewhere. Off macOS the main window's renderer owns it
-	// (the main process cannot tell whether the terminal is focused).
-	function isCloseWindowKey(event: KeyboardEvent) {
-		const primary =
-			currentRuntimePlatform() === 'mac'
-				? event.metaKey && !event.ctrlKey
-				: event.ctrlKey && !event.metaKey;
-		return primary && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'w';
 	}
 
 	function hideMainWindow() {
