@@ -123,7 +123,7 @@ func TestHandoffCanAskBackInTheSameTurn(t *testing.T) {
 				if i := strings.Index(last, "reply: "); i >= 0 {
 					reply = strings.TrimSpace(last[i+len("reply: "):])
 				}
-			case spaces.Persona(sess) == "souma" && !strings.Contains(last, "status:"):
+			case sess.Persona() == "souma" && !strings.Contains(last, "status:"):
 				if _, err := handoff(ctx, turn.ID, spaces.HandoffRequest{ToPersonaID: "minako", Text: "why"}); err != nil {
 					return err
 				}
@@ -176,7 +176,7 @@ func TestHandoffLimitStopsTheSeventhAsk(t *testing.T) {
 	engine, svc, cleanup := newHandoffEngine(t, func(sess session.Session, path string, mode session.AgentMode) (Runner, error) {
 		return fakeRunner(func(ctx context.Context, turn session.AgentTurn, ch chan<- event.Event) error {
 			to := "souma"
-			if spaces.Persona(sess) == "souma" {
+			if sess.Persona() == "souma" {
 				to = "minako"
 			}
 			_, err := handoff(ctx, turn.ID, spaces.HandoffRequest{ToPersonaID: to, Text: "again"})
@@ -233,7 +233,7 @@ func TestLateHandoffResultStartsAnotherCallerRun(t *testing.T) {
 	engine, svc, cleanup := newTestEngine(t, func(sess session.Session, workspacePath string, mode session.AgentMode) (Runner, error) {
 		return fakeRunner(func(ctx context.Context, turn session.AgentTurn, ch chan<- event.Event) error {
 			n := runs.Add(1)
-			if spaces.Persona(sess) != "minako" && n == 1 {
+			if sess.Persona() != "minako" && n == 1 {
 				<-release
 			}
 			if block := agent.HandoffResultFromContext(ctx); block != "" {
@@ -306,7 +306,7 @@ func TestSecondResultAfterFollowUpCheckStartsAnotherRun(t *testing.T) {
 					seen++
 				}
 			}
-			if spaces.Persona(sess) == "minako" && seen > 0 {
+			if sess.Persona() == "minako" && seen > 0 {
 				if followUps.Add(1) == 1 {
 					<-release
 				}

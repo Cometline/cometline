@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/tools/toolkit"
 )
 
@@ -59,7 +60,7 @@ func (t SearchSpace) Execute(ctx context.Context, input json.RawMessage) (toolki
 	if query == "" {
 		return toolkit.Result{Output: "query is required"}, nil
 	}
-	hits, err := Search(ctx, t.Sessions, t.SessionID, "", query)
+	hits, err := session.SearchSpace(ctx, t.Sessions, t.SessionID, "", query)
 	return result(map[string]any{"hits": hits}, err)
 }
 

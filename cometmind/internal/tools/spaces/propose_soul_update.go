@@ -41,10 +41,10 @@ func (t ProposeSoulUpdate) Execute(ctx context.Context, input json.RawMessage) (
 	if err != nil {
 		return toolkit.Result{Output: err.Error()}, nil
 	}
-	if Persona(caller) == "" || !IsChat(caller) {
+	if !caller.IsChat() {
 		return toolkit.Result{Output: "only an installed persona main chat can propose a SOUL update"}, nil
 	}
-	meta, err := writePersonaSoulProposal(Persona(caller), args.SoulMarkdown, args.Reason)
+	meta, err := writePersonaSoulProposal(caller.Persona(), args.SoulMarkdown, args.Reason)
 	if err != nil {
 		if errors.Is(err, errProposalTooLarge) {
 			return toolkit.Result{Output: "proposed SOUL exceeds size limit"}, nil

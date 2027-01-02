@@ -89,7 +89,7 @@ func (a *App) handleCreateHandoff(c *gin.Context) {
 		writeError(c, http.StatusNotFound, "session_not_found", "session was not found")
 	case errors.Is(err, session.ErrWorkspaceNotFound):
 		writeError(c, http.StatusNotFound, "workspace_not_found", "workspace was not found")
-	case errors.Is(err, errHandoffFile), errors.Is(err, errSameSpace), errors.Is(err, errUnknownSpace), errors.Is(err, spaces.ErrSpaceMismatch):
+	case errors.Is(err, errHandoffFile), errors.Is(err, errSameSpace), errors.Is(err, errUnknownSpace), errors.Is(err, session.ErrSpaceMismatch):
 		writeError(c, http.StatusBadRequest, "bad_request", err.Error())
 	case err != nil:
 		writeError(c, http.StatusInternalServerError, "internal_error", err.Error())
@@ -117,7 +117,7 @@ func (a *App) handoff(ctx context.Context, fromID string, req spaces.HandoffRequ
 	if err != nil {
 		return spaces.Card{}, err
 	}
-	if req.ToPersonaID == spaces.Persona(from) {
+	if req.ToPersonaID == from.Persona() {
 		return spaces.Card{}, errSameSpace
 	}
 	if !installedPersona(req.ToPersonaID) {
@@ -211,7 +211,7 @@ func (a *App) acceptHandoff(ctx context.Context, from, target session.Session, r
 }
 
 func handoffQuestion(from session.Session, req spaces.HandoffRequest, d *dialogue) turn.Message {
-	name := config.PersonName(spaces.Persona(from))
+	name := config.PersonName(from.Persona())
 	text := name + " asks: " + req.Text
 	if len(req.FileIDs) > 0 {
 		text += "\n\nAttached file IDs: " + strings.Join(req.FileIDs, ", ")
@@ -317,8 +317,8 @@ func (a *App) handoffTarget(ctx context.Context, from session.Session, req space
 		if err != nil {
 			return session.Session{}, err
 		}
-		if !spaces.IsChat(target) || spaces.Persona(target) != req.ToPersonaID {
-			return session.Session{}, spaces.ErrSpaceMismatch
+		if !target.IsChat() || target.Persona() != req.ToPersonaID {
+			return session.Session{}, session.ErrSpaceMismatch
 		}
 		a.rememberHandoffChat(ctx, from.ID, req.ToPersonaID, target.ID)
 		return target, nil
@@ -355,7 +355,7 @@ func (a *App) dialogueSession(ctx context.Context, personaID string, d *dialogue
 		if err != nil {
 			continue
 		}
-		if spaces.Persona(sess) == personaID {
+		if sess.Persona() == personaID {
 			return sess
 		}
 	}
@@ -371,7 +371,7 @@ func (a *App) waitingSession(ctx context.Context, personaID string, d *dialogue)
 		if err != nil {
 			continue
 		}
-		if spaces.Persona(sess) == personaID && a.turns.Running(sess.ID) {
+		if sess.Persona() == personaID && a.turns.Running(sess.ID) {
 			return sess
 		}
 	}
@@ -379,23 +379,15 @@ func (a *App) waitingSession(ctx context.Context, personaID string, d *dialogue)
 }
 
 func (a *App) collectHandoffReply(ctx context.Context, targetID, questionID, streamed string) (string, error) {
-	// The agent persists each step. Only the final visible answer belongs on
-	// the card, never earlier steps or an older answer from a continued chat.
-	rows, err := a.sessions.ListMessageRows(ctx, targetID)
+	reply, err := a.sessions.ReplyTo(ctx, targetID, questionID)
 	if err != nil {
 		return "", err
 	}
-	span := transcriptSpan(len(rows), func(i int) handoffTranscriptRow {
-		return handoffTranscriptRow{ID: rows[i].ID, Role: rows[i].Role, Content: rows[i].Content}
-	})
-	if reply, ok := assistantReplyBetweenQuestion(span, questionID); ok {
-		return reply, nil
-	}
-	if laterUserAfterQuestion(span, questionID) {
-		return "", errors.New("handoff returned no reply")
+	if reply.Text != "" {
+		return reply.Text, nil
 	}
 	// A stream-only runner leaves persistence to the host.
-	if strings.TrimSpace(streamed) == "" {
+	if reply.Followed || strings.TrimSpace(streamed) == "" {
 		return "", errors.New("handoff returned no reply")
 	}
 	_, _, err = a.sessions.AppendAssistantStep(ctx, targetID, streamed, nil, nil, nil)
@@ -403,76 +395,14 @@ func (a *App) collectHandoffReply(ctx context.Context, targetID, questionID, str
 }
 
 func (a *App) replyAfterQuestion(ctx context.Context, sessionID, questionID string) (string, error) {
-	rows, err := a.sessions.ListMessageRows(ctx, sessionID)
+	reply, err := a.sessions.ReplyTo(ctx, sessionID, questionID)
 	if err != nil {
 		return "", err
 	}
-	reply, ok := assistantReplyBetweenQuestion(transcriptSpan(len(rows), func(i int) handoffTranscriptRow {
-		return handoffTranscriptRow{ID: rows[i].ID, Role: rows[i].Role, Content: rows[i].Content}
-	}), questionID)
-	if !ok {
+	if reply.Text == "" {
 		return "", errors.New("handoff returned no reply")
 	}
-	return reply, nil
-}
-
-type handoffTranscriptRow struct {
-	ID      string
-	Role    string
-	Content string
-}
-
-func transcriptSpan(n int, at func(i int) handoffTranscriptRow) []handoffTranscriptRow {
-	out := make([]handoffTranscriptRow, n)
-	for i := 0; i < n; i++ {
-		out[i] = at(i)
-	}
-	return out
-}
-
-func laterUserAfterQuestion(rows []handoffTranscriptRow, questionID string) bool {
-	start := -1
-	for i, row := range rows {
-		if row.ID == questionID {
-			start = i
-			break
-		}
-	}
-	if start < 0 {
-		return false
-	}
-	for _, row := range rows[start+1:] {
-		if row.Role == "user" {
-			return true
-		}
-	}
-	return false
-}
-
-func assistantReplyBetweenQuestion(rows []handoffTranscriptRow, questionID string) (string, bool) {
-	start := -1
-	for i, row := range rows {
-		if row.ID == questionID {
-			start = i
-			break
-		}
-	}
-	if start < 0 {
-		return "", false
-	}
-	reply := ""
-	for _, row := range rows[start+1:] {
-		if row.Role == "user" {
-			break
-		}
-		if row.Role != "assistant" {
-			continue
-		}
-		if text := strings.TrimSpace(session.DisplayTextFromStoredContent(row.Content)); text != "" {
-			reply = text
-		}
-	}
-	return reply, reply != ""
+	return reply.Text, nil
 }
 
 func (a *App) untrackHandoff(callerID string, done *pendingHandoff) {

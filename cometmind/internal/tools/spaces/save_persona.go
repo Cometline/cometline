@@ -49,7 +49,7 @@ func (t SavePersona) Execute(ctx context.Context, input json.RawMessage) (toolki
 	if err != nil {
 		return toolkit.Result{Output: err.Error()}, nil
 	}
-	if Persona(caller) != "orb" {
+	if caller.Persona() != "orb" {
 		return toolkit.Result{Output: "only orb can save a persona"}, nil
 	}
 	name := strings.TrimSpace(args.Name)

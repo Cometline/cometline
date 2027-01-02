@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/Cometline/cometline/cometmind/internal/session"
-	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
 )
 
 // handoffChatMarkerPrefix marks a caller transcript row that remembers the
@@ -68,7 +67,7 @@ func (a *App) lookupHandoffChat(ctx context.Context, callerID, personaID string)
 		return session.Session{}
 	}
 	sess, err := a.sessions.GetSession(ctx, sessionID)
-	if err != nil || !spaces.IsChat(sess) || spaces.Persona(sess) != personaID {
+	if err != nil || !sess.IsChat() || sess.Persona() != personaID {
 		return session.Session{}
 	}
 	return sess
