@@ -1206,6 +1206,11 @@ export type SessionClearedEvent = {
     session_id: string;
 };
 
+export type PersonasChangedEvent = {
+    type: 'personas_changed';
+    persona_id?: string;
+};
+
 export type IngestSessionEventRequest = {
     run_id: string;
     sequence?: number;
@@ -1270,7 +1275,9 @@ export type StreamEvent = ({
     type?: 'done';
 } & DoneEvent) | ({
     type?: 'queue_popped';
-} & QueuePoppedEvent);
+} & QueuePoppedEvent) | ({
+    type?: 'personas_changed';
+} & PersonasChangedEvent);
 
 export type MemoryResource = {
     id: string;
@@ -1761,6 +1768,143 @@ export type UsageEventsResponse = {
     total: number;
     limit: number;
     offset: number;
+};
+
+/**
+ * One persona with defaults applied. avatar_token is empty when an uploaded image is used; avatar_revision changes with that image.
+ */
+export type Persona = {
+    id: string;
+    name: string;
+    job: string;
+    avatar_token: string;
+    avatar_revision: string;
+    can_delete: boolean;
+    can_reset: boolean;
+    can_install: boolean;
+    saved: boolean;
+    created_at: number;
+};
+
+/**
+ * members are the installed personas in display order. spaces adds built-ins that are not installed but may own sessions. Secrets are replaced by the sentinel __REDACTED__.
+ */
+export type PersonaRoster = {
+    revision: number;
+    default_id: string;
+    members: Array<Persona>;
+    spaces: Array<Persona>;
+    preferences: {
+        [key: string]: PersonaPreferences;
+    };
+};
+
+/**
+ * Omit id to derive one from name. Omitted optional fields keep their stored values. expected_job rejects the save with 409 when the stored job differs.
+ */
+export type SavePersonaRequest = {
+    id?: string;
+    name: string;
+    soul: string;
+    job?: string;
+    expected_job?: string;
+    avatar_token?: string;
+    avatar_data_url?: string;
+    install_only?: boolean;
+    require_existing?: boolean;
+};
+
+export type PersonaSoul = {
+    content: string;
+};
+
+export type PersonaAvatar = {
+    data_url: string;
+    revision: string;
+};
+
+export type PersonaModel = {
+    provider_id: string;
+    model_id: string;
+};
+
+export type PersonaGlowColors = {
+    glow_color: string;
+    ring_color: string;
+};
+
+export type PersonaGlow = {
+    preset_id: 'clay' | 'blue' | 'rose' | 'custom';
+    glow_color: string;
+    ring_color: string;
+    custom_preset?: PersonaGlowColors;
+};
+
+/**
+ * bot_token is write-only. Responses carry __REDACTED__ when one is stored. In a patch, an omitted or sentinel value keeps the stored token and an empty string clears it.
+ */
+export type PersonaDiscord = {
+    enabled: boolean;
+    bot_token?: string;
+    bot_token_env: string;
+    provider_id: string;
+    model_id: string;
+    allowed_users: Array<string>;
+    allowed_channels: Array<string>;
+    require_mention: boolean;
+    workspace_path: string;
+};
+
+export type PersonaPreferences = {
+    default_model?: PersonaModel;
+    glow?: PersonaGlow;
+    discord?: PersonaDiscord;
+    legacy_model_id?: string;
+    model_imported?: boolean;
+};
+
+/**
+ * An absent field is untouched. null clears the field.
+ */
+export type PersonaPreferenceChanges = {
+    default_model?: PersonaModel | null;
+    glow?: PersonaGlow | null;
+    discord?: PersonaDiscord | null;
+};
+
+/**
+ * expected rejects the patch with 409 when a changed field no longer matches. import_key marks a one-time import of a model choice a client kept locally.
+ */
+export type PersonaPreferencePatch = {
+    changes: PersonaPreferenceChanges;
+    expected?: PersonaPreferenceChanges;
+    import_key?: string;
+};
+
+export type SoulProposal = {
+    reason: string;
+    proposed_at: number;
+    base_hash: string;
+    current_content: string;
+    proposed_content: string;
+    stale: boolean;
+    oversized: boolean;
+};
+
+export type SoulHistoryEntry = {
+    id: string;
+    created_at: number;
+};
+
+export type SoulReview = {
+    persona_id: string;
+    persona_name: string;
+    proposal?: SoulProposal;
+    history: Array<SoulHistoryEntry>;
+};
+
+export type SoulReviewList = {
+    reviews: Array<SoulReview>;
 };
 
 /**
@@ -5783,6 +5927,445 @@ export type DismissInboxMessageResponses = {
 };
 
 export type DismissInboxMessageResponse = DismissInboxMessageResponses[keyof DismissInboxMessageResponses];
+
+export type ListPersonasData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/personas';
+};
+
+export type ListPersonasErrors = {
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type ListPersonasError = ListPersonasErrors[keyof ListPersonasErrors];
+
+export type ListPersonasResponses = {
+    /**
+     * OK
+     */
+    200: PersonaRoster;
+};
+
+export type ListPersonasResponse = ListPersonasResponses[keyof ListPersonasResponses];
+
+export type SavePersonaData = {
+    body: SavePersonaRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/personas';
+};
+
+export type SavePersonaErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * State conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type SavePersonaError = SavePersonaErrors[keyof SavePersonaErrors];
+
+export type SavePersonaResponses = {
+    /**
+     * OK
+     */
+    200: Persona;
+};
+
+export type SavePersonaResponse = SavePersonaResponses[keyof SavePersonaResponses];
+
+export type DeletePersonaData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/personas/{id}';
+};
+
+export type DeletePersonaErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * State conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type DeletePersonaError = DeletePersonaErrors[keyof DeletePersonaErrors];
+
+export type DeletePersonaResponses = {
+    /**
+     * Done
+     */
+    204: void;
+};
+
+export type DeletePersonaResponse = DeletePersonaResponses[keyof DeletePersonaResponses];
+
+export type InstallPersonaData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/personas/{id}/installation';
+};
+
+export type InstallPersonaErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * State conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type InstallPersonaError = InstallPersonaErrors[keyof InstallPersonaErrors];
+
+export type InstallPersonaResponses = {
+    /**
+     * OK
+     */
+    200: Persona;
+};
+
+export type InstallPersonaResponse = InstallPersonaResponses[keyof InstallPersonaResponses];
+
+export type ResetPersonaData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/personas/{id}/resets';
+};
+
+export type ResetPersonaErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * State conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type ResetPersonaError = ResetPersonaErrors[keyof ResetPersonaErrors];
+
+export type ResetPersonaResponses = {
+    /**
+     * Done
+     */
+    204: void;
+};
+
+export type ResetPersonaResponse = ResetPersonaResponses[keyof ResetPersonaResponses];
+
+export type GetPersonaSoulData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/personas/{id}/soul';
+};
+
+export type GetPersonaSoulErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * State conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type GetPersonaSoulError = GetPersonaSoulErrors[keyof GetPersonaSoulErrors];
+
+export type GetPersonaSoulResponses = {
+    /**
+     * OK
+     */
+    200: PersonaSoul;
+};
+
+export type GetPersonaSoulResponse = GetPersonaSoulResponses[keyof GetPersonaSoulResponses];
+
+export type GetPersonaAvatarData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/personas/{id}/avatar';
+};
+
+export type GetPersonaAvatarErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * State conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type GetPersonaAvatarError = GetPersonaAvatarErrors[keyof GetPersonaAvatarErrors];
+
+export type GetPersonaAvatarResponses = {
+    /**
+     * OK
+     */
+    200: PersonaAvatar;
+};
+
+export type GetPersonaAvatarResponse = GetPersonaAvatarResponses[keyof GetPersonaAvatarResponses];
+
+export type PatchPersonaPreferencesData = {
+    body: PersonaPreferencePatch;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/personas/{id}/preferences';
+};
+
+export type PatchPersonaPreferencesErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * State conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type PatchPersonaPreferencesError = PatchPersonaPreferencesErrors[keyof PatchPersonaPreferencesErrors];
+
+export type PatchPersonaPreferencesResponses = {
+    /**
+     * OK
+     */
+    200: PersonaRoster;
+};
+
+export type PatchPersonaPreferencesResponse = PatchPersonaPreferencesResponses[keyof PatchPersonaPreferencesResponses];
+
+export type ListSoulReviewsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/soul-reviews';
+};
+
+export type ListSoulReviewsErrors = {
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type ListSoulReviewsError = ListSoulReviewsErrors[keyof ListSoulReviewsErrors];
+
+export type ListSoulReviewsResponses = {
+    /**
+     * OK
+     */
+    200: SoulReviewList;
+};
+
+export type ListSoulReviewsResponse = ListSoulReviewsResponses[keyof ListSoulReviewsResponses];
+
+export type ApproveSoulProposalData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/personas/{id}/soul-proposal/approval';
+};
+
+export type ApproveSoulProposalErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * State conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type ApproveSoulProposalError = ApproveSoulProposalErrors[keyof ApproveSoulProposalErrors];
+
+export type ApproveSoulProposalResponses = {
+    /**
+     * OK
+     */
+    200: Persona;
+};
+
+export type ApproveSoulProposalResponse = ApproveSoulProposalResponses[keyof ApproveSoulProposalResponses];
+
+export type RejectSoulProposalData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/personas/{id}/soul-proposal';
+};
+
+export type RejectSoulProposalErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * State conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type RejectSoulProposalError = RejectSoulProposalErrors[keyof RejectSoulProposalErrors];
+
+export type RejectSoulProposalResponses = {
+    /**
+     * Done
+     */
+    204: void;
+};
+
+export type RejectSoulProposalResponse = RejectSoulProposalResponses[keyof RejectSoulProposalResponses];
+
+export type RestoreSoulHistoryData = {
+    body?: never;
+    path: {
+        id: string;
+        entryId: string;
+    };
+    query?: never;
+    url: '/api/v1/personas/{id}/soul-history/{entryId}/restores';
+};
+
+export type RestoreSoulHistoryErrors = {
+    /**
+     * Invalid request
+     */
+    400: ErrorResponse;
+    /**
+     * Resource not found
+     */
+    404: ErrorResponse;
+    /**
+     * State conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unexpected server error
+     */
+    500: ErrorResponse;
+};
+
+export type RestoreSoulHistoryError = RestoreSoulHistoryErrors[keyof RestoreSoulHistoryErrors];
+
+export type RestoreSoulHistoryResponses = {
+    /**
+     * OK
+     */
+    200: Persona;
+};
+
+export type RestoreSoulHistoryResponse = RestoreSoulHistoryResponses[keyof RestoreSoulHistoryResponses];
 
 export type ClientOptions = {
     baseUrl: 'http://127.0.0.1:7700' | (string & {});

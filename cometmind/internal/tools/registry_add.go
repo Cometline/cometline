@@ -119,9 +119,9 @@ func (r *Registry) addServiceTools(workspaceRoot string, surface ToolSurface, op
 		}
 		if sess, err := opt.SpaceSessions.GetSession(context.Background(), opt.SessionID); err == nil && sess.IsChat() {
 			if sess.Persona() == "orb" {
-				r.Add(spaces.SavePersona{Sessions: opt.SpaceSessions, SessionID: opt.SessionID})
+				r.Add(spaces.SavePersona{Sessions: opt.SpaceSessions, SessionID: opt.SessionID, Personas: opt.Personas})
 			}
-			r.Add(spaces.ProposeSoulUpdate{Sessions: opt.SpaceSessions, SessionID: opt.SessionID})
+			r.Add(spaces.ProposeSoulUpdate{Sessions: opt.SpaceSessions, SessionID: opt.SessionID, Personas: opt.Personas})
 		}
 	}
 	if surface.Memory && opt.Memory != nil {

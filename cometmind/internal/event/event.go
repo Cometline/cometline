@@ -34,6 +34,7 @@ const (
 	KindError                     Kind = "error"
 	KindDone                      Kind = "done"
 	KindQueuePopped               Kind = "queue_popped"
+	KindPersonasChanged           Kind = "personas_changed"
 )
 
 // TurnPhase identifies what the agent is doing before visible output streams.
@@ -163,4 +164,6 @@ type Event struct {
 	SteerSource string
 	Handoff     *HandoffReply
 	DisplayText string
+	// personas_changed
+	PersonaID string
 }

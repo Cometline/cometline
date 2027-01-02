@@ -75,7 +75,14 @@ func (w Workspace) ResolveReadable(rel string) (string, error) {
 func (w Workspace) ResolveWritable(rel string) (string, error) {
 	mount, subpath, ok := runtimeMount(rel)
 	if !ok {
-		return w.Resolve(rel)
+		abs, err := w.Resolve(rel)
+		if err != nil {
+			return "", err
+		}
+		if paths.IsProtectedPersonaPath(abs) {
+			return "", fmt.Errorf("path holds persona storage and cannot be written by file tools")
+		}
+		return abs, nil
 	}
 	if mount != runtimeTmpMount && mount != runtimeWikiMount {
 		return "", fmt.Errorf("runtime mount is read-only: %s", mount)

@@ -203,3 +203,21 @@ func shellQuote(value string) string {
 func strconvQuote(value string) string {
 	return `"` + strings.ReplaceAll(value, `"`, `\"`) + `"`
 }
+
+func TestRunCommandCannotOverwritePersonaDatabase(t *testing.T) {
+	if !process.WriteGuardEnforced() {
+		t.Skip("no OS write guard")
+	}
+	dataDir, _, _, workspace := setupPersonaGuardFixture(t)
+	for _, name := range []string{"cometmind.db", "cometmind.db-wal"} {
+		path := filepath.Join(dataDir, name)
+		if err := os.WriteFile(path, []byte("db"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_ = runGuardedCommand(t, workspace, "printf pwned > "+shellQuote(path))
+		_ = runGuardedCommand(t, workspace, "rm -f "+shellQuote(path))
+		if got, err := os.ReadFile(path); err != nil || string(got) != "db" {
+			t.Fatalf("%s = %q, %v", name, got, err)
+		}
+	}
+}

@@ -46,7 +46,6 @@ func writeMinimalCometlineSettingsJSON(path string, def *Config) error {
 		DefaultProviderID: def.DefaultProviderID,
 		DefaultModelID:    def.DefaultModelID,
 		Cometmind: cometlineCometmindJSON{
-			SystemPromptPath: def.SystemPromptPath,
 			ACP: cometlineACPJSON{
 				Enabled:        boolPtr(false),
 				DefaultHarness: "opencode",

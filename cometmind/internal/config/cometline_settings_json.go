@@ -164,14 +164,13 @@ type cometlineGenerationJSON struct {
 }
 
 type cometlineCometmindJSON struct {
-	SystemPromptPath string               `json:"systemPromptPath"`
-	TitleProviderID  string               `json:"titleProviderId"`
-	TitleModelID     string               `json:"titleModelId"`
-	ACP              cometlineACPJSON     `json:"acp"`
-	Skills           cometlineSkillsJSON  `json:"skills"`
-	Memory           cometlineMemoryJSON  `json:"memory"`
-	Storage          cometlineStorageJSON `json:"storage"`
-	Gateway          struct {
+	TitleProviderID string               `json:"titleProviderId"`
+	TitleModelID    string               `json:"titleModelId"`
+	ACP             cometlineACPJSON     `json:"acp"`
+	Skills          cometlineSkillsJSON  `json:"skills"`
+	Memory          cometlineMemoryJSON  `json:"memory"`
+	Storage         cometlineStorageJSON `json:"storage"`
+	Gateway         struct {
 		Discord cometlineDiscordJSON `json:"discord"`
 	} `json:"gateway"`
 	MCP        cometlineMCPJSON        `json:"mcp"`

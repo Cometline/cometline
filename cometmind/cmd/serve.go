@@ -130,6 +130,7 @@ func newServeEngine(ctx context.Context, rt *runtime.Runtime) (http.Handler, err
 		Curator:      rt.Curator,
 		Questions:    rt.Questions(),
 		Todos:        rt.Todos(),
+		Personas:     rt.Personas,
 	})
 	if err != nil {
 		return nil, err

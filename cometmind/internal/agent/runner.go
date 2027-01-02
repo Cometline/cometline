@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/Cometline/cometline/cometmind/internal/persona"
+
 	cometsdk "github.com/Cometline/cometline/comet-sdk"
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/event"
@@ -27,10 +29,12 @@ type Runner struct {
 	// retries. Later attempts double it up to eight seconds. Zero uses 2s.
 	StreamRecoveryBackoff time.Duration
 	SystemPrompt          string
-	AgentMode             session.AgentMode
-	SkillIndex            string
-	JobIndex              string
-	SubagentOrchestrator  *subagent.Orchestrator
+	// People lists the personas named in the prompt. Nil lists only Orb.
+	People               func() []persona.Person
+	AgentMode            session.AgentMode
+	SkillIndex           string
+	JobIndex             string
+	SubagentOrchestrator *subagent.Orchestrator
 
 	// MemorySem is an optional semaphore that bounds the number of
 	// extractMemoryAfterTurn calls that may run concurrently across all

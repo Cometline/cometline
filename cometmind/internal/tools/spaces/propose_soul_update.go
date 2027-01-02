@@ -3,7 +3,6 @@ package spaces
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"strings"
 
 	"github.com/Cometline/cometline/cometmind/internal/tools/toolkit"
@@ -12,6 +11,7 @@ import (
 type ProposeSoulUpdate struct {
 	Sessions  Reader
 	SessionID string
+	Personas  Personas
 }
 
 func (ProposeSoulUpdate) Spec() toolkit.ToolSpec {
@@ -44,21 +44,18 @@ func (t ProposeSoulUpdate) Execute(ctx context.Context, input json.RawMessage) (
 	if !caller.IsChat() {
 		return toolkit.Result{Output: "only an installed persona main chat can propose a SOUL update"}, nil
 	}
-	meta, err := writePersonaSoulProposal(caller.Persona(), args.SoulMarkdown, args.Reason)
+	if t.Personas == nil {
+		return toolkit.Result{Output: personasUnavailable}, nil
+	}
+	p, err := t.Personas.Propose(ctx, caller.Persona(), args.SoulMarkdown, args.Reason)
 	if err != nil {
-		if errors.Is(err, errProposalTooLarge) {
-			return toolkit.Result{Output: "proposed SOUL exceeds size limit"}, nil
-		}
 		return toolkit.Result{Output: err.Error()}, nil
 	}
-	out := map[string]any{
+	return result(map[string]any{
 		"status":      "proposed",
-		"reason":      meta.Reason,
-		"proposed_at": meta.ProposedAt,
-		"base_hash":   meta.BaseHash,
-	}
-	if soul := strings.TrimSpace(args.SoulMarkdown); soul != "" {
-		out["bytes"] = len(soul)
-	}
-	return result(out, nil)
+		"reason":      p.Reason,
+		"proposed_at": p.ProposedAt,
+		"base_hash":   p.BaseHash,
+		"bytes":       len(strings.TrimSpace(args.SoulMarkdown)),
+	}, nil)
 }

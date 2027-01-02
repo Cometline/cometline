@@ -3,11 +3,12 @@ package handoff
 import (
 	"context"
 	"database/sql"
-	"os"
 	"path/filepath"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Cometline/cometline/cometmind/internal/persona"
 
 	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/event"
@@ -123,10 +124,6 @@ func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("COMETMIND_DATA_DIR", dir)
-	people := `{"app":{"personas":{"custom":[{"id":"minako","name":"Minako"},{"id":"souma","name":"Souma"}]}}}`
-	if err := os.WriteFile(filepath.Join(dir, "cometline-desktop.json"), []byte(people), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	ctx, cancel := context.WithCancel(context.Background())
 	db, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "handoff.db"))
 	if err != nil {
@@ -186,7 +183,9 @@ func newFixture(t *testing.T) *fixture {
 }
 
 func (f *fixture) newService() *Service {
-	return New(Deps{Sessions: f.sessions, Turns: f.turns, Supervisor: f.deliveries})
+	return New(Deps{Sessions: f.sessions, Turns: f.turns, Supervisor: f.deliveries, People: func() []persona.Person {
+		return append(persona.DefaultPeople(), persona.Person{ID: "minako", Name: "Minako"}, persona.Person{ID: "souma", Name: "Souma"})
+	}})
 }
 
 func (f *fixture) play(s script) {

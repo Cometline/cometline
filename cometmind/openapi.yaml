@@ -23,6 +23,7 @@ tags:
   - name: Storage
   - name: Inbox
   - name: Usage
+  - name: Personas
 paths:
   /api/v1/health:
     get:
@@ -3404,6 +3405,303 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/v1/personas:
+    get:
+      tags: [Personas]
+      summary: List the persona roster and preferences
+      operationId: listPersonas
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonaRoster'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Personas]
+      summary: Create or edit a persona profile
+      operationId: savePersona
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavePersonaRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Persona'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/personas/{id}:
+    delete:
+      tags: [Personas]
+      summary: Delete an installed persona and its stored state
+      operationId: deletePersona
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Done
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/personas/{id}/installation:
+    post:
+      tags: [Personas]
+      summary: Install a catalog persona with its shipped profile
+      operationId: installPersona
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Persona'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/personas/{id}/resets:
+    post:
+      tags: [Personas]
+      summary: Restore the shipped profile of a built-in persona
+      operationId: resetPersona
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Done
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/personas/{id}/soul:
+    get:
+      tags: [Personas]
+      summary: Read the live SOUL of a space
+      operationId: getPersonaSoul
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonaSoul'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/personas/{id}/avatar:
+    get:
+      tags: [Personas]
+      summary: Read an uploaded avatar image
+      operationId: getPersonaAvatar
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonaAvatar'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/personas/{id}/preferences:
+    patch:
+      tags: [Personas]
+      summary: Change some preferences of an installed persona
+      operationId: patchPersonaPreferences
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonaPreferencePatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonaRoster'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/soul-reviews:
+    get:
+      tags: [Personas]
+      summary: List pending SOUL proposals and history
+      operationId: listSoulReviews
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SoulReviewList'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/personas/{id}/soul-proposal/approval:
+    post:
+      tags: [Personas]
+      summary: Make the pending SOUL proposal live
+      operationId: approveSoulProposal
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Persona'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/personas/{id}/soul-proposal:
+    delete:
+      tags: [Personas]
+      summary: Discard the pending SOUL proposal
+      operationId: rejectSoulProposal
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Done
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/personas/{id}/soul-history/{entryId}/restores:
+    post:
+      tags: [Personas]
+      summary: Make an earlier SOUL version live again
+      operationId: restoreSoulHistory
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: entryId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Persona'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   parameters:
     SessionId:
@@ -5333,6 +5631,17 @@ components:
         session_id:
           type: string
 
+    PersonasChangedEvent:
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type:
+          type: string
+          const: personas_changed
+        persona_id:
+          type: string
+
     IngestSessionEventRequest:
       type: object
       additionalProperties: false
@@ -5381,6 +5690,7 @@ components:
         - $ref: '#/components/schemas/ErrorEvent'
         - $ref: '#/components/schemas/DoneEvent'
         - $ref: '#/components/schemas/QueuePoppedEvent'
+        - $ref: '#/components/schemas/PersonasChangedEvent'
       discriminator:
         propertyName: type
         mapping:
@@ -5413,6 +5723,7 @@ components:
           error: '#/components/schemas/ErrorEvent'
           done: '#/components/schemas/DoneEvent'
           queue_popped: '#/components/schemas/QueuePoppedEvent'
+          personas_changed: '#/components/schemas/PersonasChangedEvent'
 
     MemoryResource:
       type: object
@@ -6429,3 +6740,275 @@ components:
           type: integer
         offset:
           type: integer
+
+    Persona:
+      type: object
+      additionalProperties: false
+      description: >-
+        One persona with defaults applied. avatar_token is empty when an uploaded image is used; avatar_revision changes with that image.
+      required: [id, name, job, avatar_token, avatar_revision, can_delete, can_reset, can_install, saved, created_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        job:
+          type: string
+        avatar_token:
+          type: string
+        avatar_revision:
+          type: string
+        can_delete:
+          type: boolean
+        can_reset:
+          type: boolean
+        can_install:
+          type: boolean
+        saved:
+          type: boolean
+        created_at:
+          type: integer
+          format: int64
+
+    PersonaRoster:
+      type: object
+      additionalProperties: false
+      description: >-
+        members are the installed personas in display order. spaces adds built-ins that are not installed but may own sessions. Secrets are replaced by the sentinel __REDACTED__.
+      required: [revision, default_id, members, spaces, preferences]
+      properties:
+        revision:
+          type: integer
+          format: int64
+        default_id:
+          type: string
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/Persona'
+        spaces:
+          type: array
+          items:
+            $ref: '#/components/schemas/Persona'
+        preferences:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PersonaPreferences'
+
+    SavePersonaRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omit id to derive one from name. Omitted optional fields keep their stored values. expected_job rejects the save with 409 when the stored job differs.
+      required: [name, soul]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        soul:
+          type: string
+        job:
+          type: string
+        expected_job:
+          type: string
+        avatar_token:
+          type: string
+        avatar_data_url:
+          type: string
+        install_only:
+          type: boolean
+        require_existing:
+          type: boolean
+
+    PersonaSoul:
+      type: object
+      additionalProperties: false
+      required: [content]
+      properties:
+        content:
+          type: string
+
+    PersonaAvatar:
+      type: object
+      additionalProperties: false
+      required: [data_url, revision]
+      properties:
+        data_url:
+          type: string
+        revision:
+          type: string
+
+    PersonaModel:
+      type: object
+      additionalProperties: false
+      required: [provider_id, model_id]
+      properties:
+        provider_id:
+          type: string
+        model_id:
+          type: string
+
+    PersonaGlowColors:
+      type: object
+      additionalProperties: false
+      required: [glow_color, ring_color]
+      properties:
+        glow_color:
+          type: string
+        ring_color:
+          type: string
+
+    PersonaGlow:
+      type: object
+      additionalProperties: false
+      required: [preset_id, glow_color, ring_color]
+      properties:
+        preset_id:
+          type: string
+          enum: [clay,blue,rose,custom]
+        glow_color:
+          type: string
+        ring_color:
+          type: string
+        custom_preset:
+          $ref: '#/components/schemas/PersonaGlowColors'
+
+    PersonaDiscord:
+      type: object
+      additionalProperties: false
+      description: >-
+        bot_token is write-only. Responses carry __REDACTED__ when one is stored. In a patch, an omitted or sentinel value keeps the stored token and an empty string clears it.
+      required: [enabled, bot_token_env, provider_id, model_id, allowed_users, allowed_channels, require_mention, workspace_path]
+      properties:
+        enabled:
+          type: boolean
+        bot_token:
+          type: string
+        bot_token_env:
+          type: string
+        provider_id:
+          type: string
+        model_id:
+          type: string
+        allowed_users:
+          type: array
+          items:
+            type: string
+        allowed_channels:
+          type: array
+          items:
+            type: string
+        require_mention:
+          type: boolean
+        workspace_path:
+          type: string
+
+    PersonaPreferences:
+      type: object
+      additionalProperties: false
+      properties:
+        default_model:
+          $ref: '#/components/schemas/PersonaModel'
+        glow:
+          $ref: '#/components/schemas/PersonaGlow'
+        discord:
+          $ref: '#/components/schemas/PersonaDiscord'
+        legacy_model_id:
+          type: string
+        model_imported:
+          type: boolean
+
+    PersonaPreferenceChanges:
+      type: object
+      additionalProperties: false
+      description: >-
+        An absent field is untouched. null clears the field.
+      properties:
+        default_model:
+          oneOf:
+            - $ref: '#/components/schemas/PersonaModel'
+            - type: 'null'
+          x-go-type: any
+        glow:
+          oneOf:
+            - $ref: '#/components/schemas/PersonaGlow'
+            - type: 'null'
+          x-go-type: any
+        discord:
+          oneOf:
+            - $ref: '#/components/schemas/PersonaDiscord'
+            - type: 'null'
+          x-go-type: any
+
+    PersonaPreferencePatch:
+      type: object
+      additionalProperties: false
+      description: >-
+        expected rejects the patch with 409 when a changed field no longer matches. import_key marks a one-time import of a model choice a client kept locally.
+      required: [changes]
+      properties:
+        changes:
+          $ref: '#/components/schemas/PersonaPreferenceChanges'
+        expected:
+          $ref: '#/components/schemas/PersonaPreferenceChanges'
+        import_key:
+          type: string
+
+    SoulProposal:
+      type: object
+      additionalProperties: false
+      required: [reason, proposed_at, base_hash, current_content, proposed_content, stale, oversized]
+      properties:
+        reason:
+          type: string
+        proposed_at:
+          type: integer
+          format: int64
+        base_hash:
+          type: string
+        current_content:
+          type: string
+        proposed_content:
+          type: string
+        stale:
+          type: boolean
+        oversized:
+          type: boolean
+
+    SoulHistoryEntry:
+      type: object
+      additionalProperties: false
+      required: [id, created_at]
+      properties:
+        id:
+          type: string
+        created_at:
+          type: integer
+          format: int64
+
+    SoulReview:
+      type: object
+      additionalProperties: false
+      required: [persona_id, persona_name, history]
+      properties:
+        persona_id:
+          type: string
+        persona_name:
+          type: string
+        proposal:
+          $ref: '#/components/schemas/SoulProposal'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/SoulHistoryEntry'
+
+    SoulReviewList:
+      type: object
+      additionalProperties: false
+      required: [reviews]
+      properties:
+        reviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/SoulReview'

@@ -658,6 +658,30 @@ func (e ModelCatalogLookupEntryLimitSource) Valid() bool {
 	}
 }
 
+// Defines values for PersonaGlowPresetId.
+const (
+	Blue   PersonaGlowPresetId = "blue"
+	Clay   PersonaGlowPresetId = "clay"
+	Custom PersonaGlowPresetId = "custom"
+	Rose   PersonaGlowPresetId = "rose"
+)
+
+// Valid indicates whether the value is a known member of the PersonaGlowPresetId enum.
+func (e PersonaGlowPresetId) Valid() bool {
+	switch e {
+	case Blue:
+		return true
+	case Clay:
+		return true
+	case Custom:
+		return true
+	case Rose:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QueuePoppedEventSource.
 const (
 	QueuePoppedEventSourceHandoff QueuePoppedEventSource = "handoff"
@@ -2009,6 +2033,110 @@ type ModelCatalogLookupResponse struct {
 	Models []ModelCatalogLookupEntry `json:"models"`
 }
 
+// Persona One persona with defaults applied. avatar_token is empty when an uploaded image is used; avatar_revision changes with that image.
+type Persona struct {
+	AvatarRevision string `json:"avatar_revision"`
+	AvatarToken    string `json:"avatar_token"`
+	CanDelete      bool   `json:"can_delete"`
+	CanInstall     bool   `json:"can_install"`
+	CanReset       bool   `json:"can_reset"`
+	CreatedAt      int64  `json:"created_at"`
+	Id             string `json:"id"`
+	Job            string `json:"job"`
+	Name           string `json:"name"`
+	Saved          bool   `json:"saved"`
+}
+
+// PersonaAvatar defines model for PersonaAvatar.
+type PersonaAvatar struct {
+	DataUrl  string `json:"data_url"`
+	Revision string `json:"revision"`
+}
+
+// PersonaDiscord bot_token is write-only. Responses carry __REDACTED__ when one is stored. In a patch, an omitted or sentinel value keeps the stored token and an empty string clears it.
+type PersonaDiscord struct {
+	AllowedChannels []string `json:"allowed_channels"`
+	AllowedUsers    []string `json:"allowed_users"`
+	BotToken        *string  `json:"bot_token,omitempty"`
+	BotTokenEnv     string   `json:"bot_token_env"`
+	Enabled         bool     `json:"enabled"`
+	ModelId         string   `json:"model_id"`
+	ProviderId      string   `json:"provider_id"`
+	RequireMention  bool     `json:"require_mention"`
+	WorkspacePath   string   `json:"workspace_path"`
+}
+
+// PersonaGlow defines model for PersonaGlow.
+type PersonaGlow struct {
+	CustomPreset *PersonaGlowColors  `json:"custom_preset,omitempty"`
+	GlowColor    string              `json:"glow_color"`
+	PresetId     PersonaGlowPresetId `json:"preset_id"`
+	RingColor    string              `json:"ring_color"`
+}
+
+// PersonaGlowPresetId defines model for PersonaGlow.PresetId.
+type PersonaGlowPresetId string
+
+// PersonaGlowColors defines model for PersonaGlowColors.
+type PersonaGlowColors struct {
+	GlowColor string `json:"glow_color"`
+	RingColor string `json:"ring_color"`
+}
+
+// PersonaModel defines model for PersonaModel.
+type PersonaModel struct {
+	ModelId    string `json:"model_id"`
+	ProviderId string `json:"provider_id"`
+}
+
+// PersonaPreferenceChanges An absent field is untouched. null clears the field.
+type PersonaPreferenceChanges struct {
+	DefaultModel *any `json:"default_model,omitempty"`
+	Discord      *any `json:"discord,omitempty"`
+	Glow         *any `json:"glow,omitempty"`
+}
+
+// PersonaPreferencePatch expected rejects the patch with 409 when a changed field no longer matches. import_key marks a one-time import of a model choice a client kept locally.
+type PersonaPreferencePatch struct {
+	// Changes An absent field is untouched. null clears the field.
+	Changes PersonaPreferenceChanges `json:"changes"`
+
+	// Expected An absent field is untouched. null clears the field.
+	Expected  *PersonaPreferenceChanges `json:"expected,omitempty"`
+	ImportKey *string                   `json:"import_key,omitempty"`
+}
+
+// PersonaPreferences defines model for PersonaPreferences.
+type PersonaPreferences struct {
+	DefaultModel *PersonaModel `json:"default_model,omitempty"`
+
+	// Discord bot_token is write-only. Responses carry __REDACTED__ when one is stored. In a patch, an omitted or sentinel value keeps the stored token and an empty string clears it.
+	Discord       *PersonaDiscord `json:"discord,omitempty"`
+	Glow          *PersonaGlow    `json:"glow,omitempty"`
+	LegacyModelId *string         `json:"legacy_model_id,omitempty"`
+	ModelImported *bool           `json:"model_imported,omitempty"`
+}
+
+// PersonaRoster members are the installed personas in display order. spaces adds built-ins that are not installed but may own sessions. Secrets are replaced by the sentinel __REDACTED__.
+type PersonaRoster struct {
+	DefaultId   string                        `json:"default_id"`
+	Members     []Persona                     `json:"members"`
+	Preferences map[string]PersonaPreferences `json:"preferences"`
+	Revision    int64                         `json:"revision"`
+	Spaces      []Persona                     `json:"spaces"`
+}
+
+// PersonaSoul defines model for PersonaSoul.
+type PersonaSoul struct {
+	Content string `json:"content"`
+}
+
+// PersonasChangedEvent defines model for PersonasChangedEvent.
+type PersonasChangedEvent struct {
+	PersonaId *string `json:"persona_id,omitempty"`
+	Type      string  `json:"type"`
+}
+
 // PostMessageRequest defines model for PostMessageRequest.
 type PostMessageRequest struct {
 	// AgentMode Optional per-turn agent mode override. When omitted, the session's
@@ -2118,6 +2246,19 @@ type RunStorageRetentionResponse struct {
 	Status             string `json:"status"`
 	SubagentsDeleted   int    `json:"subagents_deleted"`
 	Vacuumed           bool   `json:"vacuumed"`
+}
+
+// SavePersonaRequest Omit id to derive one from name. Omitted optional fields keep their stored values. expected_job rejects the save with 409 when the stored job differs.
+type SavePersonaRequest struct {
+	AvatarDataUrl   *string `json:"avatar_data_url,omitempty"`
+	AvatarToken     *string `json:"avatar_token,omitempty"`
+	ExpectedJob     *string `json:"expected_job,omitempty"`
+	Id              *string `json:"id,omitempty"`
+	InstallOnly     *bool   `json:"install_only,omitempty"`
+	Job             *string `json:"job,omitempty"`
+	Name            string  `json:"name"`
+	RequireExisting *bool   `json:"require_existing,omitempty"`
+	Soul            string  `json:"soul"`
 }
 
 // ScheduledJobResource defines model for ScheduledJobResource.
@@ -2328,6 +2469,36 @@ type SkillReviewUpdatedEvent struct {
 	SessionId string              `json:"session_id"`
 	Skills    []SkillReviewChange `json:"skills"`
 	Type      string              `json:"type"`
+}
+
+// SoulHistoryEntry defines model for SoulHistoryEntry.
+type SoulHistoryEntry struct {
+	CreatedAt int64  `json:"created_at"`
+	Id        string `json:"id"`
+}
+
+// SoulProposal defines model for SoulProposal.
+type SoulProposal struct {
+	BaseHash        string `json:"base_hash"`
+	CurrentContent  string `json:"current_content"`
+	Oversized       bool   `json:"oversized"`
+	ProposedAt      int64  `json:"proposed_at"`
+	ProposedContent string `json:"proposed_content"`
+	Reason          string `json:"reason"`
+	Stale           bool   `json:"stale"`
+}
+
+// SoulReview defines model for SoulReview.
+type SoulReview struct {
+	History     []SoulHistoryEntry `json:"history"`
+	PersonaId   string             `json:"persona_id"`
+	PersonaName string             `json:"persona_name"`
+	Proposal    *SoulProposal      `json:"proposal,omitempty"`
+}
+
+// SoulReviewList defines model for SoulReviewList.
+type SoulReviewList struct {
+	Reviews []SoulReview `json:"reviews"`
 }
 
 // SpaceSearchHit defines model for SpaceSearchHit.
@@ -3448,6 +3619,12 @@ type PutMemorySettingsJSONRequestBody = MemorySettings
 // LookupModelCatalogJSONRequestBody defines body for LookupModelCatalog for application/json ContentType.
 type LookupModelCatalogJSONRequestBody = ModelCatalogLookupRequest
 
+// SavePersonaJSONRequestBody defines body for SavePersona for application/json ContentType.
+type SavePersonaJSONRequestBody = SavePersonaRequest
+
+// PatchPersonaPreferencesJSONRequestBody defines body for PatchPersonaPreferences for application/json ContentType.
+type PatchPersonaPreferencesJSONRequestBody = PersonaPreferencePatch
+
 // CreateScheduledJobJSONRequestBody defines body for CreateScheduledJob for application/json ContentType.
 type CreateScheduledJobJSONRequestBody = CreateScheduledJobRequest
 
@@ -4257,6 +4434,32 @@ func (t *StreamEvent) MergeQueuePoppedEvent(v QueuePoppedEvent) error {
 	return err
 }
 
+// AsPersonasChangedEvent returns the union data inside the StreamEvent as a PersonasChangedEvent
+func (t StreamEvent) AsPersonasChangedEvent() (PersonasChangedEvent, error) {
+	var body PersonasChangedEvent
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPersonasChangedEvent overwrites any union data inside the StreamEvent as the provided PersonasChangedEvent
+func (t *StreamEvent) FromPersonasChangedEvent(v PersonasChangedEvent) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePersonasChangedEvent performs a merge with any union data inside the StreamEvent, using the provided PersonasChangedEvent
+func (t *StreamEvent) MergePersonasChangedEvent(v PersonasChangedEvent) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t StreamEvent) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"type"`
@@ -4291,6 +4494,8 @@ func (t StreamEvent) ValueByDiscriminator() (interface{}, error) {
 		return t.AsMemoryInjectedEvent()
 	case "memory_updated":
 		return t.AsMemoryUpdatedEvent()
+	case "personas_changed":
+		return t.AsPersonasChangedEvent()
 	case "queue_popped":
 		return t.AsQueuePoppedEvent()
 	case "reasoning_delta":

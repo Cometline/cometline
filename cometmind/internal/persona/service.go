@@ -112,19 +112,19 @@ func (s *Service) Watch(ctx context.Context, every time.Duration) {
 	}
 }
 
-func readRoster(r Reader) (Roster, []Profile, error) {
+func readRoster(r Reader) (Roster, error) {
 	profiles, err := r.Profiles()
 	if err != nil {
-		return Roster{}, nil, err
+		return Roster{}, err
 	}
 	roster := buildRoster(profiles)
 	if roster.Preferences, err = r.Preferences(); err != nil {
-		return Roster{}, nil, err
+		return Roster{}, err
 	}
 	if roster.Revision, err = r.State(stateRevision); err != nil {
-		return Roster{}, nil, err
+		return Roster{}, err
 	}
-	return roster, profiles, nil
+	return roster, nil
 }
 
 // Roster returns the current roster with stored secrets. Call Redacted
@@ -132,7 +132,7 @@ func readRoster(r Reader) (Roster, []Profile, error) {
 func (s *Service) Roster(ctx context.Context) (Roster, error) {
 	var roster Roster
 	err := s.store.View(ctx, func(r Reader) (err error) {
-		roster, _, err = readRoster(r)
+		roster, err = readRoster(r)
 		return err
 	})
 	return roster, err
@@ -340,7 +340,7 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 		return invalid("Invalid persona id.")
 	}
 	return s.update(ctx, func(tx Tx) (Change, error) {
-		roster, _, err := readRoster(tx)
+		roster, err := readRoster(tx)
 		if err != nil {
 			return Change{}, err
 		}
@@ -360,7 +360,7 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 // returns the resulting roster.
 func (s *Service) PatchPreferences(ctx context.Context, id string, patch PreferencePatch) (Roster, error) {
 	err := s.update(ctx, func(tx Tx) (Change, error) {
-		roster, _, err := readRoster(tx)
+		roster, err := readRoster(tx)
 		if err != nil {
 			return Change{}, err
 		}

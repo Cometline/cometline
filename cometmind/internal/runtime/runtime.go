@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Cometline/cometline/cometmind/internal/persona"
+
 	cometsdk "github.com/Cometline/cometline/comet-sdk"
 	"github.com/Cometline/cometline/cometmind/internal/acp"
 	"github.com/Cometline/cometline/cometmind/internal/autonomy"
@@ -62,6 +64,7 @@ type Runtime struct {
 	Jobs             *jobs.Service
 	Inbox            *inbox.Service
 	Curator          *skillcurator.Service
+	Personas         *persona.Service
 	Scheduler        *scheduler.Service
 	jobSettings      jobs.Settings
 	jobSettingsMu    sync.RWMutex
@@ -144,6 +147,11 @@ func New(ctx context.Context) (*Runtime, error) {
 	r.Jobs = jobs.NewService(sqlDB, r.jobSettingsSnapshot, notifier)
 	r.Inbox = inbox.NewService(sqlDB)
 	r.Curator = skillcurator.New(sqlDB)
+	if err := r.openPersonas(ctx); err != nil {
+		r.cancelPack()
+		_ = sqlDB.Close()
+		return nil, err
+	}
 	r.turnReview = r.newTurnReview()
 	r.Scheduler = scheduler.NewService(sqlDB)
 	if cfg.MemoryRuntimeEnabled() {

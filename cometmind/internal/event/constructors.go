@@ -202,3 +202,9 @@ func SubagentFinished(childSessionID, status, summary string) Event {
 		Summary:          summary,
 	}
 }
+
+// PersonasChanged tells clients to reload the persona roster. personaID is
+// empty when the change came from another process.
+func PersonasChanged(personaID string) Event {
+	return Event{Kind: KindPersonasChanged, PersonaID: personaID}
+}

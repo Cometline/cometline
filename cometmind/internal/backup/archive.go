@@ -31,7 +31,8 @@ type Result struct {
 	RemovedOld  int
 }
 
-// Archiver creates zip backups of the CometMind data directory.
+// Archiver creates zip backups of the CometMind data directory. Personas,
+// including their avatars and SOUL history, travel in the database snapshot.
 type Archiver struct {
 	DB *sql.DB
 }
@@ -172,6 +173,10 @@ func writeArchive(dataDir, dbSnapshot string, out io.Writer) error {
 		src := path
 		if rel == "cometmind.db" && dbSnapshot != "" {
 			src = dbSnapshot
+		}
+		// The snapshot is complete. A live WAL restored beside it would corrupt it.
+		if dbSnapshot != "" && (rel == "cometmind.db-wal" || rel == "cometmind.db-shm") {
+			return nil
 		}
 		if err := addFileToZip(zw, src, rel); err != nil {
 			return err

@@ -60,7 +60,7 @@ func guardedEnv(base []string, command, workspace string) []string {
 }
 
 // GuardedShell starts a shell command whose children cannot write persona
-// SOUL files or cometline-desktop.json when the OS write guard is available.
+// storage when the OS write guard is available.
 func GuardedShell(ctx context.Context, workspace, command string, env []string) (*exec.Cmd, error) {
 	if err := prepareRunCommandGuard(); err != nil {
 		return nil, err
@@ -72,14 +72,10 @@ func GuardedShell(ctx context.Context, workspace, command string, env []string) 
 	return cmd, nil
 }
 
-// ProtectedPersonaPaths returns the persona tree and desktop settings file
-// that run_command children must not rewrite.
+// ProtectedPersonaPaths returns the files that hold persona state, which
+// run_command children must not rewrite.
 func ProtectedPersonaPaths() ([]string, error) {
-	dataDir, err := paths.DataDir()
-	if err != nil {
-		return nil, err
-	}
-	return []string{filepath.Join(dataDir, "personas"), filepath.Join(dataDir, "cometline-desktop.json")}, nil
+	return paths.ProtectedPersonaPaths()
 }
 
 func prepareRunCommandGuard() error {
@@ -104,6 +100,16 @@ func detachHardlinkedProtectedFiles() error {
 	}
 	if err := detachIfHardlinked(protected[1]); err != nil {
 		return err
+	}
+	// Replacing an open database file would split it from its connections.
+	for _, path := range protected[2:] {
+		info, err := os.Lstat(path)
+		if err != nil {
+			continue
+		}
+		if n, err := fileLinkCount(info); err == nil && n > 1 {
+			return fmt.Errorf("%s has more than one hard link; remove the extra link before running commands", filepath.Base(path))
+		}
 	}
 	root := cleanGuardPath(protected[0])
 	if _, err := os.Stat(root); err != nil {

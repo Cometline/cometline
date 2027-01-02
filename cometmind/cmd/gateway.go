@@ -10,7 +10,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/cstack"
 	"github.com/Cometline/cometline/cometmind/internal/gateway"
 	discordgw "github.com/Cometline/cometline/cometmind/internal/gateway/discord"
@@ -96,7 +95,7 @@ func runGateway(_ *cobra.Command, _ []string) error {
 
 	router := newGatewayRouter(rt, turns)
 	if id := strings.TrimSpace(gatewayPersona); id != "" {
-		if err := scopeGatewayToPersona(router, id); err != nil {
+		if err := scopeGatewayToPersona(ctx, rt, router, id); err != nil {
 			return err
 		}
 	}
@@ -135,8 +134,8 @@ func newGatewayRouter(rt *runtime.Runtime, turns *gateway.TurnRunTracker) *gatew
 
 // scopeGatewayToPersona gives the router one persona's Discord settings. Only
 // an unset workspace falls back to the shared default; allowlists never do.
-func scopeGatewayToPersona(router *gateway.Router, personaID string) error {
-	cfg, err := config.DiscordConfigForPersona(personaID)
+func scopeGatewayToPersona(ctx context.Context, rt *runtime.Runtime, router *gateway.Router, personaID string) error {
+	cfg, err := rt.DiscordConfigForPersona(ctx, personaID)
 	if err != nil {
 		return fmt.Errorf("load discord config for persona %q: %w", personaID, err)
 	}

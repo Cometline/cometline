@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Cometline/cometline/cometmind/internal/persona"
+
 	"github.com/Cometline/cometline/cometmind/internal/acp"
 	"github.com/Cometline/cometline/cometmind/internal/apigen"
 	"github.com/Cometline/cometline/cometmind/internal/config"
@@ -51,6 +53,7 @@ type Deps struct {
 	Curator        *skillcurator.Service
 	Questions      *interact.Gate
 	Todos          *interact.TodoStore
+	Personas       *persona.Service
 }
 
 type App struct {
@@ -73,6 +76,7 @@ type App struct {
 	curator        *skillcurator.Service
 	questions      *interact.Gate
 	todos          *interact.TodoStore
+	personas       *persona.Service
 }
 
 func New(deps Deps) (*gin.Engine, error) {
@@ -109,6 +113,7 @@ func New(deps Deps) (*gin.Engine, error) {
 		curator:        deps.Curator,
 		questions:      deps.Questions,
 		todos:          deps.Todos,
+		personas:       deps.Personas,
 	}
 	if deps.Memory != nil && deps.Events != nil {
 		deps.Memory.SetCompactionCompletedNotifier(func(result memory.CompactionResult) {

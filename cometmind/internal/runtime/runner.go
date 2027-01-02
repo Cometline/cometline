@@ -62,11 +62,7 @@ func (r *Runtime) RunnerForGatewayMode(sess session.Session, workspacePath, plat
 }
 
 func (r *Runtime) sessionPrompt(sess session.Session, instructions string) (string, error) {
-	path, err := r.Config.SystemPromptPathForSpace(sess.PersonaID)
-	if err != nil {
-		return "", err
-	}
-	soul, err := loadSystemPrompt(path)
+	soul, err := r.soulFor(sess.PersonaID)
 	if err != nil {
 		return "", err
 	}
@@ -126,6 +122,7 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 		Jobs:                 r.Jobs,
 		MaxSteps:             maxSteps,
 		SystemPrompt:         prompt,
+		People:               r.people,
 		AgentMode:            agentMode,
 		SkillIndex:           skillIndexForMode(skillRegistry, agentMode),
 		SubagentOrchestrator: r.subagentOrchestratorForRunner(opts.Subagent),
@@ -193,6 +190,7 @@ func (r *Runtime) toolRegistryOptions(skillRegistry skills.Registry, sessionID, 
 		MemoryEvents:       r.Events,
 		SessionID:          sessionID,
 		SpaceSessions:      r.Sessions,
+		Personas:           r.personaTools(),
 		JobPlatform:        platform,
 		JobSourceChannelID: sourceChannelID,
 		AgentMode:          mode,
@@ -228,6 +226,7 @@ func (r *Runtime) runHiddenChild(ctx context.Context, child session.Session, reg
 		Registry:     registry,
 		MaxSteps:     maxSteps,
 		SystemPrompt: prompt,
+		People:       r.people,
 	}
 	return runRunnerQuiet(ctx, runner, session.AgentTurnFromSession(child))
 }
@@ -267,6 +266,7 @@ func (r *Runtime) RunnerForInbox(sess session.Session, workspacePath string, reg
 		Jobs:         r.Jobs,
 		MaxSteps:     maxSteps,
 		SystemPrompt: prompt,
+		People:       r.people,
 		SkillIndex:   r.SkillsForWorkspace(workspacePath).PromptIndex(),
 		JobIndex:     tools.JobPromptIndex(workspacePath, jobs.PlatformDesktop),
 		MemorySem:    r.memorySem,
