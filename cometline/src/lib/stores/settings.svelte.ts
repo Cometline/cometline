@@ -30,14 +30,13 @@ import { createPersonaRoster, isRosterLoaded, type PersonaSnapshot } from '#lib/
 import { notifyPersonasChanged } from '#lib/personas/changes.js';
 import { listPersonas, patchPersonaPreferences as patchPreferences } from '#lib/client/personas.js';
 import type {
-	PersonaPreferences,
 	PersonaPreferenceChanges,
 	ProviderConfig,
 	ProviderSettings
 } from '#lib/types.js';
-import type { InputModality } from '#lib/model-modalities.js';
-import { LOCAL_SETTINGS_KEY, readDesktopSettings, writeDesktopSettings } from './desktop-settings';
-import { modelStore, type ModelLimitEntry } from './model.svelte';
+import { readDesktopSettings, writeDesktopSettings } from './desktop-settings';
+import { modelStore } from './model.svelte';
+import { awaitRestart, legacyModel, refreshModelLimits, toLimitEntry } from './settings-helpers';
 import { connectionState } from './runtime.svelte';
 import {
 	fetchWithModelRetry,
@@ -45,97 +44,7 @@ import {
 	ModelFetchFailure
 } from '#lib/features/settings/model-fetch-retry.js';
 
-const RESTART_POLL_MS = 250;
-const RESTART_ATTEMPTS = 80;
-
-/** Waits until a restarting CometMind answers again. */
-async function awaitRestart(): Promise<RuntimeSnapshot | null> {
-	for (let i = 0; i < RESTART_ATTEMPTS; i++) {
-		await new Promise((resolve) => setTimeout(resolve, i === 0 ? 600 : RESTART_POLL_MS));
-		try {
-			return await getRuntimeSettings();
-		} catch {
-			/* still restarting */
-		}
-	}
-	return null;
-}
-
-function toLimitEntry(
-	providerId: string,
-	entry: {
-		model_id: string;
-		context: number;
-		output: number;
-		limit_source: 'catalog' | 'fallback';
-		vision: boolean;
-		vision_known: boolean;
-		input_modalities?: Array<'text' | 'image' | 'video' | 'audio' | 'pdf'>;
-		reasoning_effort_options?: Array<string>;
-	}
-): ModelLimitEntry {
-	return {
-		providerId,
-		modelId: entry.model_id,
-		context: entry.context,
-		output: entry.output,
-		limitSource: entry.limit_source,
-		vision: entry.vision,
-		visionKnown: entry.vision_known,
-		inputModalities: (entry.input_modalities ?? []) as InputModality[],
-		reasoningEffortOptions: entry.reasoning_effort_options ?? []
-	};
-}
-
-async function refreshModelLimits(providers: ProviderConfig[]) {
-	try {
-		const batches = await Promise.all(
-			providers.map(async (provider) => {
-				const modelIds = provider.models.filter((id) => id.trim());
-				if (modelIds.length === 0) return [] as ModelLimitEntry[];
-				try {
-					const looked = await lookupModelCatalog({
-						method: provider.method,
-						providerId: provider.id,
-						modelIds
-					});
-					return looked.map((entry) => toLimitEntry(provider.id, entry));
-				} catch {
-					return [] as ModelLimitEntry[];
-				}
-			})
-		);
-		const entries = batches.flat();
-		if (entries.length > 0) {
-			modelStore.applyLimits(entries);
-		}
-	} catch {
-		/* ignore */
-	}
-	/* ignore */
-}
-
-export function readHasSeenIntroSync(): boolean {
-	try {
-		const raw = localStorage.getItem(LOCAL_SETTINGS_KEY);
-		if (!raw) return false;
-		const parsed = JSON.parse(raw) as { app?: { hasSeenIntro?: unknown } };
-		return parsed?.app?.hasSeenIntro === true;
-	} catch {
-		return false;
-	}
-}
-
-export function readHasDismissedSetupWizardSync(): boolean {
-	try {
-		const raw = localStorage.getItem(LOCAL_SETTINGS_KEY);
-		if (!raw) return false;
-		const parsed = JSON.parse(raw) as { app?: { hasDismissedSetupWizard?: unknown } };
-		return parsed?.app?.hasDismissedSetupWizard === true;
-	} catch {
-		return false;
-	}
-}
+export { readHasSeenIntroSync, readHasDismissedSetupWizardSync } from './settings-helpers';
 
 export interface SaveSettingsOptions {
 	memory?: MemorySettings;
@@ -160,19 +69,6 @@ export interface ModelFetchStatus {
 interface ModelFetchRecord {
 	attempt: number;
 	failure: { message: string; attempts: number; endpoint: string } | null;
-}
-
-function legacyModel(providers: ProviderConfig[], key: string) {
-	// Both halves can contain colons. An ambiguous key is not safe to migrate.
-	let match: PersonaPreferences['defaultModel'] | null = null;
-	for (const provider of providers) {
-		for (const modelId of new Set(provider.models)) {
-			if (`${provider.id}:${modelId}` !== key) continue;
-			if (match) return null;
-			match = { providerId: provider.id, modelId };
-		}
-	}
-	return match;
 }
 
 function createSettingsStore() {
