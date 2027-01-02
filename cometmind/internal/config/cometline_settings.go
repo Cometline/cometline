@@ -18,11 +18,10 @@ func loadCometlineSettingsJSON(path string) (*Config, error) {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("parse cometline settings: %w", err)
 	}
-	cfg, err := adaptCometlineSettings(raw)
-	if err == nil && cfg.StoredPromptPath != "" && desktopStampedPrompt(path, data) {
-		cfg.StoredPromptPath = ""
+	if raw.Cometmind.SystemPromptPath != "" && desktopStampedPrompt(path, data) {
+		raw.Cometmind.SystemPromptPath = ""
 	}
-	return cfg, err
+	return adaptCometlineSettings(raw)
 }
 
 // desktopStampedPrompt reports whether an older desktop release wrote
