@@ -5,12 +5,12 @@ Cometline can use a user-installed [Ollama](https://ollama.com) daemon for priva
 ## Quick start
 
 1. Install Ollama from the [official download page](https://ollama.com/download) and launch it once.
-2. In Cometline → Settings → Providers, open **Ollama Local** (or pick it in the setup wizard).
+2. In Cometline → Settings → Models, open **Ollama Local** (or pick it in the setup wizard).
 3. Click **Check again** until the daemon at `http://127.0.0.1:11434` is healthy.
 4. Pull a recommended model:
     - **Private Memory** — `qwen3-embedding:0.6b` (~639 MB) for memory embeddings
     - **Local Companion** — Gemma MLX chat models for chat/titles on Apple Silicon
-5. Enable the installed model, then assign roles under Settings → Model Roles / Memory.
+5. Enable the installed model, then assign roles under Settings → Models / Memory.
 
 The setup wizard recommends **Private Memory** first so you can use local embeddings without a cloud API key.
 

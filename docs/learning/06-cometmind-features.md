@@ -495,7 +495,7 @@ When you open a persona’s **space**, you see that persona’s chats, jobs, gal
 
 The desktop default is `orb`. CometMind still stores an empty persona as `minako`. A list that omits `persona_id` can include every space when `all=true`. Pass `persona_id` when the UI must stay in one space.
 
-Settings → Appearance → Persona keeps `orb` on the resident list. Add installs Minako or Souma as a custom persona with the shipped SOUL, an empty job, and `f:minako:cobalt` or `f:souma:cobalt` in `avatarToken`. Orb uses `f:circle:cobalt`. A saved image or custom token takes precedence over the default.
+Settings → Personas keeps `orb` on the resident list. On the first launch of a new profile, Electron installs Minako and Souma as custom personas with the shipped SOUL, an empty job, and `f:minako:cobalt` or `f:souma:cobalt` in `avatarToken`. Existing profiles keep their roster. You can delete either one, and Add installs it again. Orb uses `f:circle:cobalt`. A saved image or custom token takes precedence over the default.
 
 CometMind records the persona on both jobs and scheduled jobs. If the job’s persona is empty, CometMind reads it as `minako`.
 
