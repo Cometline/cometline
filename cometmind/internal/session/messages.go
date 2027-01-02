@@ -65,18 +65,13 @@ func (s *Service) AppendUserMessageContent(ctx context.Context, sessionID string
 }
 
 // AppendUserMessageAndMaybeTitle persists a user turn and, if the session
-// title is still empty, sets it to the first 80 characters of the message.
-// This is the single place the first-turn title rule lives.
+// title is still empty, sets it from the message with TitleFromText.
 func (s *Service) AppendUserMessageAndMaybeTitle(ctx context.Context, sessionID, text string) (Message, error) {
 	msg, err := s.AppendUserMessage(ctx, sessionID, text)
 	if err != nil {
 		return Message{}, err
 	}
-	title := text
-	if len(title) > 80 {
-		title = title[:80] + "…"
-	}
-	if err := s.SetTitleIfEmpty(ctx, sessionID, title); err != nil {
+	if err := s.SetTitleIfEmpty(ctx, sessionID, TitleFromText(text)); err != nil {
 		return Message{}, err
 	}
 	return msg, nil

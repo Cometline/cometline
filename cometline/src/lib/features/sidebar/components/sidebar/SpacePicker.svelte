@@ -133,7 +133,7 @@
 					if (!selected) onSelect(option.id);
 				}}
 			>
-				<span class={['avatar', { face }]} aria-hidden="true">
+				<span class={['avatar', { face }]} data-space-id={option.id} aria-hidden="true">
 					<PersonaMark
 						avatarSrc={personaAvatarCache.avatarSrcFor(option)}
 						avatarToken={personaAvatarToken(option, custom)}

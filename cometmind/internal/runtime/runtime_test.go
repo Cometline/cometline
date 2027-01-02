@@ -121,12 +121,12 @@ func TestRuntimeWiresServiceAndRunner(t *testing.T) {
 	if runner.AgentMode != session.AgentModeAuto {
 		t.Fatalf("RunnerFor() AgentMode = %q, want auto", runner.AgentMode)
 	}
-	cstackRunner, err := rt.RunnerForMode(sess, ws.Path, session.AgentModeCstack)
+	cstackRunner, err := rt.runnerFor(sess, ws.Path, RunnerOptions{AgentMode: session.AgentModeCstack})
 	if err != nil {
-		t.Fatalf("RunnerForMode(cstack) error = %v", err)
+		t.Fatalf("runnerFor(cstack) error = %v", err)
 	}
 	if cstackRunner.AgentMode != session.AgentModeCstack {
-		t.Fatalf("RunnerForMode(cstack) AgentMode = %q, want cstack", cstackRunner.AgentMode)
+		t.Fatalf("runnerFor(cstack) AgentMode = %q, want cstack", cstackRunner.AgentMode)
 	}
 	subagentRunner, err := rt.SubagentRunnerFor(sess, ws.Path, 1, tools.SubagentModeResearch)
 	if err != nil {

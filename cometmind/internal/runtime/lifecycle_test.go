@@ -70,8 +70,8 @@ func TestRuntimeCloseStopsBackgroundWorkersPromptly(t *testing.T) {
 	rt.StartJobsMaintenance(ctx)
 	rt.StartRetentionMaintenance(ctx)
 	rt.StartBackupMaintenance(ctx)
-	rt.StartAutonomousJobWorker(ctx, nil, nil, nil)
-	rt.StartInboxWorker(ctx, nil)
+	rt.StartAutonomousJobWorker(ctx)
+	rt.StartInboxWorker(ctx)
 	probeExited := make(chan struct{})
 	rt.workers.Go(ctx, func(ctx context.Context) {
 		<-ctx.Done()
