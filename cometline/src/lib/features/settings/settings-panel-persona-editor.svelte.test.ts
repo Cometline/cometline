@@ -200,6 +200,24 @@ describe('persona avatar editor', () => {
 		deleteSession.mockRestore();
 	});
 
+	it('deletes the open persona from the editor after confirmation', async () => {
+		const { editor, deleteCustomPersona } = setup();
+		const listAllSessions = vi
+			.spyOn(cometmind, 'listAllSessions')
+			.mockResolvedValue({ sessions: [] } as never);
+		const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+		vi.stubGlobal('confirm', confirm);
+		await editor.openPersonaEditorForEdit(ren);
+		render(Dialogs, { props: { editor, showSave: false } });
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+		expect(deleteCustomPersona).not.toHaveBeenCalled();
+		await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+		await vi.waitFor(() => expect(editor.personaEditorOpen).toBe(false));
+		expect(deleteCustomPersona).toHaveBeenCalledExactlyOnceWith('souma');
+		listAllSessions.mockRestore();
+	});
+
 	it('ignores delayed uploads after mode changes or cancel', async () => {
 		const { editor, saveCustomPersona } = setup();
 		const readers: FileReader[] = [];

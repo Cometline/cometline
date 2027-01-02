@@ -264,12 +264,18 @@
 						<textarea rows="10" bind:value={editor.personaEditorSoul}></textarea>
 					</SettingsField>
 				</fieldset>
-				{#if showSave || editor.personaEditorBuiltin}
+				{#if showSave || editor.personaEditorId}
 					<div class="persona-editor-actions">
 						{#if editor.personaEditorBuiltin}
 							<SettingsButton
 								disabled={editor.personaEditorBusy}
 								onclick={editor.resetOpenBuiltinPersona}>Reset</SettingsButton
+							>
+						{:else if editor.personaEditorId}
+							<SettingsButton
+								variant="danger"
+								disabled={editor.personaEditorBusy}
+								onclick={editor.removeOpenPersona}>Delete</SettingsButton
 							>
 						{/if}
 						{#if showSave}
