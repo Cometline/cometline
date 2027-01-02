@@ -28,7 +28,8 @@ func applyRunCommandWriteGuard() error {
 	if _, err := os.Stat(private); err != nil {
 		return nil
 	}
-	return landlockDeny([]string{private}, unix.LANDLOCK_ACCESS_FS_READ_FILE|unix.LANDLOCK_ACCESS_FS_READ_DIR)
+	// Listing stays allowed: Landlock would otherwise deny it in every ancestor.
+	return landlockDeny([]string{private}, unix.LANDLOCK_ACCESS_FS_READ_FILE)
 }
 
 func wrapRunCommand(command, workspace string, env []string) (string, []string, []string) {

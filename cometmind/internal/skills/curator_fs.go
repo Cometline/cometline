@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 )
 
 // ArchiveRoot is ~/.cometmind/skills/.archive.
@@ -103,7 +105,7 @@ func ReadArchivedSkill(name string) (Skill, string, error) {
 	if err != nil {
 		return Skill{}, "", err
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, "SKILL.md"))
+	raw, err := paths.ReadFile(filepath.Join(dir, "SKILL.md"))
 	if err != nil {
 		return Skill{}, "", err
 	}

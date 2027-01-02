@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Cometline/cometline/cometmind/internal/clientauth"
 )
 
 func TestReadWorkspaceFilePreviewImageSizeLimit(t *testing.T) {
@@ -61,5 +63,21 @@ func TestReadWorkspaceFilePreviewAllowsImageAboveTextLimit(t *testing.T) {
 	}
 	if _, ok := got.(workspaceFileImageContent); !ok {
 		t.Fatalf("got = %#v, want image content", got)
+	}
+}
+
+func TestWorkspaceFilesHideClientToken(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("COMETMIND_DATA_DIR", dir)
+	if _, err := clientauth.LoadOrCreate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range [][2]string{{dir, ".private/client-token"}, {filepath.Join(dir, ".private"), "client-token"}} {
+		if _, err := readWorkspaceFilePreview(c[0], c[1]); err == nil {
+			t.Errorf("read %v", c)
+		}
+		if err := writeWorkspaceFileContent(c[0], c[1], "x"); err == nil {
+			t.Errorf("wrote %v", c)
+		}
 	}
 }

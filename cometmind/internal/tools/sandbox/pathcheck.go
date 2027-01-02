@@ -6,12 +6,26 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 )
 
 // ResolveWorkspacePath ensures rel resolves under root after following symlinks
 // through existing path segments. This prevents workspace escape via symlinks
-// such as workspace/link -> /etc.
+// such as workspace/link -> /etc. It never resolves into the private
+// runtime directory.
 func ResolveWorkspacePath(root, rel string) (string, error) {
+	abs, err := resolveWorkspacePath(root, rel)
+	if err != nil {
+		return "", err
+	}
+	if paths.InPrivateDir(abs) {
+		return "", errors.New("path is private")
+	}
+	return abs, nil
+}
+
+func resolveWorkspacePath(root, rel string) (string, error) {
 	if rel == "" {
 		return "", fmt.Errorf("path is empty")
 	}

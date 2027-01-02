@@ -9,7 +9,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"os"
 	"strings"
 	"sync"
 
@@ -228,7 +227,7 @@ func loadSystemPrompt(path string) (string, error) {
 	if path == "" {
 		return "", nil
 	}
-	raw, err := os.ReadFile(path)
+	raw, err := paths.ReadFile(path)
 	if err != nil {
 		return "", fmt.Errorf("read system prompt %q: %w", path, err)
 	}

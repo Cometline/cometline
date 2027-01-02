@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 )
 
 // Overlap thresholds (strict first; raise to loosen false positives).
@@ -144,7 +146,7 @@ func readSkillEntriesFromRoot(root, location string) ([]managedSkillEntry, error
 		if !ValidSkillName(name) {
 			continue
 		}
-		raw, readErr := os.ReadFile(filepath.Join(root, name, "SKILL.md"))
+		raw, readErr := paths.ReadFile(filepath.Join(root, name, "SKILL.md"))
 		if readErr != nil {
 			continue
 		}

@@ -63,7 +63,7 @@ func truncateOutput(s string, max int) (string, bool) {
 
 func loadGitignore(root string) *gitignore.GitIgnore {
 	path := filepath.Join(root, ".gitignore")
-	data, err := os.ReadFile(path)
+	data, err := paths.ReadFile(path)
 	if err != nil {
 		return nil
 	}

@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 )
 
 // ErrSkillNotEditable is returned when SKILL.md cannot be updated in place.
@@ -184,7 +186,7 @@ func WriteSkill(name, content string, overwrite bool) error {
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
-	} else if existing, err := os.ReadFile(skillPath); err == nil {
+	} else if existing, err := paths.ReadFile(skillPath); err == nil {
 		content, err = preserveSelfImprovementOrigin(string(existing), content)
 		if err != nil {
 			return err

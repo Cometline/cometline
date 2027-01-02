@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 )
 
 var wikilinkPattern = regexp.MustCompile(`\[\[([^\]]+)\]\]`)
@@ -231,7 +233,7 @@ func collectWikiFiles(ctx context.Context, root string) ([]string, map[string]st
 		// Only non-raw markdown bodies are scanned for [[wikilinks]]. HTML and
 		// raw/** are kept in `files` so [[….html]] targets can resolve.
 		if strings.EqualFold(ext, ".md") && !strings.HasPrefix(strings.ToLower(rel), "raw/") {
-			data, readErr := os.ReadFile(path)
+			data, readErr := paths.ReadFile(path)
 			if readErr != nil {
 				return nil
 			}
