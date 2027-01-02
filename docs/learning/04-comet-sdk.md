@@ -129,7 +129,7 @@ constructor(config) → Provider
 ### Codex (`provider/codex/`)
 
 - Uses the sign-in method and endpoints specific to ChatGPT Codex.
-- Reuses the subscription's saved OAuth session from `~/.codex/auth.json` (or `$CODEX_HOME/auth.json`).
+- Reuses the subscription's saved OAuth session from `~/.codex/auth.json` (or `$CODEX_HOME/auth.json`). `codex.Login` can create it with the browser or device-code flow.
 - Leaves sign-in to Electron or the Codex CLI, so Cometline settings do not store an API key.
 
 ### OpenAI Responses (`provider/openairesponses/`)
@@ -143,7 +143,7 @@ Codex and OpenCode Go use the same HTTP message format. The shared package `inte
 ### xAI (`provider/xai/`)
 
 - Uses a Grok subscription or borrows an existing session.
-- Stores the session token at `~/.cometmind/xai/auth.json`.
+- Stores the session token at `~/.cometmind/xai/auth.json`. `xai.Login` creates it with the device-code flow.
 - Connects to CometMind through `cometmind/internal/provider/factory.go`, just like the other providers.
 
 ## API-key vs subscription providers

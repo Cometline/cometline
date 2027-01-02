@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/Cometline/cometline/comet-sdk/internal/oauth"
 )
 
 const (
@@ -24,6 +26,8 @@ const (
 type authFile struct {
 	AuthMode string     `json:"auth_mode"`
 	Tokens   authTokens `json:"tokens"`
+	// LastRefresh is where the Codex CLI keeps it.
+	LastRefresh string `json:"last_refresh,omitempty"`
 }
 
 type authTokens struct {
@@ -94,6 +98,7 @@ func borrowCodexTokenFromPath(ctx context.Context, client *http.Client, path str
 		auth.Tokens.IDToken = refreshed.IDToken
 	}
 	auth.Tokens.LastRefresh = time.Now().Format(time.RFC3339)
+	auth.LastRefresh = auth.Tokens.LastRefresh
 	if err := writeAuthFile(path, auth); err != nil {
 		return borrowedToken{}, err
 	}
@@ -159,17 +164,8 @@ func refreshCodexToken(ctx context.Context, client *http.Client, refreshToken st
 }
 
 func writeAuthFile(path string, auth authFile) error {
-	data, err := json.MarshalIndent(auth, "", "  ")
-	if err != nil {
-		return fmt.Errorf("codex: marshal auth file: %w", err)
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil {
-		return fmt.Errorf("codex: write refreshed auth file: %w", err)
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
-		return fmt.Errorf("codex: replace refreshed auth file: %w", err)
+	if err := oauth.WriteFile(path, auth); err != nil {
+		return fmt.Errorf("codex: write auth file: %w", err)
 	}
 	return nil
 }
