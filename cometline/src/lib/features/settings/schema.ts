@@ -895,66 +895,6 @@ export function normalizeCometMindSettings(
 	};
 }
 
-export function cloneCometMindSettings(settings: CometMindSettings): CometMindSettings {
-	return {
-		systemPromptPath: settings.systemPromptPath,
-		logLevel: settings.logLevel,
-		titleProviderId: settings.titleProviderId,
-		titleModelId: settings.titleModelId,
-		acp: {
-			enabled: settings.acp.enabled,
-			defaultHarness: settings.acp.defaultHarness
-		},
-		skills: {
-			...settings.skills,
-			roots: [...settings.skills.roots]
-		},
-		memory: {
-			enabled: settings.memory.enabled,
-			autoExtract: settings.memory.autoExtract,
-			autoRetrieve: settings.memory.autoRetrieve,
-			maxRetrieved: settings.memory.maxRetrieved,
-			taskOutcomeLimit: settings.memory.taskOutcomeLimit,
-			similarityThreshold: settings.memory.similarityThreshold,
-			extractionProviderId: settings.memory.extractionProviderId,
-			extractionModel: settings.memory.extractionModel,
-			lifecycle: { ...settings.memory.lifecycle },
-			embedding: { ...settings.memory.embedding }
-		},
-		storage: { ...settings.storage },
-		gateway: {
-			discord: {
-				...settings.gateway.discord,
-				allowedUsers: [...settings.gateway.discord.allowedUsers],
-				allowedChannels: [...settings.gateway.discord.allowedChannels]
-			}
-		},
-		mcp: {
-			enabled: settings.mcp.enabled,
-			servers: settings.mcp.servers.map((server) => ({
-				...server,
-				args: [...(server.args ?? [])],
-				env: { ...(server.env ?? {}) },
-				headers: { ...(server.headers ?? {}) },
-				oauth: server.oauth
-					? { ...server.oauth, scopes: [...(server.oauth.scopes ?? [])] }
-					: undefined,
-				allowedTools: [...(server.allowedTools ?? [])]
-			}))
-		},
-		jobs: {
-			...settings.jobs,
-			notifications: { ...settings.jobs.notifications }
-		},
-		autonomy: { ...settings.autonomy },
-		scheduler: { ...settings.scheduler },
-		generation: {
-			image: { ...settings.generation.image },
-			video: { ...settings.generation.video }
-		}
-	};
-}
-
 function defaultCaretTrailSettings(): CaretTrailSettings {
 	return { enabled: true, intensity: 0.72, speed: 0.68 };
 }

@@ -142,7 +142,7 @@ export function createAppShellShortcuts(deps: {
 	}
 
 	async function alwaysCloseWithoutConfirm() {
-		void settingsStore.saveConfirmCloseOnCmdW(false).catch(() => {});
+		void settingsStore.savePreferences({ confirmCloseOnCmdW: false }).catch(() => {});
 		hideMainWindow();
 	}
 

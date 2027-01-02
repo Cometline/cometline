@@ -69,7 +69,7 @@ export function createIntroController() {
 		done = true;
 		cancelAnimationFrame(frame);
 		clearTimeout(timer);
-		void settingsStore.markIntroSeen().catch(() => {});
+		void settingsStore.savePreferences({ hasSeenIntro: true }).catch(() => {});
 		if (still) {
 			shellStore.closeIntro();
 			return;

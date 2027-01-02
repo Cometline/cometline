@@ -1360,14 +1360,6 @@ export function putMemorySettings(settings: MemorySettings): Promise<MemorySetti
 	);
 }
 
-export interface MemoryReembedPreview {
-	active_count: number;
-	needs_migration: number;
-	current_model: string;
-	requested_model: string;
-	migration_needed: boolean;
-}
-
 export interface MemoryReembedJob {
 	id?: string;
 	status?: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled' | string;
@@ -1394,15 +1386,6 @@ async function memoryJSON<T>(path: string, init?: RequestInit): Promise<T> {
 		throw new CometMindApiError(res.status, parsed.code, parsed.message);
 	}
 	return res.json();
-}
-
-export function previewMemoryReembed(
-	embedding: MemorySettings['embedding']
-): Promise<MemoryReembedPreview> {
-	return memoryJSON('/api/v1/memories/reembed-preview', {
-		method: 'POST',
-		body: JSON.stringify(embedding)
-	});
 }
 
 export function getMemoryReembedJob(): Promise<MemoryReembedJob> {

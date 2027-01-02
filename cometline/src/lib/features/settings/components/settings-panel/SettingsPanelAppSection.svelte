@@ -9,9 +9,9 @@
 		Trash2
 	} from '@lucide/svelte';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
-	import type { createSettingsPanelController } from '../../settings-panel-controller.svelte';
+	import type { createSettingsPanelApp } from '../../settings-panel-app.svelte';
 
-	let { controller }: { controller: ReturnType<typeof createSettingsPanelController> } = $props();
+	let { controller }: { controller: ReturnType<typeof createSettingsPanelApp> } = $props();
 </script>
 
 <section class="settings-panel-frame">

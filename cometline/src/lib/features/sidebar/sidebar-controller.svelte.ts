@@ -259,7 +259,7 @@ export function createSidebarController(navigation: SidebarNavigation) {
 
 	async function confirmWithoutAskingAgain() {
 		// Persist preference in the background — don't block delete on settings IPC.
-		void settingsStore.saveConfirmBeforeDeletingChats(false).catch(() => {});
+		void settingsStore.savePreferences({ confirmBeforeDeletingChats: false }).catch(() => {});
 		await confirm();
 	}
 

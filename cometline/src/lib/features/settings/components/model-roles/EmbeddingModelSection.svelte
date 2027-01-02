@@ -53,7 +53,6 @@
 					class="reembed-button"
 					onclick={() => void panel.forceReembed()}
 					disabled={panel.s.reembedding ||
-						panel.s.saving ||
 						panel.s.loading ||
 						panel.s.fullMemories.length === 0 ||
 						panel.s.reembedJob?.status === 'running'}

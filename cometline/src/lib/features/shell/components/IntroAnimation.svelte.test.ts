@@ -23,7 +23,7 @@ function advance(ms: number) {
 describe('IntroAnimation', () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
-		vi.spyOn(settingsStore, 'markIntroSeen').mockResolvedValue();
+		vi.spyOn(settingsStore, 'savePreferences').mockResolvedValue();
 		shellStore.openIntro();
 	});
 
@@ -47,7 +47,9 @@ describe('IntroAnimation', () => {
 		advance(4000);
 		expect(shellStore.introOpen).toBe(true);
 		advance(2500);
-		expect(settingsStore.markIntroSeen).toHaveBeenCalledOnce();
+		expect(settingsStore.savePreferences).toHaveBeenCalledExactlyOnceWith({
+			hasSeenIntro: true
+		});
 		advance(900);
 		expect(shellStore.introOpen).toBe(false);
 	});
@@ -56,7 +58,9 @@ describe('IntroAnimation', () => {
 		render(IntroAnimation);
 		await fireEvent.keyDown(window, { key });
 		await fireEvent.keyDown(window, { key });
-		expect(settingsStore.markIntroSeen).toHaveBeenCalledOnce();
+		expect(settingsStore.savePreferences).toHaveBeenCalledExactlyOnceWith({
+			hasSeenIntro: true
+		});
 		advance(900);
 		expect(shellStore.introOpen).toBe(false);
 	});

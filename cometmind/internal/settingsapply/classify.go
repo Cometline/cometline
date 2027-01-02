@@ -71,6 +71,7 @@ type ClassifyResult struct {
 // Classify compares before/after settings JSON objects and returns how to apply.
 // Unsupported path changes win. Gateway may combine with Reload when
 // cometmind.gateway and other runtime fields both change.
+// testdata/apply-cases.json keeps it aligned with the desktop classifier.
 func Classify(before, after map[string]any) (ClassifyResult, error) {
 	out := ClassifyResult{Action: ApplyNone}
 	if before == nil {

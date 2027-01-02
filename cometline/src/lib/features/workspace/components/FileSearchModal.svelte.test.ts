@@ -4,13 +4,13 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
 	openFilePreviewForActive,
-	saveFileSearchSource,
+	savePreferences,
 	setWorkspacePanelBrowseSource,
 	loadFileSearchOptions,
 	browseSource
 } = vi.hoisted(() => ({
 	openFilePreviewForActive: vi.fn(),
-	saveFileSearchSource: vi.fn(async () => {}),
+	savePreferences: vi.fn(async () => {}),
 	setWorkspacePanelBrowseSource: vi.fn(),
 	loadFileSearchOptions: vi.fn(async () => ['src/app.ts', 'src/lib/foo.ts']),
 	browseSource: { value: 'changes' as 'wiki' | 'workspace' | 'changes' }
@@ -34,7 +34,7 @@ vi.mock('#lib/stores/settings.svelte.js', () => ({
 		settings: {
 			app: { fileSearchSource: 'workspace' as const }
 		},
-		saveFileSearchSource
+		savePreferences
 	}
 }));
 
@@ -55,7 +55,7 @@ describe('FileSearchModal', () => {
 		browseSource.value = 'changes';
 		showModal.mockClear();
 		openFilePreviewForActive.mockClear();
-		saveFileSearchSource.mockClear();
+		savePreferences.mockClear();
 		setWorkspacePanelBrowseSource.mockClear();
 		loadFileSearchOptions.mockClear();
 		loadFileSearchOptions.mockResolvedValue(['src/app.ts', 'src/lib/foo.ts']);
@@ -118,7 +118,7 @@ describe('FileSearchModal', () => {
 		render(FileSearchModal, { open: true, onClose: () => {} });
 
 		await fireEvent.click(screen.getByRole('button', { name: 'Wiki' }));
-		expect(saveFileSearchSource).toHaveBeenCalledWith('wiki');
+		expect(savePreferences).toHaveBeenCalledWith({ fileSearchSource: 'wiki' });
 		expect(setWorkspacePanelBrowseSource).not.toHaveBeenCalled();
 	});
 

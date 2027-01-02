@@ -363,13 +363,11 @@ describe('session actions', () => {
 	});
 
 	it('remembers the choice to stop asking', async () => {
-		const save = vi
-			.spyOn(settingsStore, 'saveConfirmBeforeDeletingChats')
-			.mockResolvedValue(undefined);
+		const save = vi.spyOn(settingsStore, 'savePreferences').mockResolvedValue(undefined);
 		await mount('/repo');
 		await sidebar.removeSession(first);
 		await sidebar.confirmWithoutAskingAgain();
-		expect(save).toHaveBeenCalledWith(false);
+		expect(save).toHaveBeenCalledWith({ confirmBeforeDeletingChats: false });
 		expect(api.deleteSession).toHaveBeenCalledWith('first');
 	});
 

@@ -258,10 +258,11 @@ Key references:
 
 ```text
 Settings modal save
-  -> renderer normalizes draft and computes persistence/restart intent
+  -> renderer normalizes draft
   -> renderer sends full settings blob over IPC
   -> Electron normalizes settings and native side effects
   -> writes ~/.cometmind/cometline-settings.json
+  -> Electron diffs stored and new settings to choose reload, restart, or gateway sync
   -> refreshes shortcuts, login item, Discord gateway, and settings-change broadcasts
   -> CometMind either reloads safe settings in place or restarts for process/runtime-required changes
   -> renderer reconnects or continues polling depending on apply mode
@@ -273,7 +274,9 @@ Key references:
 |---|---|
 | Settings schema and normalization | `cometline/src/lib/features/settings/schema.ts` |
 | Pending-save snapshots | `cometline/src/lib/features/settings/pending-settings.ts` |
-| Renderer persistence helper | `cometline/src/lib/features/settings/persist.ts` |
+| Settings draft and save flow | `cometline/src/lib/features/settings/settings-controller.svelte.ts` |
+| Renderer persistence | `cometline/src/lib/stores/settings.svelte.ts` |
+| Electron save and apply | `cometline/electron/src/domains/settings-apply.ts` |
 | Electron settings read/write and native side effects | `cometline/electron/src/domains/runtime.ts` |
 | CometMind config load/reload | `cometmind/internal/config/`, `cometmind/internal/runtime/runtime.go` |
 

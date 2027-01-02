@@ -105,7 +105,7 @@
 	}
 
 	async function deleteWithoutFutureConfirmation() {
-		void settingsStore.saveConfirmBeforeDeletingMedia(false).catch(() => {});
+		void settingsStore.savePreferences({ confirmBeforeDeletingMedia: false }).catch(() => {});
 		await confirmDelete();
 	}
 

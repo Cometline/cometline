@@ -9,7 +9,7 @@ const api = vi.hoisted(() => ({
 }));
 const settings = vi.hoisted(() => ({
 	settings: { app: { confirmBeforeDeletingMedia: true } },
-	saveConfirmBeforeDeletingMedia: vi.fn()
+	savePreferences: vi.fn()
 }));
 
 vi.mock('#lib/client/cometmind.js', () => api);
@@ -37,7 +37,7 @@ describe('GalleryPage media deletion', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		settings.settings.app.confirmBeforeDeletingMedia = true;
-		settings.saveConfirmBeforeDeletingMedia.mockResolvedValue(undefined);
+		settings.savePreferences.mockResolvedValue(undefined);
 		api.deleteMedia.mockResolvedValue(item);
 		api.listMedia.mockResolvedValue({ items: [item] });
 		Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
@@ -84,7 +84,9 @@ describe('GalleryPage media deletion', () => {
 
 		await fireEvent.click(screen.getByRole('button', { name: "Don't ask again" }));
 
-		expect(settings.saveConfirmBeforeDeletingMedia).toHaveBeenCalledWith(false);
+		expect(settings.savePreferences).toHaveBeenCalledWith({
+			confirmBeforeDeletingMedia: false
+		});
 		await waitFor(() => expect(api.deleteMedia).toHaveBeenCalledWith('media-1'));
 	});
 

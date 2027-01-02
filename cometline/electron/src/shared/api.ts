@@ -1,5 +1,10 @@
 import type { CommandEnterSignal, ShortcutAction } from '#lib/keyboard-shortcuts.js';
 import type {
+	RuntimeApplyAction,
+	SettingsApplyException,
+	SettingsPatch
+} from '#lib/features/settings/settings-apply.js';
+import type {
 	CustomPersona,
 	PersonaPreferenceChanges,
 	FetchProviderModelsResult,
@@ -48,11 +53,8 @@ export interface ElectronAPI {
 	cancelOllamaPull(): Promise<{ ok: boolean; cancelled: boolean; model?: string }>;
 	onOllamaPullProgress(callback: (payload: OllamaPullProgress) => void): () => void;
 	saveProviderSettings(
-		settings: ProviderSettings,
-		options?: {
-			runtimeAction?: 'none' | 'reload' | 'restart' | 'gateway';
-			restartCometMind?: boolean;
-		}
+		settings: SettingsPatch,
+		exception?: SettingsApplyException
 	): Promise<SaveProviderSettingsResult>;
 	setSidebarOpen(state: SidebarChromeState): void;
 	getFullScreen(): Promise<boolean>;
@@ -251,6 +253,7 @@ export interface RuntimeReloadOutcome {
 
 export interface SaveProviderSettingsResult {
 	settings: ProviderSettings;
+	action: RuntimeApplyAction;
 	reload: RuntimeReloadOutcome | null;
 }
 

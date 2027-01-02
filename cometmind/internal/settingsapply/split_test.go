@@ -6,39 +6,28 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/settingsapply"
 )
 
-func TestSplitMergeRoundTrip(t *testing.T) {
-	merged := map[string]any{
-		"providers": []any{map[string]any{"id": "openai"}},
-		"appearance": map[string]any{
-			"heroComposer": map[string]any{"presetId": "blue"},
-		},
-		"shortcuts": map[string]any{"toggleMiniWindow": map[string]any{"key": "j"}},
-		"app":       map[string]any{"personaId": "minako", "openAtLogin": false},
-		"cometmind": map[string]any{
-			"systemPromptPath": "/tmp/SOUL.md",
-			"memory":           map[string]any{"enabled": true},
-		},
+func TestStripDesktopKeys(t *testing.T) {
+	doc := map[string]any{
+		"providers":  []any{map[string]any{"id": "openai"}},
+		"appearance": map[string]any{},
+		"shortcuts":  map[string]any{},
+		"app":        map[string]any{"personaId": "minako"},
+		"cometmind":  map[string]any{"systemPromptPath": "/tmp/SOUL.md"},
 	}
-	settings, desktop := settingsapply.SplitDocument(merged)
-	if _, ok := settings["appearance"]; ok {
-		t.Fatal("appearance should not remain in settings")
+	stripped := settingsapply.StripDesktopKeys(doc)
+	for _, key := range []string{"appearance", "shortcuts", "app"} {
+		if _, ok := stripped[key]; ok {
+			t.Errorf("%s should be stripped", key)
+		}
+		if _, ok := doc[key]; !ok {
+			t.Errorf("%s was removed from the input", key)
+		}
 	}
-	if desktop["app"].(map[string]any)["personaId"] != "minako" {
-		t.Fatalf("desktop app = %#v", desktop["app"])
+	if stripped["cometmind"].(map[string]any)["systemPromptPath"] != "/tmp/SOUL.md" {
+		t.Error("runtime settings should keep the systemPromptPath stamp")
 	}
-	if settings["cometmind"].(map[string]any)["systemPromptPath"] != "/tmp/SOUL.md" {
-		t.Fatal("settings should keep systemPromptPath stamp")
-	}
-	if desktop["systemPromptPath"] != "/tmp/SOUL.md" {
-		t.Fatal("desktop should own systemPromptPath")
-	}
-
-	again := settingsapply.MergeDocuments(settings, desktop)
-	if again["app"].(map[string]any)["personaId"] != "minako" {
-		t.Fatalf("merged app = %#v", again["app"])
-	}
-	if again["cometmind"].(map[string]any)["memory"].(map[string]any)["enabled"] != true {
-		t.Fatal("runtime memory lost")
+	if _, ok := stripped["providers"]; !ok {
+		t.Error("providers were dropped")
 	}
 }
 

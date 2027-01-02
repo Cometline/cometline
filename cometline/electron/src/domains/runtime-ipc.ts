@@ -1,7 +1,7 @@
 import type { App, IpcMainEvent, IpcMainInvokeEvent, Shell } from 'electron';
 
 import type { ProviderConfig, ProviderSettings } from '../../../src/lib/types.js';
-import type { RuntimeReloadOutcome, SettingsFileResult } from '../shared/api.js';
+import type { SettingsFileResult } from '../shared/api.js';
 import { EVENT_CHANNELS } from '../shared/ipc-channels.js';
 import type { createOllamaService } from '../services/ollama.js';
 import type { createAutoUpdater } from './auto-updater.js';
@@ -17,6 +17,8 @@ import type { createPersonas } from './personas.js';
 import type { createPdfPreviewRegistry } from './pdf-preview.js';
 import type { createProviderAuth } from './provider-auth.js';
 import type { ShellWindowContext } from './runtime-context.js';
+import type { SettingsPatch } from '../../../src/lib/features/settings/settings-apply.js';
+import { createSettingsSaver } from './settings-apply.js';
 import type { createSettingsDomain } from './settings.js';
 import type { createShortcutCoordinator } from './shortcuts.js';
 import type { createTerminalManager, TerminalCreateInput } from './terminal.js';
@@ -67,8 +69,6 @@ export interface RuntimeIpcDependencies {
 	broadcastProviderSettingsChanged(settings: ProviderSettings): void;
 }
 
-type RuntimeAction = 'none' | 'reload' | 'restart' | 'gateway';
-
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
@@ -98,16 +98,8 @@ function terminalInput(value: unknown): TerminalCreateInput {
 	};
 }
 
-function runtimeAction(value: unknown): RuntimeAction {
-	const options = record(value);
-	const action = options.runtimeAction;
-	if (action === 'none' || action === 'reload' || action === 'restart' || action === 'gateway') {
-		return action;
-	}
-	return options.restartCometMind === false ? 'none' : 'restart';
-}
-
 export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies) {
+	const saveSettings = createSettingsSaver(dependencies);
 	const handlers = {
 		notifyJob: (_event: IpcMainEvent, payload: unknown) => {
 			const notification = record(payload);
@@ -232,55 +224,11 @@ export function registerRuntimeIpcHandlers(dependencies: RuntimeIpcDependencies)
 			});
 		},
 		cancelOllamaPull: () => dependencies.ollama.cancelPull(),
-		saveProviderSettings: async (
+		saveProviderSettings: (
 			_event: IpcMainInvokeEvent,
 			settings: unknown,
-			options: unknown = {}
-		) => {
-			const previous = dependencies.settings.readProviderSettings();
-			const draft = record(settings) as Partial<ProviderSettings>;
-			// A global settings draft never owns the current space or the roster.
-			const saved = dependencies.settings.writeProviderSettings({
-				...draft,
-				app: {
-					...previous.app,
-					...draft.app,
-					personaId: previous.app.personaId,
-					personas: previous.app.personas
-				}
-			});
-			let action = runtimeAction(options);
-			if (
-				action === 'none' &&
-				(previous.cometmind?.systemPromptPath ?? '') !==
-					(saved.cometmind?.systemPromptPath ?? '')
-			) {
-				action = 'reload';
-			}
-			dependencies.shortcuts.refreshGlobalShortcuts();
-			dependencies.applicationMenuTray.configureApplicationMenu();
-			let reload: RuntimeReloadOutcome | null = null;
-			if (action === 'restart') {
-				await dependencies.cometMind.stop();
-				dependencies.cometMind.start();
-				reload = {
-					action: 'restart',
-					healthy: await dependencies.cometMind.waitForHealth()
-				};
-			} else if (action === 'reload') {
-				reload = await dependencies.cometMind.reload();
-			} else if (action === 'gateway') {
-				reload = {
-					action: 'gateway',
-					healthy: await dependencies.cometMind.waitForHealth()
-				};
-			}
-			await dependencies.personas.syncGateways();
-			dependencies.windows.applyOpenAtLoginSetting(saved.app?.openAtLogin);
-			const latest = dependencies.settings.readProviderSettings();
-			dependencies.broadcastProviderSettingsChanged(latest);
-			return { settings: latest, reload };
-		},
+			exception?: unknown
+		) => saveSettings(record(settings) as SettingsPatch, exception),
 		openSettingsWindow: async () => {
 			await dependencies.windows.showSettingsWindow();
 			return true;

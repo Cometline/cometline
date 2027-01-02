@@ -1,120 +1,33 @@
-import { cloneCometMindSettings, normalizeCometMindSettings } from '#lib/cometmind-settings.js';
 import type { MemorySettings } from '#lib/client/cometmind.js';
 import { findProviderForSaved } from '#lib/embedding-models.js';
-import { resolveDefaultModelPair } from '#lib/features/settings/schema.js';
-import { cloneHeroComposerAppearance } from '#lib/hero-composer-appearance.js';
-import type { ProviderConfig, ProviderSettings } from '#lib/types.js';
+import { cloneProvider, resolveDefaultModelPair } from '#lib/features/settings/schema.js';
+import type { ProviderSettings } from '#lib/types.js';
 
-export function cloneProvider(provider: ProviderConfig): ProviderConfig {
-	return {
-		...provider,
-		models: [...provider.models],
-		enabledModels: [...provider.enabledModels]
-	};
-}
-
-export function cloneShortcuts(settings: ProviderSettings): ProviderSettings['shortcuts'] {
-	return Object.fromEntries(
-		Object.entries(settings.shortcuts).map(([id, binding]) => [
-			id,
-			binding ? { ...binding } : binding
-		])
-	) as ProviderSettings['shortcuts'];
+/** Deep copy that also accepts reactive proxies, which structuredClone rejects. */
+function clonePlain<T>(value: T): T {
+	if (Array.isArray(value)) return value.map(clonePlain) as T;
+	if (value && typeof value === 'object') {
+		return Object.fromEntries(
+			Object.entries(value).map(([key, inner]) => [key, clonePlain(inner)])
+		) as T;
+	}
+	return value;
 }
 
 export function cloneSettings(settings: ProviderSettings): ProviderSettings {
-	return {
-		providers: settings.providers.map(cloneProvider),
-		defaultModelId: settings.defaultModelId ?? '',
-		defaultProviderId: settings.defaultProviderId ?? '',
-		appearance: {
-			heroComposer: cloneHeroComposerAppearance(settings.appearance.heroComposer),
-			caretTrail: { ...settings.appearance.caretTrail },
-			terminal: { ...settings.appearance.terminal },
-			responseCompleteSound: { ...settings.appearance.responseCompleteSound }
-		},
-		shortcuts: cloneShortcuts(settings),
-		app: {
-			openAtLogin: settings.app?.openAtLogin ?? false,
-			hasSeenIntro: settings.app?.hasSeenIntro ?? false,
-			hasCompletedSetup: settings.app?.hasCompletedSetup ?? false,
-			hasDismissedSetupWizard: settings.app?.hasDismissedSetupWizard ?? false,
-			screenCapturePreferred: settings.app?.screenCapturePreferred ?? false,
-			personaId: settings.app?.personaId ?? 'orb',
-			personas: {
-				...settings.app.personas,
-				custom: settings.app.personas.custom.map((row) => ({ ...row }))
-			},
-			miniWindowSessionId: settings.app?.miniWindowSessionId ?? '',
-			miniWindowLastActiveAt: settings.app?.miniWindowLastActiveAt ?? 0,
-			miniWindowInactivityTimeoutMinutes:
-				settings.app?.miniWindowInactivityTimeoutMinutes ?? 30,
-			workspacePanelWidth: settings.app?.workspacePanelWidth ?? 0,
-			workspacePanelRatio: settings.app?.workspacePanelRatio ?? 0,
-			confirmCloseOnCmdW: settings.app?.confirmCloseOnCmdW ?? true,
-			confirmBeforeDeletingChats: settings.app?.confirmBeforeDeletingChats ?? true,
-			confirmBeforeDeletingMedia: settings.app?.confirmBeforeDeletingMedia ?? true,
-			fileSearchSource:
-				settings.app?.fileSearchSource === 'workspace' ||
-				settings.app?.fileSearchSource === 'content'
-					? settings.app.fileSearchSource
-					: 'wiki'
-		},
-		cometmind: cloneCometMindSettings(normalizeCometMindSettings(settings.cometmind))
-	};
+	return clonePlain(settings);
 }
 
 export function providerPayloadFromDraft(draft: ProviderSettings): ProviderSettings {
-	const { defaultProviderId, defaultModelId } = resolveDefaultModelPair(
-		draft.providers,
-		draft.defaultProviderId,
-		draft.defaultModelId
-	);
+	const payload = cloneSettings(draft);
 	return {
-		providers: draft.providers.map(cloneProvider),
-		defaultModelId,
-		defaultProviderId,
-		appearance: {
-			heroComposer: cloneHeroComposerAppearance(draft.appearance.heroComposer),
-			caretTrail: { ...draft.appearance.caretTrail },
-			terminal: { ...draft.appearance.terminal },
-			responseCompleteSound: { ...draft.appearance.responseCompleteSound }
-		},
-		shortcuts: cloneShortcuts(draft),
-		app: { ...draft.app },
-		cometmind: cloneCometMindSettings(draft.cometmind)
+		...payload,
+		...resolveDefaultModelPair(
+			payload.providers,
+			payload.defaultProviderId,
+			payload.defaultModelId
+		)
 	};
-}
-
-export function applyMemoryEmbeddingToDraft(
-	draft: ProviderSettings,
-	embedding: MemorySettings['embedding']
-): ProviderSettings {
-	return applyMemorySettingsToDraft(draft, {
-		enabled: draft.cometmind.memory.enabled,
-		auto_extract: draft.cometmind.memory.autoExtract,
-		auto_retrieve: draft.cometmind.memory.autoRetrieve,
-		max_retrieved: draft.cometmind.memory.maxRetrieved,
-		task_outcome_limit: draft.cometmind.memory.taskOutcomeLimit,
-		similarity_threshold: draft.cometmind.memory.similarityThreshold,
-		extraction_model: draft.cometmind.memory.extractionModel,
-		lifecycle: {
-			decay_half_life_days: draft.cometmind.memory.lifecycle.decayHalfLifeDays,
-			forget_threshold: draft.cometmind.memory.lifecycle.forgetThreshold,
-			usage_boost_factor: draft.cometmind.memory.lifecycle.usageBoostFactor,
-			max_usage_boost: draft.cometmind.memory.lifecycle.maxUsageBoost,
-			max_memories: draft.cometmind.memory.lifecycle.maxMemories,
-			compaction_target_ratio: draft.cometmind.memory.lifecycle.compactionTargetRatio,
-			compaction_on_extract: draft.cometmind.memory.lifecycle.compactionOnExtract
-		},
-		embedding: {
-			provider_id: embedding.provider_id,
-			provider: embedding.provider,
-			model: embedding.model,
-			base_url: embedding.base_url,
-			api_key: embedding.api_key
-		}
-	});
 }
 
 export function applyMemorySettingsToDraft(
