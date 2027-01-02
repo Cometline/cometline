@@ -383,7 +383,7 @@ Runtime apply semantics:
 - `cometmind settings reload` re-reads the settings file and applies changes in place for new work. Providers, ACP, skills, memory, storage, MCP, jobs, autonomy, and scheduler settings all reload this way (see `internal/settingsapply/classify.go`).
 - Changes under `cometmind.gateway` (including the Discord token) recycle only the gateway process(es).
 - `logLevel`, bind host, or port changes made through the API restart `serve` in place. Fresh environment variable values still require a manual restart.
-- `cometmind process restart` stops the target process and relaunches it using its recorded command arguments. It waits up to 10 seconds for a clean exit before force-killing, then re-execs the same binary with the same flags.
+- `cometmind process restart` stops a running target process and relaunches the current binary with the target's recorded flags, after checking them. It waits up to 10 seconds for a clean exit before force-killing. Processes started by a launcher, such as the desktop sidecar, must be restarted from there.
 
 If `cometline-settings.json` is missing, `serve` writes the full default document, and `cometmind init` or the first `Load()` elsewhere writes a minimal JSON template. CometMind does not read `config.toml`.
 

@@ -88,14 +88,14 @@ func (a settingsApplier) RestartGateways(ctx context.Context) error {
 	if a.r.gateways != nil {
 		errs = append(errs, a.r.gateways.Restart(ctx))
 	}
-	// Gateways started by hand from the CLI.
+	// A gateway started by hand from the CLI.
 	for _, mode := range processctl.GatewayModes() {
 		state, err := processctl.ReadState(mode)
 		if err != nil {
 			errs = append(errs, err)
 			continue
 		}
-		if !state.Running && !state.Present {
+		if !state.Running {
 			continue
 		}
 		if err := processctl.Restart(mode, 10*time.Second); err != nil {
