@@ -1,11 +1,9 @@
 import { pruneWorkspaces } from '#lib/client/cometmind.js';
 import type { UpdateState } from '#lib/electron-api.js';
 import { shellStore } from '#lib/stores/shell.svelte.js';
-import type { SettingsPanelControllerDeps } from './settings-panel-types';
+import type { SettingsPanelMode } from './settings-panel-types';
 
-export function createSettingsPanelApp(
-	deps: Pick<SettingsPanelControllerDeps, 'getDraft' | 'setDraft' | 'getMode'>
-) {
+export function createSettingsPanelApp(getMode: () => SettingsPanelMode) {
 	let updateState = $state<UpdateState>({ status: 'idle' });
 	let checkingUpdates = $state(false);
 	let installingUpdate = $state(false);
@@ -130,7 +128,7 @@ export function createSettingsPanelApp(
 	}
 
 	function replayIntro() {
-		if (deps.getMode() === 'window' && window.electronAPI?.replayIntroInMainWindow) {
+		if (getMode() === 'window' && window.electronAPI?.replayIntroInMainWindow) {
 			void window.electronAPI.replayIntroInMainWindow();
 			return;
 		}
@@ -139,7 +137,7 @@ export function createSettingsPanelApp(
 	}
 
 	function runSetupWizard() {
-		if (deps.getMode() === 'window' && window.electronAPI?.runSetupWizardInMainWindow) {
+		if (getMode() === 'window' && window.electronAPI?.runSetupWizardInMainWindow) {
 			void window.electronAPI.runSetupWizardInMainWindow();
 			return;
 		}
@@ -147,22 +145,12 @@ export function createSettingsPanelApp(
 		shellStore.openSetup();
 	}
 
-	async function pickGatewayWorkspace() {
-		const picked = await window.electronAPI?.selectWorkspacePath?.();
-		if (!picked) return;
-		const draft = deps.getDraft();
-		deps.setDraft({
-			...draft,
-			cometmind: {
-				...draft.cometmind,
-				gateway: {
-					discord: {
-						...draft.cometmind.gateway.discord,
-						workspacePath: picked
-					}
-				}
-			}
-		});
+	function connect() {
+		const api = window.electronAPI;
+		if (!api) return () => {};
+		loadAppInfo(api);
+		const unsubscribe = subscribeUpdateState(api);
+		return () => unsubscribe?.();
 	}
 
 	return {
@@ -190,15 +178,13 @@ export function createSettingsPanelApp(
 		get canCheckUpdates() {
 			return canCheckUpdates;
 		},
-		loadAppInfo,
-		subscribeUpdateState,
+		connect,
 		checkForUpdates,
 		installUpdate,
 		changeWorkspace,
 		cleanupWorkspaces,
 		clearWorkspacePruneMessage,
 		replayIntro,
-		runSetupWizard,
-		pickGatewayWorkspace
+		runSetupWizard
 	};
 }

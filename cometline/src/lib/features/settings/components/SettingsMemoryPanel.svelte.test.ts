@@ -19,7 +19,6 @@ import SettingsMemoryPanel from './SettingsMemoryPanel.svelte';
 import SettingsPanelPersonaDialogs from './settings-panel/SettingsPanelPersonaDialogs.svelte';
 import { createSettingsPanelPersonaEditor } from '../settings-panel-persona-editor.svelte';
 import { createSettingsController } from '../settings-controller.svelte';
-import { settingsStore } from '#lib/stores/settings.svelte.js';
 import {
 	compactMemory,
 	compactMemoryPreview,
@@ -205,12 +204,8 @@ describe('SettingsMemoryPanel embedding selection', () => {
 		});
 
 		const cleanup = $effect.root(() => {
-			const controller = createSettingsController({
-				getDraft: () => settingsStore.settings,
-				getMemoryPanelDirty: () => component.isDirty(),
-				getMemoryPanelBusy: () => component.isBusy()
-			});
-			controller.activeSection = 'memory';
+			const controller = createSettingsController({ getMemoryPanel: () => component });
+			controller.selectSection('memory');
 
 			let observed = controller.saveDisabled;
 			$effect(() => {

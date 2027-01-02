@@ -56,7 +56,7 @@
 		captureIconFlightOrigin();
 		phase = 'exit';
 		if (flyIconStyle) showFlyIcon = true;
-		void settingsStore.markIntroSeen().catch(() => {});
+		void settingsStore.savePreferences({ hasSeenIntro: true }).catch(() => {});
 		setTimeout(() => shellStore.closeIntro(), reducedMotion ? 0 : 760);
 	}
 

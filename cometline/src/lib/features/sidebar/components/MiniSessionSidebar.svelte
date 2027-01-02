@@ -182,7 +182,7 @@
 	}
 
 	async function alwaysDeleteWithoutConfirm() {
-		void settingsStore.saveConfirmBeforeDeletingChats(false).catch(() => {});
+		void settingsStore.savePreferences({ confirmBeforeDeletingChats: false }).catch(() => {});
 		await confirmDelete();
 	}
 

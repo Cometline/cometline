@@ -1,121 +1,8 @@
-import type { MemorySettings } from '#lib/client/cometmind.js';
 import type { DeleteCustomPersonaResult, SaveCustomPersonaResult } from '#lib/electron-api.js';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
-import {
-	applyMemoryEmbeddingToDraft,
-	applyMemorySettingsToDraft,
-	cloneSettings,
-	providerPayloadFromDraft
-} from '#lib/features/settings/settings-draft.js';
-import {
-	runtimeActionForSettingsSave,
-	saveStatusMessage
-} from '#lib/features/settings/settings-save.js';
 import type { PersonaSavePayload } from './settings-panel-persona-editor.svelte';
-import type { ProviderSettings } from '#lib/types.js';
-import type { SettingsSection } from './settings-controller.svelte';
-import type { SettingsPanelControllerDeps } from './settings-panel-types';
 
-export function createSettingsPanelPersistence(
-	deps: Omit<SettingsPanelControllerDeps, 'getSelectedProvider' | 'getMode'> & {
-		replayIntro: () => void;
-		clearWorkspacePruneMessage: () => void;
-	}
-) {
-	let cometmindPanelKey = $state(0);
-	let memoryPanelKey = $state(0);
-
-	async function saveMemorySection() {
-		try {
-			const memoryPayload = deps.getMemoryPanel()?.buildSavePayload?.();
-			if (!memoryPayload) {
-				throw new Error('Memory settings are not available');
-			}
-			const draft = applyMemorySettingsToDraft(deps.getDraft(), memoryPayload);
-			deps.setDraft(draft);
-			const payload = providerPayloadFromDraft(draft);
-			const runtimeAction = runtimeActionForSettingsSave(settingsStore.settings, payload);
-			const {
-				settings: saved,
-				memory,
-				reload
-			} = await settingsStore.save(payload, {
-				runtimeAction,
-				memory: memoryPayload
-			});
-			if (memory) {
-				deps.getMemoryPanel()?.applySavedMemory?.(memory);
-			}
-			deps.setDraft(cloneSettings(saved));
-			deps.settingsController.status = saveStatusMessage(
-				'memory',
-				runtimeAction,
-				false,
-				reload
-			);
-		} catch (error) {
-			deps.settingsController.status =
-				error instanceof Error ? error.message : 'Failed to save memory settings';
-		}
-	}
-
-	async function save() {
-		deps.settingsController.status = '';
-		deps.getCometmindPanel()?.syncFields?.();
-		const preservedSection = deps.settingsController.activeSection;
-		const preservedProviderId = deps.getSelectedProviderId();
-		const preservedModelSearch = deps.getModelSearch();
-
-		if (deps.settingsController.activeSection === 'memory') {
-			await saveMemorySection();
-			return;
-		}
-
-		const draft = deps.getDraft();
-		const payload: ProviderSettings = providerPayloadFromDraft(draft);
-		const personaIdChanged = settingsStore.settings.app.personaId !== draft.app.personaId;
-		const runtimeAction = runtimeActionForSettingsSave(settingsStore.settings, payload);
-		const { settings: saved, reload } = await settingsStore.save(payload, { runtimeAction });
-		deps.setDraft(cloneSettings(saved));
-		cometmindPanelKey += 1;
-		deps.settingsController.activeSection = preservedSection;
-		deps.setSelectedProviderId(
-			saved.providers.some((provider) => provider.id === preservedProviderId)
-				? preservedProviderId
-				: (saved.providers[0]?.id ?? '')
-		);
-		deps.setModelSearch(preservedModelSearch);
-		deps.settingsController.status = saveStatusMessage(
-			preservedSection,
-			runtimeAction,
-			personaIdChanged,
-			reload
-		);
-	}
-
-	async function persistDraftForRuntime(
-		overrides: Partial<Pick<ProviderSettings['cometmind'], 'mcp'>> = {}
-	) {
-		deps.getCometmindPanel()?.syncFields?.();
-		const draft = deps.getDraft();
-		const payload: ProviderSettings = providerPayloadFromDraft(draft);
-		payload.cometmind = { ...payload.cometmind, ...overrides };
-		const runtimeAction = runtimeActionForSettingsSave(settingsStore.settings, payload);
-		const { settings: saved, reload } = await settingsStore.save(payload, { runtimeAction });
-		deps.setDraft(cloneSettings(saved));
-		if (reload && reload.action === 'restart-fallback') {
-			throw new Error(
-				`Settings saved, but CometMind had to restart instead of reloading in place: ${reload.error ?? 'unknown error'}`
-			);
-		}
-	}
-
-	async function persistMemoryEmbedding(embedding: MemorySettings['embedding']) {
-		const draft = applyMemoryEmbeddingToDraft(deps.getDraft(), embedding);
-		deps.setDraft(draft);
-		await settingsStore.save(providerPayloadFromDraft(draft), { restartCometMind: false });
-	}
-
+export function createSettingsPanelPersistence() {
 	async function refreshAfterPersonaChange() {
 		const before = settingsStore.settings;
 		const settings = await window.electronAPI?.getProviderSettings?.();
@@ -141,41 +28,8 @@ export function createSettingsPanelPersistence(
 		return result;
 	}
 
-	function discardSettings() {
-		const saved = cloneSettings(settingsStore.settings);
-		const selectedProviderId = deps.getSelectedProviderId();
-		deps.setDraft(saved);
-		deps.setSelectedProviderId(
-			saved.providers.some((provider) => provider.id === selectedProviderId)
-				? selectedProviderId
-				: (saved.providers[0]?.id ?? '')
-		);
-		deps.setModelSearch('');
-		cometmindPanelKey += 1;
-		memoryPanelKey += 1;
-		deps.clearWorkspacePruneMessage();
-		deps.settingsController.status = 'Discarded unsaved changes.';
-		deps.closeSettings();
-	}
-
-	function selectSection(section: SettingsSection) {
-		deps.settingsController.activeSection = section;
-		deps.settingsController.status = '';
-	}
-
 	return {
-		get cometmindPanelKey() {
-			return cometmindPanelKey;
-		},
-		get memoryPanelKey() {
-			return memoryPanelKey;
-		},
-		save,
-		persistDraftForRuntime,
-		persistMemoryEmbedding,
 		saveCustomPersona,
-		deleteCustomPersona,
-		discardSettings,
-		selectSection
+		deleteCustomPersona
 	};
 }

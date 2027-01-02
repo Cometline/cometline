@@ -218,11 +218,11 @@ export function createSetupWizardController() {
 		saveError = '';
 		try {
 			await settingsStore.save(finalDraft, {
-				restartCometMind: true,
+				exception: 'setup-wizard',
 				memory: hasEmbedding ? (memoryPayload ?? undefined) : undefined
 			});
 			draft = cloneCurrentSettings();
-			await settingsStore.markSetupComplete();
+			await settingsStore.savePreferences({ hasCompletedSetup: true });
 			settingsSaved = true;
 			connecting = true;
 			connectionState.reconnect();
@@ -252,7 +252,7 @@ export function createSetupWizardController() {
 	}
 
 	function skip() {
-		void settingsStore.markSetupDismissed();
+		void settingsStore.savePreferences({ hasDismissedSetupWizard: true });
 		shellStore.closeSetup();
 	}
 

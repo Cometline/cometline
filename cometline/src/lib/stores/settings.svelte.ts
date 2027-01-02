@@ -2,11 +2,19 @@ import {
 	cloneProvider,
 	defaultSettings,
 	normalizeSettings,
-	parseAndNormalizeSettings
+	parseAndNormalizeSettings,
+	validateSettings
 } from '#lib/features/settings/schema.js';
-import type { RuntimeApplyAction } from '#lib/features/settings/settings-save.js';
+import {
+	settingsApplyAction,
+	type RuntimeApplyAction,
+	type SettingsApplyException
+} from '#lib/features/settings/settings-apply.js';
+import type { InstantPreferences } from '#lib/features/settings/pending-settings.js';
+import type { RuntimeReloadOutcome } from '#lib/electron-api.js';
 import type { MemorySettings } from '#lib/client/cometmind.js';
-import { lookupModelCatalog } from '#lib/client/cometmind.js';
+import { lookupModelCatalog, putMemorySettings } from '#lib/client/cometmind.js';
+import { runStorageRetentionAndSyncSessions } from '#lib/retention/storage-retention-sync.js';
 import { DEFAULT_PERSONA_ID } from '#lib/personas/builtins.js';
 import type {
 	PersonaPreferences,
@@ -17,7 +25,7 @@ import type {
 } from '#lib/types.js';
 import type { InputModality } from '#lib/model-modalities.js';
 import { modelStore, type ModelLimitEntry } from './model.svelte';
-import { persistSettings } from '#lib/features/settings/persist.js';
+import { connectionState } from './runtime.svelte';
 import {
 	fetchWithModelRetry,
 	modelFetchEndpointKey,
@@ -112,8 +120,30 @@ export function readHasDismissedSetupWizardSync(): boolean {
 	}
 }
 
-function writeLocalSettings(settings: ProviderSettings) {
-	localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(settings));
+export interface SaveSettingsOptions {
+	memory?: MemorySettings;
+	exception?: SettingsApplyException;
+}
+
+export interface SaveSettingsResult {
+	settings: ProviderSettings;
+	action: RuntimeApplyAction;
+	memory?: MemorySettings;
+	reload?: RuntimeReloadOutcome | null;
+}
+
+/** The writer decides how the runtime applies the change. */
+async function writeSettings(
+	previous: ProviderSettings,
+	next: ProviderSettings,
+	exception?: SettingsApplyException
+): Promise<SaveSettingsResult> {
+	const valid = validateSettings(next);
+	if (window.electronAPI?.saveProviderSettings) {
+		return window.electronAPI.saveProviderSettings(valid, exception);
+	}
+	localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(valid));
+	return { settings: valid, action: settingsApplyAction(previous, valid, exception) };
 }
 
 export interface ModelFetchStatus {
@@ -317,18 +347,23 @@ function createSettingsStore() {
 
 	async function save(
 		draft: ProviderSettings,
-		options: {
-			runtimeAction?: RuntimeApplyAction;
-			restartCometMind?: boolean;
-			memory?: MemorySettings;
-		} = {}
-	) {
+		options: SaveSettingsOptions = {}
+	): Promise<SaveSettingsResult> {
 		isSaving = true;
 		error = '';
 		try {
-			const result = await persistSettings(draft, options);
-			apply(result.settings);
-			return result;
+			const {
+				settings: saved,
+				action,
+				reload
+			} = await writeSettings(settings, normalizeSettings(draft), options.exception);
+			const memory = options.memory ? await putMemorySettings(options.memory) : undefined;
+			if (connectionState.status === 'ready') {
+				await runStorageRetentionAndSyncSessions();
+			}
+			if (action === 'restart') connectionState.reconnect();
+			apply(saved);
+			return { settings: saved, action, memory, reload };
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Failed to save settings';
 			throw err;
@@ -337,175 +372,30 @@ function createSettingsStore() {
 		}
 	}
 
-	async function markIntroSeen() {
-		if (settings.app.hasSeenIntro) return;
-		const next: ProviderSettings = {
-			...settings,
-			app: { ...settings.app, hasSeenIntro: true }
+	/**
+	 * Saves desktop preferences at once. They apply before the write finishes and
+	 * skip the runtime follow-up that a full save does.
+	 */
+	async function savePreferences(changes: InstantPreferences): Promise<void> {
+		const { shortcuts = settings.shortcuts, ...app } = changes;
+		const previous = settings;
+		const next = normalizeSettings({
+			...previous,
+			shortcuts,
+			app: { ...previous.app, ...app }
+		});
+		const touched = (source: ProviderSettings) => {
+			const values: Record<string, unknown> = { ...source.app, shortcuts: source.shortcuts };
+			return JSON.stringify(Object.keys(changes).map((key) => values[key]));
 		};
-		await save(next, { restartCometMind: false });
-	}
-
-	async function markSetupComplete() {
-		if (settings.app.hasCompletedSetup) return;
-		const next: ProviderSettings = {
-			...settings,
-			app: { ...settings.app, hasCompletedSetup: true }
-		};
-		await save(next, { restartCometMind: false });
-	}
-
-	async function markSetupDismissed() {
-		if (settings.app.hasDismissedSetupWizard) return;
-		const next: ProviderSettings = {
-			...settings,
-			app: { ...settings.app, hasDismissedSetupWizard: true }
-		};
-		await save(next, { restartCometMind: false });
-	}
-
-	async function saveWorkspacePanelLayout(width: number, ratio: number) {
-		const nextWidth = Math.max(0, Math.floor(width));
-		const normalized = normalizeSettings({
-			...settings,
-			app: { ...settings.app, workspacePanelWidth: nextWidth, workspacePanelRatio: ratio }
-		});
-		if (
-			settings.app.workspacePanelWidth === normalized.app.workspacePanelWidth &&
-			settings.app.workspacePanelRatio === normalized.app.workspacePanelRatio
-		) {
-			return;
-		}
+		if (touched(next) === touched(previous)) return;
 		error = '';
+		apply(next);
 		try {
-			if (window.electronAPI?.saveProviderSettings) {
-				const result = await window.electronAPI.saveProviderSettings(normalized, {
-					restartCometMind: false
-				});
-				apply(result.settings);
-				return;
-			}
-			writeLocalSettings(normalized);
-			apply(normalized);
+			const { settings: saved } = await writeSettings(previous, next);
+			if (saved !== next) apply(saved);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to save panel width';
-			throw err;
-		}
-	}
-
-	async function saveShortcuts(shortcuts: ProviderSettings['shortcuts']) {
-		error = '';
-		try {
-			const normalized = normalizeSettings({ ...settings, shortcuts });
-			if (window.electronAPI?.saveProviderSettings) {
-				const result = await window.electronAPI.saveProviderSettings(normalized, {
-					restartCometMind: false
-				});
-				apply(result.settings);
-				return;
-			}
-			writeLocalSettings(normalized);
-			apply(normalized);
-		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to save shortcuts';
-			throw err;
-		}
-	}
-
-	async function saveConfirmCloseOnCmdW(enabled: boolean) {
-		if (settings.app.confirmCloseOnCmdW === enabled) return;
-		error = '';
-		const normalized = normalizeSettings({
-			...settings,
-			app: { ...settings.app, confirmCloseOnCmdW: enabled }
-		});
-		// Apply immediately so Always close / Don't ask again feel instant.
-		apply(normalized);
-		try {
-			if (window.electronAPI?.saveProviderSettings) {
-				const result = await window.electronAPI.saveProviderSettings(normalized, {
-					restartCometMind: false
-				});
-				apply(result.settings);
-				return;
-			}
-			writeLocalSettings(normalized);
-		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to save close preference';
-			throw err;
-		}
-	}
-
-	async function saveConfirmBeforeDeletingChats(enabled: boolean) {
-		if (settings.app.confirmBeforeDeletingChats === enabled) return;
-		error = '';
-		const normalized = normalizeSettings({
-			...settings,
-			app: { ...settings.app, confirmBeforeDeletingChats: enabled }
-		});
-		// Apply immediately so Don't ask again feels instant.
-		apply(normalized);
-		try {
-			if (window.electronAPI?.saveProviderSettings) {
-				const result = await window.electronAPI.saveProviderSettings(normalized, {
-					restartCometMind: false
-				});
-				apply(result.settings);
-				return;
-			}
-			writeLocalSettings(normalized);
-		} catch (err) {
-			error =
-				err instanceof Error
-					? err.message
-					: 'Failed to save delete confirmation preference';
-			throw err;
-		}
-	}
-
-	async function saveConfirmBeforeDeletingMedia(enabled: boolean) {
-		if (settings.app.confirmBeforeDeletingMedia === enabled) return;
-		error = '';
-		const normalized = normalizeSettings({
-			...settings,
-			app: { ...settings.app, confirmBeforeDeletingMedia: enabled }
-		});
-		apply(normalized);
-		try {
-			if (window.electronAPI?.saveProviderSettings) {
-				const result = await window.electronAPI.saveProviderSettings(normalized, {
-					restartCometMind: false
-				});
-				apply(result.settings);
-				return;
-			}
-			writeLocalSettings(normalized);
-		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to save media delete preference';
-			throw err;
-		}
-	}
-
-	async function saveFileSearchSource(source: 'wiki' | 'workspace' | 'content') {
-		const next = source === 'workspace' || source === 'content' ? source : 'wiki';
-		if (settings.app.fileSearchSource === next) return;
-		error = '';
-		const normalized = normalizeSettings({
-			...settings,
-			app: { ...settings.app, fileSearchSource: next }
-		});
-		apply(normalized);
-		try {
-			if (window.electronAPI?.saveProviderSettings) {
-				const result = await window.electronAPI.saveProviderSettings(normalized, {
-					restartCometMind: false
-				});
-				apply(result.settings);
-				return;
-			}
-			writeLocalSettings(normalized);
-		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to save file search preference';
+			error = err instanceof Error ? err.message : 'Failed to save preference';
 			throw err;
 		}
 	}
@@ -533,15 +423,7 @@ function createSettingsStore() {
 		refreshModelLimits: () => refreshModelLimits(settings.providers),
 		fetchModelsFor,
 		save,
-		markIntroSeen,
-		markSetupComplete,
-		markSetupDismissed,
-		saveShortcuts,
-		saveConfirmCloseOnCmdW,
-		saveConfirmBeforeDeletingChats,
-		saveConfirmBeforeDeletingMedia,
-		saveFileSearchSource,
-		saveWorkspacePanelLayout
+		savePreferences
 	};
 }
 

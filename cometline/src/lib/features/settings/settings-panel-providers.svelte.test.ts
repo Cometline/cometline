@@ -24,21 +24,20 @@ function provider(id: string, patch: Partial<ProviderConfig> = {}): ProviderConf
 }
 
 function setup(providers: ProviderConfig[], selectedId = providers[0].id) {
-	let draft: ProviderSettings = { ...defaultSettings(), providers };
-	let selectedProviderId = selectedId;
-	const settingsController = { status: '' };
-	const controller = createSettingsPanelProviders({
-		getDraft: () => draft,
-		setDraft: (next) => (draft = next),
-		setSelectedProviderId: (id) => (selectedProviderId = id),
-		getSelectedProvider: () => draft.providers.find((p) => p.id === selectedProviderId),
-		settingsController: settingsController as never
-	});
+	const settingsController = {
+		draft: { ...defaultSettings(), providers } as ProviderSettings,
+		selectedProviderId: selectedId,
+		get selectedProvider() {
+			return this.draft.providers.find((p) => p.id === this.selectedProviderId);
+		},
+		status: ''
+	};
+	const controller = createSettingsPanelProviders(settingsController);
 	return {
 		controller,
 		settingsController,
-		select: (id: string) => (selectedProviderId = id),
-		find: (id: string) => draft.providers.find((p) => p.id === id)!
+		select: (id: string) => (settingsController.selectedProviderId = id),
+		find: (id: string) => settingsController.draft.providers.find((p) => p.id === id)!
 	};
 }
 

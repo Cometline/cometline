@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { fade, scale } from 'svelte/transition';
-	import type { ProviderSettings } from '#lib/types.js';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
 	import { settingsStore } from '#lib/stores/settings.svelte.js';
 	import SettingsAppearancePanel from './SettingsAppearancePanel.svelte';
@@ -8,7 +7,6 @@
 	import SettingsCometMindPanel from './SettingsCometMindPanel.svelte';
 	import SettingsConnectorPanel from './SettingsConnectorPanel.svelte';
 	import SettingsModelRolesPanel from './SettingsModelRolesPanel.svelte';
-	import { normalizeModelRoleDraft } from '#lib/features/settings/model-role-draft.js';
 	import SettingsMemoryPanel from './SettingsMemoryPanel.svelte';
 	import SettingsShortcutsPanel from './SettingsShortcutsPanel.svelte';
 	import SettingsProvidersPanel from './SettingsProvidersPanel.svelte';
@@ -22,7 +20,9 @@
 	import { onMount } from 'svelte';
 	import { refreshOrbSoulProposalPending } from '../orb-soul-proposal-client.svelte.js';
 	import { createSettingsController } from '../settings-controller.svelte';
-	import { createSettingsPanelController } from '../settings-panel-controller.svelte';
+	import { createSettingsPanelApp } from '../settings-panel-app.svelte';
+	import { createSettingsPanelPersistence } from '../settings-panel-persistence.svelte';
+	import { createSettingsPanelProviders } from '../settings-panel-providers.svelte';
 	import { createSettingsPanelPersonaEditor } from '../settings-panel-persona-editor.svelte';
 
 	import type { SettingsPanelMode } from '../settings-panel-types';
@@ -32,56 +32,28 @@
 		filterProviderModels,
 		modelsSectionWarningText
 	} from '../settings-panel-models';
-	import { cloneSettings } from '#lib/features/settings/settings-draft.js';
 
 	let { mode = 'modal', onClose }: { mode?: SettingsPanelMode; onClose?: () => void } = $props();
 
-	let draft = $state<ProviderSettings>(
-		normalizeModelRoleDraft(cloneSettings(settingsStore.settings))
-	);
-	let selectedProviderId = $state<string>(settingsStore.settings.providers[0]?.id || '');
-	let modelSearch = $state('');
 	let cometmindPanel = $state<SettingsCometMindPanel | undefined>();
 	let connectorPanel = $state<SettingsConnectorPanel | undefined>();
 	let memoryPanel = $state<SettingsMemoryPanel | undefined>();
 
-	let selectedProvider = $derived(
-		draft.providers.find((p) => p.id === selectedProviderId) ?? draft.providers[0]
-	);
-
 	const settingsController = createSettingsController({
-		getDraft: () => draft,
-		getMemoryPanelDirty: () => memoryPanel?.isDirty?.() ?? false,
-		getMemoryPanelBusy: () => memoryPanel?.isBusy?.() ?? false
-	});
-
-	const panelController = createSettingsPanelController({
-		getDraft: () => draft,
-		setDraft: (next) => {
-			draft = normalizeModelRoleDraft(next);
-		},
-		getSelectedProviderId: () => selectedProviderId,
-		setSelectedProviderId: (id) => {
-			selectedProviderId = id;
-		},
-		getModelSearch: () => modelSearch,
-		setModelSearch: (search) => {
-			modelSearch = search;
-		},
-		getSelectedProvider: () => selectedProvider,
 		getCometmindPanel: () => connectorPanel ?? cometmindPanel,
-		getMemoryPanel: () => memoryPanel,
-		closeSettings,
-		getMode: () => mode,
-		settingsController
+		getMemoryPanel: () => memoryPanel
 	});
+	const draft = $derived(settingsController.draft);
+	const providersController = createSettingsPanelProviders(settingsController);
+	const appController = createSettingsPanelApp(() => mode);
+	const personaPersistence = createSettingsPanelPersistence();
 
 	const personaEditor = createSettingsPanelPersonaEditor({
 		getApp: () => settingsStore.settings.app,
 		patchPersonaPreferences: (id, changes, expected) =>
 			settingsStore.patchPersonaPreferences(id, changes, expected),
-		saveCustomPersona: panelController.saveCustomPersona,
-		deleteCustomPersona: panelController.deleteCustomPersona
+		saveCustomPersona: personaPersistence.saveCustomPersona,
+		deleteCustomPersona: personaPersistence.deleteCustomPersona
 	});
 
 	onMount(() => {
@@ -100,11 +72,19 @@
 		};
 	});
 
-	let filteredModels = $derived(filterProviderModels(selectedProvider, modelSearch));
+	let filteredModels = $derived(
+		filterProviderModels(settingsController.selectedProvider, settingsController.modelSearch)
+	);
 
 	function closeSettings() {
 		onClose?.();
 		if (!onClose) shellStore.closeSettings();
+	}
+
+	function discardSettings() {
+		settingsController.discard();
+		appController.clearWorkspacePruneMessage();
+		closeSettings();
 	}
 
 	let enabledProviderCount = $derived(countEnabledProviders(draft.providers));
@@ -124,7 +104,12 @@
 		draft.app.personaId = personaId;
 	});
 
-	onMount(() => panelController.initElectron());
+	onMount(() => {
+		if (!window.electronAPI) return;
+		settingsController.loadDesktopPreferences();
+		providersController.refreshAuthStatus();
+		return appController.connect();
+	});
 </script>
 
 <div
@@ -156,7 +141,7 @@
 			<SettingsPanelNav
 				activeSection={settingsController.activeSection}
 				navSectionDirty={settingsController.navSectionDirty}
-				onSelect={panelController.selectSection}
+				onSelect={settingsController.selectSection}
 			/>
 
 			<div class="settings-pane scrollbar-none">
@@ -165,30 +150,30 @@
 						<SettingsTabPersistence section="models" />
 						<SettingsProvidersPanel
 							providers={draft.providers}
-							bind:selectedProviderId
-							bind:modelSearch
+							bind:selectedProviderId={settingsController.selectedProviderId}
+							bind:modelSearch={settingsController.modelSearch}
 							{enabledProviderCount}
 							{filteredModels}
-							{selectedProvider}
-							codexAuthStatus={panelController.codexAuthStatus}
-							checkingCodexAuth={panelController.checkingCodexAuth}
-							startingCodexLogin={panelController.startingCodexLogin}
-							xaiAuthStatus={panelController.xaiAuthStatus}
-							checkingXaiAuth={panelController.checkingXaiAuth}
-							startingXaiLogin={panelController.startingXaiLogin}
-							onAddProvider={panelController.addProvider}
-							onRemoveProvider={panelController.removeProvider}
-							onToggleProvider={panelController.toggleProvider}
-							onUpdateSelected={panelController.updateSelected}
-							onSetMethod={panelController.setSelectedMethod}
-							onAddModel={panelController.addModel}
-							onRemoveModel={panelController.removeModel}
-							onFetchModels={panelController.fetchModels}
-							onToggleModel={panelController.toggleModel}
-							onStartCodexLogin={panelController.startCodexLogin}
-							onRefreshCodexAuth={panelController.refreshCodexAuthStatus}
-							onStartXaiLogin={panelController.startXaiLogin}
-							onRefreshXaiAuth={panelController.refreshXaiAuthStatus}
+							selectedProvider={settingsController.selectedProvider}
+							codexAuthStatus={providersController.codexAuthStatus}
+							checkingCodexAuth={providersController.checkingCodexAuth}
+							startingCodexLogin={providersController.startingCodexLogin}
+							xaiAuthStatus={providersController.xaiAuthStatus}
+							checkingXaiAuth={providersController.checkingXaiAuth}
+							startingXaiLogin={providersController.startingXaiLogin}
+							onAddProvider={providersController.addProvider}
+							onRemoveProvider={providersController.removeProvider}
+							onToggleProvider={providersController.toggleProvider}
+							onUpdateSelected={providersController.updateSelected}
+							onSetMethod={providersController.setSelectedMethod}
+							onAddModel={providersController.addModel}
+							onRemoveModel={providersController.removeModel}
+							onFetchModels={providersController.fetchModels}
+							onToggleModel={providersController.toggleModel}
+							onStartCodexLogin={providersController.startCodexLogin}
+							onRefreshCodexAuth={providersController.refreshCodexAuthStatus}
+							onStartXaiLogin={providersController.startXaiLogin}
+							onRefreshXaiAuth={providersController.refreshXaiAuthStatus}
 						/>
 						<SettingsModelRolesPanel
 							bind:cometmind={draft.cometmind}
@@ -197,26 +182,26 @@
 							providers={draft.providers}
 						/>
 					</div>
-					{#key panelController.memoryPanelKey}
+					{#key settingsController.memoryPanelKey}
 						<div class="memory-panel-host" hidden>
 							<SettingsMemoryPanel
 								bind:this={memoryPanel}
 								providers={draft.providers}
 								savedEmbedding={draft.cometmind.memory.embedding}
-								onEmbeddingSaved={panelController.persistMemoryEmbedding}
+								onEmbeddingSaved={settingsController.persistMemoryEmbedding}
 							/>
 						</div>
 					{/key}
 				{:else if settingsController.activeSection === 'memory'}
 					<div class="settings-panel-stack">
 						<SettingsTabPersistence section="memory" />
-						{#key panelController.memoryPanelKey}
+						{#key settingsController.memoryPanelKey}
 							<div class="memory-panel-host">
 								<SettingsMemoryPanel
 									bind:this={memoryPanel}
 									providers={draft.providers}
 									savedEmbedding={draft.cometmind.memory.embedding}
-									onEmbeddingSaved={panelController.persistMemoryEmbedding}
+									onEmbeddingSaved={settingsController.persistMemoryEmbedding}
 								/>
 							</div>
 						{/key}
@@ -224,11 +209,11 @@
 				{:else if settingsController.activeSection === 'connector'}
 					<div class="settings-panel-stack">
 						<SettingsTabPersistence section="connector" />
-						{#key panelController.cometmindPanelKey}
+						{#key settingsController.cometmindPanelKey}
 							<SettingsConnectorPanel
 								bind:this={connectorPanel}
 								bind:mcp={draft.cometmind.mcp}
-								onPersistBeforeRuntimeAction={panelController.persistDraftForRuntime}
+								onPersistBeforeRuntimeAction={settingsController.persistDraftForRuntime}
 							/>
 						{/key}
 					</div>
@@ -255,7 +240,7 @@
 						<SettingsTabPersistence section="shortcuts" />
 						<SettingsShortcutsPanel
 							shortcuts={draft.shortcuts}
-							onChange={panelController.updateShortcut}
+							onChange={settingsController.updateShortcut}
 						/>
 					</div>
 				{:else}
@@ -265,7 +250,7 @@
 							bind:this={cometmindPanel}
 							bind:cometmind={draft.cometmind}
 							providers={draft.providers}
-							onPickWorkspace={panelController.pickGatewayWorkspace}
+							onPickWorkspace={settingsController.pickGatewayWorkspace}
 						/>
 						<SettingsAppearancePanel
 							bind:caretTrail={draft.appearance.caretTrail}
@@ -275,24 +260,18 @@
 						<SettingsGeneralPanel
 							bind:openAtLogin={draft.app.openAtLogin}
 							bind:screenCapturePreferred={draft.app.screenCapturePreferred}
-							screenCaptureStatus={panelController.screenCaptureStatus}
-							bind:confirmCloseOnCmdW={draft.app.confirmCloseOnCmdW}
-							bind:confirmBeforeDeletingChats={draft.app.confirmBeforeDeletingChats}
-							bind:confirmBeforeDeletingMedia={draft.app.confirmBeforeDeletingMedia}
-							bind:fileSearchSource={draft.app.fileSearchSource}
+							screenCaptureStatus={settingsController.screenCaptureStatus}
+							preferences={draft.app}
 							bind:miniWindowInactivityTimeoutMinutes={
 								draft.app.miniWindowInactivityTimeoutMinutes
 							}
 							bind:storage={draft.cometmind.storage}
-							onOpenAtLoginChange={panelController.setOpenAtLogin}
-							onScreenCapturePreferredChange={panelController.setScreenCapturePreferred}
-							onOpenScreenCaptureSettings={panelController.openScreenCaptureSettings}
-							onConfirmCloseOnCmdWChange={panelController.setConfirmCloseOnCmdW}
-							onConfirmBeforeDeletingChatsChange={panelController.setConfirmBeforeDeletingChats}
-							onConfirmBeforeDeletingMediaChange={panelController.setConfirmBeforeDeletingMedia}
-							onFileSearchSourceChange={panelController.setFileSearchSource}
+							onOpenAtLoginChange={settingsController.setOpenAtLogin}
+							onScreenCapturePreferredChange={settingsController.setScreenCapturePreferred}
+							onOpenScreenCaptureSettings={settingsController.openScreenCaptureSettings}
+							onPreferenceChange={settingsController.setPreference}
 						/>
-						<SettingsPanelAppSection controller={panelController} />
+						<SettingsPanelAppSection controller={appController} />
 					</div>
 				{/if}
 			</div>
@@ -303,8 +282,8 @@
 			hasPendingChanges={settingsController.hasPendingChanges}
 			{modelsSectionWarning}
 			saveDisabled={settingsController.saveDisabled}
-			onDiscard={panelController.discardSettings}
-			onSave={panelController.save}
+			onDiscard={discardSettings}
+			onSave={settingsController.save}
 			personaSave={settingsController.activeSection === 'personas' &&
 			personaEditor.personaEditorOpen
 				? {

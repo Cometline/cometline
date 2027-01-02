@@ -98,7 +98,8 @@ const electronAPI: ElectronAPI = {
 	pullOllamaModel: (payload) => invoke('pullOllamaModel', payload),
 	cancelOllamaPull: () => invoke('cancelOllamaPull'),
 	onOllamaPullProgress: (callback) => subscribe('onOllamaPullProgress', callback),
-	saveProviderSettings: (settings, options) => invoke('saveProviderSettings', settings, options),
+	saveProviderSettings: (settings, exception) =>
+		invoke('saveProviderSettings', settings, exception),
 	setSidebarOpen: (payload) => send('setSidebarOpen', payload),
 	getFullScreen: () => invoke('getFullScreen'),
 	onFullScreenChange: (callback) =>
