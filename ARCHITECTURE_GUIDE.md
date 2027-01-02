@@ -466,6 +466,7 @@ cometmind/
     +-- filelist/      workspace file listing for the API
     +-- gateway/       Discord gateway and inbound routing
     +-- generation/    provider image and video API calls
+    +-- handoff/       persona handoffs on top of the turn lifecycle
     +-- hiddenchild/   lifecycle of throwaway background agent sessions
     +-- id/            ULID generation
     +-- inbox/         durable user notices
@@ -557,6 +558,8 @@ The server is a Gin app built by `server.New` in `cometmind/internal/server/serv
 `handlePostMessage` is the critical endpoint in `cometmind/internal/server/messages.go`. It validates input, loads the session and workspace, and submits the message to `turn.Service`. When a turn is admitted it sets SSE headers, writes every event with `writeSSE`, and flushes.
 
 `internal/turn` runs every in-process turn of `serve`: HTTP messages, handoffs, queued follow-ups, and the autonomy and inbox workers. It enforces one active run per session, builds the runner, persists the input and title, keeps the job heartbeat, publishes `run_started` and `run_finished`, records failures in the transcript, and releases the lease before `done`. Input for a busy session waits in a per-session queue that the finished turn drains. The gateway keeps its own lease handling and mirrors its runs through `ApplyRemote`.
+
+`internal/handoff` owns persona handoffs: validation, target choice, the hop limit, tracking, and result delivery. The runtime creates it only for `serve`, and only turns hosted there offer `handoff_space`. The HTTP handler and the tool call `Ask`; aborting a session calls `Cancel`. Results travel through `turn.Service.Notify` and reach the agent as a steer nudge, both mid-turn and at the start of a follow-up turn.
 
 Local CORS allows Vite dev origins, localhost, packaged `app://`, `file://`, empty origin, and `null`; see `localCORS` in `cometmind/internal/server/server.go`.
 

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/Cometline/cometline/cometmind/internal/session"
-	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
 	"github.com/gin-gonic/gin"
 )
 
@@ -18,11 +17,11 @@ func (a *App) handleSearchSpace(c *gin.Context) {
 		return
 	}
 	fromID := strings.TrimSpace(c.Query("from_session_id"))
-	hits, err := spaces.Search(c.Request.Context(), a.sessions, fromID, personaID, query)
+	hits, err := session.SearchSpace(c.Request.Context(), a.sessions, fromID, personaID, query)
 	switch {
 	case errors.Is(err, session.ErrSessionNotFound):
 		writeError(c, http.StatusNotFound, "session_not_found", "session was not found")
-	case errors.Is(err, spaces.ErrSpaceMismatch):
+	case errors.Is(err, session.ErrSpaceMismatch):
 		writeError(c, http.StatusBadRequest, "bad_request", err.Error())
 	case err != nil:
 		writeError(c, http.StatusInternalServerError, "internal_error", err.Error())

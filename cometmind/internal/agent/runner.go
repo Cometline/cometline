@@ -44,9 +44,6 @@ type Runner struct {
 	// Compactor performs rolling context compaction on long sessions. Nil disables it.
 	Compactor *ContextCompactor
 
-	// HandoffResults returns unread persona handoff results for this session.
-	// Empty means the turn can finish. A non-empty block is one more step.
-	HandoffResults func(sessionID string) string
 	// ConsumeSteer pops one item from the session queue. HasSteer reports
 	// whether a not-yet-popped item is waiting. Nil means no queue.
 	ConsumeSteer ConsumeSteerFunc
@@ -68,9 +65,12 @@ func (r *Runner) Run(ctx context.Context, turn session.AgentTurn, ch chan<- even
 	r.initTurnState(ctx, s)
 	// A queued item is taken after a tool finishes, or when a round ends with
 	// nothing in flight. Do not fold one into the opening step of a run that
-	// already has its own message. An idle follow-up pops before Run.
-	if collected := r.openingHandoffResults(ctx, turn.ID); collected != "" {
-		s.nudges.handoffResults = collected
+	// already has its own message. Only a follow-up opened for a nudge takes
+	// that nudge before its first step.
+	if turn.OpensWithSteer {
+		if _, err := r.consumeQueuedSteer(ctx, s); err != nil {
+			return s.fail(err, "steer")
+		}
 	}
 
 	// MaxSteps limits work rounds. If they are exhausted, make one final

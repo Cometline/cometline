@@ -43,7 +43,7 @@ func (r *Runner) executeToolBatch(
 	}
 	s.nudges.subagentWait = r.hasActiveSubagents(s.turn.ID)
 	s.nudges.subagentResults = ""
-	s.nudges.handoffResults = ""
+	s.nudges.steer = ""
 	if r.hasQueuedSteer(s.turn.ID) {
 		_, err := r.consumeQueuedSteer(ctx, s)
 		return err

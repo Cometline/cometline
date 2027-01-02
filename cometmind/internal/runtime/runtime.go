@@ -20,6 +20,7 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/cstack"
 	"github.com/Cometline/cometline/cometmind/internal/db"
 	"github.com/Cometline/cometline/cometmind/internal/event"
+	"github.com/Cometline/cometline/cometmind/internal/handoff"
 	"github.com/Cometline/cometline/cometmind/internal/inbox"
 	"github.com/Cometline/cometline/cometmind/internal/inboxworker"
 	"github.com/Cometline/cometline/cometmind/internal/interact"
@@ -36,7 +37,6 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/skills"
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
 	"github.com/Cometline/cometline/cometmind/internal/subagent"
-	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
 	"github.com/Cometline/cometline/cometmind/internal/turn"
 	"github.com/Cometline/cometline/cometmind/internal/turnreview"
 	"github.com/Cometline/cometline/cometmind/internal/usage"
@@ -52,43 +52,42 @@ const memoryExtractionConcurrency = 3
 
 // Runtime is the composition root shared by the CLI and server.
 type Runtime struct {
-	Config             *config.Config
-	DB                 *sql.DB
-	Sessions           *session.Service
-	Usage              *usage.Service
-	Memory             *memory.Service
-	Compatibility      *modelcompat.Resolver
-	Events             *event.Hub
-	Jobs               *jobs.Service
-	Inbox              *inbox.Service
-	Curator            *skillcurator.Service
-	Scheduler          *scheduler.Service
-	jobSettings        jobs.Settings
-	jobSettingsMu      sync.RWMutex
-	SystemPrompt       string
-	acpMgr             *acp.SessionManager
-	mcpMgr             *mcppkg.Manager
-	subagentOrch       *subagent.Orchestrator
-	todos              *interact.TodoStore
-	questions          *interact.Gate
-	Handoff            spaces.HandoffFunc
-	TakeHandoffResults func(sessionID string) string
-	packFetch          chan struct{}
-	cancelPack         context.CancelFunc
-	memorySem          chan struct{} // bounds concurrent memory-extraction goroutines
-	turnReview         *turnreview.Service
-	isRunning          func(sessionID string) bool
-	retentionMu        sync.Mutex
-	reloadMu           sync.Mutex
-	jobsChanged        chan struct{}
-	retentionChanged   chan struct{}
-	backupChanged      chan struct{}
-	turns              *turn.Service
-	autonomyWorker     *autonomy.Worker
-	inboxWorker        *inboxworker.Worker
-	workers            *supervisor
-	closeOnce          sync.Once
-	closeErr           error
+	Config           *config.Config
+	DB               *sql.DB
+	Sessions         *session.Service
+	Usage            *usage.Service
+	Memory           *memory.Service
+	Compatibility    *modelcompat.Resolver
+	Events           *event.Hub
+	Jobs             *jobs.Service
+	Inbox            *inbox.Service
+	Curator          *skillcurator.Service
+	Scheduler        *scheduler.Service
+	jobSettings      jobs.Settings
+	jobSettingsMu    sync.RWMutex
+	SystemPrompt     string
+	acpMgr           *acp.SessionManager
+	mcpMgr           *mcppkg.Manager
+	subagentOrch     *subagent.Orchestrator
+	todos            *interact.TodoStore
+	questions        *interact.Gate
+	packFetch        chan struct{}
+	cancelPack       context.CancelFunc
+	memorySem        chan struct{} // bounds concurrent memory-extraction goroutines
+	turnReview       *turnreview.Service
+	isRunning        func(sessionID string) bool
+	retentionMu      sync.Mutex
+	reloadMu         sync.Mutex
+	jobsChanged      chan struct{}
+	retentionChanged chan struct{}
+	backupChanged    chan struct{}
+	turns            *turn.Service
+	handoffs         *handoff.Service
+	autonomyWorker   *autonomy.Worker
+	inboxWorker      *inboxworker.Worker
+	workers          *supervisor
+	closeOnce        sync.Once
+	closeErr         error
 }
 
 // New builds a Runtime from the environment and filesystem.

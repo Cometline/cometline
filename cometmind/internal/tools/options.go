@@ -66,5 +66,6 @@ type RegistryOptions struct {
 	Todos              *interact.TodoStore
 	Questions          *interact.Gate
 	SpaceSessions      spaces.Reader
-	Handoff            spaces.HandoffFunc
+	// Handoff enables handoff_space. Nil where handoff is unavailable.
+	Handoff spaces.HandoffFunc
 }

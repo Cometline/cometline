@@ -2,41 +2,46 @@ package spaces
 
 import (
 	"context"
-	"errors"
-	"strings"
+	"encoding/json"
+
+	"github.com/Cometline/cometline/cometmind/internal/handoff/contract"
+	"github.com/Cometline/cometline/cometmind/internal/tools/toolkit"
 )
 
-type HandoffRequest struct {
-	ToPersonaID     string   `json:"to_persona_id"`
-	TargetSessionID string   `json:"target_session_id,omitempty"`
-	NewSession      bool     `json:"new_session,omitempty"`
-	Text            string   `json:"text"`
-	FileIDs         []string `json:"file_ids,omitempty"`
+// HandoffFunc hands a question from session fromID to another persona.
+type HandoffFunc func(ctx context.Context, fromID string, req contract.Request) (contract.Card, error)
+
+// HandoffSpace exposes persona handoff to the agent. Register it only when
+// Handoff is set.
+type HandoffSpace struct {
+	SessionID string
+	Handoff   HandoffFunc
 }
 
-type Card struct {
-	HandoffID string `json:"handoff_id"`
-	SessionID string `json:"session_id"`
-	Status    string `json:"status"`
+func (HandoffSpace) Spec() toolkit.ToolSpec {
+	return toolkit.ToolSpec{
+		Name: "handoff_space",
+		Description: "Ask another persona on this runtime. A turn may hand off more than once, including asking back. " +
+			"Omit target_session_id to continue the existing handoff chat for that persona. Set new_session to open another chat. " +
+			"Optionally share only explicitly selected owned file IDs. " +
+			"Returns when that persona has the question, not when they have answered. Do not poll. " +
+			"A later run brings session_id, status, and reply. Do not treat the handoff as accepted work until that run has seen the result. " +
+			"Reply to the user with the persona name, not the id.",
+		Parameters: json.RawMessage(`{"type":"object","properties":{
+			"to_persona_id":{"type":"string","minLength":1},
+			"text":{"type":"string","minLength":1},
+			"target_session_id":{"type":"string"},
+			"new_session":{"type":"boolean"},
+			"file_ids":{"type":"array","items":{"type":"string","minLength":1}}
+		},"required":["to_persona_id","text"],"additionalProperties":false}`),
+	}
 }
 
-type HandoffFunc func(context.Context, string, HandoffRequest) (Card, error)
-
-func (req *HandoffRequest) Validate() error {
-	req.ToPersonaID = strings.TrimSpace(req.ToPersonaID)
-	req.TargetSessionID = strings.TrimSpace(req.TargetSessionID)
-	req.Text = strings.TrimSpace(req.Text)
-	if req.ToPersonaID == "" {
-		return errors.New("to_persona_id is required")
+func (t HandoffSpace) Execute(ctx context.Context, input json.RawMessage) (toolkit.Result, error) {
+	var req contract.Request
+	if err := decode(ctx, t.SessionID, input, &req); err != nil {
+		return toolkit.InvalidToolInputResult("handoff_space", input, err), nil
 	}
-	if req.Text == "" {
-		return errors.New("text is required")
-	}
-	for i, id := range req.FileIDs {
-		req.FileIDs[i] = strings.TrimSpace(id)
-		if req.FileIDs[i] == "" {
-			return errors.New("file id is required")
-		}
-	}
-	return nil
+	card, err := t.Handoff(ctx, t.SessionID, req)
+	return result(card, err)
 }

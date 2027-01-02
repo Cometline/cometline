@@ -9,6 +9,9 @@ type AgentTurn struct {
 	// ReasoningEffort is an optional per-turn reasoning effort override
 	// using a value advertised by the selected model. Empty means the provider default.
 	ReasoningEffort string
+	// OpensWithSteer means the turn was started for queued input whose model
+	// context the runner takes from the steer queue before its first step.
+	OpensWithSteer bool
 }
 
 // AgentTurnFromSession builds a turn handle from a loaded session row.

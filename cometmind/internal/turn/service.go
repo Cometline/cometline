@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/config"
@@ -136,7 +137,11 @@ type Service struct {
 // hold is a lease owned by this process.
 type hold struct {
 	lease      *runstate.Lease
+	released   chan struct{}
 	compacting bool
+	// opening is the nudge of the notice that started this follow-up turn.
+	// Its marker is already persisted; the runner takes it first.
+	opening string
 }
 
 // New returns a Service. Follow-up turns and compactions live until ctx ends.
@@ -230,7 +235,7 @@ func (s *Service) acquireLocked(ctx context.Context, sessionID string) (*hold, e
 	if err != nil {
 		return nil, err
 	}
-	h := &hold{lease: lease}
+	h := &hold{lease: lease, released: make(chan struct{})}
 	s.active[sessionID] = h
 	return h, nil
 }
@@ -241,11 +246,45 @@ func (s *Service) acquire(ctx context.Context, sessionID string) (*hold, error) 
 	return s.acquireLocked(ctx, sessionID)
 }
 
-func (s *Service) release(sessionID string, h *hold) {
+// release frees the lease and reports whether its row was still there.
+func (s *Service) release(sessionID string, h *hold) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.active[sessionID] == h {
 		delete(s.active, sessionID)
 	}
-	h.lease.Finish()
+	defer close(h.released)
+	return h.lease.Finish()
+}
+
+// remotePollInterval paces checks on a run held by another process, which
+// may end without telling this one.
+const remotePollInterval = 20 * time.Millisecond
+
+// WaitIdle blocks until no run holds the session or ctx ends.
+func (s *Service) WaitIdle(ctx context.Context, sessionID string) error {
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		s.mu.Lock()
+		h := s.active[sessionID]
+		s.mu.Unlock()
+		var released <-chan struct{}
+		var poll <-chan time.Time
+		switch {
+		case h != nil:
+			released = h.released
+		case s.Running(sessionID):
+			poll = time.After(remotePollInterval)
+		default:
+			return ctx.Err()
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-released:
+		case <-poll:
+		}
+	}
 }
