@@ -177,7 +177,7 @@ func runDiscordGateway(ctx context.Context, rt *runtime.Runtime, router *gateway
 // and inbound messages to the router.
 func wireDiscordAdapter(rt *runtime.Runtime, router *gateway.Router, adapter *discordgw.Adapter) {
 	if n := rt.Jobs.Notifier(); n != nil {
-		n.Register(gateway.DiscordJobNotifier{Reply: func(ctx context.Context, msg gateway.OutboundMessage) error {
+		n.Register(gateway.DiscordJobNotifier{PersonaID: router.PersonaID, Reply: func(ctx context.Context, msg gateway.OutboundMessage) error {
 			return adapter.Deliver(ctx, msg)
 		}})
 	}
