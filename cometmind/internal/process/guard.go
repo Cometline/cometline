@@ -2,6 +2,7 @@ package process
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -60,7 +61,7 @@ func guardedEnv(base []string, command, workspace string) []string {
 }
 
 // GuardedShell starts a shell command whose children cannot write persona
-// storage when the OS write guard is available.
+// storage or read the private directory when the OS guard is available.
 func GuardedShell(ctx context.Context, workspace, command string, env []string) (*exec.Cmd, error) {
 	if err := prepareRunCommandGuard(); err != nil {
 		return nil, err
@@ -87,8 +88,35 @@ func prepareRunCommandGuard() error {
 	if err := detachHardlinkedProtectedFiles(); err != nil {
 		return err
 	}
+	if err := checkPrivateLinks(); err != nil {
+		return err
+	}
 	if !WriteGuardEnforced() {
 		logging.L().Warn("run_command write guard unavailable", zap.String("goos", runtime.GOOS))
+	}
+	return nil
+}
+
+func checkPrivateLinks() error {
+	dir, err := paths.PrivateDir()
+	if err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read private dir: %w", err)
+	}
+	for _, e := range entries {
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		if n, err := fileLinkCount(info); err == nil && n > 1 {
+			return fmt.Errorf("%s has more than one hard link; remove the extra link before running commands", e.Name())
+		}
 	}
 	return nil
 }

@@ -270,7 +270,7 @@ func filterGrepOutput(workspaceRoot, text string) string {
 		if !filepath.IsAbs(abs) {
 			abs = filepath.Join(workspaceRoot, abs)
 		}
-		if paths.IsTerminalEnvPath(abs) {
+		if paths.IsPrivatePath(abs) {
 			continue
 		}
 		filtered = append(filtered, line)

@@ -10,6 +10,10 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+const (
+	ClientTokenScopes clientTokenContextKey = "clientToken.Scopes"
+)
+
 // Defines values for AgentMode.
 const (
 	Auto   AgentMode = "auto"
@@ -3452,6 +3456,12 @@ type InternalError = ErrorResponse
 
 // NotFound defines model for NotFound.
 type NotFound = ErrorResponse
+
+// Unauthorized defines model for Unauthorized.
+type Unauthorized = ErrorResponse
+
+// clientTokenContextKey is the context key for clientToken security scheme
+type clientTokenContextKey string
 
 // ListInboxMessagesParams defines parameters for ListInboxMessages.
 type ListInboxMessagesParams struct {

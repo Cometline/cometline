@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unsafe"
 
+	"github.com/Cometline/cometline/cometmind/internal/paths"
 	"golang.org/x/sys/unix"
 )
 
@@ -17,7 +18,17 @@ func applyRunCommandWriteGuard() error {
 	if err != nil {
 		return err
 	}
-	return landlockDenyWrites(protected)
+	private, err := paths.PrivateDir()
+	if err != nil {
+		return err
+	}
+	if err := landlockDeny(append(protected, private), landlockHandled(landlockABI())); err != nil {
+		return err
+	}
+	if _, err := os.Stat(private); err != nil {
+		return nil
+	}
+	return landlockDeny([]string{private}, unix.LANDLOCK_ACCESS_FS_READ_FILE|unix.LANDLOCK_ACCESS_FS_READ_DIR)
 }
 
 func wrapRunCommand(command, workspace string, env []string) (string, []string, []string) {
@@ -60,7 +71,8 @@ func landlockAttrSize(abi int) uintptr {
 	}
 }
 
-func landlockDenyWrites(protected []string) error {
+// landlockDeny allows the handled access everywhere except under protected.
+func landlockDeny(protected []string, handled uint64) error {
 	abi := landlockABI()
 	if abi < 1 {
 		return fmt.Errorf("landlock unavailable")
@@ -69,7 +81,6 @@ func landlockDenyWrites(protected []string) error {
 	for _, p := range protected {
 		cleaned = append(cleaned, cleanGuardPath(p))
 	}
-	handled := landlockHandled(abi)
 	attr := unix.LandlockRulesetAttr{Handled_access_fs: handled}
 	fd, _, errno := unix.Syscall(unix.SYS_LANDLOCK_CREATE_RULESET, uintptr(unsafe.Pointer(&attr)), landlockAttrSize(abi), 0)
 	if errno != 0 {
@@ -156,7 +167,7 @@ func landlockAllowPath(ruleset int, path string, handled uint64) error {
 	}
 	access := handled
 	if st.Mode&unix.S_IFMT != unix.S_IFDIR {
-		access &= unix.LANDLOCK_ACCESS_FS_WRITE_FILE | unix.LANDLOCK_ACCESS_FS_TRUNCATE
+		access &= unix.LANDLOCK_ACCESS_FS_WRITE_FILE | unix.LANDLOCK_ACCESS_FS_TRUNCATE | unix.LANDLOCK_ACCESS_FS_READ_FILE
 	}
 	if access == 0 {
 		return nil

@@ -4555,6 +4555,10 @@ export type TestMcpServerData = {
 
 export type TestMcpServerErrors = {
     /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
+    /**
      * Unexpected server error
      */
     500: ErrorResponse;
@@ -4590,6 +4594,10 @@ export type ReconnectMcpServerData = {
 
 export type ReconnectMcpServerErrors = {
     /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
+    /**
      * Unexpected server error
      */
     500: ErrorResponse;
@@ -4623,6 +4631,10 @@ export type RecoverMcpAfterWakeData = {
 
 export type RecoverMcpAfterWakeErrors = {
     /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
+    /**
      * Unexpected server error
      */
     503: ErrorResponse;
@@ -4651,6 +4663,10 @@ export type StartMcpOAuthData = {
 };
 
 export type StartMcpOAuthErrors = {
+    /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
     /**
      * Unexpected server error
      */
@@ -4850,6 +4866,10 @@ export type PutMemorySettingsErrors = {
      */
     400: ErrorResponse;
     /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
+    /**
      * Unexpected server error
      */
     500: ErrorResponse;
@@ -4878,6 +4898,10 @@ export type PreviewMemoryReembedErrors = {
      * Invalid request
      */
     400: ErrorResponse;
+    /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
     /**
      * Unexpected server error
      */
@@ -4941,6 +4965,10 @@ export type StartMemoryReembedErrors = {
      */
     400: ErrorResponse;
     /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
+    /**
      * Unexpected server error
      */
     500: ErrorResponse;
@@ -4969,6 +4997,10 @@ export type CancelMemoryReembedData = {
 };
 
 export type CancelMemoryReembedErrors = {
+    /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
     /**
      * Unexpected server error
      */
@@ -5086,6 +5118,10 @@ export type RunStorageRetentionData = {
 
 export type RunStorageRetentionErrors = {
     /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
+    /**
      * Unexpected server error
      */
     500: ErrorResponse;
@@ -5114,6 +5150,10 @@ export type RunStorageBackupData = {
 };
 
 export type RunStorageBackupErrors = {
+    /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
     /**
      * Unexpected server error
      */
@@ -5235,6 +5275,10 @@ export type PutJobSettingsErrors = {
      * Invalid request
      */
     400: ErrorResponse;
+    /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
     /**
      * Unexpected server error
      */
@@ -6094,6 +6138,10 @@ export type SavePersonaErrors = {
      */
     400: ErrorResponse;
     /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
+    /**
      * Resource not found
      */
     404: ErrorResponse;
@@ -6132,6 +6180,10 @@ export type DeletePersonaErrors = {
      * Invalid request
      */
     400: ErrorResponse;
+    /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
     /**
      * Resource not found
      */
@@ -6172,6 +6224,10 @@ export type InstallPersonaErrors = {
      */
     400: ErrorResponse;
     /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
+    /**
      * Resource not found
      */
     404: ErrorResponse;
@@ -6210,6 +6266,10 @@ export type ResetPersonaErrors = {
      * Invalid request
      */
     400: ErrorResponse;
+    /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
     /**
      * Resource not found
      */
@@ -6328,6 +6388,10 @@ export type PatchPersonaPreferencesErrors = {
      */
     400: ErrorResponse;
     /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
+    /**
      * Resource not found
      */
     404: ErrorResponse;
@@ -6392,6 +6456,10 @@ export type ApproveSoulProposalErrors = {
      */
     400: ErrorResponse;
     /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
+    /**
      * Resource not found
      */
     404: ErrorResponse;
@@ -6430,6 +6498,10 @@ export type RejectSoulProposalErrors = {
      * Invalid request
      */
     400: ErrorResponse;
+    /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
     /**
      * Resource not found
      */
@@ -6470,6 +6542,10 @@ export type RestoreSoulHistoryErrors = {
      * Invalid request
      */
     400: ErrorResponse;
+    /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
     /**
      * Resource not found
      */
@@ -6533,6 +6609,10 @@ export type PatchRuntimeSettingsErrors = {
      */
     400: ErrorResponse;
     /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
+    /**
      * State conflict
      */
     409: ErrorResponse;
@@ -6591,6 +6671,10 @@ export type ImportRuntimeSettingsErrors = {
      */
     400: ErrorResponse;
     /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
+    /**
      * Unexpected server error
      */
     500: ErrorResponse;
@@ -6619,6 +6703,10 @@ export type PreviewCursorMcpImportErrors = {
      * Invalid request
      */
     400: ErrorResponse;
+    /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
     /**
      * Resource not found
      */
@@ -6677,6 +6765,10 @@ export type FetchProviderModelsErrors = {
      * Invalid request
      */
     400: ErrorResponse;
+    /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
     /**
      * Unexpected server error
      */
@@ -6768,6 +6860,10 @@ export type PullOllamaModelErrors = {
      * Invalid request
      */
     400: ErrorResponse;
+    /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
 };
 
 export type PullOllamaModelError = PullOllamaModelErrors[keyof PullOllamaModelErrors];
@@ -6789,6 +6885,10 @@ export type CancelOllamaPullData = {
 };
 
 export type CancelOllamaPullErrors = {
+    /**
+     * The client token is missing or wrong
+     */
+    401: ErrorResponse;
     /**
      * Unexpected server error
      */

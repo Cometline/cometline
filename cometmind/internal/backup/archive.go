@@ -152,6 +152,10 @@ func writeArchive(dataDir, dbSnapshot string, out io.Writer) error {
 			return walkErr
 		}
 		if d.IsDir() {
+			// Backups land where agent tools can read them.
+			if path == filepath.Join(dataDir, paths.PrivateDirName) {
+				return filepath.SkipDir
+			}
 			return nil
 		}
 		// WalkDir uses lstat and can discover a symlink even when its target no

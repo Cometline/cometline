@@ -11,6 +11,7 @@ func newEngine(app *App) *gin.Engine {
 	r.Use(logging.Gin())
 	r.Use(localCORS())
 	r.Use(gin.Recovery())
+	r.Use(requireClient(app.auth))
 	r.Use(stageRequestBody())
 	registerSpecRoutes(r, app)
 	registerExcludedRoutes(r, app)

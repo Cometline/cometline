@@ -5,8 +5,8 @@ info:
   description: |
     Minimal local HTTP + SSE surface for CometMind Phase 0.
 
-    v1 is localhost-only, has no app-layer auth, keeps `/api/v1` path versioning,
-    and exposes only the first serve slice endpoints.
+    v1 is localhost-only and keeps `/api/v1` path versioning. Operations that
+    change runtime configuration require the client token.
 servers:
   - url: http://127.0.0.1:7700
     description: Default local bind address
@@ -2217,6 +2217,8 @@ paths:
 
   /api/v1/mcp/servers/{id}/connection-tests:
     post:
+      security:
+        - clientToken: []
       tags: [MCP]
       summary: Test connect to one MCP server without persisting
       operationId: testMcpServer
@@ -2227,6 +2229,8 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Connection succeeded
           content:
@@ -2246,6 +2250,8 @@ paths:
 
   /api/v1/mcp/servers/{id}/reconnection-runs:
     post:
+      security:
+        - clientToken: []
       tags: [MCP]
       summary: Disconnect and reconnect one MCP server
       operationId: reconnectMcpServer
@@ -2256,6 +2262,8 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Reconnected
           content:
@@ -2275,10 +2283,14 @@ paths:
 
   /api/v1/mcp/recovery-runs:
     post:
+      security:
+        - clientToken: []
       tags: [MCP]
       summary: Reconnect MCP servers left in a transient error after wake
       operationId: recoverMcpAfterWake
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '202':
           description: Recovery started in the background
           content:
@@ -2294,6 +2306,8 @@ paths:
 
   /api/v1/mcp/servers/{id}/oauth-flows:
     post:
+      security:
+        - clientToken: []
       tags: [MCP]
       summary: Run interactive OAuth (discovery, DCR, browser authorization) for one MCP server
       description: >-
@@ -2311,6 +2325,8 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: OAuth completed and server reconnected
           content:
@@ -2442,6 +2458,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
     put:
+      security:
+        - clientToken: []
       tags: [Memory]
       summary: Update memory settings
       operationId: putMemorySettings
@@ -2452,6 +2470,8 @@ paths:
             schema:
               $ref: '#/components/schemas/MemorySettings'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Updated settings
           content:
@@ -2465,6 +2485,8 @@ paths:
 
   /api/v1/memories/reembed-preview:
     post:
+      security:
+        - clientToken: []
       tags: [Memory]
       summary: Preview embedding model migration
       operationId: previewMemoryReembed
@@ -2475,6 +2497,8 @@ paths:
             schema:
               $ref: '#/components/schemas/MemoryEmbeddingSettings'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Migration preview
           content:
@@ -2513,6 +2537,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
     post:
+      security:
+        - clientToken: []
       tags: [Memory]
       summary: Start embedding model migration
       operationId: startMemoryReembed
@@ -2523,6 +2549,8 @@ paths:
             schema:
               $ref: '#/components/schemas/MemoryReembedRequest'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Started or completed job
           content:
@@ -2542,10 +2570,14 @@ paths:
 
   /api/v1/memories/reembed-jobs/current/cancellation:
     post:
+      security:
+        - clientToken: []
       tags: [Memory]
       summary: Cancel the active embedding migration
       operationId: cancelMemoryReembed
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Cancelled or current job
           content:
@@ -2628,6 +2660,8 @@ paths:
 
   /api/v1/storage/retention/runs:
     post:
+      security:
+        - clientToken: []
       tags: [Storage]
       summary: Run storage retention cleanup
       description: |
@@ -2636,6 +2670,8 @@ paths:
         purge, and optional vacuuming.
       operationId: runStorageRetention
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Retention result
           content:
@@ -2653,6 +2689,8 @@ paths:
 
   /api/v1/storage/backup/runs:
     post:
+      security:
+        - clientToken: []
       tags: [Storage]
       summary: Run CometMind data backup
       description: |
@@ -2661,6 +2699,8 @@ paths:
         Requires `cometmind.storage.backup.destinationDir` to be set.
       operationId: runStorageBackup
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Backup result
           content:
@@ -2750,6 +2790,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
     put:
+      security:
+        - clientToken: []
       tags: [Jobs]
       summary: Update job notification settings
       operationId: putJobSettings
@@ -2760,6 +2802,8 @@ paths:
             schema:
               $ref: '#/components/schemas/JobSettings'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Updated settings
           content:
@@ -3421,6 +3465,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
     post:
+      security:
+        - clientToken: []
       tags: [Personas]
       summary: Create or edit a persona profile
       operationId: savePersona
@@ -3431,6 +3477,8 @@ paths:
             schema:
               $ref: '#/components/schemas/SavePersonaRequest'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: OK
           content:
@@ -3448,6 +3496,8 @@ paths:
 
   /api/v1/personas/{id}:
     delete:
+      security:
+        - clientToken: []
       tags: [Personas]
       summary: Delete an installed persona and its stored state
       operationId: deletePersona
@@ -3458,6 +3508,8 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '204':
           description: Done
         '400':
@@ -3471,6 +3523,8 @@ paths:
 
   /api/v1/personas/{id}/installation:
     post:
+      security:
+        - clientToken: []
       tags: [Personas]
       summary: Install a catalog persona with its shipped profile
       operationId: installPersona
@@ -3481,6 +3535,8 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: OK
           content:
@@ -3498,6 +3554,8 @@ paths:
 
   /api/v1/personas/{id}/resets:
     post:
+      security:
+        - clientToken: []
       tags: [Personas]
       summary: Restore the shipped profile of a built-in persona
       operationId: resetPersona
@@ -3508,6 +3566,8 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '204':
           description: Done
         '400':
@@ -3575,6 +3635,8 @@ paths:
 
   /api/v1/personas/{id}/preferences:
     patch:
+      security:
+        - clientToken: []
       tags: [Personas]
       summary: Change some preferences of an installed persona
       operationId: patchPersonaPreferences
@@ -3591,6 +3653,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PersonaPreferencePatch'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: OK
           content:
@@ -3623,6 +3687,8 @@ paths:
 
   /api/v1/personas/{id}/soul-proposal/approval:
     post:
+      security:
+        - clientToken: []
       tags: [Personas]
       summary: Make the pending SOUL proposal live
       operationId: approveSoulProposal
@@ -3633,6 +3699,8 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: OK
           content:
@@ -3650,6 +3718,8 @@ paths:
 
   /api/v1/personas/{id}/soul-proposal:
     delete:
+      security:
+        - clientToken: []
       tags: [Personas]
       summary: Discard the pending SOUL proposal
       operationId: rejectSoulProposal
@@ -3660,6 +3730,8 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '204':
           description: Done
         '400':
@@ -3673,6 +3745,8 @@ paths:
 
   /api/v1/personas/{id}/soul-history/{entryId}/restores:
     post:
+      security:
+        - clientToken: []
       tags: [Personas]
       summary: Make an earlier SOUL version live again
       operationId: restoreSoulHistory
@@ -3688,6 +3762,8 @@ paths:
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: OK
           content:
@@ -3718,6 +3794,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
     patch:
+      security:
+        - clientToken: []
       tags: [Settings]
       summary: Merge a patch into runtime settings and apply it
       description: >-
@@ -3730,6 +3808,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PatchRuntimeSettingsRequest'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: OK
           content:
@@ -3762,6 +3842,8 @@ paths:
 
   /api/v1/settings/import:
     post:
+      security:
+        - clientToken: []
       tags: [Settings]
       summary: Replace runtime settings with an exported document
       description: >-
@@ -3774,6 +3856,8 @@ paths:
             schema:
               $ref: '#/components/schemas/RuntimeSettingsExport'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: OK
           content:
@@ -3787,6 +3871,8 @@ paths:
 
   /api/v1/settings/mcp/cursor-imports:
     post:
+      security:
+        - clientToken: []
       tags: [Settings]
       summary: Read MCP servers from the Cursor config on the runtime host
       description: >-
@@ -3799,6 +3885,8 @@ paths:
             schema:
               $ref: '#/components/schemas/CursorMcpImportRequest'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: OK
           content:
@@ -3829,6 +3917,8 @@ paths:
 
   /api/v1/providers/model-lookups:
     post:
+      security:
+        - clientToken: []
       tags: [Models]
       summary: List the models a provider offers
       description: >-
@@ -3841,6 +3931,8 @@ paths:
             schema:
               $ref: '#/components/schemas/FetchProviderModelsRequest'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: OK
           content:
@@ -3898,6 +3990,8 @@ paths:
 
   /api/v1/ollama/pulls:
     post:
+      security:
+        - clientToken: []
       tags: [Models]
       summary: Download an Ollama model
       description: >-
@@ -3911,6 +4005,8 @@ paths:
             schema:
               $ref: '#/components/schemas/OllamaPullRequest'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: Progress stream
           content:
@@ -3922,10 +4018,14 @@ paths:
 
   /api/v1/ollama/pulls/current/cancellation:
     post:
+      security:
+        - clientToken: []
       tags: [Models]
       summary: Cancel the running Ollama download
       operationId: cancelOllamaPull
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '200':
           description: OK
           content:
@@ -3936,6 +4036,12 @@ paths:
           $ref: '#/components/responses/InternalError'
 
 components:
+  securitySchemes:
+    clientToken:
+      type: http
+      scheme: bearer
+      description: >-
+        Client token supplied by the launcher of `cometmind serve`, or printed by `cometmind token`.
   parameters:
     SessionId:
       name: id
@@ -3953,6 +4059,12 @@ components:
       description: If provided, the requested session or gallery item must belong to this space.
 
   responses:
+    Unauthorized:
+      description: The client token is missing or wrong
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     BadRequest:
       description: Invalid request
       content:

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -40,10 +41,22 @@ func TestServeClaimsPortBeforeTouchingData(t *testing.T) {
 	prev := servePort
 	servePort = l.Addr().(*net.TCPAddr).Port
 	defer func() { servePort = prev }()
-	if _, err := serveOnce(t.Context()); err == nil {
+	if _, err := serveOnce(t.Context(), nil); err == nil {
 		t.Fatal("serve started on a taken port")
 	}
 	if entries, _ := filepath.Glob(filepath.Join(dir, "*")); len(entries) != 0 {
 		t.Fatalf("serve wrote %v", entries)
+	}
+}
+
+func TestWithCarriedToken(t *testing.T) {
+	for _, in := range [][]string{
+		{"cm", "serve", "--client-token-fd", "5", "--watch-parent"},
+		{"cm", "serve", "--client-token-fd=5", "--watch-parent"},
+		{"cm", "serve", "--client-token-stdin", "--watch-parent"},
+	} {
+		if got := strings.Join(withCarriedToken(in), " "); got != "cm serve --watch-parent --client-token-fd=3" {
+			t.Errorf("%v -> %s", in, got)
+		}
 	}
 }

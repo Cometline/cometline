@@ -56,6 +56,9 @@ func newTestServer(db *sql.DB, deps Deps, newRunner RunnerFactory) (*gin.Engine,
 	if deps.Handoffs == nil {
 		deps.Handoffs = handoff.New(handoff.Deps{Sessions: deps.Sessions, Turns: deps.Turns, People: deps.Personas.People})
 	}
+	if deps.Auth == nil {
+		deps.Auth = trustAll{}
+	}
 	return New(deps)
 }
 

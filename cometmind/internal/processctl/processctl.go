@@ -330,6 +330,11 @@ func Restart(mode string, timeout time.Duration) error {
 	if err != nil {
 		return err
 	}
+	for _, arg := range state.Metadata.CmdArgs {
+		if strings.HasPrefix(arg, "--client-token-") {
+			return fmt.Errorf("%s got its client token from its launcher; restart it from there", mode)
+		}
+	}
 	if state.Running {
 		proc, err := os.FindProcess(state.Metadata.PID)
 		if err != nil {

@@ -51,16 +51,24 @@ func runServe(_ *cobra.Command, _ []string) error {
 	} else {
 		parentPID = 0
 	}
-	restart, err := serveOnce(ctx)
+	token, supplied, err := loadClientToken()
+	if err != nil {
+		return err
+	}
+	restart, err := serveOnce(ctx, server.BearerToken{Token: token})
 	if err != nil || !restart || ctx.Err() != nil {
 		return err
 	}
-	return reexec(parentPID)
+	carried := ""
+	if supplied {
+		carried = token.Reveal()
+	}
+	return reexec(parentPID, carried)
 }
 
 // serveOnce runs the server until ctx ends or a settings change asks for a
 // restart. Everything is released when it returns.
-func serveOnce(parent context.Context) (restart bool, err error) {
+func serveOnce(parent context.Context, auth server.Authenticator) (restart bool, err error) {
 	ctx, stop := context.WithCancel(parent)
 	defer stop()
 	hupCh := make(chan os.Signal, 1)
@@ -105,7 +113,7 @@ func serveOnce(parent context.Context) (restart bool, err error) {
 	if err != nil {
 		return false, err
 	}
-	engine, err := newServeEngine(ctx, rt, gateways)
+	engine, err := newServeEngine(ctx, rt, gateways, auth)
 	if err != nil {
 		return false, err
 	}
@@ -147,7 +155,7 @@ func cleanupStartupSessions(ctx context.Context, rt *runtime.Runtime) {
 	}()
 }
 
-func newServeEngine(ctx context.Context, rt *runtime.Runtime, gateways server.Gateways) (http.Handler, error) {
+func newServeEngine(ctx context.Context, rt *runtime.Runtime, gateways server.Gateways, auth server.Authenticator) (http.Handler, error) {
 	engine, err := server.New(server.Deps{
 		Config:    rt.Config,
 		Sessions:  rt.Sessions,
@@ -177,6 +185,7 @@ func newServeEngine(ctx context.Context, rt *runtime.Runtime, gateways server.Ga
 		Personas:     rt.Personas,
 		Settings:     rt.Settings,
 		Gateways:     gateways,
+		Auth:         auth,
 	})
 	if err != nil {
 		return nil, err

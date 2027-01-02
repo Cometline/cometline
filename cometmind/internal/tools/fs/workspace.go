@@ -79,6 +79,9 @@ func (w Workspace) ResolveWritable(rel string) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		if paths.InPrivateDir(abs) {
+			return "", fmt.Errorf("path is private")
+		}
 		if paths.IsProtectedPersonaPath(abs) {
 			return "", fmt.Errorf("path holds persona storage and cannot be written by file tools")
 		}
@@ -107,6 +110,9 @@ func (w Workspace) ResolveSearchRoot(rel string) (root, displayPrefix string, er
 			return clean, clean, nil
 		}
 		root, err = w.Resolve(rel)
+		if err == nil && paths.InPrivateDir(root) {
+			return "", "", fmt.Errorf("path is private")
+		}
 		return root, "", err
 	}
 	root, err = w.ResolveReadable(rel)
@@ -155,7 +161,7 @@ func IsRuntimePath(rel string) bool {
 }
 
 func rejectPrivateRuntimePath(abs string) error {
-	if paths.IsTerminalEnvPath(abs) {
+	if paths.IsPrivatePath(abs) {
 		return fmt.Errorf("path is private")
 	}
 	return nil

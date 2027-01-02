@@ -992,6 +992,12 @@ export const listMcpTools = <ThrowOnError extends boolean = false>(options?: Opt
  */
 export const testMcpServer = <ThrowOnError extends boolean = false>(options: Options<TestMcpServerData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).post<TestMcpServerResponse, TestMcpServerError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/mcp/servers/{id}/connection-tests',
         ...options
     });
@@ -1002,6 +1008,12 @@ export const testMcpServer = <ThrowOnError extends boolean = false>(options: Opt
  */
 export const reconnectMcpServer = <ThrowOnError extends boolean = false>(options: Options<ReconnectMcpServerData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).post<ReconnectMcpServerResponse, ReconnectMcpServerError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/mcp/servers/{id}/reconnection-runs',
         ...options
     });
@@ -1012,6 +1024,12 @@ export const reconnectMcpServer = <ThrowOnError extends boolean = false>(options
  */
 export const recoverMcpAfterWake = <ThrowOnError extends boolean = false>(options?: Options<RecoverMcpAfterWakeData, ThrowOnError>) => {
     return (options?.client ?? _heyApiClient).post<RecoverMcpAfterWakeResponse, RecoverMcpAfterWakeError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/mcp/recovery-runs',
         ...options
     });
@@ -1023,6 +1041,12 @@ export const recoverMcpAfterWake = <ThrowOnError extends boolean = false>(option
  */
 export const startMcpOAuth = <ThrowOnError extends boolean = false>(options: Options<StartMcpOAuthData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).post<StartMcpOAuthResponse, StartMcpOAuthError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/mcp/servers/{id}/oauth-flows',
         ...options
     });
@@ -1091,6 +1115,12 @@ export const getMemorySettings = <ThrowOnError extends boolean = false>(options?
  */
 export const putMemorySettings = <ThrowOnError extends boolean = false>(options: Options<PutMemorySettingsData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).put<PutMemorySettingsResponse, PutMemorySettingsError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/memories/settings',
         ...options,
         headers: {
@@ -1105,6 +1135,12 @@ export const putMemorySettings = <ThrowOnError extends boolean = false>(options:
  */
 export const previewMemoryReembed = <ThrowOnError extends boolean = false>(options: Options<PreviewMemoryReembedData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).post<PreviewMemoryReembedResponse, PreviewMemoryReembedError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/memories/reembed-preview',
         ...options,
         headers: {
@@ -1129,6 +1165,12 @@ export const getMemoryReembedJob = <ThrowOnError extends boolean = false>(option
  */
 export const startMemoryReembed = <ThrowOnError extends boolean = false>(options: Options<StartMemoryReembedData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).post<StartMemoryReembedResponse, StartMemoryReembedError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/memories/reembed-jobs',
         ...options,
         headers: {
@@ -1143,6 +1185,12 @@ export const startMemoryReembed = <ThrowOnError extends boolean = false>(options
  */
 export const cancelMemoryReembed = <ThrowOnError extends boolean = false>(options?: Options<CancelMemoryReembedData, ThrowOnError>) => {
     return (options?.client ?? _heyApiClient).post<CancelMemoryReembedResponse, CancelMemoryReembedError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/memories/reembed-jobs/current/cancellation',
         ...options
     });
@@ -1191,6 +1239,12 @@ export const compactMemoryPreview = <ThrowOnError extends boolean = false>(optio
  */
 export const runStorageRetention = <ThrowOnError extends boolean = false>(options?: Options<RunStorageRetentionData, ThrowOnError>) => {
     return (options?.client ?? _heyApiClient).post<RunStorageRetentionResponse2, RunStorageRetentionError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/storage/retention/runs',
         ...options
     });
@@ -1205,6 +1259,12 @@ export const runStorageRetention = <ThrowOnError extends boolean = false>(option
  */
 export const runStorageBackup = <ThrowOnError extends boolean = false>(options?: Options<RunStorageBackupData, ThrowOnError>) => {
     return (options?.client ?? _heyApiClient).post<RunStorageBackupResponse2, RunStorageBackupError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/storage/backup/runs',
         ...options
     });
@@ -1249,6 +1309,12 @@ export const getJobSettings = <ThrowOnError extends boolean = false>(options?: O
  */
 export const putJobSettings = <ThrowOnError extends boolean = false>(options: Options<PutJobSettingsData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).put<PutJobSettingsResponse, PutJobSettingsError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/jobs/settings',
         ...options,
         headers: {
@@ -1546,6 +1612,12 @@ export const listPersonas = <ThrowOnError extends boolean = false>(options?: Opt
  */
 export const savePersona = <ThrowOnError extends boolean = false>(options: Options<SavePersonaData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).post<SavePersonaResponse, SavePersonaError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/personas',
         ...options,
         headers: {
@@ -1560,6 +1632,12 @@ export const savePersona = <ThrowOnError extends boolean = false>(options: Optio
  */
 export const deletePersona = <ThrowOnError extends boolean = false>(options: Options<DeletePersonaData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).delete<DeletePersonaResponse, DeletePersonaError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/personas/{id}',
         ...options
     });
@@ -1570,6 +1648,12 @@ export const deletePersona = <ThrowOnError extends boolean = false>(options: Opt
  */
 export const installPersona = <ThrowOnError extends boolean = false>(options: Options<InstallPersonaData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).post<InstallPersonaResponse, InstallPersonaError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/personas/{id}/installation',
         ...options
     });
@@ -1580,6 +1664,12 @@ export const installPersona = <ThrowOnError extends boolean = false>(options: Op
  */
 export const resetPersona = <ThrowOnError extends boolean = false>(options: Options<ResetPersonaData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).post<ResetPersonaResponse, ResetPersonaError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/personas/{id}/resets',
         ...options
     });
@@ -1610,6 +1700,12 @@ export const getPersonaAvatar = <ThrowOnError extends boolean = false>(options: 
  */
 export const patchPersonaPreferences = <ThrowOnError extends boolean = false>(options: Options<PatchPersonaPreferencesData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).patch<PatchPersonaPreferencesResponse, PatchPersonaPreferencesError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/personas/{id}/preferences',
         ...options,
         headers: {
@@ -1634,6 +1730,12 @@ export const listSoulReviews = <ThrowOnError extends boolean = false>(options?: 
  */
 export const approveSoulProposal = <ThrowOnError extends boolean = false>(options: Options<ApproveSoulProposalData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).post<ApproveSoulProposalResponse, ApproveSoulProposalError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/personas/{id}/soul-proposal/approval',
         ...options
     });
@@ -1644,6 +1746,12 @@ export const approveSoulProposal = <ThrowOnError extends boolean = false>(option
  */
 export const rejectSoulProposal = <ThrowOnError extends boolean = false>(options: Options<RejectSoulProposalData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).delete<RejectSoulProposalResponse, RejectSoulProposalError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/personas/{id}/soul-proposal',
         ...options
     });
@@ -1654,6 +1762,12 @@ export const rejectSoulProposal = <ThrowOnError extends boolean = false>(options
  */
 export const restoreSoulHistory = <ThrowOnError extends boolean = false>(options: Options<RestoreSoulHistoryData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).post<RestoreSoulHistoryResponse, RestoreSoulHistoryError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/personas/{id}/soul-history/{entryId}/restores',
         ...options
     });
@@ -1675,6 +1789,12 @@ export const getRuntimeSettings = <ThrowOnError extends boolean = false>(options
  */
 export const patchRuntimeSettings = <ThrowOnError extends boolean = false>(options: Options<PatchRuntimeSettingsData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).patch<PatchRuntimeSettingsResponse, PatchRuntimeSettingsError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/settings',
         ...options,
         headers: {
@@ -1701,6 +1821,12 @@ export const exportRuntimeSettings = <ThrowOnError extends boolean = false>(opti
  */
 export const importRuntimeSettings = <ThrowOnError extends boolean = false>(options: Options<ImportRuntimeSettingsData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).post<ImportRuntimeSettingsResponse, ImportRuntimeSettingsError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/settings/import',
         ...options,
         headers: {
@@ -1716,6 +1842,12 @@ export const importRuntimeSettings = <ThrowOnError extends boolean = false>(opti
  */
 export const previewCursorMcpImport = <ThrowOnError extends boolean = false>(options: Options<PreviewCursorMcpImportData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).post<PreviewCursorMcpImportResponse, PreviewCursorMcpImportError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/settings/mcp/cursor-imports',
         ...options,
         headers: {
@@ -1741,6 +1873,12 @@ export const listGateways = <ThrowOnError extends boolean = false>(options?: Opt
  */
 export const fetchProviderModels = <ThrowOnError extends boolean = false>(options: Options<FetchProviderModelsData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).post<FetchProviderModelsResponse2, FetchProviderModelsError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/providers/model-lookups',
         ...options,
         headers: {
@@ -1776,6 +1914,12 @@ export const listOllamaModels = <ThrowOnError extends boolean = false>(options?:
  */
 export const pullOllamaModel = <ThrowOnError extends boolean = false>(options: Options<PullOllamaModelData, ThrowOnError>) => {
     return (options.client ?? _heyApiClient).post<PullOllamaModelResponse, PullOllamaModelError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/ollama/pulls',
         ...options,
         headers: {
@@ -1790,6 +1934,12 @@ export const pullOllamaModel = <ThrowOnError extends boolean = false>(options: O
  */
 export const cancelOllamaPull = <ThrowOnError extends boolean = false>(options?: Options<CancelOllamaPullData, ThrowOnError>) => {
     return (options?.client ?? _heyApiClient).post<CancelOllamaPullResponse, CancelOllamaPullError, ThrowOnError>({
+        security: [
+            {
+                scheme: 'bearer',
+                type: 'http'
+            }
+        ],
         url: '/api/v1/ollama/pulls/current/cancellation',
         ...options
     });

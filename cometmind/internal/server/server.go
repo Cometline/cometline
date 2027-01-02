@@ -59,6 +59,8 @@ type Deps struct {
 	Personas       *persona.Service
 	Settings       *runtimesettings.Service
 	Gateways       Gateways
+	// Auth identifies clients on routes that change runtime configuration.
+	Auth Authenticator
 }
 
 type App struct {
@@ -84,6 +86,7 @@ type App struct {
 	personas       *persona.Service
 	settings       *runtimesettings.Service
 	gateways       Gateways
+	auth           Authenticator
 	discovery      *discovery.Client
 	puller         *discovery.Puller
 }
@@ -125,6 +128,7 @@ func New(deps Deps) (*gin.Engine, error) {
 		personas:       deps.Personas,
 		settings:       deps.Settings,
 		gateways:       deps.Gateways,
+		auth:           deps.Auth,
 		discovery:      &discovery.Client{},
 	}
 	app.puller = &discovery.Puller{Client: app.discovery}

@@ -133,7 +133,7 @@ func walkSearchableFiles(ctx context.Context, workspaceRoot, searchRoot string, 
 			return nil
 		}
 
-		if paths.IsTerminalEnvPath(path) {
+		if paths.IsPrivatePath(path) {
 			if d.IsDir() {
 				return fs.SkipDir
 			}
