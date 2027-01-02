@@ -55,6 +55,7 @@ func runServe(_ *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
+	serveDesktop = supplied
 	restart, err := serveOnce(ctx, server.BearerToken{Token: token})
 	if err != nil || !restart || ctx.Err() != nil {
 		return err
@@ -85,7 +86,7 @@ func serveOnce(parent context.Context, auth server.Authenticator) (restart bool,
 	if err := runtime.SeedSettings(); err != nil {
 		return false, err
 	}
-	rt, err := runtime.New(ctx)
+	rt, err := runtime.NewWithOptions(ctx, runtime.Options{Desktop: serveDesktop})
 	if err != nil {
 		return false, err
 	}

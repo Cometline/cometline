@@ -381,6 +381,30 @@ func TestLegacyModelImport(t *testing.T) {
 	}
 }
 
+func TestAgentEditKeepsFallbackSoul(t *testing.T) {
+	ctx := t.Context()
+	s := newService(t)
+	s.SetFallbackSoul("host soul")
+	save := must[Person](t)
+	save(s.SaveFromAgent(ctx, "orb", AgentChange{ID: "orb", Name: "Orby"}))
+	save(s.SaveFromAgent(ctx, "orb", AgentChange{ID: "orb", Job: ptr("j")}))
+	if got := must[string](t)(s.PromptOr(ctx, "orb", "host soul")); got != "host soul" {
+		t.Fatalf("prompt = %q", got)
+	}
+	if got := must[string](t)(s.Prompt(ctx, "orb")); got != strings.TrimSpace(builtins[0].soul()) {
+		t.Fatal("without a fallback the shipped SOUL should apply")
+	}
+	save(s.SaveFromAgent(ctx, "orb", AgentChange{ID: "orb", Soul: "own"}))
+	h := must[[]SoulHistory](t)(s.Histories(ctx))
+	if len(h) != 1 || len(h[0].History) != 1 {
+		t.Fatalf("histories = %+v", h)
+	}
+	must[Persona](t)(s.Restore(ctx, "orb", h[0].History[0].ID))
+	if got := must[string](t)(s.Prompt(ctx, "orb")); got != "host soul" {
+		t.Fatalf("restored %q", got)
+	}
+}
+
 func TestSoulHistory(t *testing.T) {
 	ctx := t.Context()
 	s := newService(t)

@@ -131,4 +131,6 @@ type SaveRequest struct {
 	InstallOnly bool `json:"install_only,omitempty"`
 	// RequireExisting rejects the save when no profile exists.
 	RequireExisting bool `json:"require_existing,omitempty"`
+	// inheritSoul stores no SOUL, so the default one stays in use.
+	inheritSoul bool
 }

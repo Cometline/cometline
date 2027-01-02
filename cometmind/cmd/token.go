@@ -20,6 +20,8 @@ const (
 var (
 	serveTokenFD    int
 	serveTokenStdin bool
+	// serveDesktop is set when a launcher supplied the client token.
+	serveDesktop bool
 )
 
 var tokenCmd = &cobra.Command{

@@ -68,6 +68,7 @@ type Runtime struct {
 	Inbox            *inbox.Service
 	Curator          *skillcurator.Service
 	Personas         *persona.Service
+	options          Options
 	Settings         *runtimesettings.Service
 	restart          func()
 	Scheduler        *scheduler.Service
@@ -99,9 +100,27 @@ type Runtime struct {
 	closeErr         error
 }
 
-// New builds a Runtime from the environment and filesystem.
-func New(ctx context.Context) (*Runtime, error) {
+// Options adjust how a Runtime starts.
+type Options struct {
+	// Desktop marks a runtime hosted by the desktop app, where personas own
+	// every SOUL and cometmind.systemPromptPath is ignored.
+	Desktop bool
+}
+
+func (o Options) loadConfig() (*config.Config, error) {
 	cfg, err := config.Load()
+	if err == nil && o.Desktop {
+		cfg.StoredPromptPath = ""
+	}
+	return cfg, err
+}
+
+// New builds a Runtime from the environment and filesystem.
+func New(ctx context.Context) (*Runtime, error) { return NewWithOptions(ctx, Options{}) }
+
+// NewWithOptions is New adjusted by opts.
+func NewWithOptions(ctx context.Context, opts Options) (*Runtime, error) {
+	cfg, err := opts.loadConfig()
 	if err != nil {
 		return nil, fmt.Errorf("load config: %w", err)
 	}
@@ -124,6 +143,7 @@ func New(ctx context.Context) (*Runtime, error) {
 	sessions.SetUsageRecorder(usageSvc)
 	r := &Runtime{
 		Config:           cfg,
+		options:          opts,
 		DB:               sqlDB,
 		Sessions:         sessions,
 		Usage:            usageSvc,
@@ -296,7 +316,7 @@ func (r *Runtime) Reload(ctx context.Context) error {
 	r.reloadMu.Lock()
 	defer r.reloadMu.Unlock()
 
-	cfg, err := config.Load()
+	cfg, err := r.options.loadConfig()
 	if err != nil {
 		return fmt.Errorf("reload config: %w", err)
 	}
@@ -318,6 +338,7 @@ func (r *Runtime) Reload(ctx context.Context) error {
 	}
 	*r.Config = *cfg
 	r.SystemPrompt = systemPrompt
+	r.syncFallbackSoul()
 	r.SetJobSettings(cfg.JobsSettings())
 	if r.autonomyWorker != nil {
 		r.autonomyWorker.UpdateConfig(

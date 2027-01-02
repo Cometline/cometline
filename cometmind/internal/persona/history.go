@@ -102,8 +102,7 @@ func (s *Service) Restore(ctx context.Context, id, entryID string) (Persona, err
 		if strings.TrimSpace(entry.Soul) == "" {
 			return Change{}, invalid("History entry is empty.")
 		}
-		live, _ := liveSoul(profiles, id)
-		if err := s.keepSoul(tx, id, live, entry.Soul); err != nil {
+		if err := s.keepSoul(tx, id, s.effectiveSoul(profiles, id), entry.Soul); err != nil {
 			return Change{}, err
 		}
 		saved, err = s.save(tx, SaveRequest{ID: id, Name: m.Name, Soul: entry.Soul, RequireExisting: m.CanDelete})

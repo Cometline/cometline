@@ -210,7 +210,7 @@ func TestRuntimeIgnoresStampedSystemPromptPath(t *testing.T) {
 	if err := os.WriteFile(settingsPath, body, 0o600); err != nil {
 		t.Fatalf("write settings: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(filepath.Dir(settingsPath), "cometline-desktop.json"), []byte(`{"systemPromptPath":"/gone/Cometline.app/SOUL.md"}`), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(filepath.Dir(settingsPath), "cometline-desktop.json"), []byte(`{"appearance":{}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	rt, err := New(ctx)
@@ -436,6 +436,22 @@ func TestRuntimeReloadUpdatesSystemPromptFromSettings(t *testing.T) {
 	}
 	if runner.SystemPrompt != "persona B soul" {
 		t.Fatalf("runner.SystemPrompt = %q, want persona B soul", runner.SystemPrompt)
+	}
+	if _, err := rt.Personas.SaveFromAgent(ctx, "orb", persona.AgentChange{ID: "orb", Name: "Orby"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := rt.soulFor("orb"); err != nil || got != "persona B soul" {
+		t.Fatalf("renamed persona prompt = %q, %v", got, err)
+	}
+	writeSettings(soulA)
+	if err := rt.Reload(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := rt.soulFor("orb"); err != nil || got != "persona A soul" {
+		t.Fatalf("renamed persona prompt after reload = %q, %v", got, err)
+	}
+	if cfg, err := (Options{Desktop: true}).loadConfig(); err != nil || cfg.StoredPromptPath != "" {
+		t.Fatalf("desktop runtime kept the stored prompt path (%v)", err)
 	}
 	if _, err := rt.Personas.Save(ctx, persona.SaveRequest{ID: "orb", Name: "Orb", Soul: "saved soul"}); err != nil {
 		t.Fatal(err)

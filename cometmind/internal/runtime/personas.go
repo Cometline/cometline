@@ -27,6 +27,7 @@ func (r *Runtime) openPersonas(ctx context.Context) error {
 	}
 	home, _ := paths.Home()
 	r.Personas = persona.New(persona.NewSQLiteStore(r.DB))
+	r.syncFallbackSoul()
 	if err := r.Personas.ImportLegacy(ctx, persona.LegacySource{DataDir: dir, Home: home}); err != nil {
 		return err
 	}
@@ -34,6 +35,15 @@ func (r *Runtime) openPersonas(ctx context.Context) error {
 		r.Events.Publish(event.PersonasChanged(c.PersonaID))
 	})
 	return nil
+}
+
+// syncFallbackSoul tells persona edits which SOUL a headless runtime uses.
+func (r *Runtime) syncFallbackSoul() {
+	if r.Personas == nil {
+		return
+	}
+	soul, _ := loadSystemPrompt(r.Config.StoredPromptPath)
+	r.Personas.SetFallbackSoul(soul)
 }
 
 func (r *Runtime) people() []persona.Person {
@@ -97,7 +107,7 @@ func (r *Runtime) StartGateways(ctx context.Context, serveURL string) (*gateways
 	if err != nil {
 		return nil, fmt.Errorf("data dir: %w", err)
 	}
-	r.startGateways(ctx, gatewaysup.ExecLauncher{Binary: binary, ServeURL: serveURL, LogPath: filepath.Join(dir, "logs", "cometline-gateway.log")})
+	r.startGateways(ctx, gatewaysup.ExecLauncher{Binary: binary, ServeURL: serveURL, LogPath: filepath.Join(dir, "logs", "cometline-gateway.log"), Desktop: r.options.Desktop})
 	return r.gateways, nil
 }
 

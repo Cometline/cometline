@@ -28,6 +28,7 @@ var (
 	gatewayPlatform    string
 	gatewayPersona     string
 	gatewayWatchParent bool
+	gatewayDesktop     bool
 	gatewayServeURL    string
 )
 
@@ -47,6 +48,8 @@ func init() {
 	gatewayRunCmd.Flags().StringVar(&gatewayPersona, "persona", "", "Persona whose Discord config this process serves")
 	gatewayRunCmd.Flags().BoolVar(&gatewayWatchParent, "watch-parent", false, "Shut down automatically when the launching parent process exits (for gateways supervised by serve)")
 	gatewayRunCmd.Flags().StringVar(&gatewayServeURL, "serve-url", gateway.DefaultServeURL, "CometMind serve base URL for event forwarding")
+	gatewayRunCmd.Flags().BoolVar(&gatewayDesktop, "desktop", false, "Run as part of the desktop app (set by a supervising serve)")
+	_ = gatewayRunCmd.Flags().MarkHidden("desktop")
 	gatewayCmd.AddCommand(gatewayRunCmd)
 	rootCmd.AddCommand(gatewayCmd)
 }
@@ -78,7 +81,7 @@ func runGateway(_ *cobra.Command, _ []string) error {
 		defer processctl.RemoveMetadata(gatewayMode)
 	}
 
-	rt, err := runtime.New(ctx)
+	rt, err := runtime.NewWithOptions(ctx, runtime.Options{Desktop: gatewayDesktop})
 	if err != nil {
 		return err
 	}

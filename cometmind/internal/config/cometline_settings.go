@@ -2,7 +2,9 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -18,33 +20,29 @@ func loadCometlineSettingsJSON(path string) (*Config, error) {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("parse cometline settings: %w", err)
 	}
-	if raw.Cometmind.SystemPromptPath != "" && desktopStampedPrompt(path, data) {
+	if raw.Cometmind.SystemPromptPath != "" && desktopInstall(path, data) {
 		raw.Cometmind.SystemPromptPath = ""
 	}
 	return adaptCometlineSettings(raw)
 }
 
-// desktopStampedPrompt reports whether an older desktop release wrote
-// cometmind.systemPromptPath. Those releases kept desktop keys in the same
-// file or a copy of the path in cometline-desktop.json.
-func desktopStampedPrompt(path string, data []byte) bool {
-	has := func(raw []byte, keys ...string) bool {
-		var doc map[string]json.RawMessage
-		if json.Unmarshal(raw, &doc) != nil {
-			return false
-		}
-		for _, k := range keys {
-			if _, ok := doc[k]; ok {
-				return true
-			}
-		}
-		return false
-	}
-	if has(data, "app", "appearance", "shortcuts") {
+// desktopInstall reports whether the desktop app uses this data directory.
+// There personas own every SOUL, and older desktop releases stamped
+// cometmind.systemPromptPath themselves.
+func desktopInstall(path string, data []byte) bool {
+	if _, err := os.Lstat(filepath.Join(filepath.Dir(path), "cometline-desktop.json")); !errors.Is(err, fs.ErrNotExist) {
 		return true
 	}
-	desktop, err := paths.ReadFile(filepath.Join(filepath.Dir(path), "cometline-desktop.json"))
-	return err == nil && has(desktop, "systemPromptPath", "systemPromptPaths")
+	var doc map[string]json.RawMessage
+	if json.Unmarshal(data, &doc) != nil {
+		return false
+	}
+	for _, k := range []string{"app", "appearance", "shortcuts"} {
+		if _, ok := doc[k]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 // ValidateCometlineSettingsJSON checks whether data can be used as Cometline's

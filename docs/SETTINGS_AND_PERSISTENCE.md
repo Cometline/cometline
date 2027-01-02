@@ -63,7 +63,7 @@ has a working roster.
 
 `COMETMIND_SYSTEM_PROMPT_PATH` replaces every persona SOUL for that process.
 
-A headless runtime can still set `cometmind.systemPromptPath` in the settings file. That file stands in for the SOUL of every persona without a saved profile, and `cometmind settings reload` picks up changes. The API hides the key and keeps it across client writes. A path an older desktop release stamped is ignored: CometMind recognizes one by desktop keys in the same file or a `systemPromptPath` copy in `cometline-desktop.json`.
+A headless runtime can still set `cometmind.systemPromptPath` in the settings file. That file stands in for the SOUL of every persona without a saved SOUL, and `cometmind settings reload` picks up changes. A `save_persona` call that leaves out `soul_markdown` keeps using the file. The API hides the key and keeps it across client writes. Desktop installs ignore it: a `serve` whose launcher supplied the client token, the gateways it starts, and any data directory with a `cometline-desktop.json` or desktop keys in the settings file.
 
 ### Importing personas from older releases
 

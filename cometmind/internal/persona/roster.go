@@ -127,13 +127,22 @@ func findProfile(profiles []Profile, id string) *Profile {
 
 // liveSoul returns the exact stored or shipped SOUL text of a space.
 func liveSoul(profiles []Profile, id string) (string, bool) {
-	if p := findProfile(profiles, id); p != nil {
-		return p.Soul, true
+	if soul, ok := savedSoul(profiles, id); ok {
+		return soul, true
 	}
 	if b, ok := findBuiltin(id); ok {
 		return b.soul(), true
 	}
 	return "", false
+}
+
+// savedSoul returns the SOUL stored for id, if it has one of its own.
+func savedSoul(profiles []Profile, id string) (string, bool) {
+	p := findProfile(profiles, id)
+	if p == nil || (strings.TrimSpace(p.Soul) == "" && isBuiltin(id)) {
+		return "", false
+	}
+	return p.Soul, true
 }
 
 // Slug turns a name or requested id into a path-safe persona id.

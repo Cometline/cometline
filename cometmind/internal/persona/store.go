@@ -10,8 +10,9 @@ type Profile struct {
 	AvatarToken string
 	// AvatarRevision is read-only here; PutAvatar and DeleteAvatar change it.
 	AvatarRevision string
-	Soul           string
-	CreatedAt      int64
+	// Soul is empty for a built-in that still uses the default SOUL.
+	Soul      string
+	CreatedAt int64
 }
 
 // HistoryEntry is an earlier SOUL. Soul is empty in listings.

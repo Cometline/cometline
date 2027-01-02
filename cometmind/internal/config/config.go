@@ -79,7 +79,8 @@ type Config struct {
 	// replaces every persona SOUL.
 	SystemPromptPath string `mapstructure:"system_prompt_path"`
 	// StoredPromptPath is cometmind.systemPromptPath set by a headless user.
-	// It stands in for the SOUL of every persona without a saved profile.
+	// It stands in for the SOUL of every persona without a saved one.
+	// Desktop installs ignore it.
 	StoredPromptPath string               `mapstructure:"-"`
 	Providers        []ProviderEntry      `mapstructure:"providers"`
 	ACP              ACPConfig            `mapstructure:"acp"`

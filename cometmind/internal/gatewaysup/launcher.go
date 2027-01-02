@@ -20,6 +20,7 @@ type ExecLauncher struct {
 	Binary   string
 	ServeURL string
 	LogPath  string
+	Desktop  bool
 }
 
 func (l ExecLauncher) Start(personaID string) (Process, error) {
@@ -28,7 +29,11 @@ func (l ExecLauncher) Start(personaID string) (Process, error) {
 		return nil, err
 	}
 	defer log.Close()
-	cmd := exec.Command(l.Binary, "gateway", "run", "--platform", "discord", "--persona", personaID, "--serve-url", l.ServeURL, "--watch-parent")
+	args := []string{"gateway", "run", "--platform", "discord", "--persona", personaID, "--serve-url", l.ServeURL, "--watch-parent"}
+	if l.Desktop {
+		args = append(args, "--desktop")
+	}
+	cmd := exec.Command(l.Binary, args...)
 	cmd.Stdout, cmd.Stderr = log, log
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start gateway: %w", err)

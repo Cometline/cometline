@@ -25,6 +25,7 @@ type Service struct {
 	mu        sync.Mutex
 	listeners []func(Change)
 	seen      int64
+	fallback  string
 }
 
 // New returns a Service over store.
@@ -184,8 +185,33 @@ func (s *Service) Prompt(ctx context.Context, id string) (string, error) {
 	return strings.TrimSpace(soul), err
 }
 
+// SetFallbackSoul sets the SOUL that replaces the shipped one for every
+// persona without a saved SOUL.
+func (s *Service) SetFallbackSoul(soul string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.fallback = strings.TrimSpace(soul)
+}
+
+func (s *Service) fallbackSoul() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.fallback
+}
+
+// effectiveSoul is the SOUL sessions of id run with.
+func (s *Service) effectiveSoul(profiles []Profile, id string) string {
+	if _, saved := savedSoul(profiles, id); !saved {
+		if fallback := s.fallbackSoul(); fallback != "" {
+			return fallback
+		}
+	}
+	soul, _ := liveSoul(profiles, id)
+	return soul
+}
+
 // PromptOr is Prompt, except that fallback replaces the shipped SOUL of a
-// persona without a saved profile.
+// persona without a saved SOUL.
 func (s *Service) PromptOr(ctx context.Context, id, fallback string) (string, error) {
 	if fallback == "" {
 		return s.Prompt(ctx, id)
@@ -197,8 +223,8 @@ func (s *Service) PromptOr(ctx context.Context, id, fallback string) (string, er
 	soul := fallback
 	err := s.store.View(ctx, func(r Reader) error {
 		profiles, err := r.Profiles()
-		if p := findProfile(profiles, id); p != nil {
-			soul = p.Soul
+		if saved, ok := savedSoul(profiles, id); ok {
+			soul = saved
 		}
 		return err
 	})
@@ -282,15 +308,20 @@ func (s *Service) SaveFromAgent(ctx context.Context, caller string, c AgentChang
 		}
 		req := SaveRequest{ID: target, Name: strings.TrimSpace(c.Name), Soul: strings.TrimSpace(c.Soul), Job: c.Job}
 		if current, ok := buildRoster(profiles).FindMember(target); ok {
-			live, _ := liveSoul(profiles, target)
+			live := s.effectiveSoul(profiles, target)
 			if req.Name == "" {
 				req.Name = current.Name
 			}
-			if req.Soul == "" {
+			_, hasSoul := savedSoul(profiles, target)
+			switch {
+			case !hasSoul && (req.Soul == "" || req.Soul == strings.TrimSpace(live)):
+				req.Soul, req.inheritSoul = "", true
+			case req.Soul == "":
 				req.Soul = live
-			}
-			if err := s.keepSoul(tx, target, live, req.Soul); err != nil {
-				return Change{}, err
+			default:
+				if err := s.keepSoul(tx, target, live, req.Soul); err != nil {
+					return Change{}, err
+				}
 			}
 		}
 		saved, err = s.save(tx, req)
@@ -316,7 +347,7 @@ func (s *Service) save(tx Tx, req SaveRequest) (Persona, error) {
 	if name == "" {
 		return Persona{}, invalid("Persona name is required.")
 	}
-	if soul == "" {
+	if soul == "" && !req.inheritSoul {
 		return Persona{}, invalid("SOUL.md content is required.")
 	}
 	if req.AvatarToken != nil && !validAvatarToken(*req.AvatarToken) {
@@ -360,6 +391,9 @@ func (s *Service) save(tx Tx, req SaveRequest) (Persona, error) {
 		next = *existing
 	}
 	next.Name, next.Soul = name, soul+"\n"
+	if req.inheritSoul {
+		next.Soul = ""
+	}
 	if req.Job != nil {
 		next.Job = strings.TrimSpace(*req.Job)
 	}

@@ -210,7 +210,7 @@ Skills are configured under `cometmind.skills` in `cometline-settings.json`:
 
 ### Personas
 
-`internal/persona` owns the roster and each persona's profile, SOUL, avatar, and preferences, stored in SQLite. Built-in SOUL text is embedded in the binary. Clients use `/api/v1/personas` and receive `personas_changed` events. Every installed persona can use `save_persona` in its main chats to create personas and edit itself or others; replaced SOUL text is kept in history. On first start, CometMind imports personas that older desktop releases kept in `cometline-desktop.json` and `personas/`. `COMETMIND_SYSTEM_PROMPT_PATH` replaces every persona SOUL for that process. `cometmind.systemPromptPath` in a headless settings file supplies the SOUL of every persona without a saved profile.
+`internal/persona` owns the roster and each persona's profile, SOUL, avatar, and preferences, stored in SQLite. Built-in SOUL text is embedded in the binary. Clients use `/api/v1/personas` and receive `personas_changed` events. Every installed persona can use `save_persona` in its main chats to create personas and edit itself or others; replaced SOUL text is kept in history. On first start, CometMind imports personas that older desktop releases kept in `cometline-desktop.json` and `personas/`. `COMETMIND_SYSTEM_PROMPT_PATH` replaces every persona SOUL for that process. `cometmind.systemPromptPath` in a headless settings file supplies the SOUL of every persona without a saved SOUL. Desktop installs ignore it.
 
 ### Discord gateway
 
