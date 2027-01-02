@@ -14,6 +14,28 @@ import type { ChatItem } from '#lib/types.js';
 import { handoffRepliesForAssistant } from './parse-handoff-reply.js';
 
 describe('buildThinkingAttribution', () => {
+	it.each([
+		{ pending: true },
+		{ error: 'failed' },
+		{ output: 'not ready' },
+		{ input: { title: 'missing html' } }
+	])('keeps non-preview calls in the tool timeline: %j', (override) => {
+		const items: ChatItem[] = [
+			{ type: 'assistant', id: 'a', text: '' },
+			{
+				type: 'tool',
+				id: 't',
+				toolName: 'render_artifact',
+				input: { title: 'Chart', html: '<p>Data</p>' },
+				output: 'Preview ready',
+				...override
+			}
+		];
+		const block = buildThinkingAttribution(items).map.get('a');
+		expect(block?.artifacts).toBeUndefined();
+		expect(block?.tools).toEqual([items[1]]);
+	});
+
 	it('buffers memory from prior turns into the matching assistant block', () => {
 		const items: ChatItem[] = [
 			{ id: 'u1', type: 'user', text: 'first' },

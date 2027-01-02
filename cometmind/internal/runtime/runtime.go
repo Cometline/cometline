@@ -15,7 +15,6 @@ import (
 
 	cometsdk "github.com/Cometline/cometline/comet-sdk"
 	"github.com/Cometline/cometline/cometmind/internal/acp"
-	"github.com/Cometline/cometline/cometmind/internal/agent"
 	"github.com/Cometline/cometline/cometmind/internal/autonomy"
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/cstack"
@@ -38,6 +37,7 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
 	"github.com/Cometline/cometline/cometmind/internal/subagent"
 	"github.com/Cometline/cometline/cometmind/internal/tools/spaces"
+	"github.com/Cometline/cometline/cometmind/internal/turn"
 	"github.com/Cometline/cometline/cometmind/internal/turnreview"
 	"github.com/Cometline/cometline/cometmind/internal/usage"
 	"github.com/Cometline/cometline/cometmind/internal/wakeup"
@@ -73,8 +73,6 @@ type Runtime struct {
 	questions          *interact.Gate
 	Handoff            spaces.HandoffFunc
 	TakeHandoffResults func(sessionID string) string
-	ConsumeSteer       agent.ConsumeSteerFunc
-	HasSteer           agent.HasSteerFunc
 	packFetch          chan struct{}
 	cancelPack         context.CancelFunc
 	memorySem          chan struct{} // bounds concurrent memory-extraction goroutines
@@ -85,6 +83,7 @@ type Runtime struct {
 	jobsChanged        chan struct{}
 	retentionChanged   chan struct{}
 	backupChanged      chan struct{}
+	turns              *turn.Service
 	autonomyWorker     *autonomy.Worker
 	inboxWorker        *inboxworker.Worker
 	workers            *supervisor

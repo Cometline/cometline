@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -17,13 +18,15 @@ import (
 	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
+	"github.com/Cometline/cometline/cometmind/internal/turn"
 	"github.com/gin-gonic/gin"
 )
 
 type sessionEventTestServer struct {
 	engine *gin.Engine
+	db     *sql.DB
 	state  *runstate.Service
-	hub    *event.SessionHub
+	turns  *turn.Service
 	events *event.Hub
 	svc    *session.Service
 	sess   session.Session
@@ -47,26 +50,23 @@ func newSessionEventTestServer(t *testing.T) *sessionEventTestServer {
 		t.Fatal(err)
 	}
 	state := runstate.New(database)
-	hub := event.NewSessionHub()
 	events := event.NewHub()
-	runs := NewRunManager(state)
+	turns := newTestTurns(context.Background(), database, turn.Deps{Sessions: sessions, Events: events},
+		func(session.Session, string, session.AgentMode) (Runner, error) { return nil, nil })
 	engine, err := New(Deps{
-		Config:        &config.Config{DefaultProviderID: "provider", DefaultModelID: "model"},
-		Sessions:      sessions,
-		Runs:          runs,
-		SessionEvents: hub,
-		Events:        events,
-		NewRunner: func(session.Session, string, session.AgentMode) (Runner, error) {
-			return nil, nil
-		},
+		Config:   &config.Config{DefaultProviderID: "provider", DefaultModelID: "model"},
+		Sessions: sessions,
+		Turns:    turns,
+		Events:   events,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return &sessionEventTestServer{
 		engine: engine,
+		db:     database,
 		state:  state,
-		hub:    hub,
+		turns:  turns,
 		events: events,
 		svc:    sessions,
 		sess:   sess,
@@ -109,9 +109,14 @@ func TestSessionEventsRejectsFinishedRunInsteadOfOpeningEmptyStream(t *testing.T
 		t.Fatal(err)
 	}
 	defer lease.Finish()
-	s.hub.Start(s.sess.ID, lease.RunID())
-	if !s.hub.Finish(s.sess.ID, lease.RunID()) {
-		t.Fatal("Finish() = false")
+	for _, u := range []turn.RemoteUpdate{{RunID: lease.RunID(), Start: true}, {RunID: lease.RunID(), Finish: true}} {
+		if err := s.turns.ApplyRemote(context.Background(), s.sess.ID, u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Bring the finished run back so the handler reaches the subscription.
+	if _, err := s.db.Exec(`INSERT INTO session_runs (session_id, run_id, owner) VALUES (?, ?, ?)`, s.sess.ID, lease.RunID(), runstate.OwnerGateway); err != nil {
+		t.Fatal(err)
 	}
 
 	recorder := httptest.NewRecorder()
@@ -196,9 +201,9 @@ func TestGatewayIngestIsIdempotentAndReleasesLeaseAfterDone(t *testing.T) {
 	if rec := s.ingest(t, delta); rec.Code != http.StatusNoContent {
 		t.Fatalf("duplicate status = %d body=%s", rec.Code, rec.Body.String())
 	}
-	sub, ok := s.hub.Subscribe(s.sess.ID, lease.RunID())
-	if !ok {
-		t.Fatal("Subscribe() = false")
+	sub, err := s.turns.Watch(context.Background(), s.sess.ID)
+	if err != nil {
+		t.Fatalf("Watch() error = %v", err)
 	}
 	defer sub.Close()
 	if rec := s.ingest(t, map[string]any{
@@ -275,7 +280,11 @@ func TestGatewayIngestRejectsEventsFromHTTPRunEvenWhenHubMatches(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer lease.Finish()
-	s.hub.Start(s.sess.ID, lease.RunID())
+	sub, err := s.turns.Watch(context.Background(), s.sess.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sub.Close()
 
 	rec := s.ingest(t, map[string]any{
 		"run_id": lease.RunID(), "sequence": 1,
@@ -430,4 +439,96 @@ func TestSessionEventsReloadsPersistedToolStepThenReplaysCurrentStep(t *testing.
 	if strings.Contains(eventsBody, "persisted answer") || strings.Contains(eventsBody, `"type":"step_finish"`) {
 		t.Fatalf("event stream replayed persisted step: %s", eventsBody)
 	}
+}
+
+func TestRenderArtifactSSEAndTranscriptReplay(t *testing.T) {
+	s := newSessionEventTestServer(t)
+	id := s.sess.ID
+	title := strings.Repeat("圖", 120)
+	const start = `<button onclick="this.textContent='✓'">`
+	const end = "\n界</button>"
+	html := start + strings.Repeat("&", (256<<10)-len(start)-len(end)) + end
+	input, err := json.Marshal(map[string]string{"title": title, "html": html})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := cometsdk.ToolCallBlock{ID: "preview", Name: "render_artifact", Input: input}
+	checkSSE := func(ev event.Event) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		if err := writeSSE(rec, ev); err != nil {
+			t.Fatal(err)
+		}
+		frames := parseSSEDataFrames(rec.Body.String())
+		if len(frames) != 1 {
+			t.Fatalf("got %d SSE frames", len(frames))
+		}
+		var got struct {
+			Type, Tool string
+			Input      map[string]string
+		}
+		if err := json.Unmarshal(frames[0], &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.Type != "tool_call" || got.Tool != call.Name || got.Input["title"] != title || got.Input["html"] != html {
+			t.Fatalf("SSE tool input changed: %d HTML bytes", len(got.Input["html"]))
+		}
+	}
+	hub := event.NewSessionHub()
+	hub.Start(id, "run")
+	defer hub.Finish(id, "run")
+	live, ok := hub.Subscribe(id, "run")
+	if !ok {
+		t.Fatal("live subscription failed")
+	}
+	defer live.Close()
+	hub.Publish(id, "run", event.ToolCall(call.ID, call.Name, input))
+	select {
+	case ev := <-live.Events:
+		checkSSE(ev)
+	case <-time.After(2 * time.Second):
+		t.Fatal("missing live tool call")
+	}
+	replay, ok := hub.Subscribe(id, "run")
+	if !ok {
+		t.Fatal("replay subscription failed")
+	}
+	defer replay.Close()
+	if len(replay.Replay) != 1 {
+		t.Fatalf("got %d replay events", len(replay.Replay))
+	}
+	checkSSE(replay.Replay[0])
+
+	ctx := t.Context()
+	if _, err := s.svc.AppendUserMessage(ctx, id, "Show a button"); err != nil {
+		t.Fatal(err)
+	}
+	_, ids, err := s.svc.AppendAssistantStep(ctx, id, "", nil, []cometsdk.ToolCallBlock{call}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.svc.UpdateToolCallResult(ctx, ids[call.ID], "Preview ready", 1, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.svc.AppendToolResultMessage(ctx, id, ids[call.ID], "Preview ready", false); err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	s.engine.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/sessions/"+id+"/messages", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("transcript status = %d", rec.Code)
+	}
+	var transcript transcriptResponse
+	decodeJSON(t, rec.Body.Bytes(), &transcript)
+	for _, item := range transcript.Items {
+		if item.Type != "tool" {
+			continue
+		}
+		args, ok := item.ToolInput.(map[string]any)
+		if !ok || args["title"] != title || args["html"] != html || item.ToolOutput != "Preview ready" {
+			t.Fatal("persisted preview input or output changed")
+		}
+		return
+	}
+	t.Fatal("no tool in transcript")
 }

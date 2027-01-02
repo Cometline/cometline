@@ -1,10 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { settingsStore } from '#lib/stores/settings.svelte.js';
-	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
-	import { personaAvatarToken, type ResolvedPersona } from '#lib/personas/index.js';
-	import { resolveAvatarToken } from '#lib/personas/face-token.js';
+	import type { PersonaView } from '#lib/personas/roster.svelte.js';
 	import { faceActionForSpace, faceExpressionForAction } from '#lib/personas/face-action.js';
 	import { spacePhase, spaceSessions } from '#lib/actions/switch-space.js';
 	import Tooltip from '#lib/components/Tooltip.svelte';
@@ -20,13 +17,11 @@
 		disabled,
 		onSelect
 	}: {
-		active: ResolvedPersona;
-		options: ResolvedPersona[];
+		active: PersonaView;
+		options: readonly PersonaView[];
 		disabled: boolean;
 		onSelect: (id: string) => void;
 	} = $props();
-
-	const custom = $derived(settingsStore.settings.app.personas.custom);
 
 	onMount(() => {
 		let cancelled = false;
@@ -118,15 +113,14 @@
 >
 	{#each options as option, index (option.id)}
 		{@const selected = option.id === active.id}
-		{@const face =
-			resolveAvatarToken(personaAvatarToken(option, custom), option.id).kind !== 'image'}
+		{@const face = !option.hasImageAvatar}
 		{@const pose = faceFor(option.id)}
-		<Tooltip label={option.label} action={shortcutFor(index)}>
+		<Tooltip label={option.name} action={shortcutFor(index)}>
 			<button
 				type="button"
 				role="radio"
 				aria-checked={selected}
-				aria-label={pose.unread ? `${option.label}, unread` : option.label}
+				aria-label={pose.unread ? `${option.name}, unread` : option.name}
 				class={{ active: selected, unread: pose.unread, running: pose.running }}
 				{disabled}
 				onclick={() => {
@@ -135,8 +129,8 @@
 			>
 				<span class={['avatar', { face }]} data-space-id={option.id} aria-hidden="true">
 					<PersonaMark
-						avatarSrc={personaAvatarCache.avatarSrcFor(option)}
-						avatarToken={personaAvatarToken(option, custom)}
+						avatarSrc={option.avatarSrc}
+						avatarToken={option.avatarToken}
 						seed={`${option.id}:${pose.current?.id ?? ''}`}
 						animated={selected || face}
 						active={selected && pose.running}

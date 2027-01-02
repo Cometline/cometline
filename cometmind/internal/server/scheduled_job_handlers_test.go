@@ -11,7 +11,6 @@ import (
 
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
-	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/scheduler"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
@@ -27,14 +26,12 @@ func newScheduledJobTestServer(t *testing.T) *gin.Engine {
 	}
 	t.Cleanup(func() { _ = sqlDB.Close() })
 	sessions := session.New(sqlDB)
-	engine, err := New(Deps{
+	engine, err := newTestServer(sqlDB, Deps{
 		Config:    config.Defaults(),
 		Sessions:  sessions,
 		Jobs:      jobs.NewService(sqlDB, nil, nil),
 		Scheduler: scheduler.NewService(sqlDB),
-		Runs:      NewRunManager(runstate.New(sqlDB)),
-		NewRunner: func(session.Session, string, session.AgentMode) (Runner, error) { return nil, nil },
-	})
+	}, func(session.Session, string, session.AgentMode) (Runner, error) { return nil, nil })
 	if err != nil {
 		t.Fatal(err)
 	}

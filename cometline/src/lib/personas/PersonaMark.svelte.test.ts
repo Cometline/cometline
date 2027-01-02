@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
 import { render } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { personaAvatarToken, resolvePersona } from './index';
-import { personaAvatarCache } from './avatar-cache.svelte';
 import { faceColor } from './face-token';
 import PersonaMark from './PersonaMark.svelte';
 
@@ -33,50 +31,6 @@ describe('persona marks', () => {
 		const [tool, grip] = container.querySelectorAll('.wrench path');
 		expect(tool?.getAttribute('fill')).toContain(faceColor(color).fill);
 		expect(grip).toHaveAttribute('fill', faceColor(color).fill);
-	});
-	it('uses the override name and token without trying to read a file', () => {
-		const readPersonaAvatar = vi.fn();
-		vi.stubGlobal('electronAPI', { readPersonaAvatar });
-		const ren = {
-			id: 'souma',
-			name: 'Ren',
-			avatarToken: '🌙',
-			avatarPath: '',
-			soulPath: 'SOUL.md',
-			createdAt: 1
-		};
-		const resolved = resolvePersona('souma', [ren]);
-		expect(resolved).toMatchObject({
-			kind: 'custom',
-			label: 'Ren',
-			persona: { avatarToken: '🌙' }
-		});
-		personaAvatarCache.avatarSrcFor(resolved);
-		const nameOnly = resolvePersona('souma', [{ ...ren, avatarToken: '' }]);
-		expect(nameOnly.label).toBe('Ren');
-		expect(personaAvatarCache.avatarSrcFor(nameOnly)).toBe('');
-		expect(readPersonaAvatar).not.toHaveBeenCalled();
-	});
-
-	it('uses a face only when no uploaded image is set', async () => {
-		const person = {
-			id: 'reader',
-			name: 'Reader',
-			avatarToken: '',
-			avatarPath: '',
-			soulPath: 'SOUL.md',
-			createdAt: 1
-		};
-		expect(personaAvatarToken(resolvePersona(person.id, [person]))).toMatch(/^f:.*:cobalt$/);
-		const uploaded = resolvePersona(person.id, [{ ...person, avatarPath: 'avatar.png' }]);
-		const dataUrl = 'data:image/png;base64,YQ==';
-		vi.stubGlobal('electronAPI', {
-			readPersonaAvatar: vi.fn().mockResolvedValue({ ok: true, dataUrl })
-		});
-		expect(personaAvatarToken(uploaded)).toBe('');
-		await personaAvatarCache.ensureCustomAvatar(person.id);
-		expect(personaAvatarCache.avatarSrcFor(uploaded)).toBe(dataUrl);
-		personaAvatarCache.invalidate(person.id);
 	});
 	it('orbits only the outer marks, not the clipped texture, during swirl', () => {
 		const { container } = render(PersonaMark, {

@@ -11,7 +11,7 @@
 	import { foreground } from '#lib/stores/foreground.svelte.js';
 	import { noteSpacePhase, noteSpaceRun, switchSpace } from '#lib/actions/switch-space.js';
 	import { shellStore } from '#lib/stores/shell.svelte.js';
-	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
+	import { personaRoster } from '#lib/personas/roster.svelte.js';
 	import { heroComposerCssVars } from '#lib/hero-composer-appearance.js';
 	import {
 		ensureWorkspace,
@@ -191,7 +191,7 @@
 		);
 		const unsubscribePersonaAvatar = window.electronAPI?.onPersonaAvatarChanged?.(
 			(personaId) => {
-				personaAvatarCache.invalidate(personaId);
+				personaRoster.invalidateAvatar(personaId);
 			}
 		);
 		const unsubscribeWorkspaceChanged =

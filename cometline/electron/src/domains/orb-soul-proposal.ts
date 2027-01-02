@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { ORB_FACE_TOKEN } from '../../../src/lib/personas/builtins.js';
+import { createPersonaRoster } from '../../../src/lib/personas/roster.js';
 import type {
 	DeleteCustomPersonaResult,
 	ReadPersonaSoulResult,
@@ -194,7 +194,8 @@ export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 			id: 'orb',
 			name: override?.name?.trim() || 'Orb',
 			soulMarkdown: state.proposedContent,
-			avatarToken: override?.avatarToken || ORB_FACE_TOKEN
+			avatarToken:
+				override?.avatarToken || createPersonaRoster().resolveSpace('orb').avatarToken
 		});
 		if (!result.ok) return result;
 		await rejectOrbSoulProposal();
@@ -227,7 +228,8 @@ export function createOrbSoulProposal(deps: OrbSoulProposalDeps) {
 			id: 'orb',
 			name: override?.name?.trim() || 'Orb',
 			soulMarkdown,
-			avatarToken: override?.avatarToken || ORB_FACE_TOKEN
+			avatarToken:
+				override?.avatarToken || createPersonaRoster().resolveSpace('orb').avatarToken
 		});
 	}
 

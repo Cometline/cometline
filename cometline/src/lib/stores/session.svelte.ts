@@ -1,5 +1,5 @@
 import { browser } from '$app/env';
-import { DEFAULT_PERSONA_ID } from '#lib/personas/builtins.js';
+import { DEFAULT_PERSONA_ID } from '#lib/personas/roster.js';
 import { activeSpaceId } from '#lib/space-id.js';
 import type { Session } from '#lib/types.js';
 import { publishWindowSync, subscribeWindowSync } from '#lib/window-sync.js';

@@ -7,7 +7,6 @@ import {
 import { defaultKeyboardShortcuts, normalizeKeyboardShortcuts } from '#lib/keyboard-shortcuts.js';
 import type {
 	AppSettings,
-	CustomPersona,
 	PersonaPreferences,
 	AppearanceSettings,
 	CaretTrailSettings,
@@ -17,10 +16,10 @@ import type {
 	ResponseCompleteSoundSettings
 } from '#lib/types.js';
 import {
+	createPersonaRoster,
 	DEFAULT_PERSONA_ID,
-	normalizeCustomPersonas as normalizeCustomPersonaList,
-	normalizePersonaId as resolveNormalizedPersonaId
-} from '#lib/personas/index.js';
+	normalizeCustomPersonas
+} from '#lib/personas/roster.js';
 import { normalizeOllamaNativeBase } from '#lib/ollama/url.js';
 import { WORKSPACE_PANEL_MAX_RATIO } from '#lib/layout/workspace-panel-width.js';
 import {
@@ -1063,14 +1062,6 @@ function normalizeWorkspacePanelRatio(value: unknown): number {
 	return Math.min(WORKSPACE_PANEL_MAX_RATIO, value);
 }
 
-function normalizeAppPersonaId(rawApp: unknown, customPersonas: CustomPersona[]): string {
-	const app = (rawApp ?? {}) as { personaId?: unknown };
-	if (typeof app.personaId === 'string' && app.personaId.trim()) {
-		return resolveNormalizedPersonaId(app.personaId, customPersonas);
-	}
-	return DEFAULT_PERSONA_ID;
-}
-
 function normalizeMiniWindowLastActiveAt(value: unknown): number {
 	if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
 	return Math.max(0, Math.floor(value));
@@ -1215,8 +1206,8 @@ export function normalizeSettings(
 	if (options.systemPromptPath) {
 		cometmind.systemPromptPath = options.systemPromptPath;
 	}
-	const customPersonas = normalizeCustomPersonaList(next.app?.personas?.custom);
-	const personaId = normalizeAppPersonaId(next.app, customPersonas);
+	const customPersonas = normalizeCustomPersonas(next.app?.personas?.custom);
+	const personaId = createPersonaRoster(customPersonas).resolveSpace(next.app?.personaId).id;
 	const preferences = normalizePreferences(next, personaId);
 	return {
 		providers,

@@ -1,34 +1,27 @@
 <script lang="ts">
 	import AssistantMarkdown from '#lib/components/AssistantMarkdown.svelte';
 	import { parsePastedDisplay } from '#lib/features/composer/rich-composer-paste.js';
-	import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
-	import { personaAvatarToken, resolvePersona } from '#lib/personas/index.js';
+	import { personaRoster, type PersonaView } from '#lib/personas/roster.svelte.js';
 	import PersonaMark from '#lib/personas/PersonaMark.svelte';
-	import { listPersonaChoices, splitPersonaMentions } from '#lib/personas/people.js';
-	import { settingsStore } from '#lib/stores/settings.svelte.js';
+	import { splitPersonaMentions } from '#lib/personas/people.js';
 
 	let { text }: { text: string } = $props();
 
 	let parts = $derived(parsePastedDisplay(text));
-	let choices = $derived(listPersonaChoices(settingsStore.settings.app.personas.custom));
-	let mentionParts = $derived(splitPersonaMentions(text, choices));
+	let mentionParts = $derived(splitPersonaMentions(text, personaRoster.members));
 	let hasPersonaMentions = $derived(mentionParts.some((part) => part.kind === 'persona'));
 </script>
 
-{#snippet personaChip(id: string, name: string)}
-	{@const resolved = resolvePersona(id, settingsStore.settings.app.personas.custom)}
+{#snippet personaChip(persona: PersonaView)}
 	<span class="persona-mention-chip">
 		<span class="persona-mention-avatar" aria-hidden="true">
 			<PersonaMark
-				avatarSrc={personaAvatarCache.avatarSrcFor(resolved)}
-				avatarToken={personaAvatarToken(
-					resolved,
-					settingsStore.settings.app.personas.custom
-				)}
-				seed={id}
+				avatarSrc={persona.avatarSrc}
+				avatarToken={persona.avatarToken}
+				seed={persona.id}
 			/>
 		</span>
-		<span>{name}</span>
+		<span>{persona.name}</span>
 	</span>
 {/snippet}
 
@@ -38,9 +31,9 @@
 			{#if part.kind === 'paste'}
 				<span class="pasted-text-chip">{part.label}</span>
 			{:else if part.text}
-				{#each splitPersonaMentions(part.text, choices) as mention, mentionIndex (mentionIndex)}
+				{#each splitPersonaMentions(part.text, personaRoster.members) as mention, mentionIndex (mentionIndex)}
 					{#if mention.kind === 'persona'}
-						{@render personaChip(mention.choice.id, mention.choice.name)}
+						{@render personaChip(mention.choice)}
 					{:else}
 						{mention.text}
 					{/if}
@@ -52,7 +45,7 @@
 	<span class="user-mixed">
 		{#each mentionParts as part, index (index)}
 			{#if part.kind === 'persona'}
-				{@render personaChip(part.choice.id, part.choice.name)}
+				{@render personaChip(part.choice)}
 			{:else}
 				{part.text}
 			{/if}

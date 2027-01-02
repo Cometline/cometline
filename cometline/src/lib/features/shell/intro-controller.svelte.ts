@@ -1,13 +1,5 @@
 import { prefersReducedMotion } from '#lib/features/chat/first-turn-flight.js';
-import {
-	BUILTIN_PERSONAS,
-	personaAvatarToken,
-	resolvePersona,
-	type ResolvedPersona
-} from '#lib/personas/index.js';
-import { personaAvatarCache } from '#lib/personas/avatar-cache.svelte.js';
-import { resolveAvatarToken } from '#lib/personas/face-token.js';
-import { listPersonaChoices } from '#lib/personas/people.js';
+import { personaRoster, type PersonaView } from '#lib/personas/roster.svelte.js';
 import { settingsStore } from '#lib/stores/settings.svelte.js';
 import { shellStore } from '#lib/stores/shell.svelte.js';
 import {
@@ -26,11 +18,7 @@ import {
 export const INTRO_BACKDROP_SRC = '/intro/visual-comet.jpg';
 const BACKDROP_WAIT_MS = 400;
 
-export type IntroActor = IntroCastMember & {
-	persona: ResolvedPersona;
-	avatarToken: string;
-	image: boolean;
-};
+export type IntroActor = IntroCastMember & { persona: PersonaView };
 
 function spotOf(element: Element | null | undefined): IntroSpot | undefined {
 	if (!element) return undefined;
@@ -51,18 +39,11 @@ function landingSpot(actor: IntroActor): Element | null | undefined {
 }
 
 export function createIntroController() {
-	const { personaId, personas } = settingsStore.settings.app;
-	const custom = personas.custom;
 	const cast: IntroActor[] = introCast(
-		resolvePersona(personaId, custom).id,
-		listPersonaChoices(custom).map(({ id }) => id),
-		BUILTIN_PERSONAS.map(({ id }) => id)
-	).map((member) => {
-		const persona = resolvePersona(member.id, custom);
-		const avatarToken = personaAvatarToken(persona, custom);
-		const image = resolveAvatarToken(avatarToken, member.id).kind === 'image';
-		return { ...member, persona, avatarToken, image };
-	});
+		personaRoster.current.id,
+		personaRoster.members.map(({ id }) => id),
+		personaRoster.spaces.filter(({ canInstall }) => canInstall).map(({ id }) => id)
+	).map((member) => ({ ...member, persona: personaRoster.resolveSpace(member.id) }));
 	const lead = cast[cast.length - 1];
 	const still = prefersReducedMotion();
 
@@ -166,8 +147,7 @@ export function createIntroController() {
 	return {
 		cast,
 		still,
-		accent: introAccent(lead.avatarToken, lead.id),
-		avatarSrc: (actor: IntroActor) => personaAvatarCache.avatarSrcFor(actor.persona),
+		accent: introAccent(lead.persona.avatarToken, lead.id),
 		get now() {
 			return now;
 		},

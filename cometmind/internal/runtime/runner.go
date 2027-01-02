@@ -18,7 +18,7 @@ import (
 )
 
 // RunnerOptions controls how a runner is assembled. Most callers should use
-// RunnerFor, RunnerForMode, SubagentRunnerFor, or RunnerForGateway instead.
+// RunnerFor, SubagentRunnerFor, or RunnerForGateway instead.
 type RunnerOptions struct {
 	MaxSteps        int
 	Platform        string
@@ -35,12 +35,6 @@ func (r *Runtime) RunnerFor(sess session.Session, workspacePath string) (*agent.
 	if err != nil {
 		return nil, err
 	}
-	return r.runnerFor(sess, workspacePath, RunnerOptions{AgentMode: mode})
-}
-
-// RunnerForMode returns an agent runner wired for a specific session, workspace,
-// and explicit per-turn agent mode.
-func (r *Runtime) RunnerForMode(sess session.Session, workspacePath string, mode session.AgentMode) (*agent.Runner, error) {
 	return r.runnerFor(sess, workspacePath, RunnerOptions{AgentMode: mode})
 }
 
@@ -120,7 +114,7 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 		Config:               r.Config,
 		Provider:             p,
 		Sessions:             r.Sessions,
-		Memory:               r.Memory,
+		Memory:               r.memoryStore(),
 		Registry:             registry,
 		Jobs:                 r.Jobs,
 		MaxSteps:             maxSteps,
@@ -136,8 +130,6 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 			ModelID:    sess.ModelID,
 		},
 		HandoffResults: r.TakeHandoffResults,
-		ConsumeSteer:   r.ConsumeSteer,
-		HasSteer:       r.HasSteer,
 		OnTurnFinished: r.turnReview.TurnFinished,
 	}
 	if !opts.Subagent {
@@ -145,6 +137,14 @@ func (r *Runtime) runnerFor(sess session.Session, workspacePath string, opts Run
 		runner.Compactor = &agent.ContextCompactor{Sessions: r.Sessions, Config: r.Config}
 	}
 	return runner, nil
+}
+
+// memoryStore keeps a disabled memory service from becoming a non-nil interface.
+func (r *Runtime) memoryStore() agent.MemoryStore {
+	if r.Memory == nil {
+		return nil
+	}
+	return r.Memory
 }
 
 func (r *Runtime) subagentOrchestratorForRunner(isSubagent bool) *subagent.Orchestrator {
@@ -261,7 +261,7 @@ func (r *Runtime) RunnerForInbox(sess session.Session, workspacePath string, reg
 		Config:       r.Config,
 		Provider:     p,
 		Sessions:     r.Sessions,
-		Memory:       r.Memory,
+		Memory:       r.memoryStore(),
 		Registry:     registry,
 		Jobs:         r.Jobs,
 		MaxSteps:     maxSteps,

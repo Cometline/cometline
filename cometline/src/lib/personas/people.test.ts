@@ -1,18 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { filterPersonaChoices, listPersonaChoices, splitPersonaMentions } from './people';
+import { filterPersonaChoices, splitPersonaMentions } from './people';
 
 describe('persona picker choices', () => {
 	it('lists other people and filters by name', () => {
-		const choices = listPersonaChoices([
-			{
-				id: 'nova',
-				name: 'Nova',
-				avatarPath: '',
-				avatarToken: '',
-				soulPath: '/nova',
-				createdAt: 0
-			}
-		]);
+		const choices = [
+			{ id: 'orb', name: 'Orb' },
+			{ id: 'nova', name: 'Nova' }
+		];
 		expect(filterPersonaChoices(choices, 'minako', '').map((item) => item.name)).toEqual([
 			'Orb',
 			'Nova'
@@ -23,16 +17,10 @@ describe('persona picker choices', () => {
 	});
 
 	it('splits hash mentions into persona chips', () => {
-		const choices = listPersonaChoices([
-			{
-				id: 'souma',
-				name: 'Souma',
-				avatarPath: '',
-				avatarToken: '',
-				soulPath: '/souma',
-				createdAt: 0
-			}
-		]);
+		const choices = [
+			{ id: 'orb', name: 'Orb' },
+			{ id: 'souma', name: 'Souma' }
+		];
 		expect(splitPersonaMentions('#Souma hihi', choices)).toEqual([
 			{ kind: 'persona', text: '#Souma', choice: { id: 'souma', name: 'Souma' } },
 			{ kind: 'text', text: ' hihi' }

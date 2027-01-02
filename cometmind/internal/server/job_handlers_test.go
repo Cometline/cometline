@@ -10,7 +10,6 @@ import (
 
 	"github.com/Cometline/cometline/cometmind/internal/config"
 	"github.com/Cometline/cometline/cometmind/internal/jobs"
-	"github.com/Cometline/cometline/cometmind/internal/runstate"
 	"github.com/Cometline/cometline/cometmind/internal/session"
 	"github.com/Cometline/cometline/cometmind/internal/sqlite"
 )
@@ -23,13 +22,11 @@ func TestSpaceJobListHidesAnotherSpacesJob(t *testing.T) {
 	}
 	defer sqlDB.Close()
 
-	engine, err := New(Deps{
-		Config:    config.Defaults(),
-		Sessions:  session.New(sqlDB),
-		Jobs:      jobs.NewService(sqlDB, nil, nil),
-		Runs:      NewRunManager(runstate.New(sqlDB)),
-		NewRunner: func(session.Session, string, session.AgentMode) (Runner, error) { return nil, nil },
-	})
+	engine, err := newTestServer(sqlDB, Deps{
+		Config:   config.Defaults(),
+		Sessions: session.New(sqlDB),
+		Jobs:     jobs.NewService(sqlDB, nil, nil),
+	}, func(session.Session, string, session.AgentMode) (Runner, error) { return nil, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,13 +83,11 @@ func TestJobHandlersCreateListClaim(t *testing.T) {
 
 	sessions := session.New(sqlDB)
 	jobSvc := jobs.NewService(sqlDB, nil, nil)
-	engine, err := New(Deps{
-		Config:    config.Defaults(),
-		Sessions:  sessions,
-		Jobs:      jobSvc,
-		Runs:      NewRunManager(runstate.New(sqlDB)),
-		NewRunner: func(session.Session, string, session.AgentMode) (Runner, error) { return nil, nil },
-	})
+	engine, err := newTestServer(sqlDB, Deps{
+		Config:   config.Defaults(),
+		Sessions: sessions,
+		Jobs:     jobSvc,
+	}, func(session.Session, string, session.AgentMode) (Runner, error) { return nil, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,13 +134,11 @@ func TestJobHandlersArchiveCompletedJob(t *testing.T) {
 
 	sessions := session.New(sqlDB)
 	jobSvc := jobs.NewService(sqlDB, nil, nil)
-	engine, err := New(Deps{
-		Config:    config.Defaults(),
-		Sessions:  sessions,
-		Jobs:      jobSvc,
-		Runs:      NewRunManager(runstate.New(sqlDB)),
-		NewRunner: func(session.Session, string, session.AgentMode) (Runner, error) { return nil, nil },
-	})
+	engine, err := newTestServer(sqlDB, Deps{
+		Config:   config.Defaults(),
+		Sessions: sessions,
+		Jobs:     jobSvc,
+	}, func(session.Session, string, session.AgentMode) (Runner, error) { return nil, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,13 +192,11 @@ func TestJobHandlersRetryBlockedJob(t *testing.T) {
 		settings.MaxConsecutiveFailures = 1
 		return settings
 	}, nil)
-	engine, err := New(Deps{
-		Config:    config.Defaults(),
-		Sessions:  sessions,
-		Jobs:      jobSvc,
-		Runs:      NewRunManager(runstate.New(sqlDB)),
-		NewRunner: func(session.Session, string, session.AgentMode) (Runner, error) { return nil, nil },
-	})
+	engine, err := newTestServer(sqlDB, Deps{
+		Config:   config.Defaults(),
+		Sessions: sessions,
+		Jobs:     jobSvc,
+	}, func(session.Session, string, session.AgentMode) (Runner, error) { return nil, nil })
 	if err != nil {
 		t.Fatal(err)
 	}

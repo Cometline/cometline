@@ -136,6 +136,9 @@ func (r *Registry) addServiceTools(workspaceRoot string, surface ToolSurface, op
 		AddSettingsTools(r.Add, opt.SettingsRuntime)
 	}
 	r.addGenerateTools(surface, opt)
+	if surface.Artifact {
+		r.Add(interacttool.RenderArtifact{})
+	}
 	interacttool.Register(r.Add, opt.Todos, opt.Questions)
 	if surface.Inbox && opt.Inbox != nil {
 		RegisterInboxLeaveTool(r, InboxDeps{
