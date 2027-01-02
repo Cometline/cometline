@@ -62,6 +62,8 @@ export function readHasDismissedSetupWizardSync(): boolean {
 	}
 }
 
+const RUNTIME_RETRY_MS = 1000;
+
 export interface SaveSettingsOptions {
 	memory?: MemorySettings;
 	exception?: SettingsApplyException;
@@ -243,6 +245,25 @@ function createSettingsStore() {
 		if (next.revision === revision) return;
 		adopt(next);
 		apply(compose(desktop));
+	}
+
+	/** Keeps trying until CometMind first serves its settings. Returns a stop function. */
+	function awaitRuntime(): () => void {
+		let stopped = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const attempt = async () => {
+			if (stopped || revision) return;
+			try {
+				await refreshRuntime();
+			} catch {
+				if (!stopped) timer = setTimeout(attempt, RUNTIME_RETRY_MS);
+			}
+		};
+		if (!revision) timer = setTimeout(attempt, RUNTIME_RETRY_MS);
+		return () => {
+			stopped = true;
+			clearTimeout(timer);
+		};
 	}
 
 	async function load() {
@@ -437,6 +458,7 @@ function createSettingsStore() {
 		apply,
 		compose,
 		refreshRuntime,
+		awaitRuntime,
 		refreshPersonas,
 		selectSpace,
 		patchPersonaPreferences,

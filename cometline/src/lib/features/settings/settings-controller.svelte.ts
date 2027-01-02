@@ -173,6 +173,7 @@ export function createSettingsController(
 		if (settingsStore.isSaving || hasPendingChanges) return;
 		if (pendingSections(settings, base).size === 0) return;
 		resetDraft(settings);
+		memoryPanelKey += 1;
 	}
 
 	function loadDesktopPreferences() {

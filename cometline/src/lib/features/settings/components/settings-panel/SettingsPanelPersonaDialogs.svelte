@@ -3,6 +3,7 @@
 	import SettingsSection from '../SettingsSection.svelte';
 	import SettingsButton from '../SettingsButton.svelte';
 	import SecretInput from '../SecretInput.svelte';
+	import { isStoredSecret } from '#lib/stored-secret.js';
 	import HeroGlowSection from '../appearance/HeroGlowSection.svelte';
 	import SettingsMemoryLibrary from '../memory/SettingsMemoryLibrary.svelte';
 	import { createSettingsMemoryPanel } from '../../settings-memory-panel.svelte.js';
@@ -327,6 +328,15 @@
 							/>
 						{/key}
 					</SettingsField>
+					{#if isStoredSecret(discord.botToken)}
+						<div>
+							<SettingsButton
+								variant="link"
+								onclick={() => editor.preferences.editDiscord({ botToken: '' })}
+								>Remove saved token</SettingsButton
+							>
+						</div>
+					{/if}
 					<SettingsField label="Default provider">
 						<select
 							value={discord.providerId}

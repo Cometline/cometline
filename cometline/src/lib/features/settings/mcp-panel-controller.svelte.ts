@@ -121,8 +121,12 @@ export function createMcpPanelController(deps: McpPanelControllerDeps) {
 		mcpBusy = true;
 		mcpStatus = '';
 		try {
-			const existing = deps.getMcp().servers ?? [];
-			const imported = await previewCursorMcpImport(existing.map((server) => server.id));
+			// A saved server removed in this draft still owns its id until the save.
+			const taken = [
+				...(deps.getMcp().servers ?? []),
+				...settingsStore.settings.cometmind.mcp.servers
+			];
+			const imported = await previewCursorMcpImport([...new Set(taken.map((s) => s.id))]);
 			if (imported.length === 0) {
 				mcpStatus = 'No MCP servers found in Cursor config.';
 				return;

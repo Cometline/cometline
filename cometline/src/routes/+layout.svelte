@@ -197,9 +197,12 @@
 		};
 		window.addEventListener('focus', refreshOnFocus);
 		const stopSoulReviews = isMiniRoute || isSettingsRoute ? undefined : watchSoulReviews();
+		let stopAwaitingRuntime = () => {};
+		let unmounted = false;
 		void settingsStore.load().then(() => {
 			foreground.id = settingsStore.settings.app.personaId;
 			settingsLoaded = true;
+			if (!unmounted) stopAwaitingRuntime = settingsStore.awaitRuntime();
 			stopStorageRetentionSync = startStorageRetentionSync(
 				() => settingsStore.settings.cometmind.storage
 			);
@@ -218,6 +221,8 @@
 			if (skillDraftsTimer) clearInterval(skillDraftsTimer);
 			stopSkillDraftToasts();
 			stopStorageRetentionSync?.();
+			unmounted = true;
+			stopAwaitingRuntime();
 			unsubscribeSettingsChanged?.();
 			unsubscribeWorkspaceChanged?.();
 			stopSoulReviews?.();
@@ -256,8 +261,8 @@
 	$effect(() => {
 		boot.sync({
 			connectionReady: settingsLoaded && connectionState.status === 'ready',
-			// The setup wizard copies the runtime settings when it opens.
-			settingsLoaded: settingsLoaded && settingsStore.runtimeLoaded,
+			settingsLoaded,
+			runtimeLoaded: settingsStore.runtimeLoaded,
 			introOpen: shellStore.introOpen,
 			setupOpen: shellStore.setupOpen,
 			setupDismissed:

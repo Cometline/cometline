@@ -155,6 +155,8 @@ export interface MCPServerConfig {
 	headers?: Record<string, string>;
 	oauth?: MCPOAuthSettings;
 	allowedTools?: string[];
+	/** Lets CometMind fill in the secrets of an imported server that is not saved yet. */
+	importToken?: string;
 }
 
 export interface CometMindMCPSettings {
@@ -434,7 +436,8 @@ function normalizeMCPServer(
 		url: String(input.url ?? '').trim(),
 		headers: cleanStringMap(input.headers),
 		oauth: normalizeMCPOAuth(input.oauth),
-		allowedTools: cleanStringList(input.allowedTools)
+		allowedTools: cleanStringList(input.allowedTools),
+		...(input.importToken ? { importToken: String(input.importToken) } : {})
 	};
 }
 
@@ -513,7 +516,7 @@ export function defaultCometMindStorageSettings(): CometMindStorageSettings {
 	};
 }
 
-export function defaultCometMindSettings(workspacePath = ''): CometMindSettings {
+export function defaultCometMindSettings(): CometMindSettings {
 	return {
 		logLevel: 'error',
 		titleProviderId: '',
@@ -568,7 +571,7 @@ export function defaultCometMindSettings(workspacePath = ''): CometMindSettings 
 				allowedUsers: [],
 				allowedChannels: [],
 				requireMention: true,
-				workspacePath
+				workspacePath: ''
 			}
 		},
 		mcp: defaultCometMindMCPSettings(),
@@ -583,10 +586,9 @@ export function defaultCometMindSettings(workspacePath = ''): CometMindSettings 
 }
 
 export function normalizeCometMindSettings(
-	input: Partial<CometMindSettings> | undefined,
-	fallbackWorkspacePath = ''
+	input: Partial<CometMindSettings> | undefined
 ): CometMindSettings {
-	const defaults = defaultCometMindSettings(fallbackWorkspacePath);
+	const defaults = defaultCometMindSettings();
 	const acp: Partial<CometMindACPSettings> = input?.acp ?? {};
 	const skills: Partial<CometMindSkillsSettings> = input?.skills ?? {};
 	const memory: Partial<CometMindMemorySettings> = input?.memory ?? {};
@@ -775,10 +777,7 @@ export function normalizeCometMindSettings(
 					typeof discord.requireMention === 'boolean'
 						? discord.requireMention
 						: defaults.gateway.discord.requireMention,
-				workspacePath:
-					String(
-						discord.workspacePath ?? defaults.gateway.discord.workspacePath
-					).trim() || defaults.gateway.discord.workspacePath
+				workspacePath: String(discord.workspacePath ?? '').trim()
 			}
 		},
 		mcp,
@@ -1093,24 +1092,14 @@ export function defaultSettings(): ProviderSettings {
 	};
 }
 
-export interface NormalizeSettingsOptions {
-	fallbackWorkspacePath?: string;
-}
-
-export function normalizeSettings(
-	next: SettingsNormalizeInput,
-	options: NormalizeSettingsOptions = {}
-): ProviderSettings {
+export function normalizeSettings(next: SettingsNormalizeInput): ProviderSettings {
 	const providers = normalizeProviders(next.providers);
 	const { defaultProviderId, defaultModelId } = resolveDefaultModelPair(
 		providers,
 		next.defaultProviderId,
 		next.defaultModelId
 	);
-	const cometmind = normalizeCometMindSettings(
-		next.cometmind,
-		options.fallbackWorkspacePath ?? ''
-	);
+	const cometmind = normalizeCometMindSettings(next.cometmind);
 	// Only a roster CometMind served counts. Older files kept their own copy here.
 	const personas = isRosterLoaded(next.app?.personas) ? next.app!.personas : placeholderRoster();
 	const chosen = String(next.app?.personaId ?? '').trim();
@@ -1384,7 +1373,8 @@ const providerSettingsSchema = z.object({
 							tokenUrl: z.string().optional()
 						})
 						.optional(),
-					allowedTools: z.array(z.string()).optional()
+					allowedTools: z.array(z.string()).optional(),
+					importToken: z.string().optional()
 				})
 			)
 		}),
@@ -1447,14 +1437,11 @@ export function validateSettings(settings: ProviderSettings): ProviderSettings {
 	return settings;
 }
 
-export function parseAndNormalizeSettings(
-	raw: unknown,
-	options: NormalizeSettingsOptions = {}
-): ProviderSettings {
+export function parseAndNormalizeSettings(raw: unknown): ProviderSettings {
 	if (!raw || typeof raw !== 'object') {
-		return validateSettings(normalizeSettings(defaultSettings(), options));
+		return validateSettings(normalizeSettings(defaultSettings()));
 	}
 	const partial = raw as Partial<ProviderSettings>;
 	const base = { ...defaultSettings(), ...partial };
-	return validateSettings(normalizeSettings(base, options));
+	return validateSettings(normalizeSettings(base));
 }

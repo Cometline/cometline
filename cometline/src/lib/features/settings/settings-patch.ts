@@ -54,7 +54,8 @@ function keyedDiff(before: Doc[], after: Doc[]): Doc | undefined {
 	for (const id of old.keys()) if (!next.has(id)) patch[id] = null;
 	for (const item of after) {
 		const prev = old.get(String(item.id));
-		if (!prev) patch[String(item.id)] = item;
+		// An imported server replaces whatever was stored under its id.
+		if (!prev || item.importToken) patch[String(item.id)] = item;
 		else {
 			const changes = diff(prev, item, '[]');
 			if (Object.keys(changes).length) patch[String(item.id)] = changes;

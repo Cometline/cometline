@@ -232,16 +232,6 @@ export function sanitizeAvatarToken(raw: unknown): string {
 	return '';
 }
 
-// A known face may be rewritten (curio becomes curious). Anything that
-// sanitizes to empty is not a face and must not be stored.
-export function validAvatarToken(raw: unknown): boolean {
-	if (typeof raw !== 'string') return false;
-	const value = raw.trim();
-	if (!value) return true;
-	const sanitized = sanitizeAvatarToken(value);
-	return sanitized !== '' && (!value.startsWith('f:') || sanitized.startsWith('f:'));
-}
-
 export function shapeById(id: string) {
 	const mapped = LEGACY_SHAPE_IDS[id] ?? id;
 	return FACE_SHAPES.find((shape) => shape.id === mapped);

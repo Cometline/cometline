@@ -34,6 +34,16 @@ describe('runtimePatch', () => {
 		});
 	});
 
+	it('sends a reimported MCP server whole', () => {
+		const server = { id: 'fs', name: 'fs', enabled: true, transport: 'stdio' as const };
+		const before = edit(base, (s) => (s.cometmind.mcp.servers = [server]));
+		const again = { ...server, importToken: 'cursor:ZnM' };
+		const after = edit(base, (s) => (s.cometmind.mcp.servers = [again]));
+		expect(runtimePatch(before, after)).toEqual({
+			cometmind: { mcp: { servers: { fs: again } } }
+		});
+	});
+
 	it('removes dropped fields with null', () => {
 		const before = edit(base, (s) => (s.providers[0]!.manualModels = ['m']));
 		expect(runtimePatch(before, base)).toEqual({ providers: { [id]: { manualModels: null } } });

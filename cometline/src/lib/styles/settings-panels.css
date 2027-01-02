@@ -113,8 +113,7 @@
 	color: var(--text-muted);
 }
 
-.settings-section > .settings-persistence-hint,
-.gateway-runtime > .settings-persistence-hint {
+.settings-section > .settings-persistence-hint {
 	margin-top: var(--space-10);
 }
 

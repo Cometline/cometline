@@ -129,7 +129,8 @@ export function normalizeHttpConnection(
 			continue;
 		}
 
-		// Only CometMind knows a stored value, so it stays a header.
+		// Only CometMind knows a stored value, so it stays a header. CometMind
+		// redacts the value of a key moved into the URL.
 		const foldable =
 			!hasQuery && !isStoredSecret(cleanValue) && looksLikeApiKeyHeader(cleanName);
 		if (foldable) {

@@ -330,6 +330,7 @@ describe('followExternal', () => {
 			onDisk.cometmind.jobs.leaseMinutes
 		);
 		expect(controller.hasPendingChanges).toBe(false);
+		expect(controller.memoryPanelKey).toBe(1);
 	});
 
 	it('keeps a dirty draft and saves without reverting outside changes', async () => {

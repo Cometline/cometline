@@ -196,6 +196,22 @@ describe('following CometMind', () => {
 	});
 });
 
+describe('awaitRuntime', () => {
+	it('retries until CometMind serves its settings', async () => {
+		vi.resetModules();
+		const { settingsStore: fresh } = await import('./settings.svelte');
+		vi.useFakeTimers();
+		mocks.getRuntimeSettings.mockRejectedValueOnce(new Error('down'));
+		fresh.awaitRuntime();
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(fresh.runtimeLoaded).toBe(false);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(fresh.runtimeLoaded).toBe(true);
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(mocks.getRuntimeSettings).toHaveBeenCalledTimes(3);
+	});
+});
+
 describe('settingsStore.savePreferences', () => {
 	it('applies at once and skips the full-save follow-up', async () => {
 		useElectron();

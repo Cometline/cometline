@@ -275,6 +275,9 @@ describe('persona gateway', () => {
 		await fireEvent.input(token, { target: { value: '' } });
 		expect(editor.preferences.discord.botToken).toBe('__REDACTED__');
 		expect(editor.preferences.dirty).toBe(false);
+		await fireEvent.click(screen.getByRole('button', { name: 'Remove saved token' }));
+		expect(editor.preferences.discord.botToken).toBe('');
+		expect(screen.queryByRole('button', { name: 'Remove saved token' })).toBeNull();
 	});
 });
 
