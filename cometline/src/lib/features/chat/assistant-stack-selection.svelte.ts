@@ -1,4 +1,3 @@
-import type { ChatItem } from '#lib/stores/chat.svelte.js';
 import { shellStore } from '#lib/stores/shell.svelte.js';
 import { buildAssistantResponseContext } from '#lib/features/chat/assistant-response-context.js';
 import {
@@ -7,10 +6,9 @@ import {
 } from '#lib/features/workspace/selection-popup.js';
 
 export function createAssistantStackSelection(deps: {
-	getItemId: () => string;
-	getStreamingAssistantId: () => string | null;
+	getOrdinal: () => number;
+	getStreaming: () => boolean;
 	getSessionId: () => string;
-	getThreadItems: () => readonly ChatItem[];
 }) {
 	let selectionPopup = $state<{ top: number; left: number; text: string } | null>(null);
 
@@ -19,7 +17,7 @@ export function createAssistantStackSelection(deps: {
 	}
 
 	function updateSelectionPopup(root: HTMLElement) {
-		if (deps.getItemId() === deps.getStreamingAssistantId()) {
+		if (deps.getStreaming()) {
 			clearSelectionPopup();
 			return;
 		}
@@ -62,8 +60,7 @@ export function createAssistantStackSelection(deps: {
 		if (!selectionPopup) return;
 		const contextRef = buildAssistantResponseContext({
 			sessionId: deps.getSessionId(),
-			itemId: deps.getItemId(),
-			items: deps.getThreadItems(),
+			ordinal: deps.getOrdinal(),
 			selectedText: selectionPopup.text
 		});
 		if (contextRef) {

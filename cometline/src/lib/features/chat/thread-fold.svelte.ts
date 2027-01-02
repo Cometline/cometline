@@ -1,15 +1,12 @@
 import type { ChatItem } from '#lib/stores/chat.svelte.js';
-import { defaultActivityGroupExpanded, defaultThinkingExpanded } from './thinking-attribution';
 import { toggleExpanded, toggleMapOverride } from './thread-fold';
 import { isJobProposalDismissed } from '#lib/features/jobs/job-proposal-dismissals.js';
-import { parseJobProposal } from '#lib/features/jobs/parse-job-proposal.js';
+import { recognizeTool, toolJobProposal } from './special-tools';
 
 export interface FoldControllerDeps {
 	getSessionId: () => string;
 	getIsSessionSynced: () => boolean;
 	getItems: () => readonly ChatItem[];
-	getStreamingAssistantId: () => string | null;
-	getSessionStreaming: () => boolean;
 }
 
 export function createFoldController(deps: FoldControllerDeps) {
@@ -20,57 +17,27 @@ export function createFoldController(deps: FoldControllerDeps) {
 	let expandedMemoryInThinking = $state(new Set<string>());
 	let subagentFold = $state(new Map<string, boolean>());
 
-	function thinkingExpanded(
-		assistant: Extract<ChatItem, { type: 'assistant' }>,
-		segmentKey: string,
-		segmentIndex: number,
-		pending?: boolean
-	) {
-		const override = thinkingOverrides.get(segmentKey);
-		if (override !== undefined) return override;
-		return defaultThinkingExpanded(
-			segmentIndex,
-			pending,
-			assistant,
-			deps.getStreamingAssistantId(),
-			deps.getSessionStreaming()
-		);
+	function thinkingExpanded(segmentKey: string) {
+		return thinkingOverrides.get(segmentKey) ?? false;
 	}
 
-	function toggleThinking(
-		assistant: Extract<ChatItem, { type: 'assistant' }>,
-		segmentKey: string,
-		segmentIndex: number,
-		pending?: boolean
-	) {
+	function toggleThinking(segmentKey: string) {
 		thinkingOverrides = toggleMapOverride(
 			thinkingOverrides,
 			segmentKey,
-			thinkingExpanded(assistant, segmentKey, segmentIndex, pending)
+			thinkingExpanded(segmentKey)
 		);
 	}
 
-	function activityGroupExpanded(
-		assistantId: string,
-		item: Extract<ChatItem, { type: 'assistant' }>
-	) {
-		const override = activityGroupOverrides.get(assistantId);
-		if (override !== undefined) return override;
-		return defaultActivityGroupExpanded(
-			item,
-			deps.getStreamingAssistantId(),
-			deps.getSessionStreaming()
-		);
+	function activityGroupExpanded(assistantId: string, expandedByDefault: boolean) {
+		return activityGroupOverrides.get(assistantId) ?? expandedByDefault;
 	}
 
-	function toggleActivityGroup(
-		assistantId: string,
-		item: Extract<ChatItem, { type: 'assistant' }>
-	) {
+	function toggleActivityGroup(assistantId: string, expandedByDefault: boolean) {
 		activityGroupOverrides = toggleMapOverride(
 			activityGroupOverrides,
 			assistantId,
-			activityGroupExpanded(assistantId, item)
+			activityGroupExpanded(assistantId, expandedByDefault)
 		);
 	}
 
@@ -107,14 +74,11 @@ export function createFoldController(deps: FoldControllerDeps) {
 		let nextExpanded: Set<string> | null = null;
 		let nextAutoExpanded: Set<string> | null = null;
 		for (const item of items) {
-			if (item.type !== 'tool') continue;
-			const interactive = item.toolName === 'propose_job';
-			if (!interactive || item.error || proposeJobAutoExpanded.has(item.id) || item.pending) {
-				continue;
-			}
+			if (item.type !== 'tool' || proposeJobAutoExpanded.has(item.id)) continue;
+			if (recognizeTool(item)?.kind !== 'job-proposal') continue;
 			nextAutoExpanded ??= new Set(proposeJobAutoExpanded);
 			nextAutoExpanded.add(item.id);
-			const proposal = parseJobProposal(item.input, item.output);
+			const proposal = toolJobProposal(item);
 			if (proposal && sessionId && isJobProposalDismissed(sessionId, proposal)) {
 				continue;
 			}

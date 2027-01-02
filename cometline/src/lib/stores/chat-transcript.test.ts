@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import {
-	handoffReplyBoundary,
-	handoffRepliesForAssistant
-} from '#lib/features/chat/parse-handoff-reply.js';
+import { handoffReplyBoundary } from '#lib/features/chat/parse-handoff-reply.js';
+import { assistantLayouts } from '#lib/features/chat/chat-items.test-helper.js';
 import { itemsFromTranscript } from './chat-transcript';
-import type { TranscriptItem } from '#lib/types.js';
+import type { ChatItem, TranscriptItem } from '#lib/types.js';
+
+function handoffRepliesForAssistant(items: ChatItem[], id: string) {
+	const layout = assistantLayouts(items).find((candidate) => candidate.item.id === id);
+	return layout!.handoffs.map((chip) => chip.reply);
+}
 
 const pendingHandoff = {
 	type: 'tool' as const,

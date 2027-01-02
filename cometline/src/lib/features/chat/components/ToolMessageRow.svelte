@@ -2,7 +2,6 @@
 	import ToolFoldPanel from '#lib/features/chat/components/ToolFoldPanel.svelte';
 	import ThreadAvatar from '#lib/features/chat/components/ThreadAvatar.svelte';
 	import ThreadRow from '#lib/features/chat/components/ThreadRow.svelte';
-	import { startsSpeakerRun } from '#lib/features/chat/thread-view-helpers.js';
 	import type { AssistantStackFoldController } from '#lib/features/chat/assistant-stack-props.js';
 	import type { ChatItem } from '#lib/stores/chat.svelte.js';
 	import type { ChatTurnPayload } from '#lib/types.js';
@@ -10,8 +9,7 @@
 
 	let {
 		item,
-		threadItems,
-		index,
+		continuationRow,
 		avatarSrc,
 		sessionId,
 		toolFoldLabel,
@@ -20,8 +18,7 @@
 		onStartJob
 	}: {
 		item: Extract<ChatItem, { type: 'tool' }>;
-		threadItems: readonly ChatItem[];
-		index: number;
+		continuationRow: boolean;
 		avatarSrc: string;
 		sessionId: string;
 		toolFoldLabel: (tool: Extract<ChatItem, { type: 'tool' }>) => string;
@@ -31,11 +28,7 @@
 	} = $props();
 </script>
 
-<ThreadRow
-	variant="assistant"
-	class="tool-row"
-	continuationRow={!startsSpeakerRun(threadItems, index, 'assistant')}
->
+<ThreadRow variant="assistant" class="tool-row" {continuationRow}>
 	<ThreadAvatar variant="gutter" {avatarSrc} />
 	<div class="tool-stack">
 		<ToolFoldPanel

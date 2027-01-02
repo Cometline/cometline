@@ -8,20 +8,13 @@
 	import FirstTurnAssistantSlot from '#lib/features/chat/components/FirstTurnAssistantSlot.svelte';
 	import ChatThreadTurn from '#lib/features/chat/components/ChatThreadTurn.svelte';
 	import JumpToBottom from '#lib/features/chat/components/JumpToBottom.svelte';
-	import { buildThinkingAttribution } from '#lib/features/chat/thinking-attribution.js';
-	import {
-		selectFirstAssistantItem,
-		showAssistantActivitySpinner,
-		showAssistantRow as isAssistantRowVisible,
-		showFirstTurnAvatarSlot,
-		type ThreadVisibilityContext
-	} from '#lib/features/chat/thread-visibility.js';
+	import { layoutThread, type ThreadLayout } from '#lib/features/chat/thread-layout.js';
 	import { createFoldController } from '#lib/features/chat/thread-fold.svelte.js';
 	import { createThreadScroll } from '#lib/features/chat/thread-scroll.svelte.js';
 	import { createThreadVirtual } from '#lib/features/chat/thread-virtual.svelte.js';
 	import { createThreadClocks } from '#lib/features/chat/thread-clocks.svelte.js';
 	import { groupThreadItemsIntoTurns } from '#lib/features/chat/thread-turns.js';
-	import type { ChatTurnPayload } from '#lib/actions/start-chat.js';
+	import type { ChatTurnPayload } from '#lib/types.js';
 	import type { JobResource } from '#lib/client/cometmind.js';
 	import { personaRoster } from '#lib/personas/roster.svelte.js';
 	import { faceExpressionForTurn } from '#lib/personas/face-action.js';
@@ -79,31 +72,32 @@
 		getSearchableItemCount: () => searchableItemCount
 	});
 
-	let thinkingForAssistant = $derived(buildThinkingAttribution(threadItems));
-	let firstAssistantItem = $derived(selectFirstAssistantItem(threadItems, thinkingForAssistant));
-	let firstAssistantRowId = $derived(
-		threadItems.find((item) => item.type === 'assistant')?.id ?? null
-	);
-	let streamingAssistantId = $derived.by(() => {
-		if (!sessionStreaming) return null;
-		const last = threadItems.at(-1);
-		if (last?.type === 'user') return null;
-		return threadItems.findLast((item) => item.type === 'assistant')?.id ?? null;
+	let previousLayout: ThreadLayout | null = null;
+	let layout = $derived.by(() => {
+		previousLayout = layoutThread(
+			threadItems,
+			{
+				sessionStreaming,
+				awaitingFirstAssistant,
+				firstTurnFlightDone,
+				firstTurnHandoffPending
+			},
+			previousLayout
+		);
+		return previousLayout;
 	});
+	let streamingAssistantId = $derived(layout.streamingAssistantId);
 
 	const fold = createFoldController({
 		getSessionId: () => sessionId,
 		getIsSessionSynced: () => isSessionSynced,
-		getItems: () => snapshotItems,
-		getStreamingAssistantId: () => streamingAssistantId,
-		getSessionStreaming: () => sessionStreaming
+		getItems: () => snapshotItems
 	});
 
-	let firstUserId = $derived(threadItems.find((item) => item.type === 'user')?.id ?? null);
-	let lastUserId = $derived(threadItems.findLast((item) => item.type === 'user')?.id ?? null);
-	let userMessageCount = $derived(
-		threadItems.reduce((count, item) => (item.type === 'user' ? count + 1 : count), 0)
-	);
+	let firstUserId = $derived(layout.firstUserId);
+	let lastUserId = $derived(layout.lastUserId);
+	let userMessageCount = $derived(layout.userMessageCount);
+	let hasStandaloneMemory = $derived(layout.hasStandaloneMemory);
 
 	function sessionHasCachedTranscript(targetSessionId: string) {
 		if (chatStore.sessionID === targetSessionId && chatStore.items.length > 0) return true;
@@ -154,32 +148,14 @@
 
 	onDestroy(() => sessionFind.closeFind({ restoreFocus: false }));
 
-	function isMemoryInBuffer(item: Extract<ChatItem, { type: 'memory' }>) {
-		return thinkingForAssistant.memoryIdsInBuffer.has(item.id);
-	}
-
 	const clocks = createThreadClocks({
 		getThreadItems: () => threadItems,
 		getSessionStreaming: () => sessionStreaming,
 		getStreamingAssistantId: () => streamingAssistantId,
-		hasStandaloneMemoryEvents: () =>
-			threadItems.some((item) => item.type === 'memory' && !isMemoryInBuffer(item))
+		hasStandaloneMemoryEvents: () => hasStandaloneMemory
 	});
 
 	let heroGlowColor = $derived(settingsStore.settings.appearance.heroComposer.glowColor);
-
-	let visibilityContext = $derived<ThreadVisibilityContext>({
-		threadItems,
-		thinkingForAssistant,
-		streamingAssistantId,
-		sessionStreaming,
-		awaitingFirstAssistant,
-		firstTurnFlightDone,
-		firstTurnHandoffPending,
-		firstUserId,
-		firstAssistantRowId,
-		firstAssistantItem
-	});
 
 	let faceExpression = $derived(
 		faceExpressionForTurn({
@@ -187,23 +163,11 @@
 			failed: chatStore.hasRunError(sessionId),
 			items: threadItems,
 			now: clocks.now,
-			holdRest: showFirstTurnAvatarSlot(visibilityContext)
+			holdRest: layout.holdingFirstTurn
 		})
 	);
 
-	function showAssistantRow(item: Extract<ChatItem, { type: 'assistant' }>) {
-		return isAssistantRowVisible(item, visibilityContext);
-	}
-
-	function showActivitySpinner(item: Extract<ChatItem, { type: 'assistant' }>) {
-		return showAssistantActivitySpinner(item, streamingAssistantId, sessionStreaming);
-	}
-
 	let stackContext = $derived<AssistantStackContext>({
-		threadItems,
-		thinkingForAssistant,
-		streamingAssistantId,
-		sessionStreaming,
 		sessionId,
 		now: clocks.now,
 		heroGlowColor,
@@ -245,20 +209,14 @@
 					class:hydrating={scroll.isInitialTranscriptPaint}
 					in:fade={transcriptFadeIn}
 				>
-					{#if awaitingFirstAssistant && !firstUserId}
+					{#if layout.leadingSlot}
 						<FirstTurnAssistantSlot
+							slot={layout.leadingSlot}
 							{avatarSrc}
 							{avatarToken}
 							seed={`${resolvedPersona.id}:${sessionId}`}
 							expression={faceExpression}
-							{firstTurnHandoffPending}
-							{firstAssistantItem}
-							{sessionStreaming}
 							{stackContext}
-							{showAssistantRow}
-							{showActivitySpinner}
-							flightPlaceholder
-							ariaHidden
 						/>
 					{/if}
 
@@ -270,13 +228,12 @@
 							{#each virtual.visibleTurns as entry (entry.item.id)}
 								<ChatThreadTurn
 									{entry}
+									turn={layout.turns[entry.index]}
 									{avatarSrc}
 									{avatarToken}
 									seed={`${resolvedPersona.id}:${sessionId}`}
 									expression={faceExpression}
-									{visibilityContext}
 									{stackContext}
-									{lastUserId}
 									memoryCycleTick={clocks.memoryCycleTick}
 									activePinnedUserId={scroll.activePinnedUserId}
 									activeTurnMinHeight={scroll.activeTurnMinHeight}

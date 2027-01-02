@@ -2,30 +2,23 @@
 	import SubagentPanel from '#lib/features/chat/components/SubagentPanel.svelte';
 	import ThreadAvatar from '#lib/features/chat/components/ThreadAvatar.svelte';
 	import ThreadRow from '#lib/features/chat/components/ThreadRow.svelte';
-	import { startsSpeakerRun } from '#lib/features/chat/thread-view-helpers.js';
 	import type { AssistantStackFoldController } from '#lib/features/chat/assistant-stack-props.js';
 	import type { ChatItem } from '#lib/stores/chat.svelte.js';
 
 	let {
 		item,
-		threadItems,
-		index,
+		continuationRow,
 		avatarSrc,
 		fold
 	}: {
 		item: Extract<ChatItem, { type: 'subagent' }>;
-		threadItems: readonly ChatItem[];
-		index: number;
+		continuationRow: boolean;
 		avatarSrc: string;
 		fold: AssistantStackFoldController;
 	} = $props();
 </script>
 
-<ThreadRow
-	variant="assistant"
-	class="subagent-row"
-	continuationRow={!startsSpeakerRun(threadItems, index, 'assistant')}
->
+<ThreadRow variant="assistant" class="subagent-row" {continuationRow}>
 	<ThreadAvatar variant="gutter" {avatarSrc} />
 	<div class="subagent-stack">
 		<SubagentPanel

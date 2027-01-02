@@ -1,13 +1,4 @@
 import type { AssistantStackContext } from './assistant-stack-props';
-import type { ThinkingAttribution } from './thinking-attribution';
-
-const emptyThinking: ThinkingAttribution = {
-	map: new Map(),
-	toolIdsInBuffer: new Set(),
-	subagentIdsInBuffer: new Set(),
-	memoryIdsInBuffer: new Set(),
-	errorIdsInBuffer: new Set()
-};
 
 export function mockChatTurnContext(
 	overrides?: Partial<AssistantStackContext>
@@ -15,10 +6,6 @@ export function mockChatTurnContext(
 	const foldExpanded = new Map<string, boolean>();
 
 	return {
-		threadItems: [],
-		thinkingForAssistant: emptyThinking,
-		streamingAssistantId: null,
-		sessionStreaming: false,
 		sessionId: 'session-test',
 		now: Date.now(),
 		heroGlowColor: '#6366f1',
