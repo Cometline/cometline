@@ -29,7 +29,7 @@ func (r *Router) prepareInbound(ctx context.Context, msg InboundMessage) (sessio
 		return session.Session{}, "", true, nil
 	}
 
-	wsPath := r.Config.Gateway.Discord.WorkspacePath
+	wsPath := r.DiscordConfig().WorkspacePath
 	if wsPath == "" {
 		return session.Session{}, "", false, fmt.Errorf("gateway workspace_path is not configured")
 	}

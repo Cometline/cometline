@@ -38,7 +38,7 @@ func (r *Router) ChangeWorkspace(ctx context.Context, msg InboundMessage, worksp
 		return "", fmt.Errorf("workspace path must be a directory")
 	}
 
-	mapped, err := r.Sessions.LookupGatewaySession(ctx, msg.Platform, msg.UserID, msg.ChannelID, msg.ThreadID)
+	mapped, err := r.lookupSession(ctx, msg.Platform, msg.UserID, msg.ChannelID, msg.ThreadID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", fmt.Errorf("no active session in this channel; send a message first")
 	}
@@ -46,7 +46,7 @@ func (r *Router) ChangeWorkspace(ctx context.Context, msg InboundMessage, worksp
 		return "", err
 	}
 
-	sess, err := r.Sessions.ChangeSessionWorkspace(ctx, mapped.CometmindSessionID, workspacePath)
+	sess, err := r.Sessions.ChangeSessionWorkspace(ctx, mapped, workspacePath)
 	if err != nil {
 		return "", err
 	}
@@ -67,22 +67,22 @@ func (r *Router) HandleClearSlash(ctx context.Context, msg InboundMessage) (stri
 		return "", fmt.Errorf("not allowed")
 	}
 
-	mapped, err := r.Sessions.LookupGatewaySession(ctx, msg.Platform, msg.UserID, msg.ChannelID, msg.ThreadID)
+	mapped, err := r.lookupSession(ctx, msg.Platform, msg.UserID, msg.ChannelID, msg.ThreadID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", fmt.Errorf("no active session in this channel; send a message first")
 	}
 	if err != nil {
 		return "", err
 	}
-	if r.Turns != nil && r.Turns.Running(mapped.CometmindSessionID) {
+	if r.Turns != nil && r.Turns.Running(mapped) {
 		return "", fmt.Errorf("session is running")
 	}
 	if r.Events != nil {
-		if err := r.Events.ClearSession(ctx, mapped.CometmindSessionID); err != nil {
+		if err := r.Events.ClearSession(ctx, mapped); err != nil {
 			return "", err
 		}
 	} else {
-		if err := r.Sessions.ClearSessionTranscript(ctx, mapped.CometmindSessionID); err != nil {
+		if err := r.Sessions.ClearSessionTranscript(ctx, mapped); err != nil {
 			return "", err
 		}
 	}
@@ -99,17 +99,17 @@ func (r *Router) HandleCompactSlash(ctx context.Context, msg InboundMessage) (st
 	if !r.allowed(msg) {
 		return "", fmt.Errorf("not allowed")
 	}
-	mapped, err := r.Sessions.LookupGatewaySession(ctx, msg.Platform, msg.UserID, msg.ChannelID, msg.ThreadID)
+	mapped, err := r.lookupSession(ctx, msg.Platform, msg.UserID, msg.ChannelID, msg.ThreadID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", fmt.Errorf("no active session in this channel; send a message first")
 	}
 	if err != nil {
 		return "", err
 	}
-	if r.Turns != nil && r.Turns.Running(mapped.CometmindSessionID) {
+	if r.Turns != nil && r.Turns.Running(mapped) {
 		return "", fmt.Errorf("session is running")
 	}
-	result, err := r.Events.CompactSession(ctx, mapped.CometmindSessionID)
+	result, err := r.Events.CompactSession(ctx, mapped)
 	if err != nil {
 		return "", err
 	}
@@ -139,19 +139,19 @@ func (r *Router) HandleStopSlash(ctx context.Context, msg InboundMessage) (strin
 		return "There is no active turn to stop.", nil
 	}
 
-	mapped, err := r.Sessions.LookupGatewaySession(ctx, msg.Platform, msg.UserID, msg.ChannelID, msg.ThreadID)
+	mapped, err := r.lookupSession(ctx, msg.Platform, msg.UserID, msg.ChannelID, msg.ThreadID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "There is no active turn to stop.", nil
 	}
 	if err != nil {
 		return "", err
 	}
-	done, ok := r.Turns.Stop(mapped.CometmindSessionID)
+	done, ok := r.Turns.Stop(mapped)
 	if !ok {
 		return "There is no active turn to stop.", nil
 	}
 	if r.Subagents != nil {
-		r.Subagents.CancelForParent(mapped.CometmindSessionID)
+		r.Subagents.CancelForParent(mapped)
 	}
 	timeout := r.StopWaitTimeout
 	if timeout <= 0 {
@@ -191,7 +191,7 @@ func (r *Router) SuggestWorkspacePaths(ctx context.Context, query string, limit 
 	}
 
 	query = strings.ToLower(strings.TrimSpace(query))
-	for _, path := range recentWorkspacePaths(r.Config.Gateway.Discord.WorkspacePath) {
+	for _, path := range recentWorkspacePaths(r.DiscordConfig().WorkspacePath) {
 		if query == "" || strings.Contains(strings.ToLower(path), query) {
 			add(path)
 		}

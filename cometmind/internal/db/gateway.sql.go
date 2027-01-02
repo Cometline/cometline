@@ -10,13 +10,14 @@ import (
 )
 
 const getGatewaySession = `-- name: GetGatewaySession :one
-SELECT id, platform, platform_user_id, platform_channel_id, thread_id, cometmind_session_id, workspace_id, last_active_at
+SELECT id, platform, platform_user_id, platform_channel_id, thread_id, cometmind_session_id, workspace_id, last_active_at, persona_id
 FROM gateway_sessions
 WHERE
     platform = ?
     AND platform_user_id = ?
     AND platform_channel_id = ?
     AND thread_id = ?
+    AND persona_id = ?
 LIMIT 1
 `
 
@@ -25,6 +26,7 @@ type GetGatewaySessionParams struct {
 	PlatformUserID    string `json:"platform_user_id"`
 	PlatformChannelID string `json:"platform_channel_id"`
 	ThreadID          string `json:"thread_id"`
+	PersonaID         string `json:"persona_id"`
 }
 
 func (q *Queries) GetGatewaySession(ctx context.Context, arg GetGatewaySessionParams) (GatewaySession, error) {
@@ -33,6 +35,7 @@ func (q *Queries) GetGatewaySession(ctx context.Context, arg GetGatewaySessionPa
 		arg.PlatformUserID,
 		arg.PlatformChannelID,
 		arg.ThreadID,
+		arg.PersonaID,
 	)
 	var i GatewaySession
 	err := row.Scan(
@@ -44,6 +47,7 @@ func (q *Queries) GetGatewaySession(ctx context.Context, arg GetGatewaySessionPa
 		&i.CometmindSessionID,
 		&i.WorkspaceID,
 		&i.LastActiveAt,
+		&i.PersonaID,
 	)
 	return i, err
 }
@@ -75,19 +79,21 @@ INSERT INTO gateway_sessions (
     thread_id,
     cometmind_session_id,
     workspace_id,
+    persona_id,
     last_active_at
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, unixepoch ('now', 'subsec') * 1000)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, unixepoch ('now', 'subsec') * 1000)
 ON CONFLICT (
     platform,
     platform_user_id,
     platform_channel_id,
-    thread_id
+    thread_id,
+    persona_id
 ) DO UPDATE SET
     cometmind_session_id = excluded.cometmind_session_id,
     workspace_id = excluded.workspace_id,
     last_active_at = unixepoch ('now', 'subsec') * 1000
-RETURNING id, platform, platform_user_id, platform_channel_id, thread_id, cometmind_session_id, workspace_id, last_active_at
+RETURNING id, platform, platform_user_id, platform_channel_id, thread_id, cometmind_session_id, workspace_id, last_active_at, persona_id
 `
 
 type UpsertGatewaySessionParams struct {
@@ -98,6 +104,7 @@ type UpsertGatewaySessionParams struct {
 	ThreadID           string `json:"thread_id"`
 	CometmindSessionID string `json:"cometmind_session_id"`
 	WorkspaceID        string `json:"workspace_id"`
+	PersonaID          string `json:"persona_id"`
 }
 
 func (q *Queries) UpsertGatewaySession(ctx context.Context, arg UpsertGatewaySessionParams) (GatewaySession, error) {
@@ -109,6 +116,7 @@ func (q *Queries) UpsertGatewaySession(ctx context.Context, arg UpsertGatewaySes
 		arg.ThreadID,
 		arg.CometmindSessionID,
 		arg.WorkspaceID,
+		arg.PersonaID,
 	)
 	var i GatewaySession
 	err := row.Scan(
@@ -120,6 +128,7 @@ func (q *Queries) UpsertGatewaySession(ctx context.Context, arg UpsertGatewaySes
 		&i.CometmindSessionID,
 		&i.WorkspaceID,
 		&i.LastActiveAt,
+		&i.PersonaID,
 	)
 	return i, err
 }

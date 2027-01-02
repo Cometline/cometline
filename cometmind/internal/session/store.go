@@ -38,6 +38,9 @@ type SessionStore interface {
 	UpdateDelegationState(ctx context.Context, sessionID string, status DelegationStatus, summary string) error
 
 	// Gateway session binding.
+	NewSessionInSpace(ctx context.Context, workspaceID, modelID, providerID, origin, personaID string) (Session, error)
+	UpsertGatewaySessionInSpace(ctx context.Context, personaID, platform, userID, channelID, threadID, sessionID, workspaceID string) (db.GatewaySession, error)
+	LookupGatewaySessionInSpace(ctx context.Context, personaID, platform, userID, channelID, threadID string) (db.GatewaySession, error)
 	UpsertGatewaySession(ctx context.Context, platform, userID, channelID, threadID, sessionID, workspaceID string) (db.GatewaySession, error)
 	LookupGatewaySession(ctx context.Context, platform, userID, channelID, threadID string) (db.GatewaySession, error)
 

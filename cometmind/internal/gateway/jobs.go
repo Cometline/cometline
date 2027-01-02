@@ -21,14 +21,22 @@ func FormatReadyJobsList(items []jobs.Job) string {
 	return strings.TrimSpace(b.String())
 }
 
+// ListReadyJobs lists the ready jobs owned by this router's persona.
+func (r *Router) ListReadyJobs(ctx context.Context) ([]jobs.Job, error) {
+	return r.Jobs.List(ctx, jobs.ListFilter{ReadyOnly: true, PersonaID: r.PersonaID})
+}
+
 // HandleJobsSlash lists ready jobs or claims one and returns the execution prompt.
 func (r *Router) HandleJobsSlash(ctx context.Context, msg InboundMessage, jobID string) (reply string, runPrompt string, err error) {
 	if r == nil || r.Jobs == nil {
 		return "", "", fmt.Errorf("jobs service is not configured")
 	}
+	if !r.allowed(msg) {
+		return "", "", fmt.Errorf("not allowed")
+	}
 	jobID = strings.TrimSpace(jobID)
 	if jobID == "" {
-		items, err := r.Jobs.ListReady(ctx)
+		items, err := r.ListReadyJobs(ctx)
 		if err != nil {
 			return "", "", err
 		}
@@ -38,6 +46,11 @@ func (r *Router) HandleJobsSlash(ctx context.Context, msg InboundMessage, jobID 
 	sessID, _, err := r.sessionForInbound(ctx, msg)
 	if err != nil {
 		return "", "", err
+	}
+	if r.PersonaID != "" {
+		if _, err := r.Jobs.GetInSpace(ctx, jobID, r.PersonaID); err != nil {
+			return "", "", err
+		}
 	}
 	job, err := r.Jobs.Claim(ctx, jobID, sessID)
 	if err != nil {
@@ -51,6 +64,9 @@ func (r *Router) HandleJobsSlash(ctx context.Context, msg InboundMessage, jobID 
 func (r *Router) HandleCreateJobSlash(ctx context.Context, msg InboundMessage, description, definitionOfDone, workspacePath string) (string, error) {
 	if r == nil || r.Jobs == nil {
 		return "", fmt.Errorf("jobs service is not configured")
+	}
+	if !r.allowed(msg) {
+		return "", fmt.Errorf("not allowed")
 	}
 	description = strings.TrimSpace(description)
 	if description == "" {
@@ -70,6 +86,7 @@ func (r *Router) HandleCreateJobSlash(ctx context.Context, msg InboundMessage, d
 		DefinitionOfDone: strings.TrimSpace(definitionOfDone),
 		WorkspacePath:    ws,
 		CreatedBy:        jobs.CreatedByUser,
+		PersonaID:        r.PersonaID,
 		SourceSessionID:  sessID,
 		SourcePlatform:   jobs.PlatformDiscord,
 		SourceChannelID:  sourceChannelID,
@@ -116,6 +133,7 @@ func (r *Router) HandleJobProposalConfirm(ctx context.Context, msg InboundMessag
 		DefinitionOfDone: pending.DefinitionOfDone,
 		WorkspacePath:    ws,
 		CreatedBy:        jobs.CreatedByUser,
+		PersonaID:        r.PersonaID,
 		SourceSessionID:  pending.SessionID,
 		SourcePlatform:   jobs.PlatformDiscord,
 		SourceChannelID:  pending.SourceChannelID,
@@ -144,7 +162,7 @@ func (r *Router) sessionForInbound(ctx context.Context, msg InboundMessage) (ses
 }
 
 func (r *Router) sessionWorkspaceForInbound(ctx context.Context, msg InboundMessage) (sessID string, wsPath string, err error) {
-	configWS := r.Config.Gateway.Discord.WorkspacePath
+	configWS := r.DiscordConfig().WorkspacePath
 	if configWS == "" {
 		return "", "", fmt.Errorf("gateway workspace_path is not configured")
 	}

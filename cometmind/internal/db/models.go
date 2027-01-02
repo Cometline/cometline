@@ -25,6 +25,7 @@ type GatewaySession struct {
 	CometmindSessionID string `json:"cometmind_session_id"`
 	WorkspaceID        string `json:"workspace_id"`
 	LastActiveAt       int64  `json:"last_active_at"`
+	PersonaID          string `json:"persona_id"`
 }
 
 type InboxMessage struct {
